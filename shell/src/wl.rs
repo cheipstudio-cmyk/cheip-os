@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 use smithay::backend::allocator::{dmabuf::Dmabuf, Buffer, Format, Fourcc, Modifier};
 use smithay::delegate_compositor;
 use smithay::delegate_dmabuf;
+use smithay::delegate_text_input_manager;
+use smithay::wayland::text_input::{TextInputHandle, TextInputManagerState};
 use smithay::delegate_data_device;
 use smithay::delegate_output;
 use smithay::delegate_seat;
@@ -64,6 +66,8 @@ pub enum ToUi {
     /// A new picture of the window: RGBA, premultiplied, w x h pixels
     Frame { id: u32, w: u32, h: u32, rgba: Vec<u8> },
     Closed { id: u32 },
+    /// The app wants text (a field got focus) or not any more
+    Keyboard(bool),
     /// A new GPU frame of the window, shown without a copy: the shell makes
     /// it a texture. Give `token` back (ToWl::Release) once it is replaced
     Dma { id: u32, w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
@@ -145,6 +149,11 @@ struct State {
     gpu: bool,
     held: HashMap<u64, wl_buffer::WlBuffer>,
     next_token: u64,
+    _text_input: TextInputManagerState,
+    /// text-input: instances told about the focus, keyboard asked for
+    ti_seen: usize,
+    ti_focus: Option<WlSurface>,
+    kb_wanted: bool,
 }
 
 #[derive(Default)]
@@ -428,6 +437,7 @@ delegate_seat!(State);
 delegate_data_device!(State);
 delegate_output!(State);
 delegate_dmabuf!(State);
+delegate_text_input_manager!(State);
 
 /// Window geometry offset (client side shadows): where the window starts in its surface
 fn geometry_offset(top: &ToplevelSurface) -> Point<i32, Logical> {
@@ -631,6 +641,18 @@ impl State {
                 }
                 touch.frame(self);
             }
+            ToWl::Text(s) if self.text_active() => {
+                if let Some(ti) = self.seat.user_data().get::<TextInputHandle>() {
+                    ti.with_active_text_input(|t, _| t.commit_string(Some(s.clone())));
+                    ti.done(false);
+                }
+            }
+            ToWl::Key(14) if self.text_active() => {
+                if let Some(ti) = self.seat.user_data().get::<TextInputHandle>() {
+                    ti.with_active_text_input(|t, _| t.delete_surrounding_text(1, 0));
+                    ti.done(false);
+                }
+            }
             ToWl::Text(s) => {
                 for c in s.chars() {
                     if let Some((code, shift)) = keycode(c) {
@@ -677,6 +699,38 @@ impl State {
                     w.dirty = true;
                 }
             }
+        }
+    }
+
+    fn text_active(&self) -> bool {
+        let mut any = false;
+        if let Some(ti) = self.seat.user_data().get::<TextInputHandle>() {
+            ti.with_active_text_input(|_, _| any = true);
+        }
+        any
+    }
+
+    /// text-input-v3 without an input method program: the shell's keyboard is
+    /// the input method. Tell the app's text fields they have focus, and tell
+    /// the shell when one of them wants text
+    fn text_input_tick(&mut self) {
+        let Some(ti) = self.seat.user_data().get::<TextInputHandle>().cloned() else { return };
+        let focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        let mut n = 0;
+        ti.with_focused_text_input(|_, _| n += 1);
+        if focus != self.ti_focus || n != self.ti_seen {
+            if focus != self.ti_focus {
+                ti.leave();
+                ti.set_focus(focus.clone());
+            }
+            ti.enter();
+            self.ti_focus = focus;
+            self.ti_seen = n;
+        }
+        let want = self.text_active();
+        if want != self.kb_wanted {
+            self.kb_wanted = want;
+            (self.ui)(ToUi::Keyboard(want));
         }
     }
 
@@ -842,6 +896,10 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 gpu: false,
                 held: HashMap::new(),
                 next_token: 0,
+                _text_input: TextInputManagerState::new::<State>(&dh),
+                ti_seen: 0,
+                ti_focus: None,
+                kb_wanted: false,
             };
             let source = match ListeningSocketSource::new_auto() {
                 Ok(s) => s,
@@ -873,6 +931,7 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 if event_loop.dispatch(Some(Duration::from_millis(16)), &mut state).is_err() {
                     break;
                 }
+                state.text_input_tick();
                 state.compose();
                 let _ = dh3.flush_clients();
             }

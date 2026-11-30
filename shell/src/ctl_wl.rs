@@ -222,6 +222,12 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             }
         }
         ToUi::Title { .. } => {}
+        // a text field in the app got focus: the keyboard opens by itself
+        ToUi::Keyboard(on) => {
+            if g.get_wl_app() && g.get_app_open() {
+                g.set_wl_kb(on);
+            }
+        }
         ToUi::Frame { id, w, h, rgba } => {
             let shown = WL.with(|x| x.borrow().shown);
             if shown == Some(id) && g.get_app_open() {
