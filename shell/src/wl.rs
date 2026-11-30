@@ -50,6 +50,9 @@ use smithay::wayland::shell::xdg::{
 use smithay::wayland::shm::{with_buffer_contents, ShmHandler, ShmState};
 use smithay::wayland::socket::ListeningSocketSource;
 
+/// The shell imports app buffers as GPU textures (set by ToWl::Gpu)
+static GPU: AtomicBool = AtomicBool::new(false);
+
 /// Logical size of the screen (the shell's 360x640 points at scale 2)
 pub const SCALE: i32 = 2;
 
@@ -61,6 +64,9 @@ pub enum ToUi {
     /// A new picture of the window: RGBA, premultiplied, w x h pixels
     Frame { id: u32, w: u32, h: u32, rgba: Vec<u8> },
     Closed { id: u32 },
+    /// A new GPU frame of the window, shown without a copy: the shell makes
+    /// it a texture. Give `token` back (ToWl::Release) once it is replaced
+    Dma { id: u32, w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
 }
 
 /// From the shell to the compositor
@@ -79,6 +85,10 @@ pub enum ToWl {
     Close { id: u32 },
     /// The shell shows this window (frames are made only for it)
     Show(Option<u32>),
+    /// The shell's GPU can take app buffers as textures (true) or not
+    Gpu(bool),
+    /// A GPU frame is no longer on screen: its buffer goes back to the app
+    Release(u64),
 }
 
 pub struct Handle {
@@ -86,6 +96,13 @@ pub struct Handle {
     /// The UI took the last frame: the compositor may make the next one
     pub taken: Arc<AtomicBool>,
     pub socket: String,
+}
+
+/// The surface's current GPU buffer, kept (not released) while on screen
+struct SurfaceDma {
+    buf: wl_buffer::WlBuffer,
+    dma: Dmabuf,
+    fresh: bool,
 }
 
 #[derive(Default)]
@@ -124,6 +141,10 @@ struct State {
     taken: Arc<AtomicBool>,
     start: Instant,
     touch_focus: HashMap<i32, (WlSurface, Point<f64, Logical>)>,
+    /// textures from app buffers in the shell (zero copy)
+    gpu: bool,
+    held: HashMap<u64, wl_buffer::WlBuffer>,
+    next_token: u64,
 }
 
 #[derive(Default)]
@@ -157,6 +178,19 @@ impl CompositorHandler for State {
                 let px = states.data_map.get_or_insert_threadsafe(|| Mutex::new(SurfacePixels::default()));
                 let mut px = px.lock().unwrap();
                 if let Ok(dma) = get_dmabuf(&buf) {
+                    if GPU.load(Ordering::Relaxed) {
+                        // zero copy: the shell samples the buffer itself
+                        let slot = states.data_map.get_or_insert_threadsafe(|| Mutex::new(None::<SurfaceDma>));
+                        let mut slot = slot.lock().unwrap();
+                        if let Some(old) = slot.take() {
+                            if old.fresh {
+                                old.buf.release();
+                            }
+                        }
+                        *slot = Some(SurfaceDma { buf: buf.clone(), dma: dma.clone(), fresh: true });
+                        px.w = 0;
+                        return;
+                    }
                     copy_dmabuf(dma, &mut px, scale);
                 }
                 let _ = with_buffer_contents(&buf, |ptr, len, d| {
@@ -325,7 +359,7 @@ impl DmabufHandler for State {
     }
     fn dmabuf_imported(&mut self, _: &DmabufGlobal, dmabuf: Dmabuf, notifier: ImportNotifier) {
         // only single plane linear buffers: those the CPU can read
-        if dmabuf.num_planes() == 1 && dmabuf.format().modifier == Modifier::Linear {
+        if dmabuf.num_planes() == 1 && (dmabuf.format().modifier == Modifier::Linear || GPU.load(Ordering::Relaxed)) {
             let _ = notifier.successful::<State>();
         } else {
             notifier.failed();
@@ -475,6 +509,54 @@ impl State {
         }
         let Some(w) = self.wins.iter_mut().find(|w| w.id == id && w.dirty) else { return };
         w.dirty = false;
+        // GPU frame: the window is one buffer (no popup open): hand it over as is
+        let has_popup = self.popups.iter().any(|(_, pid)| *pid == id);
+        if self.gpu && !has_popup {
+            let top = w.top.wl_surface().clone();
+            let fresh = with_states(&top, |st| {
+                let slot = st.data_map.get::<Mutex<Option<SurfaceDma>>>()?;
+                let mut slot = slot.lock().unwrap();
+                let d = slot.as_mut()?;
+                if !d.fresh {
+                    return None;
+                }
+                d.fresh = false;
+                Some((d.buf.clone(), d.dma.clone()))
+            });
+            if let Some((buf, dma)) = fresh {
+                let size = dma.size();
+                let fd = dma.handles().next().and_then(|f| f.try_clone_to_owned().ok());
+                if let Some(fd) = fd {
+                    self.next_token += 1;
+                    let token = self.next_token;
+                    self.held.insert(token, buf);
+                    self.taken.store(false, Ordering::Release);
+                    let fmt = dma.format();
+                    (self.ui)(ToUi::Dma {
+                        id,
+                        w: size.w,
+                        h: size.h,
+                        fourcc: fmt.code as u32,
+                        modifier: u64::from(fmt.modifier),
+                        fd,
+                        offset: dma.offsets().next().unwrap_or(0),
+                        stride: dma.strides().next().unwrap_or(0),
+                        token,
+                    });
+                    let t = self.start.elapsed().as_millis() as u32;
+                    send_frames(Some(&top), t);
+                    return;
+                }
+            }
+            // a GPU window with nothing new: keep what is on screen (the CPU
+            // path would only draw an empty picture over it)
+            let has_dma = with_states(&top, |st| st.data_map.get::<Mutex<Option<SurfaceDma>>>().map(|m| m.lock().unwrap().is_some()).unwrap_or(false));
+            if has_dma {
+                let t = self.start.elapsed().as_millis() as u32;
+                send_frames(Some(&top), t);
+                return;
+            }
+        }
         let (ow, oh) = (self.size.0 * SCALE, self.size.1 * SCALE);
         let mut out = vec![0u8; (ow * oh * 4) as usize];
         let off = geometry_offset(&w.top);
@@ -578,6 +660,15 @@ impl State {
             ToWl::Close { id } => {
                 if let Some(w) = self.wins.iter().find(|w| w.id == id) {
                     w.top.send_close();
+                }
+            }
+            ToWl::Gpu(on) => {
+                self.gpu = on;
+                GPU.store(on, Ordering::Relaxed);
+            }
+            ToWl::Release(token) => {
+                if let Some(b) = self.held.remove(&token) {
+                    b.release();
                 }
             }
             ToWl::Show(id) => {
@@ -748,6 +839,9 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 taken: taken2,
                 start: Instant::now(),
                 touch_focus: HashMap::new(),
+                gpu: false,
+                held: HashMap::new(),
+                next_token: 0,
             };
             let source = match ListeningSocketSource::new_auto() {
                 Ok(s) => s,

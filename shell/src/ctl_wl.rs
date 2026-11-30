@@ -150,6 +150,11 @@ pub fn start(ui: &AppWindow) {
         Some(h) => eprintln!("wayland: apps connect to {}", h.socket),
         None => eprintln!("wayland: compositor not started"),
     }
+    if h.is_some() && std::env::var("CHEIP_RENDERER").map(|r| r == "gpu").unwrap_or(false) && gpu::available() {
+        if let Some(h) = &h {
+            let _ = h.tx.send(ToWl::Gpu(true));
+        }
+    }
     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
         *s = Some(h.socket.clone());
     }
@@ -223,6 +228,36 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                 let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
                 g.set_wl_frame(Image::from_rgba8_premultiplied(buf));
                 g.set_wl_has_frame(true);
+            }
+            WL.with(|x| {
+                if let Some(h) = &x.borrow().handle {
+                    h.taken.store(true, Ordering::Release);
+                }
+            });
+        }
+        ToUi::Dma { id, w, h, fourcc, modifier, fd, offset, stride, token } => {
+            let shown = WL.with(|x| x.borrow().shown);
+            if shown == Some(id) && g.get_app_open() {
+                match gpu::import(w, h, fourcc, modifier, &fd, offset, stride) {
+                    Some(tex) => {
+                        let img = unsafe {
+                            slint::BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(tex.tex, (w as u32, h as u32).into()).build()
+                        };
+                        g.set_wl_frame(img);
+                        g.set_wl_has_frame(true);
+                        // the frame before last is surely off screen now
+                        for old in gpu::push(tex, token) {
+                            send(ToWl::Release(old));
+                        }
+                    }
+                    None => {
+                        eprintln!("wayland: GPU buffer import failed ({fourcc:#x}, modifier {modifier:#x}), copying on the CPU");
+                        send(ToWl::Gpu(false));
+                        send(ToWl::Release(token));
+                    }
+                }
+            } else {
+                send(ToWl::Release(token));
             }
             WL.with(|x| {
                 if let Some(h) = &x.borrow().handle {
@@ -315,6 +350,11 @@ pub fn hide(ui: &AppWindow) {
     WL.with(|w| w.borrow_mut().shown = None);
     send(ToWl::Show(None));
     g.set_wl_kb(false);
+    g.set_wl_has_frame(false);
+    g.set_wl_frame(Image::default());
+    for t in gpu::clear() {
+        send(ToWl::Release(t));
+    }
 }
 
 /// Keyboard keys for the outside app; true if taken
@@ -344,3 +384,183 @@ pub fn key(ui: &AppWindow, t: &str) -> bool {
     true
 }
 
+
+/// App buffers as GL textures in the shell's own context (zero copy):
+/// EGL_EXT_image_dma_buf_import + GL_OES_EGL_image
+mod gpu {
+    use std::cell::RefCell;
+    use std::num::NonZeroU32;
+    use std::os::fd::{AsRawFd, OwnedFd};
+
+    pub struct Tex {
+        pub tex: NonZeroU32,
+        image: usize,
+        token: u64,
+    }
+
+    struct Fns {
+        dpy: unsafe extern "C" fn() -> usize,
+        ctx: unsafe extern "C" fn() -> usize,
+        create: unsafe extern "C" fn(usize, usize, u32, usize, *const i32) -> usize,
+        destroy: unsafe extern "C" fn(usize, usize) -> u32,
+        target: unsafe extern "C" fn(u32, usize),
+        gen: unsafe extern "C" fn(i32, *mut u32),
+        del: unsafe extern "C" fn(i32, *const u32),
+        bind: unsafe extern "C" fn(u32, u32),
+        param: unsafe extern "C" fn(u32, u32, i32),
+        get: unsafe extern "C" fn(u32, *mut i32),
+        active: unsafe extern "C" fn(u32),
+    }
+
+    fn sym(lib: &std::ffi::CStr, name: &std::ffi::CStr) -> usize {
+        unsafe {
+            let h = libc::dlopen(lib.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL);
+            if h.is_null() {
+                return 0;
+            }
+            libc::dlsym(h, name.as_ptr()) as usize
+        }
+    }
+
+    fn fns() -> Option<&'static Fns> {
+        use std::sync::OnceLock;
+        static F: OnceLock<Option<Fns>> = OnceLock::new();
+        F.get_or_init(|| {
+            let egl = c"libEGL.so.1";
+            let gles = c"libGLESv2.so.2";
+            let gpa = sym(egl, c"eglGetProcAddress");
+            if gpa == 0 {
+                return None;
+            }
+            let gpa: unsafe extern "C" fn(*const std::ffi::c_char) -> usize = unsafe { std::mem::transmute(gpa) };
+            let ext = |n: &std::ffi::CStr| unsafe { gpa(n.as_ptr()) };
+            let gl = |n: &std::ffi::CStr| {
+                let p = sym(gles, n);
+                if p != 0 { p } else { ext(n) }
+            };
+            let v = [
+                sym(egl, c"eglGetCurrentDisplay"),
+                sym(egl, c"eglGetCurrentContext"),
+                ext(c"eglCreateImageKHR"),
+                ext(c"eglDestroyImageKHR"),
+                ext(c"glEGLImageTargetTexture2DOES"),
+                gl(c"glGenTextures"),
+                gl(c"glDeleteTextures"),
+                gl(c"glBindTexture"),
+                gl(c"glTexParameteri"),
+                gl(c"glGetIntegerv"),
+                gl(c"glActiveTexture"),
+            ];
+            if v.iter().any(|p| *p == 0) {
+                return None;
+            }
+            unsafe {
+                Some(Fns {
+                    dpy: std::mem::transmute(v[0]),
+                    ctx: std::mem::transmute(v[1]),
+                    create: std::mem::transmute(v[2]),
+                    destroy: std::mem::transmute(v[3]),
+                    target: std::mem::transmute(v[4]),
+                    gen: std::mem::transmute(v[5]),
+                    del: std::mem::transmute(v[6]),
+                    bind: std::mem::transmute(v[7]),
+                    param: std::mem::transmute(v[8]),
+                    get: std::mem::transmute(v[9]),
+                    active: std::mem::transmute(v[10]),
+                })
+            }
+        })
+        .as_ref()
+    }
+
+    pub fn available() -> bool {
+        fns().is_some()
+    }
+
+    pub fn import(w: i32, h: i32, fourcc: u32, modifier: u64, fd: &OwnedFd, offset: u32, stride: u32) -> Option<Tex> {
+        let f = fns()?;
+        unsafe {
+            // the shell's GL context stays current on the UI thread between frames
+            if (f.ctx)() == 0 {
+                return None;
+            }
+            let dpy = (f.dpy)();
+            let mut attrs = vec![
+                0x3057, w, // EGL_WIDTH
+                0x3056, h, // EGL_HEIGHT
+                0x3271, fourcc as i32, // EGL_LINUX_DRM_FOURCC_EXT
+                0x3272, fd.as_raw_fd(), // PLANE0_FD
+                0x3273, offset as i32, // PLANE0_OFFSET
+                0x3274, stride as i32, // PLANE0_PITCH
+            ];
+            // DRM_FORMAT_MOD_INVALID: the driver's own layout, no modifier given
+            if modifier != 0x00ff_ffff_ffff_ffff {
+                attrs.extend_from_slice(&[0x3443, (modifier & 0xffff_ffff) as i32, 0x3444, (modifier >> 32) as i32]);
+            }
+            attrs.push(0x3038); // EGL_NONE
+            let image = (f.create)(dpy, 0, 0x3270, 0, attrs.as_ptr()); // EGL_LINUX_DMA_BUF_EXT
+            if image == 0 {
+                return None;
+            }
+            // keep the renderer's GL state as it was (Skia caches bindings)
+            let mut active = 0i32;
+            let mut bound = 0i32;
+            (f.get)(0x84E0, &mut active); // GL_ACTIVE_TEXTURE
+            (f.active)(0x84C0); // GL_TEXTURE0
+            (f.get)(0x8069, &mut bound); // GL_TEXTURE_BINDING_2D
+            let mut tex = 0u32;
+            (f.gen)(1, &mut tex);
+            (f.bind)(0x0DE1, tex);
+            (f.param)(0x0DE1, 0x2801, 0x2601); // MIN_FILTER LINEAR
+            (f.param)(0x0DE1, 0x2800, 0x2601); // MAG_FILTER LINEAR
+            (f.param)(0x0DE1, 0x2802, 0x812F); // WRAP_S CLAMP_TO_EDGE
+            (f.param)(0x0DE1, 0x2803, 0x812F); // WRAP_T
+            (f.target)(0x0DE1, image);
+            (f.bind)(0x0DE1, bound as u32);
+            (f.active)(active as u32);
+            let Some(tex) = NonZeroU32::new(tex) else {
+                (f.destroy)(dpy, image);
+                return None;
+            };
+            Some(Tex { tex, image, token: 0 })
+        }
+    }
+
+    fn free(t: Tex) {
+        if let Some(f) = fns() {
+            unsafe {
+                if (f.ctx)() != 0 {
+                    let id = t.tex.get();
+                    (f.del)(1, &id);
+                    (f.destroy)((f.dpy)(), t.image);
+                }
+            }
+        }
+    }
+
+    thread_local! {
+        static LIVE: RefCell<Vec<Tex>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// A new frame on screen; returns the buffers that can go back to the app
+    pub fn push(mut t: Tex, token: u64) -> Vec<u64> {
+        t.token = token;
+        LIVE.with(|l| {
+            let mut l = l.borrow_mut();
+            l.push(t);
+            let mut out = Vec::new();
+            // keep the shown frame and the one before (maybe still being drawn)
+            while l.len() > 2 {
+                let old = l.remove(0);
+                out.push(old.token);
+                free(old);
+            }
+            out
+        })
+    }
+
+    /// Window closed or hidden: all textures go
+    pub fn clear() -> Vec<u64> {
+        LIVE.with(|l| l.borrow_mut().drain(..).map(|t| { let k = t.token; free(t); k }).collect())
+    }
+}

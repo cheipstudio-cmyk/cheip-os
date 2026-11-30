@@ -42,6 +42,10 @@ fn main() {
                 h.taken.store(true, Ordering::Release);
             }
             ToUi::Closed { id } => eprintln!("closed {id}"),
+            ToUi::Dma { token, .. } => {
+                h.tx.send(ToWl::Release(token)).ok();
+                h.taken.store(true, Ordering::Release);
+            }
         }
     }
     eprintln!("frames: {frames}, shown {id_shown:?}");
