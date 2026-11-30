@@ -874,21 +874,20 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
     if !waydroid_installed() {
         return Err("The Android layer (Waydroid) is not installed on this build.".into());
     }
-    if !waydroid_running() {
-        helper(&["android", "start"]);
-        let _ = Command::new("setsid")
-            .args(["waydroid", "session", "start"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn();
+    #[cfg(feature = "native")]
+    {
+        if !crate::ctl_wl::android_ready() {
+            return Err("Android is not set up yet: Settings > Android apps > Set up.".into());
+        }
+        // container and session, the session drawing in the shell's compositor
+        crate::ctl_wl::ensure_android();
         let mut ready = false;
         for _ in 0..90 {
-            std::thread::sleep(std::time::Duration::from_secs(2));
             if waydroid_running() {
                 ready = true;
                 break;
             }
+            std::thread::sleep(std::time::Duration::from_secs(2));
         }
         if !ready {
             return Err("Android didn't start in time. Open Settings > Android apps and try again.".into());
