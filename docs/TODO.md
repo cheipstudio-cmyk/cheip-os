@@ -3,6 +3,8 @@
 Updated with every request. Order = priority.
 
 ## 1. Fluidity (in progress)
+- [x] Skia renderer on the MDP pipe (cpu per frame 23 -> 13 ms measured); releases ship it cross-compiled
+- [ ] Touch events late while drawing (libinput lag 50-180 ms): input on its own thread
 - [ ] GPU at 450 MHz (kernel patch in 0.4.85): measure open/close app fps
 - [ ] If still under 60: lighter frames (wallpaper on a display plane, fewer full-screen layers, home pages as ready-made pictures while swiping)
 - [ ] Fast shell builds to the phone (shell-dev prerelease) for quick fps tests
@@ -25,11 +27,12 @@ Updated with every request. Order = priority.
 - [ ] All system apps at the level of Clock (Material 3 Expressive)
 
 ## 4. Platform
-- [ ] Compositor (shell as Wayland compositor)
+- [x] Compositor (shell as Wayland compositor, smithay thread, shm + linear dmabuf): tested on PC with weston-terminal, to test on the phone
 - [ ] System apps as separate packages: update and uninstall one by one from Cheip Store (Phone, Messages, Settings, Files, Store fixed)
 - [ ] Cheip Store with utility apps
-- [ ] Real browser with tabs and downloads
-- [ ] Android apps (Waydroid, 32-bit ARM image), APK install, notifications in the shade (bridge + microG for push)
+- [x] Real browser: Firefox ESR with the mobile config, in the compositor (keyboard button until text-input is done). To test on the phone
+- [x] Android: set up from Settings (Waydroid ARM image download), apps open in their own windows. To test on the phone
+- [ ] Android: APK install from Files/Store, notifications in the shade (bridge + microG for push), GPU buffers (tiled dmabuf via EGL)
 - [ ] File transfer PC <-> phone (USB MTP or a small Windows tool)
 - [ ] Audio (WCD9306, no Linux driver)
 
