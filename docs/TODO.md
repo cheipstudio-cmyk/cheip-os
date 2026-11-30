@@ -34,7 +34,13 @@ Updated with every request. Order = priority.
 - [x] Android: set up from Settings (Waydroid ARM image download), apps open in their own windows. To test on the phone
 - [ ] Android: APK install from Files/Store, notifications in the shade (bridge + microG for push), GPU buffers (tiled dmabuf via EGL)
 - [x] File transfer PC <-> phone: MTP over the cable (umtprd). To test on the phone
-- [ ] Audio (WCD9306, no Linux driver)
+- [ ] Audio (WCD9306, no Linux driver): speaker, earpiece, headphones, microphone (calls and voice messages)
+- [ ] Modem: SMS, then calls (voice through the audio path)
+- [ ] Sensors: proximity (screen off at the ear in calls), ambient light (auto brightness), accelerometer (rotation). Check which chips the 735 has and the drivers
+- [ ] Camera (rear and front): check mainline support for the MSM8226 camera block and the sensors
+- [ ] Android sees the hardware like on a phone: sensors (waydroid-sensors), microphone, camera, location
+- [ ] Android notifications in the shade; microG optional in Settings (push notifications without Google)
+- [ ] Update channels: "test" only on Eugenio's phone, "stable" for everyone only after his OK. Site online when audio, calls and sensors work
 
 ## Site
 - [ ] Real photos of the 735 (from Eugenio) for the shop
