@@ -84,6 +84,9 @@ component GenRow inherits GroupItem {
 component Page inherits Rectangle {
     in property <string> title;
     background: Theme.surface;
+    // Taps on the page that hit nothing of its own stop here: they used to
+    // fall through to the list below (tapping "Memory" opened another entry)
+    TouchArea { }
     StatusBar { y: 0; width: parent.width; }
     RoundButton { x: 8px; y: 30px; icon: Icons.back; tint: Theme.on-surface; clicked => { Settings.back(); } }
     Text {

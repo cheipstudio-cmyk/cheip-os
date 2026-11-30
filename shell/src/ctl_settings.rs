@@ -160,6 +160,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             h("Appearance"),
             sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
             nav("nav:style", "Wallpaper & style", "Colors, icons, app grid", i.get_palette_f()),
+            sw("p:labels", "App names", "Show the name under each app on the home screen", pb(st, "labels", false)),
             sw("p:nightlight", "Night Light", "Tints the screen amber", pb(st, "nightlight", false)),
             h("Screen"),
             val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
@@ -459,6 +460,9 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
                 if k == "noanim" {
                     crate::controller::set_lite_pref(&ui, on);
+                }
+                if k == "labels" {
+                    ui.global::<Style>().set_labels(on);
                 }
             }
         }

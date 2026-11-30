@@ -205,6 +205,18 @@ fn main() {
         };
         ui.global::<Style>().invoke_set_wallpaper(1);
         ctx.advance(500);
+        ui.global::<Sys>().set_w_show(true);
+        ui.global::<Sys>().set_w_ram(true);
+        ui.global::<Sys>().set_w_bat(true);
+        ui.global::<Style>().set_labels(true);
+        shell.invoke_unlock();
+        ctx.advance(1500);
+        ctx.shot("home-labels");
+        shell.set_edit_mode(true);
+        ctx.advance(900);
+        ctx.shot("home-edit");
+        shell.set_edit_mode(false);
+        ctx.advance(600);
         cheip_shell::ctl_store::push(&ui);
         let g = ui.global::<StoreG>();
         let mk = |id: &str, name: &str, sum: &str, action: &str, busy: bool, p: f32| StoreItem {

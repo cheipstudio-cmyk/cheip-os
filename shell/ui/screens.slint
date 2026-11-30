@@ -199,8 +199,9 @@ export component HomeScreen inherits Rectangle {
     // Space taken at the bottom by the navigation buttons or the keyboard:
     // the wallpaper still runs behind them, only the content moves up
     in property <length> inset: 0px;
-    property <length> dock-y: root.height - root.inset - 166px;
-    property <bool> widget: Sys.w-show && (Sys.w-ram || Sys.w-bat || Sys.w-disk || Sys.w-weather) && !Shell.searching && !Shell.edit-mode;
+    property <length> dock-y: root.height - root.inset - 100px;
+    // stays in edit mode too: the grid doesn't jump up under the finger
+    property <bool> widget: Sys.w-show && (Sys.w-ram || Sys.w-bat || Sys.w-disk || Sys.w-weather) && !Shell.searching;
     property <length> grid-y: self.widget ? 226px : 150px;
     property <int> n: Shell.apps.length;
     property <int> press-index: -1;
@@ -310,7 +311,7 @@ export component HomeScreen inherits Rectangle {
         TouchArea { clicked => { Shell.edit-mode = false; } }
     }
     Text {
-        y: 112px; width: root.width;
+        y: 102px; width: root.width;
         text: "Hold and drag to rearrange";
         color: Style.wp-ink; font-family: Theme.body; font-size: 14px; horizontal-alignment: center;
         opacity: Shell.edit-mode ? 1 : 0;
@@ -339,6 +340,12 @@ export component HomeScreen inherits Rectangle {
             AppIcon {
                 app: a; interactive: false; size: root.icon;
                 pressed: root.press-index == i && root.drag-index < 0 && !root.moved-far;
+            }
+            if Style.labels: Text {
+                x: -12px; y: root.icon + 4px; width: root.icon + 24px;
+                text: a.name; color: Style.wp-ink;
+                font-family: Theme.body; font-size: 12px;
+                horizontal-alignment: center; overflow: elide;
             }
             Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
             if Shell.edit-mode && a.android: Rectangle {
@@ -463,36 +470,6 @@ export component HomeScreen inherits Rectangle {
                     root.open-menu(i, true, a, dt.absolute-position.x, dt.absolute-position.y);
                 }
             }
-        }
-    }
-
-    // Barra di ricerca in basso
-    search := Rectangle {
-        x: 16px; width: root.width - 32px;
-        y: Shell.searching ? 44px : root.height - root.inset - 84px;
-        height: 56px;
-        border-radius: 28px;
-        background: Theme.container-high;
-        animate y { duration: 460ms; easing: spring(0.3); }
-        Icon { x: 18px; d: Icons.search; size: 24px; tint: Theme.on-surface-variant; }
-        if !Shell.searching: Text {
-            x: 54px; height: parent.height;
-            text: "Search apps and web";
-            color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
-            vertical-alignment: center;
-        }
-        if !Shell.searching: TouchArea { clicked => { Shell.edit-mode = false; Shell.searching = true; } }
-        if Shell.searching: q := TextInput {
-            x: 54px; width: parent.width - 110px; height: parent.height;
-            color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
-            vertical-alignment: center; single-line: true;
-            edited => { Shell.search(self.text); }
-            init => { self.focus(); }
-        }
-        if Shell.searching: RoundButton {
-            x: parent.width - 50px; y: 6px; size: 44px;
-            icon: Icons.close; tint: Theme.on-surface-variant;
-            clicked => { Shell.search(""); Shell.searching = false; }
         }
     }
 
@@ -628,7 +605,7 @@ export component ControlsPanel inherits Rectangle {
     }
     RoundButton {
         x: root.width - 54px; y: 28px; icon: Icons.gear-f; fill: Theme.container-high;
-        clicked => { Shell.controls-open = false; Settings.page = ""; Shell.open-app("settings", root.width - 54px, 30px, 44px); }
+        clicked => { Shell.controls-open = false; Settings.open-page(""); Shell.open-app("settings", root.width - 54px, 30px, 44px); }
     }
 
     // Riquadri grandi (prime 4) e piccoli

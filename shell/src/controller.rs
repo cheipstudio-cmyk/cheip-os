@@ -1681,7 +1681,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             push_apps(&ui, &s);
         }
         if id.as_str() == "settings" {
-            ui.global::<Settings>().set_page("".into());
+            ui.global::<Settings>().invoke_open_page("".into());
         }
         let g = ui.global::<Shell>();
         g.set_edit_mode(false);
@@ -1739,7 +1739,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         } else if n.app_id == "system" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
-            ui.global::<Settings>().set_page("update".into());
+            ui.global::<Settings>().invoke_open_page("update".into());
         }
     }));
     shell.on_dismiss_notification(with!(ui, st, |ui, s, id| {
@@ -1836,7 +1836,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_recents(&ui, &s);
         let set = ui.global::<Settings>();
         if set.get_info_id() == id {
-            set.set_page("".into());
+            set.invoke_open_page("".into());
             ui.global::<Shell>().set_app_open(false);
         }
     }));
@@ -1960,6 +1960,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if s.store.data.prefs.get("noanim").map(|v| v == "1").unwrap_or(false) {
             set_lite_pref(ui, true);
         }
+        ui.global::<Style>().set_labels(s.store.data.prefs.get("labels").map(|v| v == "1").unwrap_or(false));
         if let Some(c) = s.store.data.prefs.get("weather_city") {
             ui.global::<Sys>().set_weather_city(c.clone().into());
             if let Ok(mut g) = WEATHER_CITY.lock() { *g = c.clone(); }
