@@ -58,7 +58,7 @@ jobs:
           export PKG_CONFIG_LIBDIR=$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig
           cargo build --release --target armv7-unknown-linux-musleabihf --no-default-features --features device --bin cheip-shell
           B=target/armv7-unknown-linux-musleabihf/release/cheip-shell
-          llvm-strip $B || true
+          # symbols kept: perf on the phone needs them to name the hot functions
           file $B
           cp $B ../cheip-shell
           cd .. && sha256sum cheip-shell > cheip-shell.sha256 && echo "${GITHUB_SHA}" > cheip-shell.commit
