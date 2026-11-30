@@ -1,22 +1,24 @@
 # Cheip OS changelog
 
+Short notes for people, shown on the phone before an update. Technical details live in the git history.
+
+## 0.4.85
+- Update screen: the notes fit, the button always below them
+
 ## 0.4.84
-- Update progress bar moves with the download (it stayed at 0% until the end)
-- Updates never leave the phone without its Lumia setup: the boot files (device tree for 4 cores, GPU and Wi-Fi, boot options) are put back after every update, before every restart and at boot
-- GPU clock explicitly set to its top speed, 450 MHz (the request never reached the clock chip)
+- Faster graphics
+- The update bar moves while downloading
+- Safer updates: the phone always restarts in good shape
 
 ## 0.4.82
-- Opening an app: the window grows from the icon with the app's icon on its background, the app appears once full screen. Much lighter for the GPU
-- Closing an app and the multitasking: the window moves as a picture of the app
-- The home under an app is dimmed with one layer instead of being redrawn semi-transparent
+- Apps open and close more smoothly
 
 ## 0.4.81
-- The clock survives restarts and is set from the internet: websites open right after every restart
-- No more reading of the charger registers at boot (it slowed the start)
+- The clock stays right after a restart
+- Faster start
 
 ## 0.4.80
-- Wi-Fi freeze fixed: the Lumia Wi-Fi chip cannot search for networks while connected, and that hung the whole phone. No more searches while connected
-- Battery reaches 100%
-- Lighter over-the-air update (only the Cheip OS packages)
-- Wi-Fi page: list hidden when Wi-Fi is off, Scanning and Connecting with moving dots, "Connected to" the network
-- The Wi-Fi password is no longer visible to other programs
+- Wi-Fi no longer freezes the phone
+- Battery charges to 100%
+- Lighter updates
+- New Wi-Fi page
