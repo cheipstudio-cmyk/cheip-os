@@ -61,6 +61,7 @@ component PersonRow inherits Rectangle {
 export component PhoneApp inherits Rectangle {
     background: Theme.surface;
     property <bool> adding: false;
+    property <bool> picking: false;
     property <length> body-h: root.height - 96px - 80px;
 
     StatusBar { y: 0; width: parent.width; }
@@ -155,13 +156,30 @@ export component PhoneApp inherits Rectangle {
     if Phone.tab == 2: Rectangle {
         y: 96px; height: root.body-h;
         if root.adding: Rectangle {
-            x: 16px; width: parent.width - 32px; height: 236px; border-radius: 28px;
+            x: 16px; width: parent.width - 32px; height: root.picking ? parent.height - 16px : 236px; border-radius: 28px;
             background: Theme.container-high;
+            animate height { duration: 380ms; easing: spring(0.3); }
+            clip: true;
             VerticalLayout {
+                // hidden, not destroyed, while the country list is open: the typed text stays
+                visible: !root.picking;
                 padding: 16px; spacing: 10px; alignment: start;
                 Text { text: "New contact"; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; }
                 name := Field { placeholder: "Name"; }
-                num := Field { placeholder: "Number"; kind: InputType.number; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    // Country code: tap to pick another country
+                    Rectangle {
+                        width: 92px; height: 52px; border-radius: Theme.r-lg; background: pk.pressed ? Theme.primary-container : Theme.secondary-container;
+                        HorizontalLayout {
+                            alignment: center; spacing: 4px;
+                            Text { text: Phone.prefix-cc; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 12px; font-weight: 700; vertical-alignment: center; }
+                            Text { text: Phone.prefix; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 16px; font-weight: 600; vertical-alignment: center; }
+                        }
+                        pk := TouchArea { clicked => { Phone.country-search(""); root.picking = true; } }
+                    }
+                    num := Field { placeholder: "Number"; kind: InputType.number; }
+                }
                 HorizontalLayout {
                     spacing: 8px; alignment: end;
                     Rectangle {
@@ -180,6 +198,28 @@ export component PhoneApp inherits Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+            }
+            // Country list with search
+            if root.picking: Rectangle {
+                Text { x: 16px; y: 14px; text: "Country code"; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; }
+                search := Field {
+                    x: 16px; y: 50px; width: parent.width - 32px;
+                    placeholder: "Search country or code";
+                    edited(t) => { Phone.country-search(t); }
+                }
+                Flickable {
+                    x: 8px; y: 112px; width: parent.width - 16px; height: parent.height - 120px;
+                    content-height: Phone.countries.length * 56px + 8px;
+                    for c[i] in Phone.countries: Rectangle {
+                        y: i * 56px; height: 56px; width: parent.width;
+                        border-radius: 16px;
+                        background: ct.pressed ? Theme.container-highest : (c.dial == Phone.prefix && c.cc == Phone.prefix-cc ? Theme.secondary-container : transparent);
+                        Text { x: 14px; text: c.cc; width: 34px; color: Theme.primary; font-family: Theme.body; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                        Text { x: 52px; width: parent.width - 130px; text: c.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; overflow: elide; }
+                        Text { x: parent.width - 74px; width: 60px; text: c.dial; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; horizontal-alignment: right; vertical-alignment: center; }
+                        ct := TouchArea { clicked => { Phone.prefix = c.dial; Phone.prefix-cc = c.cc; root.picking = false; } }
                     }
                 }
             }

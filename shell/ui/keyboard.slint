@@ -6,6 +6,8 @@ import { Icon, Icons } from "components.slint";
 
 export global Kbd {
     callback key(string);
+    // Edit actions on the focused field: "a" select all, "x" cut, "c" copy, "v" paste
+    callback edit(string);
     // Every tap: haptic tick (Rust, if enabled in Settings)
     callback click();
     in-out property <bool> shift: false;
@@ -69,12 +71,31 @@ export component Keyboard inherits Rectangle {
     // The check key: confirm and close the keyboard
     callback done();
     background: Theme.container;
-    height: 4 * 50px + 3 * 8px + 26px;
+    height: 40px + 4 * 50px + 4 * 8px + 26px;
 
     VerticalLayout {
         padding: 6px;
         padding-bottom: 20px;
         spacing: 8px;
+
+        // Edit bar, like Gboard's: select all, cut, copy, paste
+        HorizontalLayout {
+            height: 40px;
+            spacing: 6px;
+            for a in [{ label: "Select all", k: "a" }, { label: "Cut", k: "x" }, { label: "Copy", k: "c" }, { label: "Paste", k: "v" }]: Rectangle {
+                border-radius: 20px;
+                background: et.pressed ? Theme.primary-container : transparent;
+                Text {
+                    text: a.label; color: Theme.primary;
+                    font-family: Theme.body; font-size: 14px; font-weight: 600;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                et := TouchArea {
+                    pointer-event(e) => { if (e.kind == PointerEventKind.down) { Kbd.click(); } }
+                    clicked => { Kbd.edit(a.k); }
+                }
+            }
+        }
 
         Row { keys: Kbd.symbols ? ["1","2","3","4","5","6","7","8","9","0"] : ["q","w","e","r","t","y","u","i","o","p"]; }
         Row { inset: Kbd.symbols ? 0px : 16px; keys: Kbd.symbols ? ["@","#","€","_","&","-","+","(",")","/"] : ["a","s","d","f","g","h","j","k","l"]; }

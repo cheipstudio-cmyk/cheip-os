@@ -17,9 +17,9 @@ Updated with every request. Order = priority.
 - [ ] Nicer boot menu and a Cheip OS logo animation during boot instead of white text
 
 ## 3. System apps
-- [ ] Copy, cut, paste, select all in every text field (long press)
-- [ ] New contact: country prefix (flag, +39 default, searchable list)
-- [ ] New message: contact list with search as soon as it opens
+- [x] Copy, cut, paste, select all (keyboard edit bar), to test on the phone
+- [x] New contact: country prefix (+39 default, searchable list), to test
+- [x] New message: contact list with search as soon as it opens, to test
 - [ ] All system apps at the level of Clock (Material 3 Expressive)
 
 ## 4. Platform

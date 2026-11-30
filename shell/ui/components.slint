@@ -330,6 +330,7 @@ export component Field inherits Rectangle {
     in property <bool> multi: false;
     in property <InputType> kind: InputType.text;
     callback accepted(string);
+    callback edited(string);
     // Password fields: the eye button shows the text in clear
     property <bool> secret: root.kind == InputType.password;
     property <bool> reveal: false;
@@ -361,6 +362,7 @@ export component Field inherits Rectangle {
         color: root.secret && !root.reveal ? transparent : Theme.on-surface;
         selection-background-color: Theme.primary.with-alpha(0.35);
         accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
     }
     // hidden password: one dot per character, drawn as shapes (the UI font
     // has no password dot glyph, so a password TextInput showed nothing)

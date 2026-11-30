@@ -1484,6 +1484,19 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 s.store.save();
             }
         });
+        // Edit bar: Ctrl+A / X / C / V on the focused field (the text input does
+        // the selection; the backend keeps the clipboard)
+        let w = ui.as_weak();
+        ui.global::<Kbd>().on_edit(move |k| {
+            if let Some(ui) = w.upgrade() {
+                use slint::platform::{Key, WindowEvent};
+                let ctrl: slint::SharedString = Key::Control.into();
+                ui.window().dispatch_event(WindowEvent::KeyPressed { text: ctrl.clone() });
+                ui.window().dispatch_event(WindowEvent::KeyPressed { text: k.clone() });
+                ui.window().dispatch_event(WindowEvent::KeyReleased { text: k });
+                ui.window().dispatch_event(WindowEvent::KeyReleased { text: ctrl });
+            }
+        });
         // On-screen keyboard: every key becomes a real key event for the focused field
         let w = ui.as_weak();
         ui.global::<Kbd>().on_key(move |t| {
