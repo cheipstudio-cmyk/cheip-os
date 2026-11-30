@@ -100,7 +100,23 @@ jobs:
             exit 0
           fi
           mkdir -p /tmp/stable site/ota/stable
-          gh release download "v$STABLE" --repo "$GITHUB_REPOSITORY" --pattern "dist-cheip-os-ota.tar" --pattern "dist-cheip-os-web.tar" --dir /tmp/stable
+          TESTV=$(python3 -c "import json;print(json.load(open('site/ota/test/manifest.json'))['version'])" 2>/dev/null || true)
+          if [ "$TESTV" = "$STABLE" ]; then
+            # the newest build is the stable one: same files (image already in site/os)
+            cp -r site/ota/test/. site/ota/stable/
+            echo "stable = test = $STABLE"; exit 0
+          fi
+          # GitHub releases sometimes don't get their files (token refused):
+          # then the release run's artifact
+          if ! gh release download "v$STABLE" --repo "$GITHUB_REPOSITORY" --pattern "dist-cheip-os-ota.tar" --pattern "dist-cheip-os-web.tar" --dir /tmp/stable; then
+            for RUN in $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=dist&per_page=30" -q '[.artifacts[]|select(.expired==false)]|sort_by(.created_at)|reverse|.[].workflow_run.id'); do
+              rm -rf /tmp/try && mkdir -p /tmp/try && gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n dist -D /tmp/try || continue
+              mkdir -p /tmp/try/ota && tar -C /tmp/try/ota -xf /tmp/try/dist-cheip-os-ota.tar ./manifest.json 2>/dev/null || tar -C /tmp/try/ota -xf /tmp/try/dist-cheip-os-ota.tar manifest.json 2>/dev/null || continue
+              V=$(python3 -c "import json;print(json.load(open('/tmp/try/ota/manifest.json'))['version'])")
+              if [ "$V" = "$STABLE" ]; then cp /tmp/try/dist-cheip-os-*.tar /tmp/stable/; break; fi
+            done
+          fi
+          test -f /tmp/stable/dist-cheip-os-ota.tar
           tar -C site/ota/stable -xf /tmp/stable/dist-cheip-os-ota.tar
           mkdir -p site/ota/stable/noarch && cp site/ota/stable/armv7/postmarketos-ui-cheip-*.apk site/ota/stable/noarch/ 2>/dev/null || true
           rm -rf site/os && tar -C site -xf /tmp/stable/dist-cheip-os-web.tar --exclude=os/boot
