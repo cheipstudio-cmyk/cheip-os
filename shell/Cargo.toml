@@ -34,6 +34,8 @@ device = [
     "slint/renderer-software",
     "slint/software-renderer-path",
 ]
+# Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
+device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
 native = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati

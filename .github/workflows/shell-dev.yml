@@ -69,3 +69,62 @@ jobs:
         run: |
           gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
           gh release upload shell-dev cheip-shell cheip-shell.sha256 cheip-shell.commit --clobber
+
+  # Same shell with the Skia renderer (skia-mdp). Skia is built from source for
+  # armv7 musl the first time (long), then comes from the cache. Published as
+  # cheip-shell-skia next to the FemtoVG binary
+  build-skia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Alpine edge armv7 sysroot
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang lld llvm libclang-dev pkg-config ninja-build python3
+          M=https://dl-cdn.alpinelinux.org/alpine/edge
+          curl -fsSL "$M/main/x86_64/" | grep -o 'apk-tools-static-[0-9][^"]*\.apk' | head -1 > /tmp/apkname
+          curl -fsSL "$M/main/x86_64/$(cat /tmp/apkname)" | tar -xz -C /tmp sbin/apk.static 2>/dev/null || true
+          S=$PWD/sysroot; mkdir -p $S
+          sudo /tmp/sbin/apk.static --arch armv7 -X $M/main -X $M/community -U --allow-untrusted --root $S --initdb --no-scripts \
+            add musl-dev gcc g++ libgcc libstdc++-dev eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev freetype-dev libseat-dev gstreamer-dev gst-plugins-base-dev
+          sudo chown -R $USER $S
+          echo "SYSROOT=$S" >> $GITHUB_ENV
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell
+          key: armv7-skia
+          cache-on-failure: true
+      - name: Build
+        working-directory: shell
+        run: |
+          set -e
+          T=armv7-alpine-linux-musleabihf
+          printf '#!/bin/sh\nexec clang --target=%s --sysroot=%s -mcpu=cortex-a7 -mfpu=neon-vfpv4 -fuse-ld=lld "$@"\n' $T $SYSROOT > /tmp/cc-armv7
+          printf '#!/bin/sh\nexec clang++ --target=%s --sysroot=%s -mcpu=cortex-a7 -mfpu=neon-vfpv4 -fuse-ld=lld "$@"\n' $T $SYSROOT > /tmp/cxx-armv7
+          chmod +x /tmp/cc-armv7 /tmp/cxx-armv7
+          export CC_armv7_unknown_linux_musleabihf=/tmp/cc-armv7
+          export CXX_armv7_unknown_linux_musleabihf=/tmp/cxx-armv7
+          export AR_armv7_unknown_linux_musleabihf=llvm-ar
+          export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER=/tmp/cc-armv7
+          export RUSTFLAGS="-C target-feature=-crt-static -C target-cpu=cortex-a7 -C target-feature=+neon,+vfp4"
+          export CARGO_PROFILE_RELEASE_STRIP=false
+          export PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_SYSROOT_DIR=$SYSROOT
+          export PKG_CONFIG_LIBDIR=$SYSROOT/usr/lib/pkgconfig:$SYSROOT/usr/share/pkgconfig
+          # skia-bindings: our wrappers already carry target and sysroot
+          export SDKTARGETSYSROOT=$SYSROOT
+          export BINDGEN_EXTRA_CLANG_ARGS="--target=$T --sysroot=$SYSROOT"
+          cargo build --release --target armv7-unknown-linux-musleabihf --no-default-features --features device-skia --bin cheip-shell
+          B=target/armv7-unknown-linux-musleabihf/release/cheip-shell
+          file $B
+          cp $B ../cheip-shell-skia
+          cd .. && sha256sum cheip-shell-skia > cheip-shell-skia.sha256
+      - name: Publish (shell-dev prerelease)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view shell-dev >/dev/null 2>&1 || gh release create shell-dev --prerelease --title "Shell dev build" --notes "Latest shell binary from main, for testing on the phone. Not a system release." --target main
+          gh release upload shell-dev cheip-shell-skia cheip-shell-skia.sha256 --clobber

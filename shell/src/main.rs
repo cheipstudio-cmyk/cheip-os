@@ -15,7 +15,7 @@ fn main() -> Result<(), slint::PlatformError> {
     if on_cpu {
         // Software rendering: instant transitions, flat shadows
         ui.global::<cheip_shell::Theme>().set_lite(true);
-    } else if backend.contains("femtovg") {
+    } else if backend.contains("femtovg") || backend.contains("skia") {
         // GPU: animations stay, blurred shadows go (see Theme.flat)
         ui.global::<cheip_shell::Theme>().set_flat(true);
     }
