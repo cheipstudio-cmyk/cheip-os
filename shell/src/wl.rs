@@ -69,8 +69,10 @@ pub enum ToWl {
     Touch { id: u32, kind: u8, slot: i32, x: f64, y: f64 },
     /// Text typed on the shell keyboard
     Text(String),
-    /// A key by evdev code (backspace, enter, arrows)
+    /// A key by evdev code (backspace, enter, arrows, KEY_BACK for Android)
     Key(u32),
+    /// Keys held, then a key (Alt+Left: back in a browser)
+    Chord(Vec<u32>, u32),
     /// Window size in points (the space under the status bar)
     Size { w: i32, h: i32 },
     /// Ask the app to close the window
@@ -555,6 +557,17 @@ impl State {
                 }
             }
             ToWl::Key(code) => self.key(code, false, t),
+            ToWl::Chord(mods, code) => {
+                let Some(k) = self.seat.get_keyboard() else { return };
+                use smithay::backend::input::KeyState;
+                for m in &mods {
+                    k.input::<(), _>(self, (m + 8).into(), KeyState::Pressed, SERIAL_COUNTER.next_serial(), t, |_, _, _| FilterResult::Forward);
+                }
+                self.key(code, false, t);
+                for m in mods.iter().rev() {
+                    k.input::<(), _>(self, (m + 8).into(), KeyState::Released, SERIAL_COUNTER.next_serial(), t, |_, _, _| FilterResult::Forward);
+                }
+            }
             ToWl::Size { w, h } => {
                 self.size = (w, h);
                 for win in &self.wins {

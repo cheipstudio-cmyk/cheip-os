@@ -145,10 +145,15 @@ export global Shell {
     // on-screen keyboard for the outside app (no text-input protocol yet)
     in-out property <bool> wl-kb: false;
     callback wl-touch(int, int, length, length);
+    // back inside the outside app (Android back key, browser history)
+    callback wl-back();
     callback wl-size(length, length);
     in-out property <string> app-id: "";
     // icon of the app being opened, for the splash while its window grows
     in-out property <string> app-glyph: "";
+    // the app's own icon (Android apps: the APK icon), for the splash
+    in-out property <image> app-picture;
+    in-out property <bool> app-has-picture: false;
     in-out property <length> from-x: 152px;
     in-out property <length> from-y: 300px;
     in-out property <length> from-size: 56px;

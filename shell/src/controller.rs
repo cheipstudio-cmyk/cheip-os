@@ -1656,7 +1656,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     // Shell
     let shell = ui.global::<Shell>();
     shell.on_open_app(with!(ui, st, |ui, s, id, x, y, size| {
-        let Some((_, name, android, _)) = catalog().into_iter().find(|(a, _, _, _)| a == id.as_str()) else { return };
+        let Some((_, name, android, icon)) = catalog().into_iter().find(|(a, _, _, _)| a == id.as_str()) else { return };
+        // the app's own icon on its splash (Android: from the APK)
+        match icon.as_deref().and_then(|p| Image::load_from_path(p).ok()) {
+            Some(img) => {
+                ui.global::<Shell>().set_app_picture(img);
+                ui.global::<Shell>().set_app_has_picture(true);
+            }
+            None => ui.global::<Shell>().set_app_has_picture(false),
+        }
         s.recents.retain(|r| r.id != id.as_str());
         s.recents.insert(0, Recent { id: id.to_string(), name, android });
         // Its last picture (if any) carries the opening animation

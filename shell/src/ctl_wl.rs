@@ -25,6 +25,7 @@ struct Wl {
     /// launched, window not there yet
     pending: Option<String>,
     shown: Option<u32>,
+    android_shown: bool,
 }
 
 thread_local! {
@@ -157,6 +158,11 @@ pub fn start(ui: &AppWindow) {
     g.on_wl_touch(|kind, slot, x, y| {
         send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
     });
+    g.on_wl_back(|| {
+        // Android: its own back key; a browser: Alt+Left
+        let android = WL.with(|w| w.borrow().android_shown);
+        send_shown(|_| if android { ToWl::Key(158) } else { ToWl::Chord(vec![56], 105) });
+    });
     g.on_wl_size(|w, h| {
         send(ToWl::Size { w: w.round() as i32, h: h.round() as i32 });
     });
@@ -256,6 +262,7 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     };
     g.set_wl_app(true);
     g.set_wl_has_frame(false);
+    WL.with(|w| w.borrow_mut().android_shown = android);
     g.set_wl_kb(false);
     let (win, socket) = WL.with(|w| {
         let w = w.borrow();

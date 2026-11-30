@@ -187,8 +187,10 @@ export component AppWindow inherits Window {
             Rectangle {
                 width: min(parent.width, parent.height) * 0.36; height: self.width;
                 border-radius: self.width / 2;
-                background: Theme.primary-container;
-                Icon { d: Shell.app-glyph; size: parent.width * 0.5; tint: Theme.on-primary-container; }
+                background: Shell.app-has-picture ? transparent : Theme.primary-container;
+                clip: true;
+                if !Shell.app-has-picture: Icon { d: Shell.app-glyph; size: parent.width * 0.5; tint: Theme.on-primary-container; }
+                if Shell.app-has-picture: Image { width: parent.width; height: parent.height; source: Shell.app-picture; image-fit: contain; }
             }
         }
         if host.use-shot: Image {
@@ -278,6 +280,7 @@ export component AppWindow inherits Window {
             }
             if (Shell.app-id == "browser" && Web.can-back) { Web.back(); return; }
             if (Shell.app-id == "messages" && Msg.open-number != "") { Msg.close-thread(); return; }
+            if (Shell.wl-app) { Shell.wl-back(); return; }
             Shell.close-app();
             Shell.screen = ScreenId.home;
             return;

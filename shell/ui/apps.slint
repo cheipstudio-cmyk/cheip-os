@@ -302,8 +302,10 @@ export component WlView inherits Rectangle {
         y: root.top; height: root.ah;
         Rectangle {
             width: 72px; height: 72px; border-radius: 36px;
-            background: Theme.primary-container;
-            Icon { d: Shell.app-glyph; size: 36px; tint: Theme.on-primary-container; }
+            background: Shell.app-has-picture ? transparent : Theme.primary-container;
+            clip: true;
+            if !Shell.app-has-picture: Icon { d: Shell.app-glyph; size: 36px; tint: Theme.on-primary-container; }
+            if Shell.app-has-picture: Image { width: parent.width; height: parent.height; source: Shell.app-picture; image-fit: contain; }
         }
         Text {
             y: parent.height / 2 + 56px; width: parent.width;
