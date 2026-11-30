@@ -284,6 +284,8 @@ jobs:
           sudo cp -r ota/armv7 "$WORK/chroot_native/tmp/ota"
           pmbootstrap chroot --add=abuild,apk-tools -- sh -c 'cd /tmp/ota && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk && abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz'
           sudo cp "$WORK/chroot_native/tmp/ota/APKINDEX.tar.gz" ota/armv7/
+          # noarch packages are fetched from <repo>/noarch/
+          mkdir -p ota/noarch && cp ota/armv7/postmarketos-ui-cheip-*.apk ota/noarch/
           sudo chown -R "$USER" ota
           NOTES="$(git tag -l --format='%(contents:subject)' "$REL")"
           python3 - "$VER" "$NOTES" > ota/manifest.json <<'PY'

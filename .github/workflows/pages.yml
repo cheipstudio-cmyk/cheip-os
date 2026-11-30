@@ -63,7 +63,10 @@ jobs:
           # OTA repository (apk index + packages, signed in the release run)
           if [ -f /tmp/dist/dist-cheip-os-ota.tar ]; then
             mkdir -p site/ota/stable && tar -C site/ota/stable -xf /tmp/dist/dist-cheip-os-ota.tar
-            echo "OTA repository:"; ls -la site/ota/stable site/ota/stable/armv7
+            # apk fetches a noarch package from <repo>/noarch/, not from the armv7
+            # folder its index is in (0.4.81: postmarketos-ui-cheip 404, update stuck at 0%)
+            mkdir -p site/ota/stable/noarch && cp site/ota/stable/armv7/postmarketos-ui-cheip-*.apk site/ota/stable/noarch/ 2>/dev/null || true
+            echo "OTA repository:"; ls -la site/ota/stable site/ota/stable/armv7 site/ota/stable/noarch
           fi
           if [ -f /tmp/dist/dist-cheip-os-web.tar ]; then
             tar -C site -xf /tmp/dist/dist-cheip-os-web.tar --exclude=os/boot
