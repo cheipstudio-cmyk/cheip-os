@@ -287,7 +287,10 @@ jobs:
           # noarch packages are fetched from <repo>/noarch/
           mkdir -p ota/noarch && cp ota/armv7/postmarketos-ui-cheip-*.apk ota/noarch/
           sudo chown -R "$USER" ota
-          NOTES="$(git tag -l --format='%(contents:subject)' "$REL")"
+          # Changelog of this version (the "## <version>" section of CHANGELOG.md)
+          NOTES="$(awk -v v="## $VER" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/^$/d')"
+          [ -n "$NOTES" ] || NOTES="$(git tag -l --format='%(contents:subject)' "$REL")"
+          printf '%s\n' "$NOTES" > release-notes.md
           python3 - "$VER" "$NOTES" > ota/manifest.json <<'PY'
           import json, sys
           print(json.dumps({
@@ -334,6 +337,7 @@ jobs:
           tag_name: ${{ env.REL }}
           name: ${{ env.REL }}
           target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
           files: |
             dist-*
             boot/BootShim.efi
