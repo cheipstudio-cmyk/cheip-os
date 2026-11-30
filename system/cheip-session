@@ -40,4 +40,14 @@ export SLINT_SCALE_FACTOR="${SLINT_SCALE_FACTOR:-2}"
 # Settings for measurements (env lines), read only if present
 [ -r /var/lib/cheip/shell.env ] && . /var/lib/cheip/shell.env
 
-exec /usr/bin/cheip-shell
+# Test binary (shell.env: CHEIP_SHELL_BIN=/var/lib/cheip/...): one try per
+# boot; if it dies, the next start is the installed shell again
+BIN=/usr/bin/cheip-shell
+if [ -n "$CHEIP_SHELL_BIN" ] && [ -x "$CHEIP_SHELL_BIN" ] && [ ! -e "$XDG_RUNTIME_DIR/test-shell-tried" ]; then
+	touch "$XDG_RUNTIME_DIR/test-shell-tried"
+	rm -f "$XDG_RUNTIME_DIR/gpu-ui-tried"
+	unset CHEIP_FORCE_SW
+	case "$SLINT_BACKEND" in *femtovg-mdp*) grep -qa skia-mdp "$CHEIP_SHELL_BIN" && export SLINT_BACKEND=linuxkms-skia-mdp ;; esac
+	BIN=$CHEIP_SHELL_BIN
+fi
+exec "$BIN"
