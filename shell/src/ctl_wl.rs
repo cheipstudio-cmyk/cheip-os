@@ -35,10 +35,65 @@ fn program(app: &str) -> Option<&'static str> {
     APPS.iter().find(|(a, _, _)| *a == app).and_then(|(_, p, _)| p.iter().copied().find(|p| std::path::Path::new(p).exists()))
 }
 
-/// This shell app runs as an outside app on this phone
-pub fn is_wl_app(app: &str) -> bool {
-    program(app).is_some()
+/// Android (Waydroid) is set up: its images are there
+pub fn android_ready() -> bool {
+    std::path::Path::new("/var/lib/waydroid/images/system.img").exists()
+        || std::path::Path::new("/usr/share/waydroid-extra/images/system.img").exists()
+        || std::path::Path::new("/etc/waydroid-extra/images/system.img").exists()
 }
+
+/// Start the Android container (root, through the helper) and the Waydroid
+/// session in our compositor, then open `pkg`. Retries the launch until its
+/// window shows up: the first start of Android takes a while
+fn android_launch(socket: String, pkg: String) {
+    std::thread::spawn(move || {
+        let session = || {
+            std::fs::read_dir("/proc").map(|rd| rd.flatten().any(|e| {
+                std::fs::read(e.path().join("cmdline")).map(|c| {
+                    let c = String::from_utf8_lossy(&c);
+                    c.contains("waydroid") && c.contains("session") && c.contains("start")
+                }).unwrap_or(false)
+            })).unwrap_or(false)
+        };
+        let env = |c: &mut std::process::Command| {
+            c.env("WAYLAND_DISPLAY", &socket)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+        };
+        if !session() {
+            crate::system::helper(&["android", "start"]);
+            let mut c = std::process::Command::new("waydroid");
+            c.args(["session", "start"]);
+            env(&mut c);
+            let _ = c.spawn();
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        }
+        for _ in 0..24 {
+            let opened = WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str()));
+            if opened {
+                return;
+            }
+            let mut c = std::process::Command::new("waydroid");
+            c.args(["app", "launch", &pkg]);
+            env(&mut c);
+            let _ = c.status();
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    });
+}
+
+/// The app being opened, readable from other threads (the launch retries)
+struct Waiting(std::sync::Mutex<Option<String>>);
+impl Waiting {
+    fn set(&self, v: Option<String>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = v;
+    }
+    fn with_pending<T>(&self, f: impl FnOnce(&Option<String>) -> T) -> T {
+        f(&self.0.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+}
+static WAITING: Waiting = Waiting(std::sync::Mutex::new(None));
 
 pub fn start(ui: &AppWindow) {
     let weak = ui.as_weak();
@@ -87,10 +142,12 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             WL.with(|w| {
                 let mut w = w.borrow_mut();
                 // which shell app this window belongs to
+                let lower = app_id.to_lowercase();
                 let app = APPS
                     .iter()
-                    .find(|(_, _, a)| app_id.to_lowercase().contains(a))
+                    .find(|(_, _, a)| lower.contains(a))
                     .map(|(s, _, _)| s.to_string())
+                    .or_else(|| lower.strip_prefix("waydroid.").map(|p| p.to_string()))
                     .or_else(|| w.pending.clone());
                 if let Some(app) = app {
                     if !w.windows.contains_key(&app) {
@@ -98,6 +155,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                     }
                     if w.pending.as_deref() == Some(app.as_str()) {
                         w.pending = None;
+                        WAITING.set(None);
                     }
                     if g.get_app_open() && g.get_app_id().as_str() == app {
                         w.shown = Some(id);
@@ -144,9 +202,10 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
 }
 
 /// The shell opens `app`: show its window, start it if it isn't running
-pub fn open(ui: &AppWindow, app: &str) {
+pub fn open(ui: &AppWindow, app: &str, android: bool) {
     let g = ui.global::<Shell>();
-    let Some(prog) = program(app) else {
+    let prog = if android && android_ready() { Some("waydroid") } else { program(app) };
+    let Some(prog) = prog else {
         // a system app: the outside app (if one was shown) goes to the background
         hide(ui);
         g.set_wl_app(false);
@@ -172,6 +231,11 @@ pub fn open(ui: &AppWindow, app: &str) {
                 w.pending = Some(app.to_string());
             });
             send(ToWl::Show(None));
+            if android {
+                WAITING.set(Some(app.to_string()));
+                android_launch(socket, app.to_string());
+                return;
+            }
             let mut c = std::process::Command::new(prog);
             c.env("WAYLAND_DISPLAY", &socket)
                 .env("XDG_SESSION_TYPE", "wayland")

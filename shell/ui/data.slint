@@ -85,6 +85,8 @@ export global Sys {
     in property <int> mem-android: 0;
     in property <string> android-state: "Not installed";
     in property <bool> android-running: false;
+    // Android images downloaded (Settings shows "Set up" until then)
+    in property <bool> android-ready: true;
     in property <bool> eco-on: false;
     in property <bool> wifi-on: true;
     // Associated to a network (the status bar icon shows only then)

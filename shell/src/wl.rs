@@ -15,7 +15,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use smithay::backend::allocator::{dmabuf::Dmabuf, Buffer, Format, Fourcc, Modifier};
 use smithay::delegate_compositor;
+use smithay::delegate_dmabuf;
 use smithay::delegate_data_device;
 use smithay::delegate_output;
 use smithay::delegate_seat;
@@ -32,6 +34,7 @@ use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_seat, wl_shm, w
 use smithay::reexports::wayland_server::{Client, Display};
 use smithay::utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER};
 use smithay::wayland::buffer::BufferHandler;
+use smithay::wayland::dmabuf::{get_dmabuf, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::compositor::{
     get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
     CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction,
@@ -106,6 +109,8 @@ struct State {
     seat_state: SeatState<State>,
     data_device: DataDeviceState,
     _outputs: OutputManagerState,
+    dmabuf: DmabufState,
+    _dmabuf_global: Option<DmabufGlobal>,
     output: Output,
     seat: Seat<State>,
     wins: Vec<Win>,
@@ -149,6 +154,9 @@ impl CompositorHandler for State {
             if let Some(BufferAssignment::NewBuffer(buf)) = attrs.buffer.take() {
                 let px = states.data_map.get_or_insert_threadsafe(|| Mutex::new(SurfacePixels::default()));
                 let mut px = px.lock().unwrap();
+                if let Ok(dma) = get_dmabuf(&buf) {
+                    copy_dmabuf(dma, &mut px, scale);
+                }
                 let _ = with_buffer_contents(&buf, |ptr, len, d| {
                     let (w, h, stride, off) = (d.width, d.height, d.stride, d.offset);
                     if w <= 0 || h <= 0 || (off + stride * h) as usize > len {
@@ -309,12 +317,81 @@ impl ServerDndGrabHandler for State {
 }
 impl OutputHandler for State {}
 
+impl DmabufHandler for State {
+    fn dmabuf_state(&mut self) -> &mut DmabufState {
+        &mut self.dmabuf
+    }
+    fn dmabuf_imported(&mut self, _: &DmabufGlobal, dmabuf: Dmabuf, notifier: ImportNotifier) {
+        // only single plane linear buffers: those the CPU can read
+        if dmabuf.num_planes() == 1 && dmabuf.format().modifier == Modifier::Linear {
+            let _ = notifier.successful::<State>();
+        } else {
+            notifier.failed();
+        }
+    }
+}
+
+/// GPU buffers in linear layout (the only ones offered): map and copy
+fn copy_dmabuf(d: &Dmabuf, px: &mut SurfacePixels, scale: i32) {
+    use std::os::fd::AsRawFd;
+    let size = d.size();
+    let (w, h) = (size.w, size.h);
+    let fmt = d.format().code;
+    let Some(fd) = d.handles().next() else { return };
+    let off = d.offsets().next().unwrap_or(0) as usize;
+    let stride = d.strides().next().unwrap_or(0) as usize;
+    if w <= 0 || h <= 0 || stride < w as usize * 4 {
+        return;
+    }
+    let len = off + stride * h as usize;
+    // DMA_BUF_IOCTL_SYNC: start/end of a CPU read
+    #[repr(C)]
+    struct Sync { flags: u64 }
+    const SYNC: u64 = 0x40086200; // _IOW('b', 0, u64)
+    let raw = fd.as_raw_fd();
+    unsafe {
+        let p = libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_SHARED, raw, 0);
+        if p == libc::MAP_FAILED {
+            return;
+        }
+        let s = Sync { flags: 1 | 0 }; // READ | START
+        libc::ioctl(raw, SYNC as _, &s);
+        let src = std::slice::from_raw_parts((p as *const u8).add(off), stride * h as usize);
+        px.rgba.resize((w * h * 4) as usize, 0);
+        let opaque = matches!(fmt, Fourcc::Xrgb8888 | Fourcc::Xbgr8888);
+        let bgr = matches!(fmt, Fourcc::Argb8888 | Fourcc::Xrgb8888);
+        for y in 0..h as usize {
+            let srow = &src[y * stride..y * stride + w as usize * 4];
+            let orow = &mut px.rgba[y * w as usize * 4..(y + 1) * w as usize * 4];
+            for (sp, op) in srow.chunks_exact(4).zip(orow.chunks_exact_mut(4)) {
+                if bgr {
+                    op[0] = sp[2];
+                    op[1] = sp[1];
+                    op[2] = sp[0];
+                } else {
+                    op[0] = sp[0];
+                    op[1] = sp[1];
+                    op[2] = sp[2];
+                }
+                op[3] = if opaque { 255 } else { sp[3] };
+            }
+        }
+        let e = Sync { flags: 1 | 4 }; // READ | END
+        libc::ioctl(raw, SYNC as _, &e);
+        libc::munmap(p, len);
+    }
+    px.w = w;
+    px.h = h;
+    px.scale = scale;
+}
+
 delegate_compositor!(State);
 delegate_xdg_shell!(State);
 delegate_shm!(State);
 delegate_seat!(State);
 delegate_data_device!(State);
 delegate_output!(State);
+delegate_dmabuf!(State);
 
 /// Window geometry offset (client side shadows): where the window starts in its surface
 fn geometry_offset(top: &ToplevelSurface) -> Point<i32, Logical> {
@@ -632,7 +709,15 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
             output.change_current_state(Some(mode), Some(Transform::Normal), Some(Scale::Integer(SCALE)), Some((0, 0).into()));
             output.set_preferred(mode);
             let _ = output.create_global::<State>(&dh);
+            let mut dmabuf = DmabufState::new();
+            let formats: Vec<Format> = [Fourcc::Argb8888, Fourcc::Xrgb8888, Fourcc::Abgr8888, Fourcc::Xbgr8888]
+                .into_iter()
+                .map(|code| Format { code, modifier: Modifier::Linear })
+                .collect();
+            let dmabuf_global = Some(dmabuf.create_global::<State>(&dh, formats));
             let mut state = State {
+                dmabuf,
+                _dmabuf_global: dmabuf_global,
                 compositor: CompositorState::new::<State>(&dh),
                 xdg: XdgShellState::new::<State>(&dh),
                 shm: ShmState::new::<State>(&dh, vec![]),

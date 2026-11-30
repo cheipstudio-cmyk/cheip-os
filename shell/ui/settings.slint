@@ -452,7 +452,7 @@ export component SettingsApp inherits Rectangle {
             }
             Text { x: 92px; y: 24px; text: Sys.android-running ? "Running" : "Suspended"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; }
             Text { x: 92px; y: 56px; width: parent.width - 110px; text: Sys.android-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
-            PillButton { x: 20px; y: 104px; label: Sys.android-running ? "Suspend" : "Start"; solid: true; clicked => { Sys.android-toggle(); } }
+            PillButton { x: 20px; y: 104px; label: !Sys.android-ready ? "Set up" : Sys.android-running ? "Suspend" : "Start"; solid: true; clicked => { Sys.android-toggle(); } }
         }
     }
 

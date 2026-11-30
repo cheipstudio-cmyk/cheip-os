@@ -721,6 +721,31 @@ fn fetch_weather(city: &str) -> Option<(String, String)> {
     Some((format!("{:.0}°C", t), weather_text(code).to_string()))
 }
 
+fn android_ready() -> bool {
+    #[cfg(feature = "native")]
+    return crate::ctl_wl::android_ready();
+    #[cfg(not(feature = "native"))]
+    false
+}
+
+/// Android being downloaded and set up: a line for Settings
+fn android_setup_progress() -> Option<String> {
+    let log = std::fs::read_to_string("/run/cheip-android-setup.log").ok()?;
+    if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
+        return if l.trim() == "cheip-exit 0" { None } else { Some("Set up failed, check the Wi-Fi and try again".into()) };
+    }
+    // waydroid prints "[Downloading] 123.45 MB/567.89 MB ..." with carriage returns
+    let last = log.split(['\r', '\n']).rev().find(|l| l.contains("MB/"))?;
+    let nums: Vec<f32> = last
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .filter_map(|x| x.parse().ok())
+        .collect();
+    match nums.as_slice() {
+        [a, b, ..] if *b > 0.0 => Some(format!("Downloading Android: {:.0} of {:.0} MB", a, b)),
+        _ => Some("Setting up Android…".into()),
+    }
+}
+
 /// Starts the background reader (call once, on the phone)
 pub fn start_hw_thread() {
     let _ = std::thread::Builder::new().name("hw-slow".into()).spawn(|| loop {
@@ -730,6 +755,10 @@ pub fn start_hw_thread() {
     fn slow_round() {
         let android = if !sys::waydroid_installed() {
             (false, "Waydroid not installed".to_string())
+        } else if let Some(p) = android_setup_progress() {
+            (false, p)
+        } else if !android_ready() {
+            (false, "Not set up yet. Set up downloads Android for the apps, about 600 MB over Wi-Fi".to_string())
         } else if sys::waydroid_running() {
             (true, "Running, suspends after 2 minutes with no apps".to_string())
         } else {
@@ -926,6 +955,7 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_android(hw.mem_android);
     s.set_android_running(hw.android.0);
     s.set_android_state(hw.android.1.into());
+    s.set_android_ready(android_ready());
 }
 
 pub fn push_toggles(ui: &AppWindow, st: &State) {
@@ -1592,6 +1622,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if !s.live || !sys::waydroid_installed() {
             return;
         }
+        if !android_ready() {
+            sys::helper(&["android", "setup"]);
+            ui.global::<Sys>().set_android_state("Starting the download…".into());
+            return;
+        }
         let start = !ui.global::<Sys>().get_android_running();
         sys::helper(&["android", if start { "start" } else { "stop" }]);
         push_hw(&ui);
@@ -1611,9 +1646,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 None => g.set_has_app_shot(false),
             }
         }
-        if android && s.live {
-            sys::run("waydroid", &["app", "launch", id.as_str()]);
-        }
+        // Android apps open through the compositor (ctl_wl): container, session, window
         if id.as_str() == "phone" {
             s.missed = 0;
             push_apps(&ui, &s);
@@ -1631,7 +1664,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Outside app (the browser is Firefox when installed)
         #[cfg(feature = "native")]
         if s.live {
-            crate::ctl_wl::open(&ui, id.as_str());
+            crate::ctl_wl::open(&ui, id.as_str(), android);
         } else {
             g.set_wl_app(false);
         }

@@ -45,7 +45,26 @@ case "${1:-}" in
 		case "${2:-}" in
 			start) rc-service waydroid-container start ;;
 			stop) rc-service waydroid-container stop ;;
-			*) echo "uso: android start|stop" >&2; exit 2 ;;
+			setup)
+				# Android for the apps (LineageOS for Waydroid, ARM, no Google
+				# apps): download once in the background, log in /run for the
+				# progress shown in Settings. Apps open in their own windows
+				P=/run/cheip-android-setup
+				if [ -s $P.pid ] && kill -0 "$(cat $P.pid)" 2>/dev/null; then exit 0; fi
+				(
+					waydroid init -s VANILLA > $P.log 2>&1
+					rc=$?
+					if [ $rc = 0 ]; then
+						C=/var/lib/waydroid/waydroid.cfg
+						grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+						grep -q multi_windows $C || sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true' $C
+						waydroid upgrade --offline >> $P.log 2>&1
+					fi
+					echo "cheip-exit $rc" >> $P.log
+				) >/dev/null 2>&1 &
+				echo $! > $P.pid
+				;;
+			*) echo "uso: android start|stop|setup" >&2; exit 2 ;;
 		esac
 		;;
 	boost)
