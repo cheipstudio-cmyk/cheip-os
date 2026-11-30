@@ -12,6 +12,9 @@ fn main() {
     })
     .expect("compositor");
     eprintln!("socket {}", h.socket);
+    if std::env::var("WLTEST_GPU").is_ok() {
+        h.tx.send(ToWl::Gpu(true)).ok();
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let _child = std::process::Command::new(&args[0]).args(&args[1..]).env("WAYLAND_DISPLAY", &h.socket).env_remove("DISPLAY").spawn().expect("client");
     let mut frames = 0;
@@ -43,6 +46,30 @@ fn main() {
             }
             ToUi::Closed { id } => eprintln!("closed {id}"),
             ToUi::Keyboard(on) => eprintln!("keyboard {on}"),
+            ToUi::Scene { id, layers } => {
+                frames += 1;
+                for l in &layers {
+                    let kind = match &l.content {
+                        cheip_shell::wl::LayerContent::Keep => "keep".to_string(),
+                        cheip_shell::wl::LayerContent::Rgba { w, h: hh, rgba } => {
+                            if frames >= 4 {
+                                image::save_buffer("/tmp/wltest-scene.png", rgba, *w, *hh, image::ColorType::Rgba8).ok();
+                            }
+                            format!("rgba {w}x{hh}")
+                        }
+                        cheip_shell::wl::LayerContent::Dma { token, .. } => {
+                            h.tx.send(ToWl::Release(*token)).ok();
+                            "dma".into()
+                        }
+                    };
+                    eprintln!("scene {frames} win {id}: layer {} at {},{} {}x{} {kind}", l.key, l.x, l.y, l.w, l.h);
+                }
+                if frames == 3 {
+                    h.tx.send(ToWl::Text("ls /".into())).ok();
+                    h.tx.send(ToWl::Key(28)).ok();
+                }
+                h.taken.store(true, Ordering::Release);
+            }
             ToUi::Dma { token, .. } => {
                 h.tx.send(ToWl::Release(token)).ok();
                 h.taken.store(true, Ordering::Release);

@@ -33,7 +33,7 @@ use smithay::reexports::calloop::{channel, generic::Generic, EventLoop, Interest
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_seat, wl_shm, wl_surface::WlSurface};
-use smithay::reexports::wayland_server::{Client, Display};
+use smithay::reexports::wayland_server::{Client, Display, Resource};
 use smithay::utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::dmabuf::{get_dmabuf, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
@@ -58,8 +58,31 @@ static GPU: AtomicBool = AtomicBool::new(false);
 /// Logical size of the screen (the shell's 360x640 points at scale 2)
 pub const SCALE: i32 = 2;
 
+/// One surface of a window on the GPU path, in window points
+pub struct Layer {
+    /// the surface, stable while it lives (to keep its texture)
+    pub key: u64,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub content: LayerContent,
+}
+
+pub enum LayerContent {
+    /// same picture as in the last scene
+    Keep,
+    /// a new GPU buffer: make it a texture, give `token` back once replaced
+    Dma { w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
+    /// shared memory pixels (RGBA, premultiplied)
+    Rgba { w: u32, h: u32, rgba: Vec<u8> },
+}
+
 /// From the compositor to the shell
 pub enum ToUi {
+    /// The window as layers (surface, subsurfaces, popups): GPU buffers are
+    /// shown without a copy. Firefox draws the page in a subsurface
+    Scene { id: u32, layers: Vec<Layer> },
     /// A new window (an app's main window)
     Opened { id: u32, app_id: String, title: String },
     Title { id: u32, title: String },
@@ -107,6 +130,7 @@ struct SurfaceDma {
     buf: wl_buffer::WlBuffer,
     dma: Dmabuf,
     fresh: bool,
+    scale: i32,
 }
 
 #[derive(Default)]
@@ -114,6 +138,9 @@ struct SurfacePixels {
     w: i32,
     h: i32,
     scale: i32,
+    /// new content counter, and the one last sent in a scene
+    version: u64,
+    sent: u64,
     /// RGBA premultiplied
     rgba: Vec<u8>,
 }
@@ -196,11 +223,18 @@ impl CompositorHandler for State {
                                 old.buf.release();
                             }
                         }
-                        *slot = Some(SurfaceDma { buf: buf.clone(), dma: dma.clone(), fresh: true });
+                        *slot = Some(SurfaceDma { buf: buf.clone(), dma: dma.clone(), fresh: true, scale });
                         px.w = 0;
                         return;
                     }
                     copy_dmabuf(dma, &mut px, scale);
+                }
+                if let Some(slot) = states.data_map.get::<Mutex<Option<SurfaceDma>>>() {
+                    if let Some(old) = slot.lock().unwrap().take() {
+                        if old.fresh {
+                            old.buf.release();
+                        }
+                    }
                 }
                 let _ = with_buffer_contents(&buf, |ptr, len, d| {
                     let (w, h, stride, off) = (d.width, d.height, d.stride, d.offset);
@@ -224,6 +258,7 @@ impl CompositorHandler for State {
                     px.w = w;
                     px.h = h;
                     px.scale = scale;
+                    px.version += 1;
                 });
                 buf.release();
             } else if let Some(BufferAssignment::Removed) = attrs.buffer.take() {
@@ -519,53 +554,9 @@ impl State {
         }
         let Some(w) = self.wins.iter_mut().find(|w| w.id == id && w.dirty) else { return };
         w.dirty = false;
-        // GPU frame: the window is one buffer (no popup open): hand it over as is
-        let has_popup = self.popups.iter().any(|(_, pid)| *pid == id);
-        if self.gpu && !has_popup {
-            let top = w.top.wl_surface().clone();
-            let fresh = with_states(&top, |st| {
-                let slot = st.data_map.get::<Mutex<Option<SurfaceDma>>>()?;
-                let mut slot = slot.lock().unwrap();
-                let d = slot.as_mut()?;
-                if !d.fresh {
-                    return None;
-                }
-                d.fresh = false;
-                Some((d.buf.clone(), d.dma.clone()))
-            });
-            if let Some((buf, dma)) = fresh {
-                let size = dma.size();
-                let fd = dma.handles().next().and_then(|f| f.try_clone_to_owned().ok());
-                if let Some(fd) = fd {
-                    self.next_token += 1;
-                    let token = self.next_token;
-                    self.held.insert(token, buf);
-                    self.taken.store(false, Ordering::Release);
-                    let fmt = dma.format();
-                    (self.ui)(ToUi::Dma {
-                        id,
-                        w: size.w,
-                        h: size.h,
-                        fourcc: fmt.code as u32,
-                        modifier: u64::from(fmt.modifier),
-                        fd,
-                        offset: dma.offsets().next().unwrap_or(0),
-                        stride: dma.strides().next().unwrap_or(0),
-                        token,
-                    });
-                    let t = self.start.elapsed().as_millis() as u32;
-                    send_frames(Some(&top), t);
-                    return;
-                }
-            }
-            // a GPU window with nothing new: keep what is on screen (the CPU
-            // path would only draw an empty picture over it)
-            let has_dma = with_states(&top, |st| st.data_map.get::<Mutex<Option<SurfaceDma>>>().map(|m| m.lock().unwrap().is_some()).unwrap_or(false));
-            if has_dma {
-                let t = self.start.elapsed().as_millis() as u32;
-                send_frames(Some(&top), t);
-                return;
-            }
+        if self.gpu {
+            self.compose_scene(id);
+            return;
         }
         let (ow, oh) = (self.size.0 * SCALE, self.size.1 * SCALE);
         let mut out = vec![0u8; (ow * oh * 4) as usize];
@@ -586,6 +577,102 @@ impl State {
             if *pid == id {
                 send_frames(Some(p.wl_surface()), t);
             }
+        }
+    }
+
+    /// GPU path: every surface of the window as its own layer
+    fn compose_scene(&mut self, id: u32) {
+        let Some(w) = self.wins.iter().find(|w| w.id == id) else { return };
+        let off = geometry_offset(&w.top);
+        let mut roots: Vec<(WlSurface, Point<i32, Logical>)> = vec![(w.top.wl_surface().clone(), Point::from((-off.x, -off.y)))];
+        for (p, pid) in &self.popups {
+            if *pid == id {
+                let g = p.with_pending_state(|s| s.geometry);
+                roots.push((p.wl_surface().clone(), Point::from((g.loc.x - off.x, g.loc.y - off.y))));
+            }
+        }
+        // surfaces in drawing order with their place
+        let mut list: Vec<(WlSurface, Point<i32, Logical>)> = Vec::new();
+        for (root, at) in &roots {
+            with_surface_tree_downward(
+                root,
+                *at,
+                |_, states, loc| {
+                    let mut loc = *loc;
+                    if states.role == Some("subsurface") {
+                        loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
+                    }
+                    TraversalAction::DoChildren(loc)
+                },
+                |surf, states, loc| {
+                    let mut loc = *loc;
+                    if states.role == Some("subsurface") {
+                        loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
+                    }
+                    list.push((surf.clone(), loc));
+                },
+                |_, _, _| true,
+            );
+        }
+        let mut layers = Vec::new();
+        for (surf, loc) in &list {
+            let key = surf.id().protocol_id() as u64;
+            let layer = with_states(surf, |st| {
+                if let Some(slot) = st.data_map.get::<Mutex<Option<SurfaceDma>>>() {
+                    let mut slot = slot.lock().unwrap();
+                    if let Some(d) = slot.as_mut() {
+                        let size = d.dma.size();
+                        let sc = d.scale.max(1) as f32;
+                        let content = if d.fresh {
+                            d.fresh = false;
+                            let fd = d.dma.handles().next().and_then(|f| f.try_clone_to_owned().ok())?;
+                            let fmt = d.dma.format();
+                            Some((
+                                LayerContent::Dma {
+                                    w: size.w,
+                                    h: size.h,
+                                    fourcc: fmt.code as u32,
+                                    modifier: u64::from(fmt.modifier),
+                                    fd,
+                                    offset: d.dma.offsets().next().unwrap_or(0),
+                                    stride: d.dma.strides().next().unwrap_or(0),
+                                    token: 0,
+                                },
+                                Some(d.buf.clone()),
+                            ))
+                        } else {
+                            Some((LayerContent::Keep, None))
+                        }?;
+                        return Some((size.w as f32 / sc, size.h as f32 / sc, content));
+                    }
+                }
+                let px = st.data_map.get::<Mutex<SurfacePixels>>()?;
+                let mut px = px.lock().unwrap();
+                if px.w == 0 {
+                    return None;
+                }
+                let sc = px.scale.max(1) as f32;
+                let content = if px.version != px.sent {
+                    px.sent = px.version;
+                    (LayerContent::Rgba { w: px.w as u32, h: px.h as u32, rgba: px.rgba.clone() }, None)
+                } else {
+                    (LayerContent::Keep, None)
+                };
+                Some((px.w as f32 / sc, px.h as f32 / sc, content))
+            });
+            let Some((lw, lh, (mut content, buf))) = layer else { continue };
+            if let (LayerContent::Dma { token, .. }, Some(buf)) = (&mut content, buf) {
+                self.next_token += 1;
+                *token = self.next_token;
+                self.held.insert(self.next_token, buf);
+            }
+            layers.push(Layer { key, x: loc.x as f32, y: loc.y as f32, w: lw, h: lh, content });
+        }
+        self.taken.store(false, Ordering::Release);
+        (self.ui)(ToUi::Scene { id, layers });
+        let t = self.start.elapsed().as_millis() as u32;
+        for (root, _) in &roots {
+            send_frames(Some(root), t);
         }
     }
 

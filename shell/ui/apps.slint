@@ -293,10 +293,19 @@ export component WlView inherits Rectangle {
     changed aw => { Shell.wl-size(self.aw, self.ah); }
     changed ah => { Shell.wl-size(self.aw, self.ah); }
     init => { Shell.wl-size(self.aw, self.ah); }
-    if Shell.wl-has-frame: Image {
+    if Shell.wl-has-frame && !Shell.wl-scene: Image {
         y: root.top; width: root.aw; height: root.ah;
         source: Shell.wl-frame;
         image-fit: fill;
+    }
+    if Shell.wl-has-frame && Shell.wl-scene: Rectangle {
+        y: root.top; width: root.aw; height: root.ah;
+        clip: true;
+        for l in Shell.wl-layers: Image {
+            x: l.x; y: l.y; width: l.w; height: l.h;
+            source: l.img;
+            image-fit: fill;
+        }
     }
     if !Shell.wl-has-frame: Rectangle {
         y: root.top; height: root.ah;

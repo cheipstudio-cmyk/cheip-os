@@ -9,8 +9,8 @@ use std::sync::atomic::Ordering;
 
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
-use crate::wl::{self, ToUi, ToWl};
-use crate::{AppWindow, Shell};
+use crate::wl::{self, LayerContent, ToUi, ToWl};
+use crate::{AppWindow, Shell, WlLayer};
 
 /// App id in the shell -> program and the Wayland app_id it shows up with
 const APPS: &[(&str, &[&str], &str)] = &[
@@ -30,6 +30,15 @@ struct Wl {
 
 thread_local! {
     static WL: RefCell<Wl> = RefCell::new(Wl::default());
+    static SCENE: RefCell<Scene> = RefCell::new(Scene::default());
+}
+
+/// Layers on screen (by surface) and textures waiting to be freed
+#[derive(Default)]
+struct Scene {
+    cur: HashMap<u64, (Image, Option<gpu::Tex>)>,
+    retire: Vec<Option<gpu::Tex>>,
+    old: Vec<Option<gpu::Tex>>,
 }
 
 fn program(app: &str) -> Option<&'static str> {
@@ -221,6 +230,81 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                 send(ToWl::Show(Some(id)));
             }
         }
+        ToUi::Scene { id, layers } => {
+            let shown = WL.with(|x| x.borrow().shown);
+            let visible = shown == Some(id) && g.get_app_open();
+            let mut out: Vec<WlLayer> = Vec::new();
+            let mut failed = false;
+            SCENE.with(|sc| {
+                let mut guard = sc.borrow_mut();
+                let sc = &mut *guard;
+                let mut next: HashMap<u64, (Image, Option<gpu::Tex>)> = HashMap::new();
+                for l in layers {
+                    let entry = match l.content {
+                        LayerContent::Keep => sc.cur.remove(&l.key),
+                        LayerContent::Rgba { w, h, rgba } => {
+                            let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
+                            if let Some(old) = sc.cur.remove(&l.key) {
+                                sc.retire.push(old.1);
+                            }
+                            Some((Image::from_rgba8_premultiplied(buf), None))
+                        }
+                        LayerContent::Dma { w, h, fourcc, modifier, fd, offset, stride, token } => {
+                            if let Some(old) = sc.cur.remove(&l.key) {
+                                sc.retire.push(old.1);
+                            }
+                            if !visible {
+                                send(ToWl::Release(token));
+                                None
+                            } else {
+                                match gpu::import(w, h, fourcc, modifier, &fd, offset, stride) {
+                                    Some(mut tex) => {
+                                        tex.set_token(token);
+                                        let img = unsafe {
+                                            slint::BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(tex.tex, (w as u32, h as u32).into()).build()
+                                        };
+                                        Some((img, Some(tex)))
+                                    }
+                                    None => {
+                                        eprintln!("wayland: GPU buffer import failed ({fourcc:#x}, modifier {modifier:#x})");
+                                        failed = true;
+                                        send(ToWl::Release(token));
+                                        None
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    if let Some((img, tex)) = entry {
+                        out.push(WlLayer { x: l.x, y: l.y, w: l.w, h: l.h, img: img.clone() });
+                        next.insert(l.key, (img, tex));
+                    }
+                }
+                // surfaces gone from the window
+                let gone: Vec<_> = sc.cur.drain().map(|(_, v)| v.1).collect();
+                sc.retire.extend(gone);
+                sc.cur = next;
+                // textures replaced two scenes ago are off screen now
+                let old: Vec<_> = std::mem::take(&mut sc.old);
+                for t in old.into_iter().flatten() {
+                    send(ToWl::Release(gpu::drop_tex(t)));
+                }
+                sc.old = std::mem::take(&mut sc.retire);
+            });
+            if failed {
+                send(ToWl::Gpu(false));
+            }
+            if visible {
+                g.set_wl_layers(slint::ModelRc::new(slint::VecModel::from(out)));
+                g.set_wl_scene(true);
+                g.set_wl_has_frame(true);
+            }
+            WL.with(|x| {
+                if let Some(h) = &x.borrow().handle {
+                    h.taken.store(true, Ordering::Release);
+                }
+            });
+        }
         ToUi::Title { .. } => {}
         // a text field in the app got focus: the keyboard opens by itself
         ToUi::Keyboard(on) => {
@@ -233,6 +317,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             if shown == Some(id) && g.get_app_open() {
                 let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
                 g.set_wl_frame(Image::from_rgba8_premultiplied(buf));
+                g.set_wl_scene(false);
                 g.set_wl_has_frame(true);
             }
             WL.with(|x| {
@@ -361,6 +446,18 @@ pub fn hide(ui: &AppWindow) {
     for t in gpu::clear() {
         send(ToWl::Release(t));
     }
+    g.set_wl_layers(slint::ModelRc::default());
+    g.set_wl_scene(false);
+    SCENE.with(|sc| {
+        let mut guard = sc.borrow_mut();
+        let sc = &mut *guard;
+        let mut all: Vec<_> = sc.cur.drain().map(|(_, v)| v.1).collect();
+        all.extend(sc.retire.drain(..));
+        all.extend(sc.old.drain(..));
+        for t in all.into_iter().flatten() {
+            send(ToWl::Release(gpu::drop_tex(t)));
+        }
+    });
 }
 
 /// Keyboard keys for the outside app; true if taken
@@ -530,6 +627,19 @@ mod gpu {
             };
             Some(Tex { tex, image, token: 0 })
         }
+    }
+
+    impl Tex {
+        pub fn set_token(&mut self, t: u64) {
+            self.token = t;
+        }
+    }
+
+    /// Free a texture; returns its buffer token for the app
+    pub fn drop_tex(t: Tex) -> u64 {
+        let k = t.token;
+        free(t);
+        k
     }
 
     fn free(t: Tex) {

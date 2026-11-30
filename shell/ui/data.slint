@@ -128,6 +128,8 @@ export global Sys {
     callback android-toggle();
 }
 
+export struct WlLayer { x: length, y: length, w: length, h: length, img: image }
+
 export global Shell {
     // Short vibration for system buttons
     callback haptic();
@@ -145,6 +147,9 @@ export global Shell {
     in-out property <bool> wl-app: false;
     in-out property <bool> wl-has-frame: false;
     in-out property <image> wl-frame;
+    // GPU path: the window's surfaces as layers (no copy)
+    in-out property <[WlLayer]> wl-layers;
+    in-out property <bool> wl-scene: false;
     // on-screen keyboard for the outside app (no text-input protocol yet)
     in-out property <bool> wl-kb: false;
     callback wl-touch(int, int, length, length);

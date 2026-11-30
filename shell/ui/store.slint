@@ -67,17 +67,17 @@ export component StoreApp inherits Rectangle {
     }
     if StoreG.tab == 0: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: StoreG.apps.length * 84px + 24px;
+        content-height: StoreG.apps.length * 84px + 24px;
         for it[i] in StoreG.apps: AppRow { y: i * 84px; width: parent.width; item: it; }
     }
     if StoreG.tab == 1: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: StoreG.system.length * 84px + 24px;
+        content-height: StoreG.system.length * 84px + 24px;
         for it[i] in StoreG.system: AppRow { y: i * 84px; width: parent.width; item: it; }
     }
     if StoreG.tab == 2: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: StoreG.phones.length * 108px + 24px;
+        content-height: StoreG.phones.length * 108px + 24px;
         for p[i] in StoreG.phones: Rectangle {
             y: i * 108px; x: 16px; width: parent.width - 32px; height: 96px;
             border-radius: 24px; background: Theme.container-low;
