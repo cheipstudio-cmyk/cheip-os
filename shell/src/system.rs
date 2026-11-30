@@ -424,6 +424,9 @@ pub fn radio(kind: &str, on: bool) {
     match kind {
         "wifi" => {
             run("nmcli", &["radio", "wifi", if on { "on" } else { "off" }]);
+            if on {
+                std::thread::spawn(wifi_autoconnect);
+            }
         }
         "wwan" => {
             run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
@@ -697,6 +700,42 @@ pub fn parse_wifi(s: &str) -> Vec<WifiNet> {
     }
     v.sort_by(|a, b| b.active.cmp(&a.active).then(b.signal.cmp(&a.signal)));
     v
+}
+
+/// After Wi-Fi is switched on: join the saved network with the strongest
+/// signal (NetworkManager alone picks the last used one, maybe out of range)
+pub fn wifi_autoconnect() {
+    let out = |args: &[&str]| Command::new("nmcli").args(args).output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+    // Saved Wi-Fi profiles: uuid and the SSID they are for
+    let mut saved: Vec<(String, String)> = Vec::new();
+    for line in out(&["-t", "-f", "UUID,TYPE", "con", "show"]).lines() {
+        let f = split_terse(line);
+        if f.len() >= 2 && f[1].contains("wireless") {
+            let ssid = out(&["-g", "802-11-wireless.ssid", "con", "show", &f[0]]).trim().to_string();
+            if !ssid.is_empty() {
+                saved.push((f[0].clone(), ssid));
+            }
+        }
+    }
+    if saved.is_empty() {
+        return;
+    }
+    // The radio needs a moment after "on"; NM may join one by itself meanwhile
+    for _ in 0..8 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        if wifi_connected() {
+            return;
+        }
+        let nets = wifi_scan();
+        let best = nets.iter().filter(|n| saved.iter().any(|(_, s)| *s == n.ssid)).max_by_key(|n| n.signal);
+        if let Some(n) = best {
+            if let Some((uuid, _)) = saved.iter().find(|(_, s)| *s == n.ssid) {
+                let _ = Command::new("nmcli").args(["con", "up", "uuid", uuid]).output();
+                return;
+            }
+        }
+    }
 }
 
 /// A fresh scan only while not connected: the Lumia firmware cannot scan
