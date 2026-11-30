@@ -20,10 +20,10 @@ case "${1:-}" in
 		# package that is not on the phone yet
 		R=$(grep -m1 'cheip-os/ota' /etc/apk/repositories)
 		echo "$R" > /run/cheip-ota-repos
-		if apk add -U -u --repositories-file /run/cheip-ota-repos --progress-fd 3 cheip-shell postmarketos-ui-cheip 3>>"$P" >> "$L" 2>&1; then :; else
+		if apk add -U -u --repositories-file /run/cheip-ota-repos --progress-fd 3 cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226 3>>"$P" >> "$L" 2>&1; then :; else
 			echo "-- fast path failed, full index" >> "$L"
 			apk update >> "$L" 2>&1 || true
-			apk add -u --progress-fd 3 cheip-shell postmarketos-ui-cheip 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
+			apk add -u --progress-fd 3 cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
 		fi
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"

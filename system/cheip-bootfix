@@ -15,8 +15,15 @@ mkdir -p /var/lib/cheip
 patched() { grep -q mppark "$1" 2>/dev/null; }
 if [ -s "$B/$DTB" ] && patched "$B/$DTB"; then
 	cmp -s "$B/$DTB" "$SAVE" || cp "$B/$DTB" "$SAVE"
-elif [ -s "$SAVE" ] && patched "$SAVE"; then
-	cp "$SAVE" "$B/$DTB" && echo "cheip-bootfix: Lumia device tree put back"
+else
+	# Stock device tree (a new kernel or a regenerated /boot): patch this one,
+	# it matches the kernel now installed; the saved copy only if that fails
+	if [ -s "$B/$DTB" ] && python3 /usr/libexec/cheip/dtb-lumia.py "$B/$DTB" /tmp/cheip-dtb.new >/dev/null 2>&1 && patched /tmp/cheip-dtb.new; then
+		cp /tmp/cheip-dtb.new "$B/$DTB" && cp /tmp/cheip-dtb.new "$SAVE" && echo "cheip-bootfix: Lumia device tree put back (patched)"
+	elif [ -s "$SAVE" ] && patched "$SAVE"; then
+		cp "$SAVE" "$B/$DTB" && echo "cheip-bootfix: Lumia device tree put back (saved copy)"
+	fi
+	rm -f /tmp/cheip-dtb.new
 fi
 E="$B/extlinux/extlinux.conf"
 if [ -f "$E" ] && grep -q "fdtdir" "$E"; then

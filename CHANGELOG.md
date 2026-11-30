@@ -3,6 +3,7 @@
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
 ## 0.4.85
+- Faster graphics (now for real: the system core is updated too)
 - Update screen: the notes fit, the button always below them
 
 ## 0.4.84
