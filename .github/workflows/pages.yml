@@ -85,6 +85,26 @@ jobs:
           else
             echo "::warning::No web image in any release yet"
           fi
+      # Two update channels. "test": every new release (only Eugenio's phone
+      # follows it). "stable": the release named in STABLE, promoted after he
+      # tried it on his phone; the web installer image is the stable one too
+      - name: Update channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if [ -d site/ota/stable ]; then rm -rf site/ota/test; mv site/ota/stable site/ota/test; fi
+          STABLE=$(tr -d ' \n' < STABLE 2>/dev/null || true)
+          if [ -z "$STABLE" ]; then
+            [ -d site/ota/test ] && cp -r site/ota/test site/ota/stable
+            exit 0
+          fi
+          mkdir -p /tmp/stable site/ota/stable
+          gh release download "v$STABLE" --repo "$GITHUB_REPOSITORY" --pattern "dist-cheip-os-ota.tar" --pattern "dist-cheip-os-web.tar" --dir /tmp/stable
+          tar -C site/ota/stable -xf /tmp/stable/dist-cheip-os-ota.tar
+          mkdir -p site/ota/stable/noarch && cp site/ota/stable/armv7/postmarketos-ui-cheip-*.apk site/ota/stable/noarch/ 2>/dev/null || true
+          rm -rf site/os && tar -C site -xf /tmp/stable/dist-cheip-os-web.tar --exclude=os/boot
+          echo "stable: $STABLE, test: $(grep -o '"version": *"[^"]*"' site/ota/test/manifest.json 2>/dev/null)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

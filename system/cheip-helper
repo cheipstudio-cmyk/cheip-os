@@ -32,6 +32,15 @@ case "${1:-}" in
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
 		;;
+	channel)
+		# Update channel: stable (everyone) or test (new builds first). The apk
+		# repository line and the manifest follow it
+		case "${2:-}" in stable|test) ;; *) echo "uso: channel stable|test" >&2; exit 2 ;; esac
+		mkdir -p /etc/cheip
+		echo "$2" > /etc/cheip/channel
+		sed -i "s#cheip-os/ota/[a-z]*#cheip-os/ota/$2#" /etc/apk/repositories
+		rm -f /etc/cheip/update.json
+		;;
 	governor)
 		case "${2:-}" in
 			powersave|schedutil|ondemand|performance) ;;

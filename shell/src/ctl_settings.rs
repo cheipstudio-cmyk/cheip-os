@@ -222,6 +222,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             sw("p:fps", "Show frame rate", "", pb(st, "fps", false)),
             val("opt:anim", "Animation scale", &opt(st, "anim")),
             sw("p:usbdebug", "SSH over USB", "Connect with ssh user@172.16.42.1", pb(st, "usbdebug", false)),
+            sw("ch:test", "Test updates", "New builds before everyone else. They can have bugs", crate::update::channel() == "test"),
         ]),
         "about" => {
             let sysg = ui.global::<Sys>();
@@ -438,6 +439,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let key = key.to_string();
         if let Some(id) = key.strip_prefix("t:") {
             ui.global::<Sys>().invoke_toggle(id.into());
+        } else if key == "ch:test" {
+            // the update channel lives in the system (helper): apk repository and manifest
+            let ch = if on { "test" } else { "stable" };
+            if !sys::helper(&["channel", ch]) {
+                toast(&ui, "Could not change the update channel");
+            } else {
+                toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
+            }
         } else if key == "style:dark" {
             ui.global::<Style>().invoke_set_theme(if on { 0 } else { 1 });
         } else if let Some(k) = key.strip_prefix("p:") {

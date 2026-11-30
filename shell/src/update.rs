@@ -22,12 +22,20 @@ struct Config {
     manifest: String,
 }
 
+/// "stable" (everyone) or "test" (new builds, tried first): /etc/cheip/channel
+pub fn channel() -> String {
+    match fs::read_to_string("/etc/cheip/channel").map(|s| s.trim().to_string()) {
+        Ok(c) if c == "test" => c,
+        _ => "stable".into(),
+    }
+}
+
 pub fn manifest_url() -> String {
     fs::read_to_string("/etc/cheip/update.json")
         .ok()
         .and_then(|s| serde_json::from_str::<Config>(&s).ok())
         .map(|c| c.manifest)
-        .unwrap_or_else(|| DEFAULT_MANIFEST.to_string())
+        .unwrap_or_else(|| DEFAULT_MANIFEST.replace("/ota/stable/", &format!("/ota/{}/", channel())))
 }
 
 #[cfg(not(feature = "native"))]
