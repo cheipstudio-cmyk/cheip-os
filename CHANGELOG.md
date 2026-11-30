@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.88
+- Home: no search bar, app names under the icons (Settings, Display), the widget stays put while you move icons
+- Settings: back always goes back, taps no longer open the wrong entry
+- One status bar while apps open and close
+- Graphics stay on the fast engine after a restart (0.4.86 could drop to 15 fps)
+- Firefox and Android apps shown without copies, the page included
+- Show frame rate works (Developer options)
+
 ## 0.4.87
 - Fixes the phone freezing when connected to a PC
 - Updates install everything they need (0.4.86 could stop halfway)
