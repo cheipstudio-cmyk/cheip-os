@@ -85,6 +85,9 @@ export global Sys {
     in property <int> mem-android: 0;
     in property <string> android-state: "Not installed";
     in property <bool> android-running: false;
+    // Developer options > Show frame rate: fps and renderer in a corner
+    in property <bool> show-fps: false;
+    in property <string> fps-text: "";
     // Android images downloaded (Settings shows "Set up" until then)
     in property <bool> android-ready: true;
     in property <bool> eco-on: false;
