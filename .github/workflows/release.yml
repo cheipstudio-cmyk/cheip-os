@@ -161,7 +161,11 @@ jobs:
           s = open(p).read()
           names = [os.path.basename(x) for x in srcs]
           s = re.sub(r'^source="', 'source="\n' + ''.join('\t' + n + '\n' for n in names) + '\t', s, count=1, flags=re.M)
-          s = re.sub(r'^pkgrel=(\d+)', lambda m: 'pkgrel=%d' % (int(m.group(1)) + 100), s, count=1, flags=re.M)
+          # A new pkgrel for every Cheip OS release (0.4.86 -> 4086 + upstream): the
+          # same version string twice and apk never installs the newer kernel over the air
+          ver = os.environ.get("VER", "0.0.0").split(".")
+          bump = int(ver[1]) * 1000 + int(ver[2]) if len(ver) == 3 and ver[1].isdigit() and ver[2].isdigit() else 100
+          s = re.sub(r'^pkgrel=(\d+)', lambda m: 'pkgrel=%d' % (int(m.group(1)) + bump), s, count=1, flags=re.M)
           # Apply them explicitly too, and stop the build if the SMP code is not there:
           # a kernel without it must never be called "the SMP kernel" again
           hook = ''.join('\tpatch -N -p1 -i "$srcdir"/' + n + ' || true\n' for n in names) + (
