@@ -3,6 +3,14 @@
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
 ## 0.4.86
+- Smoother graphics: a new drawing engine, about twice as fast
+- Cheip OS logo while the phone starts, no more text
+- Firefox as the browser, with downloads
+- Android apps: set up Android in Settings, then install apps from the Store or an APK from Files
+- New Store app: apps, system apps you can remove and put back, our phones
+- Copy files between PC and phone over the cable (the phone shows up in File Explorer)
+- Wi-Fi: turning it on joins the strongest saved network
+- One status bar that stays still while apps open and pages slide
 - Keyboard: Select all, Cut, Copy and Paste above the keys
 - New contact: country code with a searchable list (+39 by default)
 - New message: your contacts appear right away, search by name or number

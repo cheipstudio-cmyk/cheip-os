@@ -28,12 +28,12 @@ Updated with every request. Order = priority.
 
 ## 4. Platform
 - [x] Compositor (shell as Wayland compositor, smithay thread, shm + linear dmabuf): tested on PC with weston-terminal, to test on the phone
-- [ ] System apps as separate packages: update and uninstall one by one from Cheip Store (Phone, Messages, Settings, Files, Store fixed)
-- [ ] Cheip Store with utility apps
+- [x] System apps: remove and put back from the Store (Phone, Messages, Settings, Files, Store fixed)
+- [x] Cheip Store: F-Droid apps (32-bit), system apps remove/put back, phones. System apps stay in the shell (fluid), updated with it (Eugenio chose this)
 - [x] Real browser: Firefox ESR with the mobile config, in the compositor (keyboard button until text-input is done). To test on the phone
 - [x] Android: set up from Settings (Waydroid ARM image download), apps open in their own windows. To test on the phone
 - [ ] Android: APK install from Files/Store, notifications in the shade (bridge + microG for push), GPU buffers (tiled dmabuf via EGL)
-- [ ] File transfer PC <-> phone (USB MTP or a small Windows tool)
+- [x] File transfer PC <-> phone: MTP over the cable (umtprd). To test on the phone
 - [ ] Audio (WCD9306, no Linux driver)
 
 ## Site
