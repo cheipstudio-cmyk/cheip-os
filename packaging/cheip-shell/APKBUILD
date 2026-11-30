@@ -99,7 +99,6 @@ package() {
 	done
 	install -Dm600 system/cheip.doas.conf "$pkgdir"/etc/doas.d/cheip.conf
 	install -Dm644 system/90-cheip.rules "$pkgdir"/usr/lib/udev/rules.d/90-cheip.rules
-	install -Dm644 system/update.json "$pkgdir"/etc/cheip/update.json
 }
 
 sha512sums="SKIP"
