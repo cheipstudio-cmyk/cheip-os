@@ -12,6 +12,10 @@ Updated with every request. Order = priority.
 - [ ] Updates: progress bar, kernel included, boot files kept (0.4.84/0.4.85): verify on the phone
 - [ ] Wi-Fi list text sometimes cut (glitch), needs a photo when it happens
 
+## 2b. Boot
+- [ ] "Restart into Windows" must be one time only (now it switches the default for good)
+- [ ] Nicer boot menu and a Cheip OS logo animation during boot instead of white text
+
 ## 3. System apps
 - [ ] Copy, cut, paste, select all in every text field (long press)
 - [ ] New contact: country prefix (flag, +39 default, searchable list)
