@@ -87,7 +87,7 @@ export component LockScreen inherits Rectangle {
         transform-scale: 1 - 0.06 * root.p;
         animate y { duration: Theme.slow; easing: Theme.ease; }
 
-        StatusBar { y: 0; width: parent.width; show-time: false; fg: Style.wp-ink; }
+        StatusBar { system: true; y: 0; width: parent.width; show-time: false; fg: Style.wp-ink; }
 
         // Orologio impilato, cifre larghe e arrotondate
         Text {
@@ -254,7 +254,7 @@ export component HomeScreen inherits Rectangle {
 
     Wallpaper { dim: Shell.edit-mode || root.menu-index >= 0 ? 0.35 : (Theme.dark ? 0.12 : 0); }
 
-    StatusBar { y: 0; width: parent.width; fg: Style.wp-ink; }
+    StatusBar { system: true; y: 0; width: parent.width; fg: Style.wp-ink; }
 
     // Colpo d'occhio: data e prossima sveglia
     Rectangle {
@@ -611,7 +611,7 @@ export component ControlsPanel inherits Rectangle {
         }
     }
 
-    StatusBar { y: 0; width: parent.width; show-time: false; }
+    StatusBar { system: true; y: 0; width: parent.width; show-time: false; }
 
     Text {
         x: 20px; y: 22px;
@@ -839,7 +839,7 @@ export component SwitcherScreen inherits Rectangle {
     Wallpaper { dim: 0.72; }
     // tap on the empty background: back to the home screen
     TouchArea { clicked => { Shell.screen = ScreenId.home; } }
-    StatusBar { y: 0; width: parent.width; fg: #ffffff; }
+    StatusBar { system: true; y: 0; width: parent.width; fg: #ffffff; }
     Text {
         x: root.margin; y: 52px; height: 36px;
         text: root.n == 1 ? "1 app open" : root.n + " apps open";

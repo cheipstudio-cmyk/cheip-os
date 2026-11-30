@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Shapes } from "shapes.slint";
-import { Sys, AppEntry, Style } from "data.slint";
+import { Sys, AppEntry, Style, Shell } from "data.slint";
 
 export { Icons, Shapes }
 
@@ -126,11 +126,17 @@ export component Battery inherits Rectangle {
     }
 }
 
+// Inside apps the bar is only a 28px spacer: one fixed bar is drawn over
+// every app by the shell (main.slint), so pages that slide or windows that
+// grow don't move and redraw a status bar of their own each frame
 export component StatusBar inherits Rectangle {
     in property <bool> show-time: true;
     in property <color> fg: Theme.on-surface;
+    // the shell's own bars (home, lock, switcher, the fixed one over apps)
+    in property <bool> system: false;
     height: 28px;
-    HorizontalLayout {
+    if root.system || !Shell.app-open: HorizontalLayout {
+        width: root.width; height: root.height;
         padding-left: 20px;
         padding-right: 18px;
         spacing: 6px;

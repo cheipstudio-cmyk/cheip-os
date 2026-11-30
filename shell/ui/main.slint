@@ -222,6 +222,12 @@ export component AppWindow inherits Window {
         }
     }
 
+    // The one status bar over apps: fixed while windows grow, pages slide
+    // and the keyboard opens
+    if Shell.app-open: StatusBar {
+        system: true; y: 0; width: root.width;
+    }
+
     // Bordo alto: i Controlli scendono seguendo il dito
     if root.unlocked && !Shell.controls-open: TouchArea {
         y: 0; height: 28px;
