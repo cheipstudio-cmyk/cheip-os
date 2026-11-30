@@ -108,6 +108,7 @@ pub fn push(ui: &AppWindow) {
                 let icon = st.icons.get(&a.id).cloned();
                 StoreItem {
                     id: a.id.clone().into(),
+                    glyph: SharedString::default(),
                     name: a.name.clone().into(),
                     summary: a.summary.clone().into(),
                     category: a.category.clone().into(),
@@ -137,6 +138,7 @@ pub fn push(ui: &AppWindow) {
             let fixed = FIXED_APPS.contains(id);
             StoreItem {
                 id: format!("sys:{id}").into(),
+                glyph: controller::glyph(ui, id),
                 name: (*name).into(),
                 summary: (if fixed { "Part of Cheip OS" } else if removed(id) { "Removed" } else { "Updated with Cheip OS" }).into(),
                 category: "System".into(),

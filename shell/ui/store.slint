@@ -9,10 +9,10 @@ component AppRow inherits Rectangle {
     height: 84px;
     Rectangle {
         x: 16px; y: 14px; width: 56px; height: 56px; border-radius: 18px;
-        background: Theme.container-high;
         clip: true;
         if root.item.has-icon: Image { width: parent.width; height: parent.height; source: root.item.icon; image-fit: cover; }
-        if !root.item.has-icon: Icon { d: Icons.android-f; size: 28px; tint: Theme.on-surface-variant; }
+        background: root.item.glyph != "" ? Theme.primary-container : Theme.container-high;
+        if !root.item.has-icon: Icon { d: root.item.glyph != "" ? root.item.glyph : Icons.android-f; size: 28px; tint: root.item.glyph != "" ? Theme.on-primary-container : Theme.on-surface-variant; }
     }
     Text {
         x: 86px; y: 16px; width: root.width - 86px - 132px;

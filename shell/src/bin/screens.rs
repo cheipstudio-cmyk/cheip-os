@@ -195,6 +195,69 @@ fn main() {
     let set = ui.global::<Settings>();
     let open = |id: &str| shell.invoke_open_app(id.into(), 152.0, 300.0, 56.0);
 
+    // CHEIP_PREVIEW: the screens added lately (Store, new contact with country
+    // code, new message with contacts, keyboard edit bar)
+    if std::env::var("CHEIP_PREVIEW").is_ok() {
+        let tap = |x: f32, y: f32| {
+            let p = slint::LogicalPosition::new(x, y);
+            window.dispatch_event(WindowEvent::PointerPressed { position: p, button: slint::platform::PointerEventButton::Left });
+            window.dispatch_event(WindowEvent::PointerReleased { position: p, button: slint::platform::PointerEventButton::Left });
+        };
+        ui.global::<Style>().invoke_set_wallpaper(1);
+        ctx.advance(500);
+        cheip_shell::ctl_store::push(&ui);
+        let g = ui.global::<StoreG>();
+        let mk = |id: &str, name: &str, sum: &str, action: &str, busy: bool, p: f32| StoreItem {
+            id: id.into(), glyph: "".into(), name: name.into(), summary: sum.into(), category: "".into(), version: "".into(), size: "".into(),
+            icon: slint::Image::default(), has_icon: false, action: action.into(), busy, progress: p, fixed: false,
+        };
+        g.set_apps(slint::ModelRc::new(slint::VecModel::from(vec![
+            mk("com.aurora.store", "Aurora Store", "Apps from Google Play, without a Google account", "Install", false, 0.0),
+            mk("org.schabi.newpipe", "NewPipe", "Lightweight YouTube frontend", "Downloading 12 MB of 18 MB", true, 0.66),
+            mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Remove", false, 0.0),
+            mk("app.organicmaps", "Organic Maps", "Offline maps for travellers", "Install", false, 0.0),
+            mk("org.telegram.messenger", "Telegram FOSS", "Fast and secure messaging", "Install", false, 0.0),
+            mk("de.danoeh.antennapod", "AntennaPod", "Podcast player", "Install", false, 0.0),
+        ])));
+        g.set_phones(slint::ModelRc::new(slint::VecModel::from(vec![
+            PhoneItem { name: "Lumia 735".into(), price: "€99".into(), note: "Preorder offer, with a 32 GB card".into(), url: "".into() },
+            PhoneItem { name: "Lumia 640".into(), price: "€89".into(), note: "With a 32 GB card".into(), url: "".into() },
+            PhoneItem { name: "Lumia 650".into(), price: "€119".into(), note: "With a 32 GB card".into(), url: "".into() },
+            PhoneItem { name: "Lumia 830".into(), price: "€129".into(), note: "With a 32 GB card".into(), url: "".into() },
+        ])));
+        open("store");
+        ctx.advance(900);
+        ctx.shot("store-apps");
+        g.set_tab(1);
+        ctx.advance(400);
+        ctx.shot("store-system");
+        g.set_tab(2);
+        ctx.advance(400);
+        ctx.shot("store-phones");
+        shell.invoke_close_app();
+        ctx.advance(800);
+        open("phone");
+        ctx.advance(900);
+        ui.global::<Phone>().set_tab(std::env::var("CHEIP_PHONE_TAB").ok().and_then(|v| v.parse().ok()).unwrap_or(2));
+        ctx.advance(400);
+        ctx.shot("phone-contacts");
+        tap(273.0, 516.0);
+        ctx.advance(600);
+        ctx.shot("phone-new-contact");
+        let (cx, cy) = std::env::var("CHEIP_CHIP").ok().and_then(|v| { let mut i = v.split(','); Some((i.next()?.parse().ok()?, i.next()?.parse().ok()?)) }).unwrap_or((70.0f32, 200.0f32));
+        tap(cx, cy);
+        ctx.advance(600);
+        ctx.shot("phone-country");
+        shell.invoke_close_app();
+        ctx.advance(800);
+        open("messages");
+        ctx.advance(900);
+        tap(275.0, 588.0);
+        ctx.advance(600);
+        ctx.shot("messages-new");
+        return;
+    }
+
     if splash {
         ui.global::<Style>().invoke_set_wallpaper(1);
         for (ms, name) in [(150u64, "boot-1"), (450, "boot-2"), (900, "boot-3"), (1700, "boot-4"), (700, "boot-5")] {

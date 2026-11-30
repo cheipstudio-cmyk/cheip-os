@@ -484,7 +484,7 @@ export global Setup {
 
 
 // Cheip Store: Android apps (F-Droid, curated), system apps, the phones in the shop
-export struct StoreItem { id: string, name: string, summary: string, category: string, version: string, size: string, icon: image, has-icon: bool, action: string, busy: bool, progress: float, fixed: bool }
+export struct StoreItem { id: string, glyph: string, name: string, summary: string, category: string, version: string, size: string, icon: image, has-icon: bool, action: string, busy: bool, progress: float, fixed: bool }
 export struct PhoneItem { name: string, price: string, note: string, url: string }
 export global StoreG {
     in-out property <int> tab: 0;
