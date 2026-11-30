@@ -20,6 +20,18 @@ depend() {
 }
 
 start_pre() {
+	# Boot files: if an update put back the stock device tree, this boot came up
+	# without the Lumia setup (one core, no GPU). Restore it and restart once
+	if [ ! -e /run/cheip-bootfix-done ]; then
+		touch /run/cheip-bootfix-done
+		out=$(/usr/libexec/cheip/cheip-bootfix 2>&1)
+		if echo "$out" | grep -q "put back" && [ ! -e /var/lib/cheip/bootfix-rebooted ]; then
+			touch /var/lib/cheip/bootfix-rebooted; sync
+			echo "$out" > /var/log/cheip-bootfix.txt
+			reboot; return 1
+		fi
+		rm -f /var/lib/cheip/bootfix-rebooted
+	fi
 	if [ -z "$cheip_user" ]; then
 		eerror "Nessun utente nel gruppo wheel: imposta cheip_user in /etc/conf.d/cheip-shell"
 		return 1

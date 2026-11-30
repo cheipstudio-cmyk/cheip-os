@@ -25,6 +25,7 @@ case "${1:-}" in
 			apk update >> "$L" 2>&1 || true
 			apk add -u --progress-fd 3 cheip-shell postmarketos-ui-cheip 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
 		fi
+		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
 		;;
 	governor)
@@ -93,6 +94,8 @@ case "${1:-}" in
 		setsid sh -c 'sleep 2; reboot' >/dev/null 2>&1 &
 		;;
 	power)
+		# Boot files right before any restart (an update may have regenerated them)
+		/usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1 || true
 		case "${2:-}" in
 			off) setsid sh -c 'sleep 1; poweroff' >/dev/null 2>&1 & ;;
 			reboot) setsid sh -c 'sleep 1; reboot' >/dev/null 2>&1 & ;;
