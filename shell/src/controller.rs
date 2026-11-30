@@ -1221,7 +1221,9 @@ fn install_update(ui: &AppWindow, live: bool) {
                 let p = std::fs::read_to_string("/run/cheip-update-progress").ok().and_then(|t| {
                     let l = t.lines().last()?.to_string();
                     let (a, b) = l.split_once('/')?;
-                    let (a, b) = (a.trim().parse::<f64>().ok()?, b.trim().parse::<f64>().ok()?);
+                    // apk 3 writes "done/total download": the total is the first word
+                    let b = b.split_whitespace().next()?;
+                    let (a, b) = (a.trim().parse::<f64>().ok()?, b.parse::<f64>().ok()?);
                     (b > 0.0).then(|| (a / b).clamp(0.0, 1.0) as f32)
                 });
                 if let Some(p) = p {

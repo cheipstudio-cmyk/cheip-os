@@ -1,11 +1,9 @@
 # Cheip OS changelog
 
 ## 0.4.84
-- GPU at its full speed: the graphics clock is now really set to 450 MHz (it stayed at the value left by the boot)
-
-## 0.4.83
+- Update progress bar moves with the download (it stayed at 0% until the end)
 - Updates never leave the phone without its Lumia setup: the boot files (device tree for 4 cores, GPU and Wi-Fi, boot options) are put back after every update, before every restart and at boot
-- Update download: the package missing from the update channel is published where the phone looks for it
+- GPU clock explicitly set to its top speed, 450 MHz (the request never reached the clock chip)
 
 ## 0.4.82
 - Opening an app: the window grows from the icon with the app's icon on its background, the app appears once full screen. Much lighter for the GPU
