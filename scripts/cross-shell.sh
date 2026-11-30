@@ -2,7 +2,7 @@
 # Cross-compile the shell for the Lumia (armv7 musl, Cortex-A7 NEON) with the
 # Skia renderer. Usage: cross-shell.sh SYSROOT OUT [strip]
 set -e
-SYSROOT=$(readlink -f "$1"); OUT=$2
+SYSROOT=$(readlink -f "$1"); OUT=$(realpath -m "$2")
 T=armv7-alpine-linux-musleabihf
 # Our triple wins: cc-rs adds --target=arm-unknown-..., which clang can't
 # match with the Alpine gcc install (no C++ headers)
