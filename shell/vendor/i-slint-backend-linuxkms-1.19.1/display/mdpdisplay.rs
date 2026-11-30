@@ -120,9 +120,11 @@ fn flip_thread(mdp: usize, rx: mpsc::Receiver<FlipJob>, shown: Arc<AtomicU64>) {
     type Wait = unsafe extern "C" fn(*const std::ffi::c_void, *const std::ffi::c_void, i32, u64) -> i32;
     type Destroy = unsafe extern "C" fn(*const std::ffi::c_void, *const std::ffi::c_void) -> u32;
     let w = |off: usize, v: u32| unsafe { std::ptr::write_volatile((mdp + off) as *mut u32, v) };
-    // wait after a flush before the old buffer may be reused (one 60 Hz frame);
-    // CHEIP_FLIP_US overrides it for measurements
-    let flip_us: u64 = std::env::var("CHEIP_FLIP_US").ok().and_then(|v| v.parse().ok()).unwrap_or(17_500);
+    // Shortest time between two flips: one 60 Hz refresh plus a margin, so a
+    // vsync always falls between them. CHEIP_FLIP_US overrides it
+    let flip_us: u64 = std::env::var("CHEIP_FLIP_US").ok().and_then(|v| v.parse().ok()).unwrap_or(17_000);
+    let mut last_flush: Option<std::time::Instant> = None;
+    let mut prev_seq: u64 = 0;
     let drop_sync = |j: &FlipJob| {
         if let (Some(e), true) = (j.egl, j.sync != 0) {
             let destroy: Destroy = unsafe { std::mem::transmute(e.destroy) };
@@ -144,15 +146,27 @@ fn flip_thread(mdp: usize, rx: mpsc::Receiver<FlipJob>, shown: Arc<AtomicU64>) {
             GPU_WAIT_US.store(t.elapsed().as_micros() as u64, Ordering::Relaxed);
         }
         drop_sync(&job);
+        // Pacing instead of a fixed sleep after every flip. The fixed 17.5 ms
+        // came on top of the GPU wait, one after the other: a frame every
+        // 40 ms (25 fps) whatever the GPU and the CPU did
+        if let Some(l) = last_flush {
+            let min = std::time::Duration::from_micros(flip_us);
+            let el = l.elapsed();
+            if el < min {
+                std::thread::sleep(min - el);
+            }
+        }
         w(SRC_YSTRIDE, job.stride);
         w(SRC0_ADDR, job.addr);
         w(CTL0_FLUSH, FLUSH_RGB0);
-        // The pipe takes the new address at the next vsync: until then it is
-        // still reading the previous buffer. Marking this frame shown at once
-        // gave that buffer back while on screen, and the next frame was drawn
-        // into it (garbage when apps opened quickly). Wait one 60 Hz frame
-        std::thread::sleep(std::time::Duration::from_micros(flip_us));
-        shown.store(job.seq, Ordering::Release);
+        last_flush = Some(std::time::Instant::now());
+        // The pipe takes a new address at the next vsync, so this buffer is
+        // not on screen yet and the previous one still is. The previous frame
+        // was flushed at least one refresh ago (pacing above): it is on screen
+        // now, and every buffer older than it is free. Never the one shown
+        // (garbage when apps opened quickly, 0.4.6x)
+        shown.store(prev_seq, Ordering::Release);
+        prev_seq = job.seq;
     }
 }
 
