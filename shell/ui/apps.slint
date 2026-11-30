@@ -280,3 +280,51 @@ export component CameraApp inherits Rectangle {
     RoundButton { x: root.width - 76px; y: 518px; icon: Icons.flip; }
 }
 
+
+
+// An outside app (Wayland window drawn by the compositor thread). Below the
+// status bar; touch goes back to the app
+export component WlView inherits Rectangle {
+    background: Theme.surface;
+    property <length> top: 28px;
+    // the app area in points, told to the compositor so the app fits it
+    property <length> aw: root.width;
+    property <length> ah: root.height - root.top;
+    changed aw => { Shell.wl-size(self.aw, self.ah); }
+    changed ah => { Shell.wl-size(self.aw, self.ah); }
+    init => { Shell.wl-size(self.aw, self.ah); }
+    if Shell.wl-has-frame: Image {
+        y: root.top; width: root.aw; height: root.ah;
+        source: Shell.wl-frame;
+        image-fit: fill;
+    }
+    if !Shell.wl-has-frame: Rectangle {
+        y: root.top; height: root.ah;
+        Rectangle {
+            width: 72px; height: 72px; border-radius: 36px;
+            background: Theme.primary-container;
+            Icon { d: Shell.app-glyph; size: 36px; tint: Theme.on-primary-container; }
+        }
+        Text {
+            y: parent.height / 2 + 56px; width: parent.width;
+            text: "Opening…"; horizontal-alignment: center;
+            color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
+        }
+    }
+    ta := TouchArea {
+        y: root.top; width: root.aw; height: root.ah;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { Shell.wl-touch(0, 0, self.mouse-x, self.mouse-y); }
+            if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { Shell.wl-touch(2, 0, self.mouse-x, self.mouse-y); }
+        }
+        moved => { Shell.wl-touch(1, 0, self.mouse-x, self.mouse-y); }
+    }
+    // Keyboard on and off (the app can't ask for it yet)
+    Rectangle {
+        x: root.width - 56px; y: root.height - 56px;
+        width: 44px; height: 44px; border-radius: 22px;
+        background: Shell.wl-kb ? Theme.primary : Theme.container-highest.with-alpha(0.92);
+        Icon { d: Icons.keyboard; size: 22px; tint: Shell.wl-kb ? Theme.on-primary : Theme.on-surface; }
+        TouchArea { clicked => { Shell.wl-kb = !Shell.wl-kb; } }
+    }
+}

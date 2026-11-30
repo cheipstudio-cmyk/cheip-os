@@ -7,7 +7,7 @@ pkgdesc="Cheip OS: interfaccia leggera per telefoni con 1 GB di RAM"
 url="https://cheipstudio.org"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid"
+depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid firefox-esr mobile-config-firefox"
 install="$pkgname.post-install"
 # Repository OTA firmato e chiave pubblica per verificarlo
 source="cheip-os.rsa.pub"

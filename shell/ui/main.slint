@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
-import { CalendarApp, NotesApp, CameraApp } from "apps.slint";
+import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
 import { MessagesApp } from "messages.slint";
 import { BrowserApp } from "browser.slint";
@@ -99,7 +99,7 @@ export component AppWindow inherits Window {
     property <float> drag-p: min(1, max(0, Shell.close-drag / 420px));
     property <bool> dragging: Shell.close-drag > 0px;
     // On-screen keyboard: open while a text field has focus, apps shrink above it
-    property <bool> kb-open: TextInputInterface.text-input-focused;
+    property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open);
     property <length> kb-h: root.kb-open ? kb.height : 0px;
     property <length> nav-h: Sys.nav-buttons ? 40px : 0px;
     // Space at the bottom taken by the keyboard or the navigation buttons
@@ -201,7 +201,8 @@ export component AppWindow inherits Window {
             visible: !host.moving;
             if Shell.app-id == "phone": PhoneApp { }
             if Shell.app-id == "messages": MessagesApp { }
-            if Shell.app-id == "browser": BrowserApp { }
+            if Shell.app-id == "browser" && !Shell.wl-app: BrowserApp { }
+            if Shell.wl-app: WlView { width: parent.width; height: parent.height; }
             if Shell.app-id == "files": FilesApp { }
             if Shell.app-id == "calendar": CalendarApp { }
             if Shell.app-id == "notes": NotesApp { }

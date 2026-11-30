@@ -1,0 +1,48 @@
+//! Compositor check on a PC: starts wl.rs, runs a Wayland client, writes the
+//! window it gets to /tmp/wltest-N.png, types some text and taps
+use cheip_shell::wl::{self, ToUi, ToWl};
+use std::sync::atomic::Ordering;
+use std::sync::mpsc;
+use std::time::Duration;
+
+fn main() {
+    let (tx, rx) = mpsc::channel::<ToUi>();
+    let h = wl::start(move |e| {
+        let _ = tx.send(e);
+    })
+    .expect("compositor");
+    eprintln!("socket {}", h.socket);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let _child = std::process::Command::new(&args[0]).args(&args[1..]).env("WAYLAND_DISPLAY", &h.socket).env_remove("DISPLAY").spawn().expect("client");
+    let mut frames = 0;
+    let mut id_shown = None;
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(8) {
+        let Ok(e) = rx.recv_timeout(Duration::from_millis(200)) else { continue };
+        match e {
+            ToUi::Opened { id, app_id, title } => {
+                eprintln!("opened {id} app_id={app_id:?} title={title:?}");
+                id_shown = Some(id);
+                h.tx.send(ToWl::Show(Some(id))).ok();
+            }
+            ToUi::Title { id, title } => eprintln!("title {id}: {title}"),
+            ToUi::Frame { id, w, h: hh, rgba } => {
+                frames += 1;
+                if frames == 1 || frames >= 4 {
+                    let p = format!("/tmp/wltest-{frames}.png");
+                    image::save_buffer(&p, &rgba, w, hh, image::ColorType::Rgba8).ok();
+                    eprintln!("frame {frames} of {id}: {w}x{hh} -> {p}");
+                }
+                if frames == 3 {
+                    h.tx.send(ToWl::Text("echo Cheip".into())).ok();
+                    h.tx.send(ToWl::Key(28)).ok();
+                    h.tx.send(ToWl::Touch { id, kind: 0, slot: 0, x: 100.0, y: 100.0 }).ok();
+                    h.tx.send(ToWl::Touch { id, kind: 2, slot: 0, x: 100.0, y: 100.0 }).ok();
+                }
+                h.taken.store(true, Ordering::Release);
+            }
+            ToUi::Closed { id } => eprintln!("closed {id}"),
+        }
+    }
+    eprintln!("frames: {frames}, shown {id_shown:?}");
+}

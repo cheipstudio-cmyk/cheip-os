@@ -1501,6 +1501,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let w = ui.as_weak();
         ui.global::<Kbd>().on_key(move |t| {
             if let Some(ui) = w.upgrade() {
+                #[cfg(feature = "native")]
+                if crate::ctl_wl::key(&ui, t.as_str()) {
+                    return;
+                }
                 use slint::platform::WindowEvent;
                 ui.window().dispatch_event(WindowEvent::KeyPressed { text: t.clone() });
                 ui.window().dispatch_event(WindowEvent::KeyReleased { text: t });
@@ -1524,6 +1528,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }
     push_clock(ui, now);
     if live {
+        #[cfg(feature = "native")]
+        crate::ctl_wl::start(ui);
         push_hw(ui);
         st.borrow_mut().entries = crate::files::list(&crate::files::home(), false);
     }
@@ -1622,6 +1628,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         g.set_from_size(size);
         g.set_from_h(-1.0);
         g.set_app_glyph(glyph(&ui, id.as_str()));
+        // Outside app (the browser is Firefox when installed)
+        #[cfg(feature = "native")]
+        if s.live {
+            crate::ctl_wl::open(&ui, id.as_str());
+        } else {
+            g.set_wl_app(false);
+        }
+        #[cfg(not(feature = "native"))]
+        g.set_wl_app(false);
         g.set_app_id(id);
         g.set_controls_open(false);
         g.set_searching(false);
@@ -1636,6 +1651,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             capture_app(&ui);
         }
         ui.global::<Shell>().set_app_open(false);
+        #[cfg(feature = "native")]
+        crate::ctl_wl::hide(&ui);
         push_recents(&ui, &s);
     }));
     shell.on_capture_app({

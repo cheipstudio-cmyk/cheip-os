@@ -9,6 +9,8 @@ pub mod ctl_files;
 pub mod ctl_settings;
 pub mod ctl_web;
 #[cfg(feature = "native")]
+pub mod ctl_wl;
+#[cfg(feature = "native")]
 pub mod evdev_lite;
 pub mod feedback;
 pub mod files;
@@ -23,6 +25,8 @@ pub mod ctl_clock;
 pub mod system;
 pub mod update;
 pub mod web;
+#[cfg(feature = "native")]
+pub mod wl;
 pub mod demo;
 #[cfg(target_arch = "wasm32")]
 pub mod vfs;

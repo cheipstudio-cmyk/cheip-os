@@ -20,6 +20,10 @@ name = "cheip-screens"
 path = "src/bin/screens.rs"
 required-features = ["screens"]
 
+[[bin]]
+name = "wltest"
+required-features = ["native"]
+
 [features]
 default = ["desktop"]
 # Sviluppo su PC: finestra 360x640
@@ -37,13 +41,15 @@ device = [
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
-native = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc"]
+native = ["dep:smithay", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
 web = ["slint/backend-winit", "slint/renderer-femtovg", "dep:wasm-bindgen", "dep:web-sys", "chrono/wasmbind"]
 # Screenshot headless delle schermate
 screens = ["native", "dep:i-slint-core", "slint/renderer-software", "slint/software-renderer-path", "slint/software-renderer-systemfonts"]
 
 [dependencies]
+# Wayland compositor for outside apps (browser, Android via Waydroid): protocol side only, the shell draws
+smithay = { version = "0.7", default-features = false, features = ["wayland_frontend"], optional = true }
 web-time = "1"
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-18", "image-default-formats"] }
 serde = { version = "1", features = ["derive"] }

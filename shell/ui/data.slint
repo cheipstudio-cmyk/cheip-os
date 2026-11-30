@@ -135,6 +135,15 @@ export global Shell {
     in property <bool> charge-anim: false;
     in-out property <bool> controls-open: false;
     in-out property <bool> app-open: false;
+    // Outside app (Wayland: the browser, later Android) in the app window:
+    // its latest picture, drawn by the compositor thread
+    in-out property <bool> wl-app: false;
+    in-out property <bool> wl-has-frame: false;
+    in-out property <image> wl-frame;
+    // on-screen keyboard for the outside app (no text-input protocol yet)
+    in-out property <bool> wl-kb: false;
+    callback wl-touch(int, int, length, length);
+    callback wl-size(length, length);
     in-out property <string> app-id: "";
     // icon of the app being opened, for the splash while its window grows
     in-out property <string> app-glyph: "";
