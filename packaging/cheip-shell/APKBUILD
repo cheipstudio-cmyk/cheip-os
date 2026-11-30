@@ -6,11 +6,11 @@ pkgdesc="Shell di Cheip OS: home, controlli, app di sistema, OTA"
 url="https://cheipstudio.org"
 arch="armv7 aarch64 x86_64"
 license="GPL-3.0-or-later"
-depends="dtc python3 cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli util-linux-misc modemmanager bluez alsa-utils
+depends="dtc python3 postmarketos-bootsplash libstdc++ cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli util-linux-misc modemmanager bluez alsa-utils
 	gst-plugins-base gst-plugins-good gst-libav mupdf-tools"
 makedepends="linux-firmware-qcom gcc musl-dev cargo eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev libseat-dev
 	gstreamer-dev gst-plugins-base-dev"
-install="$pkgname.post-install"
+install="$pkgname.post-install $pkgname.post-upgrade"
 options="net"
 # Il tarball lo crea la CI con git archive dal tag
 source="cheip-os-$pkgver.tar.gz"
@@ -62,6 +62,11 @@ package() {
 	install -Dm755 system/cheip-remote "$pkgdir"/usr/libexec/cheip/cheip-remote
 	install -Dm755 system/cheip-charge "$pkgdir"/usr/libexec/cheip/cheip-charge
 	install -Dm755 system/cheip-bootfix "$pkgdir"/usr/libexec/cheip/cheip-bootfix
+	install -Dm755 system/cheip-cmdline "$pkgdir"/usr/libexec/cheip/cheip-cmdline
+	# Boot logo (Plymouth theme, goes into the initramfs)
+	for f in system/plymouth/cheip/*; do
+		install -Dm644 "$f" "$pkgdir"/usr/share/plymouth/themes/cheip/"$(basename "$f")"
+	done
 	install -Dm755 scripts/dtb-lumia.py "$pkgdir"/usr/libexec/cheip/dtb-lumia.py
 	install -Dm644 system/cheip-wifi.conf "$pkgdir"/etc/NetworkManager/conf.d/cheip-wifi.conf
 	install -Dm644 keys/claude-dev.pub "$pkgdir"/usr/share/cheip/claude-dev.pub

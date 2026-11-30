@@ -46,6 +46,9 @@ start_pre() {
 	fi
 	pkill -f 'getty.*tty1' 2>/dev/null
 	printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null
+	# Boot logo: Plymouth lets go of the screen but leaves the logo on it; the
+	# shell's first frame replaces it (its own splash starts from the same logo)
+	command -v plymouth >/dev/null && plymouth quit --retain-splash 2>/dev/null
 	# Charger, battery ADC and power key drivers (no-op if built in or missing)
 	for m in qcom_smbb qcom_spmi_vadc pm8941_pwrkey; do modprobe "$m" 2>/dev/null; done
 	# Charging: the charger may start with the 100 mA USB default, less than the

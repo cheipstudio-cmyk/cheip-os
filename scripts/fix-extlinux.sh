@@ -8,7 +8,8 @@ SIZE=$(sfdisk -d "$IMG" | awk -F'[=,]' '/^.*1 :/ {gsub(/ /,"",$4); print $4; exi
 TMP=$(mktemp -d)
 dd if="$IMG" of="$TMP/boot" bs=512 skip="$START" count="$SIZE" status=none
 debugfs -R "cat /extlinux/extlinux.conf" "$TMP/boot" 2>/dev/null > "$TMP/ext.conf"
-sed -i -e "s|^\(\s*\)fdtdir .*|\1fdt /$DTB|" -e "s|append quiet |append console=tty0 clk_ignore_unused pd_ignore_unused cma=128M |" "$TMP/ext.conf"
+sed -i -e "s|^\(\s*\)fdtdir .*|\1fdt /$DTB|" "$TMP/ext.conf"
+sh "$(dirname "$0")/../system/cheip-cmdline" "$TMP/ext.conf"
 # Memory: 0.4.66 lowered VRAM to 96 MB and CMA to 128 MB and text and icons
 # came out corrupted (no room left for GPU buffers). Kernel defaults again
 # (cma=256m, msm.vram=192m); the zram swap covers the memory pressure

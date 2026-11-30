@@ -1,0 +1,16 @@
+#!/bin/sh
+rc-update add cheip-shell default >/dev/null 2>&1 || true
+# Boot logo: the Cheip OS Plymouth theme lives in the initramfs, rebuilt
+# when the theme is new or changed
+T=/usr/share/plymouth/themes/cheip
+if command -v plymouth-set-default-theme >/dev/null && [ -d "$T" ]; then
+	mkdir -p /var/lib/cheip
+	h=$(cat "$T"/* | md5sum | cut -d' ' -f1)
+	if [ "$(plymouth-set-default-theme 2>/dev/null)" != cheip ] || [ "$h" != "$(cat /var/lib/cheip/plymouth-theme 2>/dev/null)" ]; then
+		plymouth-set-default-theme cheip >/dev/null 2>&1
+		command -v mkinitfs >/dev/null && mkinitfs >/dev/null 2>&1 && echo "$h" > /var/lib/cheip/plymouth-theme
+	fi
+fi
+# A new initramfs makes postmarketOS rewrite /boot: put the Lumia files back
+[ -x /usr/libexec/cheip/cheip-bootfix ] && /usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1
+exit 0

@@ -27,8 +27,10 @@ else
 fi
 E="$B/extlinux/extlinux.conf"
 if [ -f "$E" ] && grep -q "fdtdir" "$E"; then
-	sed -i -e "s|^\(\s*\)fdtdir .*|\1fdt /$DTB|" -e "s|append quiet |append console=tty0 clk_ignore_unused pd_ignore_unused cma=128M |" "$E"
+	sed -i -e "s|^\(\s*\)fdtdir .*|\1fdt /$DTB|" "$E"
 	echo "cheip-bootfix: extlinux.conf put back"
 fi
+# Kernel command line: boot logo, or verbose text (see cheip-cmdline)
+sh "$(dirname "$0")/cheip-cmdline" "$E"
 sync
 exit 0

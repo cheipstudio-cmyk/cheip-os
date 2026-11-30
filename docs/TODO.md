@@ -14,12 +14,14 @@ Updated with every request. Order = priority.
 
 ## 2b. Boot
 - [ ] "Restart into Windows" must be one time only (now it switches the default for good)
-- [ ] Nicer boot menu and a Cheip OS logo animation during boot instead of white text
+- [x] Cheip OS logo during boot instead of kernel text (Plymouth theme, held until the shell draws). Debug: touch /var/lib/cheip/verbose-boot
+- [ ] Nicer boot menu
 
 ## 3. System apps
 - [x] Copy, cut, paste, select all (keyboard edit bar), to test on the phone
 - [x] New contact: country prefix (+39 default, searchable list), to test
 - [x] New message: contact list with search as soon as it opens, to test
+- [x] One fixed status bar over apps (it moved and redrew with every page)
 - [ ] All system apps at the level of Clock (Material 3 Expressive)
 
 ## 4. Platform
