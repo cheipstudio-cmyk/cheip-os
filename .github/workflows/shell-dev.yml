@@ -116,8 +116,18 @@ jobs:
         run: |
           set -e
           T=armv7-alpine-linux-musleabihf
-          printf '#!/bin/sh\nexec clang --target=%s --sysroot=%s -mcpu=cortex-a7 -mfpu=neon-vfpv4 -fuse-ld=lld "$@"\n' $T $SYSROOT > /tmp/cc-armv7
-          printf '#!/bin/sh\nexec clang++ --target=%s --sysroot=%s -mcpu=cortex-a7 -mfpu=neon-vfpv4 -fuse-ld=lld "$@"\n' $T $SYSROOT > /tmp/cxx-armv7
+          # Our triple wins: cc-rs adds --target=arm-unknown-..., which clang
+          # can't match with the Alpine gcc install (no C++ headers)
+          for c in clang clang++; do
+            o=/tmp/cc-armv7; [ $c = clang++ ] && o=/tmp/cxx-armv7
+            cat > $o <<EOF
+          #!/bin/sh
+          for a do shift; case "\$a" in --target=*|-march=*|-mfpu=*) ;; *) set -- "\$@" "\$a" ;; esac; done
+          exec $c --target=$T --sysroot=$SYSROOT -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard -fuse-ld=lld "\$@"
+          EOF
+            sed -i 's/^          //' $o
+          done
+          cat /tmp/cxx-armv7
           chmod +x /tmp/cc-armv7 /tmp/cxx-armv7
           export CC_armv7_unknown_linux_musleabihf=/tmp/cc-armv7
           export CXX_armv7_unknown_linux_musleabihf=/tmp/cxx-armv7
