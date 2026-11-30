@@ -2,6 +2,12 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.87
+- Fixes the phone freezing when connected to a PC
+- Updates install everything they need (0.4.86 could stop halfway)
+- The keyboard opens by itself in Firefox and Android apps
+- Android apps drawn straight by the graphics chip
+
 ## 0.4.86
 - Smoother graphics: a new drawing engine, about twice as fast
 - Cheip OS logo while the phone starts, no more text

@@ -44,7 +44,9 @@ if [ ! -d "$G/cheip" ]; then
 fi
 # MTP: FunctionFS endpoints come from umtprd; the function joins the gadget
 # only once umtprd has written its descriptors (otherwise the bind fails)
-if command -v umtprd >/dev/null && [ ! -e "$G/cheip/configs/c.1/ffs.mtp" ]; then
+# Off unless switched on (/var/lib/cheip/mtp): with it, 0.4.86 froze the
+# phone as soon as the PC talked to it over the cable
+if command -v umtprd >/dev/null && [ -e /var/lib/cheip/mtp ] && [ ! -e "$G/cheip/configs/c.1/ffs.mtp" ]; then
 	mkdir -p "$G/cheip/functions/ffs.mtp" 2>/dev/null
 	mkdir -p /dev/ffs-mtp
 	mountpoint -q /dev/ffs-mtp || mount -t functionfs mtp /dev/ffs-mtp 2>/dev/null
