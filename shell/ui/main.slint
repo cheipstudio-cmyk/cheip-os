@@ -230,7 +230,9 @@ export component AppWindow inherits Window {
 
     // The one status bar over apps: fixed while windows grow, pages slide
     // and the keyboard opens
-    if Shell.app-open: StatusBar {
+    // Only while the window stands still: moving, the window's picture already
+    // carries its bar (two bars during open and close in 0.4.86)
+    if Shell.app-open && !host.moving: StatusBar {
         system: true; y: 0; width: root.width;
     }
 
