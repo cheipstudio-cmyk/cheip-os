@@ -16,13 +16,23 @@ options="net"
 source="cheip-os-$pkgver.tar.gz"
 builddir="$srcdir/cheip-os-$pkgver"
 
+# Release builds bring the shell cross-compiled with Skia (CI job "shell"):
+# no Rust build under emulation then
+_prebuilt() { [ -x "$builddir/prebuilt/cheip-shell-$CARCH" ]; }
+
 prepare() {
 	default_prepare
+	_prebuilt && return 0
 	cd shell
 	cargo fetch --locked
 }
 
 build() {
+	if _prebuilt; then
+		${CC:-gcc} $CFLAGS -O2 $(pkg-config --cflags libdrm) tools/gpuflip/gpuflip.c \
+			-o tools/gpuflip/cheip-gpuflip -lgbm -lEGL -lGLESv2 -ldrm
+		return 0
+	fi
 	cd shell
 	# Lumia 735: Cortex-A7 with NEON and VFPv4. Generic armv7 code leaves both unused
 	case "$CARCH" in
@@ -35,6 +45,8 @@ build() {
 }
 
 check() {
+	# the shell's tests run in its own CI
+	_prebuilt && return 0
 	cd shell
 	case "$CARCH" in
 	armv7) export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=cortex-a7 -C target-feature=+neon,+vfp4" ;;
@@ -43,7 +55,11 @@ check() {
 }
 
 package() {
-	install -Dm755 shell/target/release/cheip-shell "$pkgdir"/usr/bin/cheip-shell
+	if _prebuilt; then
+		install -Dm755 prebuilt/cheip-shell-$CARCH "$pkgdir"/usr/bin/cheip-shell
+	else
+		install -Dm755 shell/target/release/cheip-shell "$pkgdir"/usr/bin/cheip-shell
+	fi
 	install -Dm755 system/cheip-session "$pkgdir"/usr/libexec/cheip/cheip-session
 	install -Dm755 system/cheip-helper "$pkgdir"/usr/libexec/cheip/cheip-helper
 	install -Dm755 system/cheip-preinstall "$pkgdir"/usr/libexec/cheip/cheip-preinstall

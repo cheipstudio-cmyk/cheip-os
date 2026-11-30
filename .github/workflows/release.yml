@@ -42,8 +42,37 @@ jobs:
           name: boot
           path: boot/
 
+  shell:
+    # The shell for the phone, cross-compiled here with the Skia renderer
+    # (minutes, cached) instead of under emulation inside pmbootstrap
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
+          VER="${REL#v}"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge armv7 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell
+          shared-key: armv7-skia
+          save-if: false
+      - name: Build
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7 strip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-armv7
+          path: cheip-shell-armv7
+
   release:
-    needs: lk1st
+    needs: [lk1st, shell]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -52,6 +81,10 @@ jobs:
         with:
           name: boot
           path: boot/
+      - uses: actions/download-artifact@v4
+        with:
+          name: shell-armv7
+          path: prebuilt/
 
       - name: Versione dal tag
         run: |
@@ -66,6 +99,8 @@ jobs:
       - name: Commit locale della versione (serve a git archive)
         run: |
           (cd shell && cargo metadata --format-version 1 > /dev/null)
+          # the cross-compiled shell goes into the source tarball (APKBUILD uses it)
+          chmod 755 prebuilt/cheip-shell-armv7 && git add -f prebuilt/cheip-shell-armv7
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
 
       - name: Installa pmbootstrap
