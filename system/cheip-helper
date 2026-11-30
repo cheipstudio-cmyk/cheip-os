@@ -23,11 +23,22 @@ case "${1:-}" in
 		PK="cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226"
 		# A package left behind (a new dependency only the full index has: 0.4.85
 		# kept cheip-shell 0.4.84 and reported success) means the full path
-		behind() { apk version --repositories-file /run/cheip-ota-repos -l '<' 2>/dev/null | grep -qE "^(cheip-shell|postmarketos-ui-cheip|linux-postmarketos-qcom-msm8226)-"; }
+		# apk 3 skips a package whose new dependencies are not in the index it
+		# reads, and still says OK (0.4.86: kernel updated, shell left at 0.4.85).
+		# Behind = the newest version apk knows is not the installed one
+		behind() {
+			for p in $PK; do
+				newest=$(apk policy "$p" 2>/dev/null | grep -E '^  [^ ].*:$' | tail -n 1 | tr -d ' :')
+				inst=$(apk info -v "$p" 2>/dev/null | head -n 1 | sed "s/^$p-//")
+				[ -n "$newest" ] && [ "$newest" != "$inst" ] && return 0
+			done
+			return 1
+		}
 		if apk add -U -u --repositories-file /run/cheip-ota-repos --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && ! behind; then :; else
 			echo "-- fast path failed, full index" >> "$L"
 			apk update >> "$L" 2>&1 || true
 			apk add -u --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
+			if behind; then echo "-- still behind after the full update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
 		fi
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
