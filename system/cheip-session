@@ -12,16 +12,25 @@ if [ -z "$SLINT_BACKEND" ]; then
 		# GPU (Adreno 305B) straight to the display pipe, see mdpdisplay.rs
 		# Skia when the binary has it (lower CPU per frame), FemtoVG otherwise.
 		# /var/lib/cheip/renderer can force one: "femtovg" or "skia"
+		# Starts in a row that ended in a crash: a shell that ran more than two
+		# minutes counts as fine (a restart, not a crash). 1st try Skia, then
+		# FemtoVG, only then the CPU. 0.4.86 dropped to the CPU after any
+		# second start and stayed at 15 fps until a reboot
+		F="$XDG_RUNTIME_DIR/gpu-ui-fails"; T="$XDG_RUNTIME_DIR/gpu-ui-started"
+		now=$(cut -d. -f1 /proc/uptime)
+		last=$(cat "$T" 2>/dev/null || echo 0)
+		n=$(cat "$F" 2>/dev/null || echo 0)
+		if [ -e "$T" ] && [ $((now - last)) -lt 120 ]; then n=$((n + 1)); else n=0; fi
+		echo "$n" > "$F"; echo "$now" > "$T"
 		R=$(cat /var/lib/cheip/renderer 2>/dev/null)
-		if [ "$R" != femtovg ] && grep -qa skia-mdp /usr/bin/cheip-shell 2>/dev/null; then
-			export SLINT_BACKEND=linuxkms-skia-mdp
-		else
+		if [ "$n" -ge 2 ]; then
+			export CHEIP_FORCE_SW=1
 			export SLINT_BACKEND=linuxkms-femtovg-mdp
+		elif [ "$n" -ge 1 ] || [ "$R" = femtovg ] || ! grep -qa skia-mdp /usr/bin/cheip-shell 2>/dev/null; then
+			export SLINT_BACKEND=linuxkms-femtovg-mdp
+		else
+			export SLINT_BACKEND=linuxkms-skia-mdp
 		fi
-		# Second start in the same boot: the GPU session died. Software, with
-		# the screen pointed back at simpledrm
-		[ -e "$XDG_RUNTIME_DIR/gpu-ui-tried" ] && export CHEIP_FORCE_SW=1
-		touch "$XDG_RUNTIME_DIR/gpu-ui-tried"
 	else
 		export SLINT_BACKEND=linuxkms-software
 	fi
@@ -45,7 +54,6 @@ export SLINT_SCALE_FACTOR="${SLINT_SCALE_FACTOR:-2}"
 BIN=/usr/bin/cheip-shell
 if [ -n "$CHEIP_SHELL_BIN" ] && [ -x "$CHEIP_SHELL_BIN" ] && [ ! -e "$XDG_RUNTIME_DIR/test-shell-tried" ]; then
 	touch "$XDG_RUNTIME_DIR/test-shell-tried"
-	rm -f "$XDG_RUNTIME_DIR/gpu-ui-tried"
 	unset CHEIP_FORCE_SW
 	case "$SLINT_BACKEND" in *femtovg-mdp*) grep -qa skia-mdp "$CHEIP_SHELL_BIN" && export SLINT_BACKEND=linuxkms-skia-mdp ;; esac
 	BIN=$CHEIP_SHELL_BIN
