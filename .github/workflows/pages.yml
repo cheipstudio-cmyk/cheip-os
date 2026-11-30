@@ -28,6 +28,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Cheip Store: curated Android apps from F-Droid (32-bit ARM builds) and the phones
+      - name: Store catalog
+        continue-on-error: true
+        run: mkdir -p site/store && python3 scripts/store-catalog.py site/store/catalog.json
       - name: Demo web (WebAssembly)
         run: |
           rustup target add wasm32-unknown-unknown

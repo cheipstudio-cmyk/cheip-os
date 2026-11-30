@@ -42,42 +42,82 @@ pub fn android_ready() -> bool {
         || std::path::Path::new("/etc/waydroid-extra/images/system.img").exists()
 }
 
+fn android_session() -> bool {
+    std::fs::read_dir("/proc")
+        .map(|rd| {
+            rd.flatten().any(|e| {
+                std::fs::read(e.path().join("cmdline"))
+                    .map(|c| {
+                        let c = String::from_utf8_lossy(&c);
+                        c.contains("waydroid") && c.contains("session") && c.contains("start")
+                    })
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Android up (container + session in our compositor), from any thread;
+/// waits a little for a fresh start
+pub fn ensure_android() {
+    if android_session() {
+        return;
+    }
+    let Some(socket) = SOCKET.lock().ok().and_then(|s| s.clone()) else { return };
+    crate::system::helper(&["android", "start"]);
+    let _ = std::process::Command::new("waydroid")
+        .args(["session", "start"])
+        .env("WAYLAND_DISPLAY", &socket)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    std::thread::sleep(std::time::Duration::from_secs(8));
+}
+
+static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Open a web page in the browser (Firefox): a new tab, or a new window
+pub fn open_url(ui: &AppWindow, url: &str) {
+    let Some(prog) = program("browser") else { return };
+    let socket = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone()));
+    let Some(socket) = socket else { return };
+    let running = WL.with(|w| w.borrow().windows.contains_key("browser"));
+    let _ = std::process::Command::new(prog)
+        .args(if running { vec!["--new-tab", url] } else { vec![url] })
+        .env("WAYLAND_DISPLAY", &socket)
+        .env("MOZ_ENABLE_WAYLAND", "1")
+        .env("GDK_BACKEND", "wayland")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    if !running {
+        WL.with(|w| w.borrow_mut().pending = Some("browser".into()));
+    }
+    let g = ui.global::<Shell>();
+    let w = ui.window().size().to_logical(ui.window().scale_factor());
+    g.invoke_open_app("browser".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
+}
+
 /// Start the Android container (root, through the helper) and the Waydroid
 /// session in our compositor, then open `pkg`. Retries the launch until its
 /// window shows up: the first start of Android takes a while
 fn android_launch(socket: String, pkg: String) {
     std::thread::spawn(move || {
-        let session = || {
-            std::fs::read_dir("/proc").map(|rd| rd.flatten().any(|e| {
-                std::fs::read(e.path().join("cmdline")).map(|c| {
-                    let c = String::from_utf8_lossy(&c);
-                    c.contains("waydroid") && c.contains("session") && c.contains("start")
-                }).unwrap_or(false)
-            })).unwrap_or(false)
-        };
-        let env = |c: &mut std::process::Command| {
-            c.env("WAYLAND_DISPLAY", &socket)
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
-        };
-        if !session() {
-            crate::system::helper(&["android", "start"]);
-            let mut c = std::process::Command::new("waydroid");
-            c.args(["session", "start"]);
-            env(&mut c);
-            let _ = c.spawn();
-            std::thread::sleep(std::time::Duration::from_secs(6));
-        }
+        ensure_android();
         for _ in 0..24 {
             let opened = WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str()));
             if opened {
                 return;
             }
-            let mut c = std::process::Command::new("waydroid");
-            c.args(["app", "launch", &pkg]);
-            env(&mut c);
-            let _ = c.status();
+            let _ = std::process::Command::new("waydroid")
+                .args(["app", "launch", &pkg])
+                .env("WAYLAND_DISPLAY", &socket)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
     });
@@ -108,6 +148,9 @@ pub fn start(ui: &AppWindow) {
     match &h {
         Some(h) => eprintln!("wayland: apps connect to {}", h.socket),
         None => eprintln!("wayland: compositor not started"),
+    }
+    if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
+        *s = Some(h.socket.clone());
     }
     WL.with(|w| w.borrow_mut().handle = h);
     let g = ui.global::<Shell>();

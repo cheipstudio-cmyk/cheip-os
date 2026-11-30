@@ -731,6 +731,7 @@ dependencies = [
  "scraper",
  "serde",
  "serde_json",
+ "sha2",
  "slint",
  "slint-build",
  "smithay",

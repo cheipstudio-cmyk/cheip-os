@@ -126,7 +126,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 10] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 11] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -137,7 +137,18 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 10] = [
     ("clock", "Clock", false),
     ("calculator", "Calculator", false),
     ("settings", "Settings", false),
+    ("store", "Store", false),
 ];
+
+/// System apps that stay (no "Remove" in the Store)
+pub const FIXED_APPS: [&str; 5] = ["phone", "messages", "settings", "files", "store"];
+
+/// System apps removed from the Store (prefs "removed_apps"), hidden everywhere
+pub static REMOVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+pub fn removed(id: &str) -> bool {
+    REMOVED.lock().map(|r| r.iter().any(|x| x == id)).unwrap_or(false)
+}
 
 pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
     let i = ui.global::<Icons>();
@@ -153,6 +164,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "settings" | "system" => i.get_gear_f(),
         "log" => i.get_code_f(),
         "calculator" => i.get_keypad_f(),
+        "store" => i.get_apps_f(),
         "wifi" => i.get_wifi_f(),
         "dati" => i.get_data_f(),
         "bt" => i.get_bluetooth_f(),
@@ -1017,7 +1029,11 @@ pub fn set_demo_android(v: Vec<(String, String)>) {
 
 /// Tutte le app: (id, nome, android, icona)
 pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
-    let mut v: Vec<_> = SYSTEM_APPS.iter().map(|(id, n, _)| (id.to_string(), n.to_string(), false, None)).collect();
+    let mut v: Vec<_> = SYSTEM_APPS
+        .iter()
+        .filter(|(id, _, _)| !removed(id))
+        .map(|(id, n, _)| (id.to_string(), n.to_string(), false, None))
+        .collect();
     DEMO_ANDROID.with(|d| {
         for (id, n) in d.borrow().iter() {
             v.push((id.clone(), n.clone(), true, None));
@@ -1560,6 +1576,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     if live {
         #[cfg(feature = "native")]
         crate::ctl_wl::start(ui);
+        #[cfg(feature = "native")]
+        {
+            crate::ctl_store::load_prefs(&st.borrow().store.data.prefs);
+            crate::ctl_store::wire(ui);
+        }
         push_hw(ui);
         st.borrow_mut().entries = crate::files::list(&crate::files::home(), false);
     }
