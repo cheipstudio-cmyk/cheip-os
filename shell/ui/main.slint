@@ -373,8 +373,8 @@ export component AppWindow inherits Window {
         x: 8px; width: root.width - 16px; height: 80px;
         y: Shell.headsup-shown && Shell.screen != ScreenId.lock ? 8px - self.lift : -110px;
         transform-scale: Shell.headsup-shown ? 1 : 0.9;
-        animate y { duration: self.lift > 0px ? 0ms : (Theme.lite ? 260ms : 520ms); easing: Theme.lite ? ease-out : spring(0.3); }
-        animate transform-scale { duration: Theme.lite ? 0ms : 520ms; easing: spring(0.3); }
+        animate y { duration: self.lift > 0px ? 0ms : (Theme.lite ? 260ms : 380ms); easing: Theme.lite ? ease-out : spring(0.3); }
+        animate transform-scale { duration: Theme.lite ? 0ms : 380ms; easing: spring(0.3); }
         visible: Shell.headsup-shown || self.y > -105px;
         border-radius: 28px; background: Theme.container-high;
         drop-shadow-blur: (Theme.lite || Theme.flat) ? 0px : 18px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000050;
@@ -422,7 +422,7 @@ export component AppWindow inherits Window {
     snack := Rectangle {
         x: 16px; width: root.width - 32px; height: 52px;
         y: Shell.toast-shown ? root.height - 120px : root.height + 20px;
-        animate y { duration: 460ms; easing: spring(0.3); }
+        animate y { duration: 360ms; easing: spring(0.3); }
         visible: self.y < root.height;
         border-radius: 12px; background: Theme.inverse-surface;
         drop-shadow-blur: (Theme.lite || Theme.flat) ? 0px : 10px; drop-shadow-color: #00000040;
@@ -445,7 +445,7 @@ export component AppWindow inherits Window {
         x: Shell.volume-hud ? root.width - 80px : root.width + 10px;
         y: root.height * 0.2;
         width: 64px; height: 340px;
-        animate x { duration: 460ms; easing: spring(0.3); }
+        animate x { duration: 360ms; easing: spring(0.3); }
         visible: self.x < root.width;
         Rectangle {
             y: 0; height: 64px; border-radius: 32px; background: Theme.container-high;
