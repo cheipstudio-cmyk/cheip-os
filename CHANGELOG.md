@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.97
+- Fixes "Install failed" shown after an update that had installed fine
+
 ## 0.4.96
 - App open and close animations much lighter: no more scaling of the home and its icons on every frame
 

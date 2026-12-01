@@ -29,7 +29,10 @@ case "${1:-}" in
 		behind() {
 			for p in $PK; do
 				newest=$(apk policy "$p" 2>/dev/null | grep -E '^  [^ ].*:$' | tail -n 1 | tr -d ' :')
-				inst=$(apk info -v "$p" 2>/dev/null | head -n 1 | sed "s/^$p-//")
+				# installed version: the policy block that lists the installed
+				# db (apk 3 "info -v" prints the description, not the version:
+				# 0.4.96 installed fine and still said Install failed)
+				inst=$(apk policy "$p" 2>/dev/null | awk '/^  [^ ].*:$/ {v=$1; sub(":","",v)} /lib\/apk\/db\/installed/ {print v}')
 				[ -n "$newest" ] && [ "$newest" != "$inst" ] && return 0
 			done
 			return 1
