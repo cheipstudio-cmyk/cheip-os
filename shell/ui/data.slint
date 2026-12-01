@@ -1,7 +1,7 @@
 // Strutture e global riempiti dal codice Rust
 
 export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color }
-export struct NotifItem { id: int, app: string, app-id: string, glyph: string, time: string, text: string, android: bool }
+export struct NotifItem { id: int, app: string, app-id: string, glyph: string, time: string, text: string, android: bool, progress: float }
 export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
 export struct RecentItem { id: string, name: string, glyph: string, mem: int, state: string, android: bool, shot: image, has-shot: bool }
 export struct DayCell { n: int, col: int, row: int, in-month: bool, today: bool, selected: bool, has-events: bool }
@@ -497,6 +497,17 @@ export global Setup {
 export struct StoreItem { id: string, glyph: string, name: string, summary: string, category: string, version: string, size: string, icon: image, has-icon: bool, action: string, busy: bool, progress: float, fixed: bool }
 export struct PhoneItem { name: string, price: string, note: string, url: string }
 export global StoreG {
+    // search: the text, and the apps that match (all of them when empty)
+    in-out property <string> query: "";
+    in property <[StoreItem]> results;
+    callback search(string);
+    // the app page: opened from any row
+    in-out property <bool> detail-open: false;
+    in property <StoreItem> detail;
+    in property <string> detail-desc: "";
+    in property <string> detail-meta: "";
+    in property <[image]> detail-shots;
+    callback open-detail(string);
     in-out property <int> tab: 0;
     in property <[StoreItem]> apps;
     in property <[StoreItem]> system;

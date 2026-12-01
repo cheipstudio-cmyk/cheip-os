@@ -52,6 +52,15 @@ export component NotifCard inherits Rectangle {
                 Rectangle { }
             }
             Text { text: root.item.text; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+            // work in progress (an install, a download): a bar under the text
+            if root.item.progress >= 0: Rectangle {
+                height: 4px; border-radius: 2px; background: Theme.container-highest;
+                Rectangle {
+                    x: 0; height: parent.height; border-radius: 2px; background: Theme.primary;
+                    width: parent.width * max(0.04, min(1, root.item.progress));
+                    animate width { duration: 300ms; easing: Theme.ease; }
+                }
+            }
         }
         nt := TouchArea {
             moved => { root.dx = self.mouse-x - self.pressed-x; }

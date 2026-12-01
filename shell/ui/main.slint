@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch } from "data.slint";
+import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
 import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
@@ -277,6 +277,8 @@ export component AppWindow inherits Window {
             }
             if (Shell.app-id == "browser" && Web.can-back) { Web.back(); return; }
             if (Shell.app-id == "messages" && Msg.open-number != "") { Msg.close-thread(); return; }
+            if (Shell.app-id == "store" && StoreG.detail-open) { StoreG.detail-open = false; return; }
+            if (Shell.app-id == "store" && StoreG.query != "") { StoreG.search(""); return; }
             if (Shell.wl-app) { Shell.wl-back(); return; }
             Shell.close-app();
             Shell.screen = ScreenId.home;

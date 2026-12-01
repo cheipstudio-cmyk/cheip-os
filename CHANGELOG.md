@@ -8,7 +8,9 @@ Short notes for people, shown on the phone before an update. Technical details l
 - Closing an app from the recent apps really closes it; closing the last Android app stops Android
 - Android's own apps no longer fill the home; Android apps open in their window
 - Updates install every part even when new components are needed
-- Store without the featured card
+- New Store: search, a page for every app with screenshots and description, install progress in the notifications, no featured card
+- Removing an Android app works: it wakes Android, removes the app and says when it is done
+- Clock can no longer be removed
 
 ## 0.5.2
 - New browser, Cheip Web: light and fast, address bar at the bottom, mobile pages
