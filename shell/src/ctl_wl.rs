@@ -680,3 +680,24 @@ mod gpu {
         LIVE.with(|l| l.borrow_mut().drain(..).map(|t| { let k = t.token; free(t); k }).collect())
     }
 }
+
+/// Screen off: no frames for the app on screen (it stops drawing); back on: again
+pub fn screen(ui: &AppWindow, on: bool) {
+    let g = ui.global::<Shell>();
+    if !g.get_wl_app() || !g.get_app_open() {
+        return;
+    }
+    let shown = WL.with(|w| w.borrow().shown);
+    if on {
+        if shown.is_none() {
+            let app = g.get_app_id().to_string();
+            if let Some(id) = WL.with(|w| w.borrow().windows.get(&app).copied()) {
+                WL.with(|w| w.borrow_mut().shown = Some(id));
+                send(ToWl::Show(Some(id)));
+            }
+        }
+    } else if shown.is_some() {
+        WL.with(|w| w.borrow_mut().shown = None);
+        send(ToWl::Show(None));
+    }
+}

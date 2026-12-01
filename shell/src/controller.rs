@@ -419,6 +419,9 @@ pub fn on_key(k: crate::keys::Key) {
             if s.live {
                 sys::set_screen(!s.screen_off);
             }
+            // outside apps stop drawing while the screen is off
+            #[cfg(feature = "native")]
+            crate::ctl_wl::screen(&ui, !s.screen_off);
         }
     }
 }

@@ -1015,7 +1015,10 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
             });
             let mut dh3 = dh.clone();
             loop {
-                if event_loop.dispatch(Some(Duration::from_millis(16)), &mut state).is_err() {
+                // Sleep until something happens when no app is on screen: a 16 ms
+                // tick forever kept the CPU awake all night with the screen off
+                let tick = if state.shown.is_some() { Some(Duration::from_millis(16)) } else { None };
+                if event_loop.dispatch(tick, &mut state).is_err() {
                     break;
                 }
                 state.text_input_tick();
