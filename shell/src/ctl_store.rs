@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 
 use serde::Deserialize;
-use slint::{ComponentHandle, Image, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use crate::controller::{self, catalog, removed, FIXED_APPS, REMOVED, SYSTEM_APPS};
 use crate::{AppWindow, PhoneItem, Settings, StoreG, StoreItem};
@@ -32,6 +32,14 @@ struct App {
     sha256: String,
     #[serde(default)]
     icon: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    license: String,
+    #[serde(default)]
+    shots: Vec<String>,
 }
 
 #[derive(Deserialize, Clone, Default)]
@@ -136,6 +144,21 @@ pub fn push(ui: &AppWindow) {
             o
         };
         apps.sort_by_key(|a| order.iter().position(|c| c.as_str() == a.category.as_str()).unwrap_or(usize::MAX));
+        // search results (every app when the search is empty)
+        let q = g.get_query().to_lowercase();
+        let results: Vec<StoreItem> = apps
+            .iter()
+            .filter(|a| q.is_empty() || a.name.to_lowercase().contains(&q) || a.summary.to_lowercase().contains(&q) || a.category.to_lowercase().contains(&q))
+            .cloned()
+            .collect();
+        g.set_results(ModelRc::new(VecModel::from(results)));
+        // the open app page follows its row (progress, Open after install)
+        if g.get_detail_open() {
+            let cur = g.get_detail().id.to_string();
+            if let Some(it) = apps.iter().find(|a| a.id.as_str() == cur) {
+                g.set_detail(it.clone());
+            }
+        }
         g.set_apps(ModelRc::new(VecModel::from(apps)));
         let phones: Vec<PhoneItem> = st
             .cat
@@ -254,10 +277,94 @@ fn refresh(ui: &AppWindow) {
 }
 
 /// Download an APK with progress, check it, install it in Android
+/// Android is up when its session runs and it says it finished booting
+fn android_booted() -> bool {
+    let out = std::process::Command::new("waydroid").args(["shell", "--", "getprop", "sys.boot_completed"]).output();
+    matches!(out, Ok(o) if String::from_utf8_lossy(&o.stdout).trim() == "1")
+}
+
+/// Remove an Android app for real: wake Android, `pm uninstall` inside it,
+/// check it is gone, drop its launcher entry and icon, then refresh the home
+/// and the Store. Feedback at every step; a failure says so (0.5.2 called
+/// `waydroid app remove` on a frozen container and nothing happened)
+pub fn uninstall_android(pkg: &str) {
+    let pkg = pkg.to_string();
+    let name = crate::system::android_apps().into_iter().find(|(p, _, _)| *p == pkg).map(|(_, n, _)| n).unwrap_or_else(|| pkg.clone());
+    set_busy(&pkg, Some(("Removing…".into(), 1.0)));
+    controller::toast_any(&format!("Removing {name}"));
+    std::thread::spawn(move || {
+        let present = || {
+            std::process::Command::new("waydroid")
+                .args(["shell", "--", "pm", "path", &pkg])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).contains("package:"))
+                .unwrap_or(true)
+        };
+        crate::ctl_wl::ensure_android();
+        let mut waited = 0;
+        while !android_booted() && waited < 180 {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            waited += 3;
+        }
+        let mut gone = false;
+        if android_booted() {
+            for _ in 0..3 {
+                let _ = std::process::Command::new("waydroid")
+                    .args(["shell", "--", "pm", "uninstall", &pkg])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+                if !present() {
+                    gone = true;
+                    break;
+                }
+                crate::system::run("waydroid", &["app", "remove", &pkg]);
+                if !present() {
+                    gone = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(2));
+            }
+        }
+        if gone {
+            // waydroid removes these only while its user service runs: do it here
+            if let Some(home) = std::env::var_os("HOME") {
+                let home = std::path::Path::new(&home);
+                let _ = std::fs::remove_file(home.join(format!(".local/share/applications/waydroid.{pkg}.desktop")));
+                let _ = std::fs::remove_file(home.join(format!(".local/share/waydroid/data/icons/{pkg}.png")));
+            }
+            let _ = std::fs::remove_file(dir().join(format!("{pkg}.apk")));
+            controller::toast_any(&format!("{name} removed"));
+        } else {
+            controller::toast_any(&format!("Couldn't remove {name}. Android isn't responding, try again"));
+        }
+        set_busy(&pkg, None);
+        with_ui(move |ui| {
+            if let Some(st) = controller::shared() {
+                let mut s = st.borrow_mut();
+                if gone {
+                    s.store.data.app_order.retain(|o| *o != pkg);
+                    s.store.data.dock.retain(|d| *d != pkg);
+                    s.recents.retain(|r| r.id.as_str() != pkg);
+                    s.store.save();
+                }
+                controller::push_apps(ui, &s);
+                controller::push_recents(ui, &s);
+            }
+            push(ui);
+        });
+    });
+}
+
 fn install(app: App) {
     std::thread::spawn(move || {
         let id = app.id.clone();
+        let key = format!("install:{id}");
+        let name = app.name.clone();
+        let note = |text: &str, p: Option<f32>| controller::work_notif(&key, "store", &name, text, p);
         set_busy(&id, Some(("Downloading…".into(), 0.0)));
+        note("Downloading…", Some(0.0));
+        controller::toast_any(&format!("Downloading {name}"));
         let path = dir().join(format!("{id}.apk"));
         let ok = (|| -> Option<()> {
             let r = ureq::get(&app.apk).timeout(std::time::Duration::from_secs(600)).call().ok()?;
@@ -279,7 +386,10 @@ fn install(app: App) {
                 got += n as u64;
                 if got - last > 256 * 1024 {
                     last = got;
-                    set_busy(&id, Some((format!("Downloading {} of {}", size_text(got), size_text(total)), got as f32 / total as f32)));
+                    let text = format!("Downloading {} of {}", size_text(got), size_text(total));
+                    let p = got as f32 / total as f32;
+                    set_busy(&id, Some((text.clone(), p)));
+                    note(&text, Some(p * 0.7));
                 }
             }
             let hex: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
@@ -291,35 +401,103 @@ fn install(app: App) {
         })();
         if ok.is_none() {
             set_busy(&id, None);
+            note("Download failed. Check the Wi-Fi and try again", None);
+            controller::toast_any(&format!("{name}: download failed"));
             with_ui(|ui| ui.global::<StoreG>().set_state("Download failed, try again".into()));
             return;
         }
-        set_busy(&id, Some(("Starting Android, the first time takes a few minutes…".into(), 1.0)));
-        // Android must be running for the install (first start: about 4
-        // minutes on the Lumia 735, measured 01/12)
+        // Android must be running and booted (first start: about 4 minutes
+        // on the Lumia 735, measured 01/12)
+        let wait = "Starting Android (the first time takes a few minutes)";
+        set_busy(&id, Some((format!("{wait}…"), 0.75)));
+        note(&format!("{wait}…"), Some(0.75));
         crate::ctl_wl::ensure_android();
+        let t = std::time::Instant::now();
+        while !android_booted() && t.elapsed() < std::time::Duration::from_secs(420) {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        set_busy(&id, Some(("Installing…".into(), 0.9)));
+        note("Installing…", Some(0.9));
         let mut done = false;
-        for n in 0..72 {
-            if n == 1 {
-                set_busy(&id, Some(("Installing…".into(), 1.0)));
-            }
+        for _ in 0..3 {
             if crate::system::run("waydroid", &["app", "install", &path.to_string_lossy()]) {
                 done = true;
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_secs(10));
         }
         let _ = std::fs::remove_file(&path);
         set_busy(&id, None);
         if !done {
+            note("Android did not take the app. Try again", None);
+            controller::toast_any(&format!("{name} was not installed"));
             with_ui(|ui| ui.global::<StoreG>().set_state("Android did not take the app: try again in a minute".into()));
         } else {
+            note("Installed. Tap Open in the Store or find it on the home screen", None);
+            controller::toast_any(&format!("{name} installed"));
             with_ui(|ui| {
                 if let Some(st) = controller::shared() {
                     controller::push_apps(ui, &st.borrow());
                 }
+                push(ui);
             });
         }
+    });
+}
+
+/// The app page: everything about it, its screenshots loaded from the card
+/// cache (fetched once in the background)
+fn open_detail(ui: &AppWindow, id: &str) {
+    let g = ui.global::<StoreG>();
+    let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id).cloned());
+    let Some(app) = app else { return };
+    push(ui);
+    let item = g.get_apps().iter().find(|a| a.id.as_str() == id);
+    let Some(item) = item else { return };
+    g.set_detail(item);
+    g.set_detail_desc(if app.description.is_empty() { app.summary.clone().into() } else { app.description.clone().into() });
+    let mut meta = Vec::new();
+    if !app.version.is_empty() {
+        meta.push(format!("Version {}", app.version));
+    }
+    if app.size > 0 {
+        meta.push(size_text(app.size));
+    }
+    if !app.author.is_empty() {
+        meta.push(app.author.clone());
+    }
+    if !app.license.is_empty() {
+        meta.push(app.license.clone());
+    }
+    g.set_detail_meta(meta.join("  ·  ").into());
+    g.set_detail_shots(ModelRc::default());
+    g.set_detail_open(true);
+    let shots = app.shots.clone();
+    let id = app.id.clone();
+    std::thread::spawn(move || {
+        let mut paths = Vec::new();
+        for (i, u) in shots.iter().enumerate() {
+            let p = dir().join(format!("{id}-shot{i}.jpg"));
+            if !p.exists() {
+                if let Ok(r) = ureq::get(u).timeout(std::time::Duration::from_secs(30)).call() {
+                    let mut buf = Vec::new();
+                    if r.into_reader().take(1 << 20).read_to_end(&mut buf).is_ok() {
+                        let _ = std::fs::write(&p, &buf);
+                    }
+                }
+            }
+            if p.exists() {
+                paths.push(p);
+            }
+        }
+        with_ui(move |ui| {
+            let g = ui.global::<StoreG>();
+            if g.get_detail().id.as_str() != id {
+                return;
+            }
+            let imgs: Vec<Image> = paths.iter().filter_map(|p| Image::load_from_path(p).ok()).collect();
+            g.set_detail_shots(ModelRc::new(VecModel::from(imgs)));
+        });
     });
 }
 
@@ -389,22 +567,20 @@ pub fn wire(ui: &AppWindow) {
     let w = ui.as_weak();
     g.on_remove(move |id| {
         let Some(_ui) = w.upgrade() else { return };
-        let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
-        let Some(app) = app else { return };
-        if installed_android().contains(&app.id) {
-            let pkg = app.id.clone();
-            set_busy(&pkg, Some(("Removing…".into(), 1.0)));
-            std::thread::spawn(move || {
-                crate::ctl_wl::ensure_android();
-                crate::system::run("waydroid", &["app", "remove", &pkg]);
-                set_busy(&pkg, None);
-                with_ui(|ui| {
-                    if let Some(st) = controller::shared() {
-                        controller::push_apps(ui, &st.borrow());
-                    }
-                });
-            });
+        if installed_android().contains(&id.to_string()) {
+            uninstall_android(id.as_str());
         }
+    });
+    let w = ui.as_weak();
+    g.on_search(move |q| {
+        let Some(ui) = w.upgrade() else { return };
+        ui.global::<StoreG>().set_query(q);
+        push(&ui);
+    });
+    let w = ui.as_weak();
+    g.on_open_detail(move |id| {
+        let Some(ui) = w.upgrade() else { return };
+        open_detail(&ui, id.as_str());
     });
     let w = ui.as_weak();
     g.on_shop(move |url| {

@@ -258,6 +258,44 @@ fn main() {
         open("store");
         ctx.advance(900);
         ctx.shot("store-apps");
+        // search
+        g.set_query("v".into());
+        g.set_results(slint::ModelRc::new(slint::VecModel::from(vec![
+            mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Open", false, 0.0),
+            mk("app.organicmaps", "Organic Maps", "Offline maps for travellers", "Install", false, 0.0),
+        ])));
+        ctx.advance(400);
+        ctx.shot("store-search");
+        g.set_query("zzz".into());
+        g.set_results(slint::ModelRc::new(slint::VecModel::from(Vec::<StoreItem>::new())));
+        ctx.advance(300);
+        ctx.shot("store-search-empty");
+        g.set_query("".into());
+        // the app page, with three sample screenshots
+        let shot_img = |hue: u8| {
+            let (w, h) = (150u32, 300u32);
+            let mut buf = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
+            for (i, px) in buf.make_mut_slice().iter_mut().enumerate() {
+                let y = (i as u32 / w) * 255 / h;
+                *px = slint::Rgb8Pixel { r: hue, g: (40 + y / 3) as u8, b: (220 - y / 2) as u8 };
+            }
+            slint::Image::from_rgb8(buf)
+        };
+        g.set_detail(mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Open", false, 0.0));
+        g.set_detail_meta("Version 3.6.2  ·  38 MB  ·  VideoLAN  ·  GPL-2.0  ·  Updated 12 Nov 2026".into());
+        g.set_detail_desc("VLC is a free and open source cross-platform multimedia player that plays most multimedia files, discs, devices and network streams. Subtitles, chapters, equalizer, picture in picture and audio boost included.".into());
+        g.set_detail_shots(slint::ModelRc::new(slint::VecModel::from(vec![shot_img(240), shot_img(120), shot_img(30)])));
+        g.set_detail_open(true);
+        ctx.advance(900);
+        ctx.shot("store-detail");
+        g.set_detail(mk("app.organicmaps", "Organic Maps", "Offline maps for travellers", "Downloading 9 MB of 21 MB", true, 0.43));
+        g.set_detail_desc("Detailed offline maps for hiking, cycling and driving, with search and turn by turn directions. No ads, no tracking.".into());
+        g.set_detail_meta("Version 2026.11  ·  21 MB  ·  Organic Maps  ·  Apache-2.0".into());
+        g.set_detail_shots(slint::ModelRc::new(slint::VecModel::from(Vec::<slint::Image>::new())));
+        ctx.advance(400);
+        ctx.shot("store-detail-busy");
+        g.set_detail_open(false);
+        ctx.advance(600);
         g.set_tab(1);
         ctx.advance(400);
         ctx.shot("store-system");

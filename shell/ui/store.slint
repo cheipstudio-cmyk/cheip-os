@@ -1,8 +1,9 @@
-// Cheip Store: Android apps, the system apps (remove and put back), the
-// phones we sell. Every size follows the window width (any screen)
+// Cheip Store: Android apps (search, app pages with screenshots), the system
+// apps (remove and put back), the phones we sell. Every size follows the
+// window width (any screen)
 import { Theme } from "theme.slint";
 import { StoreG, StoreItem, PhoneItem, Shell } from "data.slint";
-import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState } from "components.slint";
+import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState, Field } from "components.slint";
 
 // The app's picture: its icon, or the system glyph on a tinted tile
 component AppTile inherits Rectangle {
@@ -20,19 +21,21 @@ component AppTile inherits Rectangle {
     }
 }
 
-// Install / Open / Update, or the download progress with its percentage
+// Install / Open, or the work in progress with its percentage
 component ActionButton inherits Rectangle {
     in property <StoreItem> item;
-    width: 92px; height: 36px;
+    in property <bool> wide: false;
+    width: root.wide ? 180px : 88px; height: root.wide ? 44px : 36px;
     if !root.item.busy: Rectangle {
         border-radius: self.height / 2;
-        background: root.item.action == "Open" ? Theme.secondary-container : Theme.primary;
+        background: ta.pressed ? (root.item.action == "Open" ? Theme.container-highest : Theme.primary.darker(0.15)) : (root.item.action == "Open" ? Theme.secondary-container : Theme.primary);
+        animate background { duration: Theme.fast; }
         Text {
             text: root.item.action;
             color: root.item.action == "Open" ? Theme.on-secondary-container : Theme.on-primary;
-            font-family: Theme.body; font-size: 14px; font-weight: 600;
+            font-family: Theme.body; font-size: root.wide ? 16px : 14px; font-weight: 600;
         }
-        TouchArea { clicked => { StoreG.act(root.item.id); } }
+        ta := TouchArea { clicked => { StoreG.act(root.item.id); } }
     }
     if root.item.busy: Rectangle {
         border-radius: self.height / 2;
@@ -42,28 +45,32 @@ component ActionButton inherits Rectangle {
             x: 0; height: parent.height;
             width: parent.width * max(0.06, root.item.progress);
             background: Theme.primary-container;
+            animate width { duration: 300ms; easing: Theme.ease; }
         }
         Text {
-            text: root.item.progress > 0.01 && root.item.progress < 0.999 ? round(root.item.progress * 100) + "%" : "…";
+            text: root.item.progress > 0.01 && root.item.progress < 0.999 ? round(root.item.progress * 100) + "%" : "Wait";
             color: Theme.on-surface; font-family: Theme.body; font-size: 13px; font-weight: 600;
         }
     }
 }
 
+// One app in a list: tap the row for its page, the button acts at once
 component AppRow inherits Rectangle {
     in property <StoreItem> item;
     height: 80px;
+    background: rt.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
+    rt := TouchArea { clicked => { StoreG.open-detail(root.item.id); } }
+    property <length> text-w: root.width - 86px - 120px;
     AppTile { x: 20px; y: 14px; item: root.item; }
     Text {
-        x: 86px; y: 16px; width: root.text-w;
+        x: 86px; y: 15px; width: root.text-w;
         text: root.item.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600;
         overflow: elide;
     }
-    property <length> text-w: root.width - 86px - 124px - (root.item.action == "Open" && !root.item.busy ? 40px : 0px);
     Text {
-        x: 86px; y: 39px; width: root.text-w;
+        x: 86px; y: 38px; width: root.text-w;
         text: root.item.busy ? root.item.action : root.item.summary;
-        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
+        color: root.item.busy ? Theme.primary : Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
         overflow: elide;
     }
     Text {
@@ -73,37 +80,59 @@ component AppRow inherits Rectangle {
         overflow: elide;
     }
     ActionButton { x: root.width - self.width - 20px; y: 22px; item: root.item; }
-    // installed: a small bin to remove it
-    if root.item.action == "Open" && !root.item.busy: Rectangle {
-        x: root.width - 92px - 20px - 40px; y: 22px; width: 36px; height: 36px; border-radius: 18px;
-        Icon { d: Icons.trash; size: 18px; tint: Theme.on-surface-variant; }
-        TouchArea { clicked => { StoreG.remove(root.item.id); } }
-    }
 }
 
-// The first app, large, on a coloured card
-component Featured inherits Rectangle {
-    in property <StoreItem> item;
-    height: 168px;
-    border-radius: 28px;
-    clip: true;
-    background: @linear-gradient(135deg, Theme.primary-container 0%, Theme.secondary-container 100%);
-    Text {
-        x: 20px; y: 18px; text: "FEATURED";
-        color: Theme.on-primary-container.with-alpha(0.7); font-family: Theme.body; font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+// The page of one app: icon, facts, install, screenshots, description
+component AppPage inherits Rectangle {
+    background: Theme.surface;
+    TouchArea { }
+    StatusBar { y: 0; width: parent.width; }
+    Rectangle {
+        x: 8px; y: 32px; width: 44px; height: 44px; border-radius: 22px;
+        background: bt.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
+        Icon { d: Icons.back; size: 22px; tint: Theme.on-surface; }
+        bt := TouchArea { clicked => { StoreG.detail-open = false; } }
     }
-    AppTile { x: 20px; y: 46px; size: 64px; item: root.item; }
-    Text {
-        x: 98px; y: 50px; width: root.width - 118px;
-        text: root.item.name; color: Theme.on-primary-container; font-family: Theme.display; font-size: 22px; font-weight: 600;
-        overflow: elide;
+    Flickable {
+        y: 84px; height: root.height - 84px;
+        viewport-height: body.preferred-height + 40px;
+        body := VerticalLayout {
+            x: 20px; width: parent.width - 40px;
+            spacing: 18px;
+            HorizontalLayout {
+                spacing: 16px;
+                AppTile { item: StoreG.detail; size: 80px; }
+                VerticalLayout {
+                    alignment: center; spacing: 4px;
+                    Text { text: StoreG.detail.name; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 600; wrap: word-wrap; }
+                    Text { text: StoreG.detail.category; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; }
+                }
+            }
+            Text { text: StoreG.detail-meta; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 12px; alignment: start;
+                ActionButton { item: StoreG.detail; wide: true; }
+                if StoreG.detail.action == "Open" && !StoreG.detail.busy: Rectangle {
+                    width: 44px; height: 44px; border-radius: 22px;
+                    background: rm.pressed ? Theme.container-highest : Theme.container-high;
+                    Icon { d: Icons.trash; size: 20px; tint: Theme.on-surface-variant; }
+                    rm := TouchArea { clicked => { StoreG.remove(StoreG.detail.id); } }
+                }
+            }
+            if StoreG.detail.busy: Text { text: StoreG.detail.action; color: Theme.primary; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
+            if StoreG.detail-shots.length > 0: Flickable {
+                height: 300px;
+                viewport-width: StoreG.detail-shots.length * 162px;
+                for img[i] in StoreG.detail-shots: Rectangle {
+                    x: i * 162px; width: 150px; height: 300px; border-radius: 18px; clip: true;
+                    background: Theme.container-high;
+                    Image { width: parent.width; height: parent.height; source: img; image-fit: cover; }
+                }
+            }
+            Text { text: "About this app"; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; font-weight: 600; }
+            Text { text: StoreG.detail-desc; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; wrap: word-wrap; }
+        }
     }
-    Text {
-        x: 98px; y: 82px; width: root.width - 118px; height: 34px;
-        text: root.item.summary; color: Theme.on-primary-container.with-alpha(0.8); font-family: Theme.body; font-size: 13px;
-        wrap: word-wrap; overflow: elide;
-    }
-    ActionButton { x: root.width - self.width - 20px; y: root.height - self.height - 16px; item: root.item; }
 }
 
 // A system app in the grid: built in, or remove and put back
@@ -159,14 +188,35 @@ export component StoreApp inherits Rectangle {
     init => { StoreG.refresh(); }
     StatusBar { y: 0; width: parent.width; }
     Title { x: 24px; y: 40px; text: "Store"; }
-    Segmented {
-        x: 16px; y: 92px; width: root.width - 32px;
+    property <bool> searching: StoreG.tab == 0 && StoreG.query != "";
+    // search: on the Apps tab, above the tabs
+    if StoreG.tab == 0: Rectangle {
+        x: 16px; y: 92px; width: root.width - 32px; height: 48px; border-radius: 24px;
+        background: Theme.container-high;
+        Icon { x: 16px; d: Icons.search; size: 20px; tint: Theme.on-surface-variant; }
+        Field {
+            x: 36px; y: 0px; width: parent.width - 36px - (StoreG.query != "" ? 48px : 8px); height: parent.height;
+            background: transparent; border-width: 0px;
+            placeholder: "Search apps";
+            text <=> StoreG.query;
+            edited(t) => { StoreG.search(t); }
+        }
+        if StoreG.query != "": Rectangle {
+            x: parent.width - 46px; y: 2px; width: 44px; height: 44px; border-radius: 22px;
+            Icon { d: Icons.close; size: 20px; tint: Theme.on-surface-variant; }
+            TouchArea { clicked => { StoreG.search(""); } }
+        }
+    }
+    property <length> tabs-y: StoreG.tab == 0 ? 152px : 92px;
+    if !root.searching: Segmented {
+        x: 16px; y: root.tabs-y; width: root.width - 32px;
         items: ["Apps", "System", "Phones"];
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }
+    property <length> bar-y: root.searching ? 152px : root.tabs-y + 52px;
     if StoreG.state != "": Rectangle {
-        x: 16px; y: 144px; width: root.width - 32px; height: 40px; border-radius: 20px;
+        x: 16px; y: root.bar-y; width: root.width - 32px; height: 40px; border-radius: 20px;
         background: Theme.secondary-container;
         Icon { x: 14px; d: Icons.info; size: 18px; tint: Theme.on-secondary-container; }
         Text {
@@ -175,16 +225,28 @@ export component StoreApp inherits Rectangle {
             overflow: elide; vertical-alignment: center;
         }
     }
-    property <length> top: StoreG.state != "" ? 192px : 148px;
+    property <length> top: root.bar-y + (StoreG.state != "" ? 48px : 0px);
 
-    if StoreG.tab == 0 && StoreG.apps.length == 0: EmptyState {
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length == 0: EmptyState {
         y: root.top; height: root.height - root.top;
         icon: Icons.apps-f;
-        title: StoreG.loading ? "Loading the Store…" : "No apps yet";
+        title: StoreG.loading ? "Loading the Store" : "No apps yet";
         hint: StoreG.loading ? "" : "Connect to Wi-Fi and open the Store again";
     }
+    // search results: one flat list
+    if root.searching && StoreG.results.length == 0: EmptyState {
+        y: root.top; height: root.height - root.top;
+        icon: Icons.search;
+        title: "Nothing found";
+        hint: "Try another name or a category";
+    }
+    if root.searching && StoreG.results.length > 0: Flickable {
+        y: root.top; height: root.height - root.top;
+        viewport-height: StoreG.results.length * 80px + 24px;
+        for it[i] in StoreG.results: AppRow { y: i * 80px; width: parent.width; item: it; }
+    }
     // Apps: every app, with a heading per category
-    if StoreG.tab == 0 && StoreG.apps.length > 0: Flickable {
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length > 0: Flickable {
         y: root.top; height: root.height - root.top;
         viewport-height: lay.preferred-height + 24px;
         lay := VerticalLayout {
@@ -216,5 +278,12 @@ export component StoreApp inherits Rectangle {
         y: root.top; height: root.height - root.top;
         viewport-height: StoreG.phones.length * 160px + 24px;
         for p[i] in StoreG.phones: PhoneCard { x: 16px; y: i * 160px; width: parent.width - 32px; p: p; n: i; }
+    }
+    // the app page slides in from the right
+    AppPage {
+        x: StoreG.detail-open ? 0px : root.width;
+        animate x { duration: Theme.spatial; easing: Theme.ease; }
+        width: root.width; height: root.height;
+        visible: self.x < root.width - 1px;
     }
 }

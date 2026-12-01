@@ -83,6 +83,8 @@ pub struct State {
     pub open_thread: String,
     pub notifs: Vec<NotifItem>,
     pub next_notif: i32,
+    /// work in progress -> its notification id (see work_notif)
+    pub work: std::collections::HashMap<String, i32>,
     pub ring_timer: Option<slint::Timer>,
     pub hud_timer: Option<slint::Timer>,
     pub headsup_timer: Option<slint::Timer>,
@@ -211,6 +213,7 @@ impl State {
             open_thread: String::new(),
             notifs: Vec::new(),
             next_notif: 1,
+            work: Default::default(),
             ring_timer: None,
             hud_timer: None,
             headsup_timer: None,
@@ -239,6 +242,7 @@ impl State {
             time: format!("{:02}:{:02}", now.hour(), now.minute()).into(),
             text: text.into(),
             android: !SYSTEM_APPS.iter().any(|(id, _, _)| *id == app_id) && app_id != "system",
+            progress: -1.0,
         };
         self.next_notif += 1;
         self.notifs.retain(|n| !(n.app_id == item.app_id && n.app == item.app));
@@ -250,6 +254,48 @@ impl State {
 
 thread_local! {
     static UI: RefCell<Option<slint::Weak<AppWindow>>> = const { RefCell::new(None) };
+}
+
+/// A notification for work in progress (install, download, Android start):
+/// one card per `key`, updated in place; `p` from 0 to 1, or None when done
+/// (the card stays with its final text). Callable from any thread
+pub fn work_notif(key: &str, app_id: &str, title: &str, text: &str, p: Option<f32>) {
+    let (key, app_id, title, text) = (key.to_string(), app_id.to_string(), title.to_string(), text.to_string());
+    let _ = slint::invoke_from_event_loop(move || {
+        let Some(ui) = ui_handle() else { return };
+        let Some(st) = shared() else { return };
+        let mut s = st.borrow_mut();
+        let now = Local::now();
+        let id = s.work.get(&key).copied().unwrap_or_else(|| {
+            let id = s.next_notif;
+            s.next_notif += 1;
+            id
+        });
+        s.work.insert(key, id);
+        s.notifs.retain(|n| n.id != id);
+        s.notifs.insert(0, NotifItem {
+            id,
+            app: title.into(),
+            app_id: app_id.clone().into(),
+            glyph: icon_path(&app_id).into(),
+            time: format!("{:02}:{:02}", now.hour(), now.minute()).into(),
+            text: text.into(),
+            android: false,
+            progress: p.unwrap_or(-1.0),
+        });
+        s.notifs.truncate(8);
+        push_notifs(&ui, &s);
+    });
+}
+
+/// A short message at the bottom of the screen, from any thread
+pub fn toast_any(text: &str) {
+    let text = text.to_string();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui_handle() {
+            toast(&ui, &text);
+        }
+    });
 }
 
 pub fn ui_handle() -> Option<AppWindow> {
@@ -1844,15 +1890,18 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     shell.on_uninstall(with!(ui, st, |ui, s, id| {
         if s.live {
-            sys::run("waydroid", &["app", "remove", id.as_str()]);
+            // the real removal runs in the background with its own feedback
+            drop(s);
+            crate::ctl_store::uninstall_android(id.as_str());
+        } else {
+            remove_demo_android(&id);
+            s.store.data.app_order.retain(|o| o != id.as_str());
+            s.store.data.dock.retain(|d| d != id.as_str());
+            s.recents.retain(|r| r.id != id.as_str());
+            s.store.save();
+            push_apps(&ui, &s);
+            push_recents(&ui, &s);
         }
-        remove_demo_android(&id);
-        s.store.data.app_order.retain(|o| o != id.as_str());
-        s.store.data.dock.retain(|d| d != id.as_str());
-        s.recents.retain(|r| r.id != id.as_str());
-        s.store.save();
-        push_apps(&ui, &s);
-        push_recents(&ui, &s);
         let set = ui.global::<Settings>();
         if set.get_info_id() == id {
             crate::ctl_settings::go(&ui, "");
