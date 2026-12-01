@@ -1,5 +1,12 @@
 #!/bin/sh
 rc-update add cheip-shell default >/dev/null 2>&1 || true
+# Our own files in /etc are never edited by hand: when apk kept an old copy
+# and wrote the new one as .apk-new (0.4.90 ran an old init script), use it
+for f in /etc/NetworkManager/conf.d/cheip-wifi.conf /etc/doas.d/cheip.conf \
+	/etc/init.d/cheip-bootcheck /etc/init.d/cheip-firmware /etc/init.d/cheip-shell \
+	/etc/init.d/cheip-usb /etc/modprobe.d/cheip-gpu.conf /etc/sysctl.d/90-cheip.conf; do
+	[ -e "$f.apk-new" ] && mv -f "$f.apk-new" "$f"
+done
 # Boot logo: cheip-bootfix writes Theme=cheip in plymouthd.conf and rebuilds
 # the initramfs when it is missing. A changed theme clears it so it is rebuilt
 T=/usr/share/plymouth/themes/cheip

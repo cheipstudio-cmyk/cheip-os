@@ -109,6 +109,8 @@ start_pre() {
 		for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_max_freq; do
 			[ -w "$f" ] && echo "$max" > "$f"
 		done
+		# Screen is on at boot: no 300 MHz floor (see cheip-helper ui)
+		/usr/libexec/cheip/cheip-helper ui on
 		sleep 10
 	done ) >/dev/null 2>&1 &
 	# Why only one core: kernel lines about the secondary CPUs, shown in the diagnostics

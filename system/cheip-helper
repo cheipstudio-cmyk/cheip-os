@@ -143,6 +143,21 @@ case "${1:-}" in
 		) >/dev/null 2>&1 &
 		echo $! > $P.pid
 		;;
+	ui)
+		# Screen on: CPU never below 787 MHz, so a touch never waits for the
+		# clock to ramp up from 300 MHz (lag on 0.4.90). Screen off: 300 MHz
+		case "${2:-}" in
+			on) min=787200 ;;
+			off) min=300000 ;;
+			*) echo "uso: ui on|off" >&2; exit 2 ;;
+		esac
+		for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_min_freq; do
+			[ -w "$f" ] && echo "$min" > "$f" 2>/dev/null
+		done
+		for f in /sys/devices/system/cpu/cpufreq/policy*/schedutil/rate_limit_us; do
+			[ -w "$f" ] && echo 1000 > "$f" 2>/dev/null
+		done
+		;;
 	boost)
 		mkdir -p /etc/cheip
 		case "${2:-}" in

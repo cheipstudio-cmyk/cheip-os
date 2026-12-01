@@ -419,6 +419,11 @@ pub fn on_key(k: crate::keys::Key) {
             if s.live {
                 sys::set_screen(!s.screen_off);
             }
+            // CPU floor: responsive while the screen is on, idle when it is off
+            let on = !s.screen_off;
+            std::thread::spawn(move || {
+                sys::helper(&["ui", if on { "on" } else { "off" }]);
+            });
             // outside apps stop drawing while the screen is off
             #[cfg(feature = "native")]
             crate::ctl_wl::screen(&ui, !s.screen_off);
