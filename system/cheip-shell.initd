@@ -219,3 +219,11 @@ start_pre() {
 	chown "$cheip_user" /var/log/cheip-shell.log
 	return 0
 }
+
+# Reboot and power off stop this service: put the Lumia boot files back
+# first, whatever changed /boot since boot. A kernel and an initramfs from
+# the same update could leave the stock extlinux.conf (fdtdir) behind when
+# the update stopped early (0.4.96 on Eugenio's phone)
+stop_post() {
+	/usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1 || true
+}

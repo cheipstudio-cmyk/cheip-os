@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.98
+- Boot files checked again at every reboot and power off, and at the end of every update even when it fails
+
 ## 0.4.97
 - Fixes "Install failed" shown after an update that had installed fine
 

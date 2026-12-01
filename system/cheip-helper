@@ -26,6 +26,8 @@ case "${1:-}" in
 		# apk 3 skips a package whose new dependencies are not in the index it
 		# reads, and still says OK (0.4.86: kernel updated, shell left at 0.4.85).
 		# Behind = the newest version apk knows is not the installed one
+		# Boot files right whatever happens below, even on an error exit
+		trap '/usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1' EXIT
 		behind() {
 			for p in $PK; do
 				newest=$(apk policy "$p" 2>/dev/null | grep -E '^  [^ ].*:$' | tail -n 1 | tr -d ' :')
