@@ -115,8 +115,10 @@ export component AppWindow inherits Window {
         // Lite hides it at once; on the GPU only once the window has fully grown
         // and is not being dragged or easing back from a drag
         visible: !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001)));
-        transform-scale: (Shell.app-open || Shell.screen == ScreenId.switcher) ? 0.92 + 0.08 * root.drag-p : 1;
-        animate transform-scale { duration: root.dragging ? 0ms : Theme.slow; easing: Theme.ease; }
+        // No scaling of the home while an app opens or closes: a scale that
+        // changes every frame makes Skia rasterize every label and icon again
+        // at a new size, on the CPU (open and close at about 5 fps, 0.4.93).
+        // The dim layer below carries the depth
     }
     // Home dimmed under an app: one translucent rectangle over it. An opacity
     // on the home itself made the GPU draw the whole home into a layer and

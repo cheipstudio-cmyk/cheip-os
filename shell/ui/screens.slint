@@ -84,7 +84,7 @@ export component LockScreen inherits Rectangle {
     Rectangle {
         y: root.drag * 0.6;
         opacity: max(0, 1 - root.p * 1.3);
-        transform-scale: 1 - 0.06 * root.p;
+        // no scale while unlocking: the big clock was rasterized again each frame
         animate y { duration: Theme.slow; easing: Theme.ease; }
 
         StatusBar { system: true; y: 0; width: parent.width; show-time: false; fg: Style.wp-ink; }
@@ -332,10 +332,10 @@ export component HomeScreen inherits Rectangle {
             y: root.slot-y(slot);
             width: root.icon; height: root.icon;
             animate x, y { duration: 380ms; easing: spring(0.3); }
-            opacity: i == root.drag-index ? 0 : (root.shown ? 1 : 0);
-            animate opacity { duration: 220ms; delay: root.shown ? min(i, 12) * 18ms : 0ms; easing: Theme.decel; }
-            transform-scale: root.shown ? 1 : 0.7;
-            animate transform-scale { duration: 520ms; delay: root.shown ? min(i, 12) * 18ms : 0ms; easing: spring(0.4); }
+            // No fade or scale of each icon when an app opens or closes: one
+            // offscreen layer per icon and labels rasterized again at every
+            // scale made open and close run at about 5 fps (0.4.93)
+            opacity: i == root.drag-index ? 0 : 1;
             transform-rotation: Shell.edit-mode ? sin((animation-tick() / 1ms + i * 97) * 0.012rad) * 2.4deg : 0deg;
             AppIcon {
                 app: a; interactive: false; size: root.icon;
