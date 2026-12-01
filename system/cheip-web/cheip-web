@@ -57,6 +57,8 @@ class Browser(Gtk.ApplicationWindow):
     def __init__(self, app, url):
         super().__init__(application=app, title="Browser")
         self.set_default_size(360, 612)
+        # no title bar: the shell is the frame (full screen, its own back)
+        self.set_decorated(False)
 
         session = WebKit.NetworkSession.new(DATA, CACHE)
         session.set_itp_enabled(True)
@@ -109,6 +111,8 @@ class Browser(Gtk.ApplicationWindow):
         self.view.connect("notify::is-loading", self.on_loading)
         self.view.connect("create", self.on_create)
         self.view.load_uri(to_url(url) if url else HOME)
+        # the page has the focus at start: no keyboard until the address is tapped
+        self.view.grab_focus()
 
     def on_go(self, entry):
         self.view.load_uri(to_url(entry.get_text()))
@@ -148,7 +152,7 @@ class Browser(Gtk.ApplicationWindow):
 
 class App(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="org.cheipos.Web", flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE)
+        super().__init__(application_id="org.cheipos.Web", flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.url = None
 
     def do_startup(self):
@@ -163,9 +167,15 @@ class App(Gtk.Application):
             st.set_property("gtk-application-prefer-dark-theme", True)
 
     def do_activate(self):
-        Browser(self, self.url).present()
+        win = self.get_active_window()
+        if win is None:
+            win = Browser(self, self.url)
+        elif self.url:
+            win.view.load_uri(to_url(self.url))
+        win.present()
 
     def do_open(self, files, n, hint):
+        # a link from another app: into the open window when there is one
         self.url = files[0].get_uri() if files else None
         self.do_activate()
 
@@ -173,6 +183,4 @@ class App(Gtk.Application):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     app = App()
-    if args:
-        app.url = args[0]
-    sys.exit(app.run([sys.argv[0]]))
+    sys.exit(app.run([sys.argv[0]] + args[:1]))

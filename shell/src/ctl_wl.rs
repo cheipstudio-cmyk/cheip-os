@@ -14,7 +14,8 @@ use crate::{AppWindow, Shell, WlLayer};
 
 /// App id in the shell -> program and the Wayland app_id it shows up with
 const APPS: &[(&str, &[&str], &str)] = &[
-    ("browser", &["/usr/bin/firefox-esr", "/usr/bin/firefox"], "firefox"),
+    // Cheip Web (WebKit, light); Firefox only if Cheip Web is missing
+    ("browser", &["/usr/bin/cheip-web", "/usr/bin/firefox-esr", "/usr/bin/firefox"], "org.cheipos.web"),
 ];
 
 #[derive(Default)]
@@ -87,14 +88,16 @@ pub fn ensure_android() {
 
 static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Open a web page in the browser (Firefox): a new tab, or a new window
+/// Open a web page in the browser: Cheip Web is one instance, a second
+/// start hands the address to the open window
 pub fn open_url(ui: &AppWindow, url: &str) {
     let Some(prog) = program("browser") else { return };
     let socket = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone()));
     let Some(socket) = socket else { return };
     let running = WL.with(|w| w.borrow().windows.contains_key("browser"));
     let _ = std::process::Command::new(prog)
-        .args(if running { vec!["--new-tab", url] } else { vec![url] })
+        .args(if running && !prog.ends_with("cheip-web") { vec!["--new-tab", url] } else { vec![url] })
+        .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
         .env("WAYLAND_DISPLAY", &socket)
         .env("MOZ_ENABLE_WAYLAND", "1")
         .env("GDK_BACKEND", "wayland")

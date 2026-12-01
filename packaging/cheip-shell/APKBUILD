@@ -63,6 +63,8 @@ package() {
 	fi
 	install -Dm755 system/cheip-session "$pkgdir"/usr/libexec/cheip/cheip-session
 	install -Dm755 system/cheip-helper "$pkgdir"/usr/libexec/cheip/cheip-helper
+	# Cheip Web, the browser (WebKit; dependencies in postmarketos-ui-cheip)
+	install -Dm755 system/cheip-web/cheip-web "$pkgdir"/usr/bin/cheip-web
 	install -Dm755 system/cheip-preinstall "$pkgdir"/usr/libexec/cheip/cheip-preinstall
 	install -Dm755 system/cheip-shell.initd "$pkgdir"/etc/init.d/cheip-shell
 	install -Dm755 system/cheip-bootcheck "$pkgdir"/etc/init.d/cheip-bootcheck
