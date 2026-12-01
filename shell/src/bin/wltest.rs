@@ -30,7 +30,22 @@ fn main() {
         h.tx.send(ToWl::Size { w, h: hh }).ok();
     }
     let browser = std::env::var("WLTEST_BROWSER").is_ok();
+    let mut swiped = false;
     while start.elapsed() < Duration::from_secs(secs) {
+        // Browser: at 35 s a finger drags the page up (pan), at 45 s the
+        // 50 s shot shows whether the page followed
+        if browser && !swiped && start.elapsed() > Duration::from_secs(35) {
+            if let Some(id) = id_shown {
+                swiped = true;
+                h.tx.send(ToWl::Touch { id, kind: 0, slot: 0, x: 180.0, y: 450.0 }).ok();
+                for i in 1..=20 {
+                    std::thread::sleep(Duration::from_millis(16));
+                    h.tx.send(ToWl::Touch { id, kind: 1, slot: 0, x: 180.0, y: 450.0 - 12.0 * i as f64 }).ok();
+                }
+                h.tx.send(ToWl::Touch { id, kind: 2, slot: 0, x: 180.0, y: 210.0 }).ok();
+                eprintln!("swipe sent");
+            }
+        }
         let Ok(e) = rx.recv_timeout(Duration::from_millis(200)) else { continue };
         match e {
             ToUi::Opened { id, app_id, title } => {
@@ -45,7 +60,7 @@ fn main() {
                     let p = if browser {
                         // a few moments of the start, then the last frame
                         let t = start.elapsed().as_secs();
-                        if [15, 30, 45].iter().any(|s| t == *s) { format!("/tmp/wltest-t{t}.png") } else { "/tmp/wltest-last.png".to_string() }
+                        if [15, 30, 50].iter().any(|s| t == *s) { format!("/tmp/wltest-t{t}.png") } else { "/tmp/wltest-last.png".to_string() }
                     } else {
                         format!("/tmp/wltest-{frames}.png")
                     };
