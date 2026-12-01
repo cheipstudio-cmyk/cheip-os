@@ -9,6 +9,14 @@ import sys
 # (and the phone has no screen reader yet)
 os.environ.setdefault("GTK_A11Y", "none")
 os.environ.setdefault("NO_AT_BRIDGE", "1")
+# The shell's keyboard is the input method: text-input-v3 (GTK's "wayland"
+# module), so the keyboard opens by itself on the address bar
+os.environ.setdefault("GTK_IM_MODULE", "wayland")
+# Draw with cairo into shared memory: the compositor copies it row by row.
+# GL buffers are read back from graphics memory (very slow on the Lumia)
+# and they used the graphics memory the shell needs
+os.environ.setdefault("GSK_RENDERER", "cairo")
+os.environ.setdefault("GDK_DISABLE", "gl,vulkan")
 
 import gi
 

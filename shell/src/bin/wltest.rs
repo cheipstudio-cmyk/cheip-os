@@ -31,9 +31,19 @@ fn main() {
     }
     let browser = std::env::var("WLTEST_BROWSER").is_ok();
     let mut swiped = false;
+    let mut tapped = false;
     while start.elapsed() < Duration::from_secs(secs) {
         // Browser: at 35 s a finger drags the page up (pan), at 45 s the
         // 50 s shot shows whether the page followed
+        // at 42 s a tap on the address bar: the keyboard must be asked for
+        if browser && swiped && !tapped && start.elapsed() > Duration::from_secs(42) {
+            if let Some(id) = id_shown {
+                tapped = true;
+                h.tx.send(ToWl::Touch { id, kind: 0, slot: 0, x: 180.0, y: 590.0 }).ok();
+                h.tx.send(ToWl::Touch { id, kind: 2, slot: 0, x: 180.0, y: 590.0 }).ok();
+                eprintln!("tap on the address bar");
+            }
+        }
         if browser && !swiped && start.elapsed() > Duration::from_secs(35) {
             if let Some(id) = id_shown {
                 swiped = true;
