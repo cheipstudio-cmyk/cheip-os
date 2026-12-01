@@ -32,5 +32,18 @@ if [ -f "$E" ] && grep -q "fdtdir" "$E"; then
 fi
 # Kernel command line: boot logo, or verbose text (see cheip-cmdline)
 sh "$(dirname "$0")/cheip-cmdline" "$E"
+# Boot logo: the Cheip theme, set in plymouthd.conf directly
+# (plymouth-set-default-theme is a bash script and there is no bash: 0.4.90
+# kept the stock triangle). mkinitfs copies /etc/plymouth into the initramfs
+C=/etc/plymouth/plymouthd.conf
+if [ -d /usr/share/plymouth/themes/cheip ] && ! grep -q "^Theme=cheip" "$C" 2>/dev/null && [ -z "$CHEIP_NO_MKINITFS" ]; then
+	mkdir -p /etc/plymouth
+	printf '# Cheip OS boot logo (cheip-bootfix)\n[Daemon]\nTheme=cheip\n' > "$C"
+	if command -v mkinitfs >/dev/null && CHEIP_NO_MKINITFS=1 mkinitfs >/dev/null 2>&1; then
+		echo "cheip-bootfix: boot logo set"
+		# mkinitfs runs boot-deploy again: put the Lumia files back once more
+		CHEIP_NO_MKINITFS=1 sh "$0" >/dev/null 2>&1
+	fi
+fi
 sync
 exit 0

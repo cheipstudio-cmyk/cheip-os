@@ -2,6 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.91
+- Cheip boot logo now always set after an update
+- Updates download more reliably
+
 ## 0.4.90
 - Fixes the phone freezing or the update breaking during big installs (a graphics driver crash when memory got full)
 - Firefox installs on its own after the update, in the background

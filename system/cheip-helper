@@ -51,17 +51,16 @@ case "${1:-}" in
 		plan=$(apk add -s -u $RF $PK 2>>"$L" | sed -n 's/^([0-9]*\/[0-9]*) \(Installing\|Upgrading\|Replacing\) \([^ ]*\) .*/\2/p')
 		echo "-- plan: $plan" >> "$L"
 		if [ -n "$plan" ]; then
-			# apk downloads every package to the card first (--cache-predownload)
-			# and changes nothing until all of them are there and verified.
-			# Package names only, never files: a file path pins it in world
-			rm -rf "$D"; mkdir -p "$D"
+			# Plain apk add, retried. (--cache-predownload with --cache-dir on
+			# apk 3.0 fails every package with "mentioned in index not found",
+			# seen on the phone 01/12.) Names only, never files
 			ok=0
 			for try in 1 2 3; do
-				apk add -u $RF --cache-dir "$D" --cache-predownload --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && { ok=1; break; }
+				apk add -u $RF --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && { ok=1; break; }
 				echo "-- attempt $try failed" >> "$L"
+				apk update $RF >> "$L" 2>&1
 				sleep 5
 			done
-			rm -rf "$D"
 			[ $ok = 1 ] || { tail -n 5 "$L" >&2; exit 1; }
 		fi
 		if behind; then echo "-- still behind after the update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
@@ -135,11 +134,10 @@ case "${1:-}" in
 			: > $P.log
 			rc=1
 			for try in 1 2 3; do
-				rm -rf $D; mkdir -p $D
-				nice -n 19 apk add --cache-dir $D --cache-predownload --progress-fd 3 firefox-esr mobile-config-firefox 3>$P.progress >> $P.log 2>&1 && { rc=0; break; }
+				nice -n 19 apk add --progress-fd 3 firefox-esr mobile-config-firefox 3>$P.progress >> $P.log 2>&1 && { rc=0; break; }
+				apk update >> $P.log 2>&1
 				sleep 10
 			done
-			rm -rf $D
 			if [ $rc = 0 ]; then rm -f /var/lib/cheip/browser-failed; else mkdir -p /var/lib/cheip; touch /var/lib/cheip/browser-failed; fi
 			echo "cheip-exit $rc" >> $P.log
 		) >/dev/null 2>&1 &
