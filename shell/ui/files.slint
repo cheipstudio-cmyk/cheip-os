@@ -280,7 +280,8 @@ export component FilesApp inherits Rectangle {
 
     // ---------- Visori ----------
     if Files.viewer != "": Rectangle {
-        background: Theme.on-primary;
+        // photos, videos and PDFs on black, documents on the app surface
+        background: Files.viewer == "text" ? Theme.surface : #000000;
         property <length> drag-start;
 
         // Contenuto
@@ -288,13 +289,19 @@ export component FilesApp inherits Rectangle {
             width: parent.width; height: parent.height;
             source: Files.viewer-image; image-fit: contain;
         }
+        // A document reads like a page: white paper, dark text, margins
         if Files.viewer == "text": Flickable {
-            x: 16px; y: 84px; width: parent.width - 32px; height: parent.height - 108px;
-            content-height: vt.preferred-height + 24px;
-            vt := Text {
-                y: 0; width: parent.width;
-                text: Files.viewer-text; wrap: word-wrap;
-                color: Theme.text; font-family: Theme.body; font-size: 14px;
+            x: 12px; y: 84px; width: parent.width - 24px; height: parent.height - 100px;
+            viewport-height: page.height + 24px;
+            page := Rectangle {
+                y: 0; width: parent.width; height: max(vt.preferred-height + 56px, parent.height - 24px);
+                border-radius: 16px; background: #fbfbf8;
+                drop-shadow-blur: 8px; drop-shadow-color: #00000030;
+                vt := Text {
+                    x: 24px; y: 28px; width: parent.width - 48px;
+                    text: Files.viewer-text; wrap: word-wrap;
+                    color: #1d1f1e; font-family: Theme.body; font-size: 15px;
+                }
             }
         }
         if Files.viewer == "none": Text {
@@ -323,12 +330,12 @@ export component FilesApp inherits Rectangle {
             RoundButton { x: 8px; y: 30px; icon: Icons.back; outlined: false; clicked => { Files.close-viewer(); root.chrome = true; } }
             Text {
                 x: 56px; y: 30px; height: 44px; width: parent.width - 140px;
-                text: Files.viewer-title; color: Theme.text; font-family: Theme.body; font-size: 15px; font-weight: 600;
+                text: Files.viewer-title; color: Files.viewer == "text" ? Theme.text : #ffffff; font-family: Theme.body; font-size: 15px; font-weight: 600;
                 vertical-alignment: center; overflow: elide;
             }
             Text {
                 x: parent.width - self.width - 16px; y: 30px; height: 44px;
-                text: Files.viewer-pos; color: Theme.muted; font-family: Theme.body; font-size: 13px;
+                text: Files.viewer-pos; color: Files.viewer == "text" ? Theme.muted : #ffffffb0; font-family: Theme.body; font-size: 13px;
                 vertical-alignment: center;
             }
         }
