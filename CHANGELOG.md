@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.93
+- Settings shows how much of Android has been downloaded
+
 ## 0.4.92
 - Smoother: the CPU no longer drops to its lowest speed while you use the phone
 - System files always updated (an old start script could stay behind)

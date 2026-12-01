@@ -754,8 +754,19 @@ fn android_setup_progress() -> Option<String> {
     if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
         return if l.trim() == "cheip-exit 0" { None } else { Some("Set up failed, check the Wi-Fi and try again".into()) };
     }
-    // waydroid prints "[Downloading] 123.45 MB/567.89 MB ..." with carriage returns
-    let last = log.split(['\r', '\n']).rev().find(|l| l.contains("MB/"))?;
+    // waydroid prints "[Downloading] 123.45 MB/567.89 MB ..." only on a
+    // terminal; in the background log it prints nothing, so count the bytes
+    // already in its download cache (0.4.90 showed no progress at all)
+    let Some(last) = log.split(['\r', '\n']).rev().find(|l| l.contains("MB/")) else {
+        let got: u64 = std::fs::read_dir("/var/lib/waydroid/cache_http")
+            .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum())
+            .unwrap_or(0);
+        return Some(if got > 0 {
+            format!("Downloading Android: {} MB so far", got / 1_048_576)
+        } else {
+            "Setting up Android…".into()
+        });
+    };
     let nums: Vec<f32> = last
         .split(|c: char| !(c.is_ascii_digit() || c == '.'))
         .filter_map(|x| x.parse().ok())
