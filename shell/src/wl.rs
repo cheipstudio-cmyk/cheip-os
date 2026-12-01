@@ -568,6 +568,34 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
             let dw = (pw * SCALE as f32) as i32;
             let dh = (ph * SCALE as f32) as i32;
             let (kx, ky) = (dw.max(1) as f32 / px.w as f32, dh.max(1) as f32 / px.h as f32);
+            // One buffer pixel per screen pixel (a browser at scale 2, or with
+            // a viewport): whole rows at once, no per-pixel scaling maths
+            if dw == px.w && dh == px.h {
+                let x0 = (-dx).max(0);
+                let x1 = (ow - dx).min(dw);
+                if x1 <= x0 {
+                    return;
+                }
+                for y in 0..dh {
+                    let oy = dy + y;
+                    if oy < 0 || oy >= oh {
+                        continue;
+                    }
+                    let src = &px.rgba[((y * px.w + x0) * 4) as usize..((y * px.w + x1) * 4) as usize];
+                    let dst = &mut out[((oy * ow + dx + x0) * 4) as usize..((oy * ow + dx + x1) * 4) as usize];
+                    for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+                        let a = s[3] as u32;
+                        if a == 255 {
+                            d.copy_from_slice(s);
+                        } else if a > 0 {
+                            for c in 0..4 {
+                                d[c] = (s[c] as u32 + d[c] as u32 * (255 - a) / 255) as u8;
+                            }
+                        }
+                    }
+                }
+                return;
+            }
             for y in 0..dh {
                 let oy = dy + y;
                 if oy < 0 || oy >= oh {
