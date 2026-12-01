@@ -11,6 +11,7 @@ depends="dtc python3 postmarketos-bootsplash libstdc++ umtprd cloud-utils-growpa
 makedepends="linux-firmware-qcom gcc musl-dev cargo eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev libseat-dev
 	gstreamer-dev gst-plugins-base-dev"
 install="$pkgname.post-install $pkgname.post-upgrade"
+triggers="$pkgname.trigger=/boot"
 options="net"
 # Il tarball lo crea la CI con git archive dal tag
 source="cheip-os-$pkgver.tar.gz"

@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.94
+- Boot files always checked at the end of every update
+
 ## 0.4.93
 - Settings shows how much of Android has been downloaded
 
