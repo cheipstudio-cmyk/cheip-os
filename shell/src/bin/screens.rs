@@ -11,8 +11,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-const W: u32 = 720;
-const H: u32 = 1280;
+// CHEIP_W / CHEIP_H: another screen size (pixels at scale 2)
+fn w_px() -> u32 { std::env::var("CHEIP_W").ok().and_then(|v| v.parse().ok()).unwrap_or(720) }
+fn h_px() -> u32 { std::env::var("CHEIP_H").ok().and_then(|v| v.parse().ok()).unwrap_or(1280) }
 
 struct Headless {
     window: Rc<MinimalSoftwareWindow>,
@@ -46,13 +47,13 @@ impl Ctx {
 
     fn shot(&mut self, name: &str) {
         self.window.request_redraw();
-        let mut buf = vec![PremultipliedRgbaColor::default(); (W * H) as usize];
+        let mut buf = vec![PremultipliedRgbaColor::default(); (w_px() * h_px()) as usize];
         self.window.draw_if_needed(|r| {
-            r.render(&mut buf, W as usize);
+            r.render(&mut buf, w_px() as usize);
         });
-        let mut img = image::RgbImage::new(W, H);
+        let mut img = image::RgbImage::new(w_px(), h_px());
         for (i, p) in buf.iter().enumerate() {
-            img.put_pixel(i as u32 % W, i as u32 / W, image::Rgb([p.red, p.green, p.blue]));
+            img.put_pixel(i as u32 % w_px(), i as u32 / w_px(), image::Rgb([p.red, p.green, p.blue]));
         }
         let path = format!("{}/{:02}-{name}.png", self.out, self.frames.len() + 1);
         img.save(&path).expect("salvataggio PNG");
@@ -149,7 +150,7 @@ fn main() {
     ui.global::<Shell>().set_show_splash(splash);
     ui.show().unwrap();
     window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
-    window.set_size(slint::PhysicalSize::new(W, H));
+    window.set_size(slint::PhysicalSize::new(w_px(), h_px()));
 
     let now = NaiveDate::from_ymd_opt(2026, 11, 25).unwrap().and_hms_opt(22, 51, 0).unwrap();
     let st = controller::wire(&ui, cheip_shell::demo::store(), now, false);
@@ -176,17 +177,17 @@ fn main() {
         let mut frames = 0;
         for _ in 0..60 {
             ctx.advance(16);
-            let mut buf = vec![PremultipliedRgbaColor::default(); (W * H) as usize];
-            if window.draw_if_needed(|r| { r.render(&mut buf, W as usize); }) { frames += 1; }
+            let mut buf = vec![PremultipliedRgbaColor::default(); (w_px() * h_px()) as usize];
+            if window.draw_if_needed(|r| { r.render(&mut buf, w_px() as usize); }) { frames += 1; }
         }
         println!("ANIMCHECK idle repaints per second={frames} active_animations={}", window.has_active_animations());
         // Cost of one full-screen frame (what every animation step pays on the phone)
-        let mut buf = vec![PremultipliedRgbaColor::default(); (W * H) as usize];
+        let mut buf = vec![PremultipliedRgbaColor::default(); (w_px() * h_px()) as usize];
         let t0 = std::time::Instant::now();
         let n: usize = std::env::var("CHEIP_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
         for _ in 0..n {
             window.request_redraw();
-            window.draw_if_needed(|r| { r.render(&mut buf, W as usize); });
+            window.draw_if_needed(|r| { r.render(&mut buf, w_px() as usize); });
         }
         println!("ANIMCHECK full frame {:.1} ms on this PC", t0.elapsed().as_secs_f64() * 1000.0 / n as f64);
         return;
@@ -235,13 +236,15 @@ fn main() {
         cheip_shell::ctl_store::push(&ui);
         let g = ui.global::<StoreG>();
         let mk = |id: &str, name: &str, sum: &str, action: &str, busy: bool, p: f32| StoreItem {
-            id: id.into(), glyph: "".into(), name: name.into(), summary: sum.into(), category: "".into(), version: "".into(), size: "".into(),
+            id: id.into(), glyph: "".into(), name: name.into(), summary: sum.into(),
+            category: (match id { "com.aurora.store" => "Stores", "org.schabi.newpipe" | "org.videolan.vlc" => "Video", "app.organicmaps" => "Maps", "org.telegram.messenger" => "Chat", _ => "Podcasts" }).into(),
+            version: "".into(), size: "18 MB".into(),
             icon: slint::Image::default(), has_icon: false, action: action.into(), busy, progress: p, fixed: false,
         };
         g.set_apps(slint::ModelRc::new(slint::VecModel::from(vec![
             mk("com.aurora.store", "Aurora Store", "Apps from Google Play, without a Google account", "Install", false, 0.0),
             mk("org.schabi.newpipe", "NewPipe", "Lightweight YouTube frontend", "Downloading 12 MB of 18 MB", true, 0.66),
-            mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Remove", false, 0.0),
+            mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Open", false, 0.0),
             mk("app.organicmaps", "Organic Maps", "Offline maps for travellers", "Install", false, 0.0),
             mk("org.telegram.messenger", "Telegram FOSS", "Fast and secure messaging", "Install", false, 0.0),
             mk("de.danoeh.antennapod", "AntennaPod", "Podcast player", "Install", false, 0.0),
@@ -778,7 +781,7 @@ fn main() {
     ctx.shot("app-aperte");
 
     // Tavola riassuntiva
-    let (tw, th) = (W / 2, H / 2);
+    let (tw, th) = (w_px() / 2, h_px() / 2);
     let cols = 7u32;
     let rows = (ctx.frames.len() as u32).div_ceil(cols);
     let gap = 24u32;

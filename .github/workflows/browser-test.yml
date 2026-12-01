@@ -59,7 +59,7 @@ jobs:
           #!/bin/sh
           # the client side of wltest: Firefox in the chroot, on the socket
           exec sudo chroot /tmp/alp /usr/bin/env -i HOME=/root XDG_RUNTIME_DIR=/run/user/0 \
-            WAYLAND_DISPLAY="$WAYLAND_DISPLAY" MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
+            WAYLAND_DISPLAY="$WAYLAND_DISPLAY" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
             dbus-run-session -- sh -c 'cheip-web "https://en.wikipedia.org/wiki/Lumia_735" & sleep 50; echo "--- memory"; ps -o rss,args | sort -rn | head -6' 
           EOF
           chmod +x /tmp/ff.sh

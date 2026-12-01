@@ -1,45 +1,157 @@
-// Cheip Store: Android apps, system apps (remove and put back), the phones we sell
+// Cheip Store: Android apps, the system apps (remove and put back), the
+// phones we sell. Every size follows the window width (any screen)
 import { Theme } from "theme.slint";
 import { StoreG, StoreItem, PhoneItem, Shell } from "data.slint";
 import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState } from "components.slint";
 
+// The app's picture: its icon, or the system glyph on a tinted tile
+component AppTile inherits Rectangle {
+    in property <StoreItem> item;
+    in property <length> size: 52px;
+    width: root.size; height: root.size;
+    border-radius: root.size * 0.28;
+    clip: true;
+    background: root.item.has-icon ? transparent : (root.item.glyph != "" ? Theme.primary-container : Theme.container-high);
+    if root.item.has-icon: Image { width: parent.width; height: parent.height; source: root.item.icon; image-fit: cover; }
+    if !root.item.has-icon: Icon {
+        d: root.item.glyph != "" ? root.item.glyph : Icons.android-f;
+        size: root.size * 0.5;
+        tint: root.item.glyph != "" ? Theme.on-primary-container : Theme.on-surface-variant;
+    }
+}
+
+// Install / Open / Update, or the download progress with its percentage
+component ActionButton inherits Rectangle {
+    in property <StoreItem> item;
+    width: 92px; height: 36px;
+    if !root.item.busy: Rectangle {
+        border-radius: self.height / 2;
+        background: root.item.action == "Open" ? Theme.secondary-container : Theme.primary;
+        Text {
+            text: root.item.action;
+            color: root.item.action == "Open" ? Theme.on-secondary-container : Theme.on-primary;
+            font-family: Theme.body; font-size: 14px; font-weight: 600;
+        }
+        TouchArea { clicked => { StoreG.act(root.item.id); } }
+    }
+    if root.item.busy: Rectangle {
+        border-radius: self.height / 2;
+        background: Theme.container-high;
+        clip: true;
+        Rectangle {
+            x: 0; height: parent.height;
+            width: parent.width * max(0.06, root.item.progress);
+            background: Theme.primary-container;
+        }
+        Text {
+            text: root.item.progress > 0.01 && root.item.progress < 0.999 ? round(root.item.progress * 100) + "%" : "…";
+            color: Theme.on-surface; font-family: Theme.body; font-size: 13px; font-weight: 600;
+        }
+    }
+}
+
 component AppRow inherits Rectangle {
     in property <StoreItem> item;
-    in property <bool> removable: false;
-    height: 84px;
-    Rectangle {
-        x: 16px; y: 14px; width: 56px; height: 56px; border-radius: 18px;
-        clip: true;
-        if root.item.has-icon: Image { width: parent.width; height: parent.height; source: root.item.icon; image-fit: cover; }
-        background: root.item.glyph != "" ? Theme.primary-container : Theme.container-high;
-        if !root.item.has-icon: Icon { d: root.item.glyph != "" ? root.item.glyph : Icons.android-f; size: 28px; tint: root.item.glyph != "" ? Theme.on-primary-container : Theme.on-surface-variant; }
-    }
+    height: 80px;
+    AppTile { x: 20px; y: 14px; item: root.item; }
     Text {
-        x: 86px; y: 16px; width: root.width - 86px - 132px;
+        x: 86px; y: 16px; width: root.text-w;
         text: root.item.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600;
         overflow: elide;
     }
+    property <length> text-w: root.width - 86px - 124px - (root.item.action == "Open" && !root.item.busy ? 40px : 0px);
     Text {
-        x: 86px; y: 38px; width: root.width - 86px - 132px; height: 34px;
-        text: root.item.busy ? root.item.action : (root.item.summary != "" ? root.item.summary : root.item.category);
+        x: 86px; y: 39px; width: root.text-w;
+        text: root.item.busy ? root.item.action : root.item.summary;
         color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
+        overflow: elide;
+    }
+    Text {
+        x: 86px; y: 57px; width: root.text-w;
+        text: root.item.category + (root.item.size != "" ? "  ·  " + root.item.size : "");
+        color: Theme.on-surface-variant.with-alpha(0.75); font-family: Theme.body; font-size: 12px;
+        overflow: elide;
+    }
+    ActionButton { x: root.width - self.width - 20px; y: 22px; item: root.item; }
+    // installed: a small bin to remove it
+    if root.item.action == "Open" && !root.item.busy: Rectangle {
+        x: root.width - 92px - 20px - 40px; y: 22px; width: 36px; height: 36px; border-radius: 18px;
+        Icon { d: Icons.trash; size: 18px; tint: Theme.on-surface-variant; }
+        TouchArea { clicked => { StoreG.remove(root.item.id); } }
+    }
+}
+
+// The first app, large, on a coloured card
+component Featured inherits Rectangle {
+    in property <StoreItem> item;
+    height: 168px;
+    border-radius: 28px;
+    clip: true;
+    background: @linear-gradient(135deg, Theme.primary-container 0%, Theme.secondary-container 100%);
+    Text {
+        x: 20px; y: 18px; text: "FEATURED";
+        color: Theme.on-primary-container.with-alpha(0.7); font-family: Theme.body; font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+    }
+    AppTile { x: 20px; y: 46px; size: 64px; item: root.item; }
+    Text {
+        x: 98px; y: 50px; width: root.width - 118px;
+        text: root.item.name; color: Theme.on-primary-container; font-family: Theme.display; font-size: 22px; font-weight: 600;
+        overflow: elide;
+    }
+    Text {
+        x: 98px; y: 82px; width: root.width - 118px; height: 34px;
+        text: root.item.summary; color: Theme.on-primary-container.with-alpha(0.8); font-family: Theme.body; font-size: 13px;
         wrap: word-wrap; overflow: elide;
     }
-    if root.item.busy: Rectangle {
-        x: 86px; y: 76px; width: (root.width - 86px - 132px); height: 3px; border-radius: 2px;
-        background: Theme.container-highest;
-        Rectangle { x: 0; width: parent.width * max(0.04, root.item.progress); height: parent.height; border-radius: 2px; background: Theme.primary; }
-    }
-    if !root.item.busy && !root.item.fixed: PillButton {
-        x: root.width - self.width - 16px; y: 22px;
-        label: root.item.action;
-        solid: root.item.action == "Install" || root.item.action == "Update";
-        clicked => { StoreG.act(root.item.id); }
+    ActionButton { x: root.width - self.width - 20px; y: root.height - self.height - 16px; item: root.item; }
+}
+
+// A system app in the grid: built in, or remove and put back
+component SystemCard inherits Rectangle {
+    in property <StoreItem> item;
+    border-radius: 24px;
+    background: Theme.container-low;
+    AppTile { x: (root.width - 56px) / 2; y: 16px; size: 56px; item: root.item; }
+    Text {
+        x: 8px; y: 80px; width: root.width - 16px;
+        text: root.item.name; color: Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600;
+        horizontal-alignment: center; overflow: elide;
     }
     if root.item.fixed: Text {
-        x: root.width - self.width - 20px; y: 32px;
-        text: "Built in"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
+        x: 8px; y: 104px; width: root.width - 16px;
+        text: "Built in"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px;
+        horizontal-alignment: center;
     }
+    if !root.item.fixed: Rectangle {
+        x: (root.width - self.width) / 2; y: 100px; width: root.width - 28px; height: 30px; border-radius: 15px;
+        background: root.item.action == "Install" ? Theme.primary : Theme.container-highest;
+        Text {
+            text: root.item.action == "Install" ? "Add" : "Remove";
+            color: root.item.action == "Install" ? Theme.on-primary : Theme.on-surface;
+            font-family: Theme.body; font-size: 13px; font-weight: 600;
+        }
+        TouchArea { clicked => { StoreG.act(root.item.id); } }
+    }
+}
+
+component PhoneCard inherits Rectangle {
+    in property <PhoneItem> p;
+    in property <int> n;
+    height: 148px;
+    border-radius: 28px;
+    clip: true;
+    background: @linear-gradient(140deg, Theme.secondary-container 0%, Theme.container-high 100%);
+    // the phone, drawn: a rounded slab with a screen
+    Rectangle {
+        x: root.width - 92px; y: 18px; width: 64px; height: 112px; border-radius: 12px;
+        background: Theme.inverse-surface;
+        Rectangle { x: 4px; y: 8px; width: parent.width - 8px; height: parent.height - 16px; border-radius: 6px;
+            background: @linear-gradient(160deg, Theme.primary 0%, Theme.tertiary 100%); }
+    }
+    Text { x: 20px; y: 18px; width: root.width - 130px; text: root.p.name; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 600; overflow: elide; }
+    Text { x: 20px; y: 50px; width: root.width - 130px; height: 34px; text: root.p.note; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; overflow: elide; }
+    Text { x: 20px; y: root.height - 46px; text: root.p.price; color: Theme.primary; font-family: Theme.display; font-size: 24px; font-weight: 700; }
+    PillButton { x: 20px + 84px; y: root.height - 52px; label: "Shop"; solid: true; clicked => { StoreG.shop(root.p.url); } }
 }
 
 export component StoreApp inherits Rectangle {
@@ -53,11 +165,17 @@ export component StoreApp inherits Rectangle {
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }
-    if StoreG.state != "": Text {
-        x: 24px; y: 144px; width: root.width - 48px;
-        text: StoreG.state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap;
+    if StoreG.state != "": Rectangle {
+        x: 16px; y: 144px; width: root.width - 32px; height: 40px; border-radius: 20px;
+        background: Theme.secondary-container;
+        Icon { x: 14px; d: Icons.info; size: 18px; tint: Theme.on-secondary-container; }
+        Text {
+            x: 42px; width: parent.width - 56px;
+            text: StoreG.state; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 13px;
+            overflow: elide; vertical-alignment: center;
+        }
     }
-    property <length> top: StoreG.state != "" ? 176px : 148px;
+    property <length> top: StoreG.state != "" ? 192px : 148px;
 
     if StoreG.tab == 0 && StoreG.apps.length == 0: EmptyState {
         y: root.top; height: root.height - root.top;
@@ -65,26 +183,39 @@ export component StoreApp inherits Rectangle {
         title: StoreG.loading ? "Loading the Store…" : "No apps yet";
         hint: StoreG.loading ? "" : "Connect to Wi-Fi and open the Store again";
     }
-    if StoreG.tab == 0: Flickable {
+    // Apps: the featured one, then every app with a heading per category
+    if StoreG.tab == 0 && StoreG.apps.length > 0: Flickable {
         y: root.top; height: root.height - root.top;
-        content-height: StoreG.apps.length * 84px + 24px;
-        for it[i] in StoreG.apps: AppRow { y: i * 84px; width: parent.width; item: it; }
+        viewport-height: 184px + lay.preferred-height + 24px;
+        Featured { x: 16px; y: 0; width: parent.width - 32px; item: StoreG.apps[0]; }
+        lay := VerticalLayout {
+            y: 184px; width: parent.width;
+            for it[i] in StoreG.apps: VerticalLayout {
+                if i == 0 || StoreG.apps[i - 1].category != it.category: Text {
+                    height: 36px; x: 24px;
+                    text: it.category; color: Theme.primary; font-family: Theme.body; font-size: 13px; font-weight: 700;
+                    vertical-alignment: bottom;
+                }
+                AppRow { item: it; }
+            }
+        }
     }
+    // System: a grid of cards, as many columns as fit
+    property <int> cols: max(2, floor((root.width - 16px) / 112px));
+    property <length> card-w: (root.width - 32px - (root.cols - 1) * 10px) / root.cols;
     if StoreG.tab == 1: Flickable {
         y: root.top; height: root.height - root.top;
-        content-height: StoreG.system.length * 84px + 24px;
-        for it[i] in StoreG.system: AppRow { y: i * 84px; width: parent.width; item: it; }
+        viewport-height: ceil(StoreG.system.length / root.cols) * 150px + 24px;
+        for it[i] in StoreG.system: SystemCard {
+            x: 16px + mod(i, root.cols) * (root.card-w + 10px);
+            y: floor(i / root.cols) * 150px;
+            width: root.card-w; height: 140px;
+            item: it;
+        }
     }
     if StoreG.tab == 2: Flickable {
         y: root.top; height: root.height - root.top;
-        content-height: StoreG.phones.length * 108px + 24px;
-        for p[i] in StoreG.phones: Rectangle {
-            y: i * 108px; x: 16px; width: parent.width - 32px; height: 96px;
-            border-radius: 24px; background: Theme.container-low;
-            Text { x: 20px; y: 18px; text: p.name; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; }
-            Text { x: 20px; y: 50px; width: parent.width - 150px; text: p.note; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
-            Text { x: parent.width - self.width - 20px; y: 16px; text: p.price; color: Theme.primary; font-family: Theme.display; font-size: 22px; font-weight: 700; }
-            PillButton { x: parent.width - self.width - 16px; y: 48px; label: "Shop"; solid: true; clicked => { StoreG.shop(p.url); } }
-        }
+        viewport-height: StoreG.phones.length * 160px + 24px;
+        for p[i] in StoreG.phones: PhoneCard { x: 16px; y: i * 160px; width: parent.width - 32px; p: p; n: i; }
     }
 }

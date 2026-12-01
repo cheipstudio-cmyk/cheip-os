@@ -103,7 +103,7 @@ pub fn push(ui: &AppWindow) {
             .map(|a| {
                 let (action, busy, progress) = match st.busy.get(&a.id) {
                     Some((t, p)) => (t.clone(), true, *p),
-                    None if inst.contains(&a.id) => ("Remove".to_string(), false, 0.0),
+                    None if inst.contains(&a.id) => ("Open".to_string(), false, 0.0),
                     None => ("Install".to_string(), false, 0.0),
                 };
                 let icon = st.icons.get(&a.id).cloned();
@@ -124,6 +124,18 @@ pub fn push(ui: &AppWindow) {
                 }
             })
             .collect();
+        // grouped by category (one heading each), in the catalog's order
+        let mut apps = apps;
+        let order: Vec<String> = {
+            let mut o: Vec<String> = Vec::new();
+            for a in &apps {
+                if !o.contains(&a.category.to_string()) {
+                    o.push(a.category.to_string());
+                }
+            }
+            o
+        };
+        apps.sort_by_key(|a| order.iter().position(|c| c.as_str() == a.category.as_str()).unwrap_or(usize::MAX));
         g.set_apps(ModelRc::new(VecModel::from(apps)));
         let phones: Vec<PhoneItem> = st
             .cat
@@ -363,6 +375,19 @@ pub fn wire(ui: &AppWindow) {
         let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
         let Some(app) = app else { return };
         if installed_android().contains(&app.id) {
+            // installed: the button opens it (remove is the small bin)
+            let w = ui.window().size().to_logical(ui.window().scale_factor());
+            ui.global::<crate::Shell>().invoke_open_app(app.id.clone().into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+            return;
+        }
+        install(app);
+    });
+    let w = ui.as_weak();
+    g.on_remove(move |id| {
+        let Some(_ui) = w.upgrade() else { return };
+        let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
+        let Some(app) = app else { return };
+        if installed_android().contains(&app.id) {
             let pkg = app.id.clone();
             set_busy(&pkg, Some(("Removing…".into(), 1.0)));
             std::thread::spawn(move || {
@@ -375,8 +400,6 @@ pub fn wire(ui: &AppWindow) {
                     }
                 });
             });
-        } else {
-            install(app);
         }
     });
     let w = ui.as_weak();

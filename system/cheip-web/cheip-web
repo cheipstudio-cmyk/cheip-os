@@ -5,6 +5,11 @@
 import os
 import sys
 
+# No accessibility bus: the sandbox's D-Bus proxy for it failed to start
+# (and the phone has no screen reader yet)
+os.environ.setdefault("GTK_A11Y", "none")
+os.environ.setdefault("NO_AT_BRIDGE", "1")
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -151,7 +156,11 @@ class App(Gtk.Application):
         p = Gtk.CssProvider()
         p.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+        st = Gtk.Settings.get_default()
+        try:
+            st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK)
+        except Exception:
+            st.set_property("gtk-application-prefer-dark-theme", True)
 
     def do_activate(self):
         Browser(self, self.url).present()
