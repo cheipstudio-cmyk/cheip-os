@@ -438,8 +438,29 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
             // own process group, so a low-memory close takes every process
             std::os::unix::process::CommandExt::process_group(&mut c, 0);
             match c.spawn() {
-                Ok(child) => {
+                Ok(mut child) => {
                     PIDS.lock().unwrap_or_else(|e| e.into_inner()).push((app.to_string(), child.id()));
+                    // An app that dies at start must not leave "Opening…" on
+                    // screen: back to the home, after a few seconds
+                    let app_s = app.to_string();
+                    std::thread::spawn(move || {
+                        let t = std::time::Instant::now();
+                        let quick = match child.wait() {
+                            Ok(_) => t.elapsed() < std::time::Duration::from_secs(30),
+                            Err(_) => false,
+                        };
+                        if quick {
+                            eprintln!("wayland: {app_s} closed at start");
+                            let _ = slint::invoke_from_event_loop(move || {
+                                let Some(ui) = crate::controller::ui_handle() else { return };
+                                let g = ui.global::<Shell>();
+                                let no_window = WL.with(|w| !w.borrow().windows.contains_key(&app_s));
+                                if no_window && g.get_app_open() && g.get_app_id().as_str() == app_s {
+                                    g.invoke_close_app();
+                                }
+                            });
+                        }
+                    });
                 }
                 Err(e) => {
                     eprintln!("wayland: {prog}: {e}");

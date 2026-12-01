@@ -12,10 +12,18 @@ os.environ.setdefault("NO_AT_BRIDGE", "1")
 
 import gi
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Gdk", "4.0")
-gi.require_version("WebKit", "6.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
+try:
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("WebKit", "6.0")
+    from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
+except (ImportError, ValueError) as e:
+    # WebKit missing (an update not finished): Firefox if it is there
+    print("cheip-web:", e, file=sys.stderr)
+    for alt in ("/usr/bin/firefox-esr", "/usr/bin/firefox"):
+        if os.path.exists(alt):
+            os.execv(alt, [alt] + sys.argv[1:])
+    sys.exit(1)
 
 HOME = "https://duckduckgo.com/"
 SEARCH = "https://duckduckgo.com/?q="
