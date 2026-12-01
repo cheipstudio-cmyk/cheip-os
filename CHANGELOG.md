@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.3
+- Browser opens at once and the keyboard comes up by itself on the address bar
+- Android draws without the graphics memory: no more broken icons or frozen screen
+- Closing an app from the recent apps really closes it; closing the last Android app stops Android
+- Android's own apps no longer fill the home; Android apps open in their window
+- Updates install every part even when new components are needed
+- Store without the featured card
+
 ## 0.5.2
 - New browser, Cheip Web: light and fast, address bar at the bottom, mobile pages
 - Android starts and installs apps (Store and APKs)
