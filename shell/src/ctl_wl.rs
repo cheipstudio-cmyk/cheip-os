@@ -495,6 +495,36 @@ fn trim_background_apps() {
     }
 }
 
+/// Close an outside app for real (from the recent apps): its processes are
+/// ended and its memory given back at once
+pub fn kill_app(app: &str) {
+    let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
+    pids.retain(|(a, pid)| {
+        if a == app {
+            let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
+            false
+        } else {
+            true
+        }
+    });
+    WL.with(|w| {
+        w.borrow_mut().windows.remove(app);
+    });
+}
+
+/// Close Android apps for real; with no Android app left, Android itself
+/// stops and gives back its memory (about 300 MB)
+pub fn stop_android_apps(pkgs: Vec<String>, stop_android: bool) {
+    std::thread::spawn(move || {
+        for p in &pkgs {
+            let _ = std::process::Command::new("waydroid").args(["shell", "--", "am", "force-stop", p]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        }
+        if stop_android {
+            let _ = std::process::Command::new("waydroid").args(["session", "stop"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        }
+    });
+}
+
 /// The app window closed or went to the background
 pub fn hide(ui: &AppWindow) {
     let g = ui.global::<Shell>();

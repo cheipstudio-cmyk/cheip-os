@@ -1872,17 +1872,29 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_apps(&ui, &s);
     }));
     shell.on_close_recent(with!(ui, st, |ui, s, id| {
-        if s.live && s.recents.iter().any(|r| r.id == id.as_str() && r.android) {
-            sys::run("waydroid", &["app", "stop", id.as_str()]);
+        // Closing from the recent apps ends the app and frees its memory
+        #[cfg(feature = "native")]
+        if s.live {
+            if s.recents.iter().any(|r| r.id == id.as_str() && r.android) {
+                let last = !s.recents.iter().any(|r| r.android && r.id != id.as_str());
+                crate::ctl_wl::stop_android_apps(vec![id.to_string()], last);
+            } else {
+                crate::ctl_wl::kill_app(id.as_str());
+            }
         }
         s.recents.retain(|r| r.id != id.as_str());
         SHOTS.with(|m| m.borrow_mut().remove(id.as_str()));
         push_recents(&ui, &s);
     }));
     shell.on_close_all(with!(ui, st, |ui, s| {
+        #[cfg(feature = "native")]
         if s.live {
-            for r in s.recents.iter().filter(|r| r.android) {
-                sys::run("waydroid", &["app", "stop", &r.id]);
+            let android: Vec<String> = s.recents.iter().filter(|r| r.android).map(|r| r.id.clone()).collect();
+            if !android.is_empty() {
+                crate::ctl_wl::stop_android_apps(android, true);
+            }
+            for r in s.recents.iter().filter(|r| !r.android) {
+                crate::ctl_wl::kill_app(&r.id);
             }
         }
         s.recents.clear();

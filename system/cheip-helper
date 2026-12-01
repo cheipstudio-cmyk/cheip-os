@@ -68,6 +68,19 @@ case "${1:-}" in
 			done
 			[ $ok = 1 ] || { tail -n 5 "$L" >&2; exit 1; }
 		fi
+		# apk 3 says OK and skips a package whose new dependencies are not in
+		# the repository it read (0.5.2: postmarketos-ui-cheip and WebKit left
+		# out of the Cheip OS-only plan): once more with every repository
+		if behind && [ -n "$RF" ]; then
+			echo "-- behind with the Cheip OS repository alone: full index" >> "$L"
+			RF=""
+			for try in 1 2 3; do
+				apk update >> "$L" 2>&1
+				apk add -u --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && break
+				echo "-- full attempt $try failed" >> "$L"
+				sleep 5
+			done
+		fi
 		if behind; then echo "-- still behind after the update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
@@ -92,7 +105,18 @@ case "${1:-}" in
 		;;
 	android)
 		case "${2:-}" in
-			start) rc-service waydroid-container start ;;
+			start)
+				# Android draws on the CPU (SwiftShader): on the GPU it took the
+				# graphics memory the shell needs (0.5.2: "could not get pages",
+				# broken icons, frozen screen). Set once, applied by upgrade
+				C=/var/lib/waydroid/waydroid.cfg
+				if [ -f $C ] && ! grep -q "^ro.hardware.egl = swiftshader" $C; then
+					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+					sed -i '/^ro.hardware.gralloc/d; /^ro.hardware.egl/d' $C
+					sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader' $C
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
+				rc-service waydroid-container start ;;
 			stop) rc-service waydroid-container stop ;;
 			setup)
 				# Android for the apps (LineageOS for Waydroid, ARM, no Google
@@ -142,6 +166,8 @@ case "${1:-}" in
 						C=/var/lib/waydroid/waydroid.cfg
 						grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
 						grep -q multi_windows $C || sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true' $C
+						grep -q "^ro.hardware.egl" $C || sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader' $C
+						waydroid upgrade --offline >> $P.log 2>&1
 					fi
 					echo "cheip-exit $rc" >> $P.log
 				) >/dev/null 2>&1 &

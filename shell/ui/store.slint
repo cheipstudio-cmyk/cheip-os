@@ -183,13 +183,12 @@ export component StoreApp inherits Rectangle {
         title: StoreG.loading ? "Loading the Store…" : "No apps yet";
         hint: StoreG.loading ? "" : "Connect to Wi-Fi and open the Store again";
     }
-    // Apps: the featured one, then every app with a heading per category
+    // Apps: every app, with a heading per category
     if StoreG.tab == 0 && StoreG.apps.length > 0: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: 184px + lay.preferred-height + 24px;
-        Featured { x: 16px; y: 0; width: parent.width - 32px; item: StoreG.apps[0]; }
+        viewport-height: lay.preferred-height + 24px;
         lay := VerticalLayout {
-            y: 184px; width: parent.width;
+            y: 0; width: parent.width;
             for it[i] in StoreG.apps: VerticalLayout {
                 if i == 0 || StoreG.apps[i - 1].category != it.category: Text {
                     height: 36px; x: 24px;

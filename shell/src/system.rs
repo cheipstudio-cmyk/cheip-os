@@ -620,6 +620,12 @@ pub fn waydroid_running() -> bool {
 
 /// App Android installate: Waydroid crea un .desktop per ognuna.
 /// (pacchetto, nome, percorso icona)
+/// Packages that come with the Android image (LineageOS for Waydroid)
+pub fn is_android_system_app(pkg: &str) -> bool {
+    const PREFIXES: [&str; 6] = ["com.android.", "org.lineageos.", "android.", "com.google.android.", "org.codeaurora.", "com.qualcomm."];
+    PREFIXES.iter().any(|p| pkg.starts_with(p))
+}
+
 pub fn android_apps() -> Vec<(String, String, Option<PathBuf>)> {
     let mut out = Vec::new();
     let Some(home) = std::env::var_os("HOME") else { return out };
@@ -628,6 +634,11 @@ pub fn android_apps() -> Vec<(String, String, Option<PathBuf>)> {
         for e in it.flatten() {
             let fname = e.file_name().to_string_lossy().to_string();
             let Some(pkg) = fname.strip_prefix("waydroid.").and_then(|s| s.strip_suffix(".desktop")) else { continue };
+            // Android's own apps (its settings, contacts, gallery…) are not
+            // shown: only the apps the user installed (0.5.2 filled the home)
+            if is_android_system_app(pkg) {
+                continue;
+            }
             let content = fs::read_to_string(e.path()).unwrap_or_default();
             let name = content
                 .lines()

@@ -217,16 +217,9 @@ export component AppWindow inherits Window {
             if Shell.app-id == "settings": SettingsApp { }
             if Shell.app-id == "clock": ClockApp { }
             if Shell.app-id == "calculator": CalculatorApp { }
-            if !root.system-app: Rectangle {
-                background: Theme.surface;
-                Icon { y: 240px; d: Icons.android-f; size: 64px; tint: Theme.tertiary; }
-                Text {
-                    y: 320px; x: 32px; width: parent.width - 64px;
-                    text: "Android app windows arrive when the shell becomes a Wayland compositor.";
-                    color: Theme.muted; font-family: Theme.body; font-size: 14px;
-                    wrap: word-wrap; horizontal-alignment: center;
-                }
-            }
+            // An Android app is drawn by WlView above; this old placeholder
+            // was painted over it (K-9 Mail showed "windows arrive when the
+            // shell becomes a compositor", 0.5.2): never over an outside app
         }
     }
 
