@@ -20,7 +20,17 @@ fn main() {
     let mut frames = 0;
     let mut id_shown = None;
     let start = std::time::Instant::now();
-    while start.elapsed() < Duration::from_secs(8) {
+    // WLTEST_SECS: how long to run (Firefox needs ~20 s on a PC runner)
+    let secs: u64 = std::env::var("WLTEST_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
+    // WLTEST_SIZE=WxH: the window size the shell asks for (logical points)
+    if let Some((w, hh)) = std::env::var("WLTEST_SIZE").ok().and_then(|v| {
+        let (a, b) = v.split_once('x')?;
+        Some((a.parse::<i32>().ok()?, b.parse::<i32>().ok()?))
+    }) {
+        h.tx.send(ToWl::Size { w, h: hh }).ok();
+    }
+    let browser = std::env::var("WLTEST_BROWSER").is_ok();
+    while start.elapsed() < Duration::from_secs(secs) {
         let Ok(e) = rx.recv_timeout(Duration::from_millis(200)) else { continue };
         match e {
             ToUi::Opened { id, app_id, title } => {
@@ -32,11 +42,11 @@ fn main() {
             ToUi::Frame { id, w, h: hh, rgba } => {
                 frames += 1;
                 if frames == 1 || frames >= 4 {
-                    let p = format!("/tmp/wltest-{frames}.png");
+                    let p = if browser { "/tmp/wltest-last.png".to_string() } else { format!("/tmp/wltest-{frames}.png") };
                     image::save_buffer(&p, &rgba, w, hh, image::ColorType::Rgba8).ok();
                     eprintln!("frame {frames} of {id}: {w}x{hh} -> {p}");
                 }
-                if frames == 3 {
+                if frames == 3 && !browser {
                     h.tx.send(ToWl::Text("echo Cheip".into())).ok();
                     h.tx.send(ToWl::Key(28)).ok();
                     h.tx.send(ToWl::Touch { id, kind: 0, slot: 0, x: 100.0, y: 100.0 }).ok();

@@ -1,0 +1,69 @@
+name: Browser test (Firefox in the Cheip compositor)
+
+# Runs the shell's own Wayland compositor (wl.rs, via the wltest harness) on
+# the runner and Firefox ESR from Alpine edge (the same build and the same
+# mobile-config-firefox the phone gets) inside it, at the phone's window size.
+# The PNGs of what Firefox draws are the artifact: no build goes to the phone
+# with a browser nobody has seen.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'shell/src/wl.rs'
+      - 'shell/src/ctl_wl.rs'
+      - 'shell/src/bin/wltest.rs'
+      - 'system/firefox/**'
+      - '.github/workflows/browser-test.yml'
+
+jobs:
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libfontconfig1-dev libxkbcommon-dev libudev-dev libinput-dev libgbm-dev libdrm-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell
+          shared-key: wltest-x86
+      - name: Build the compositor harness
+        working-directory: shell
+        run: cargo build --release --features native --bin wltest
+      - name: Alpine edge with Firefox ESR
+        run: |
+          M=https://dl-cdn.alpinelinux.org/alpine/edge
+          curl -fsSL "$M/main/x86_64/" | grep -o 'apk-tools-static-[0-9][^"]*\.apk' | head -1 > /tmp/apkname
+          curl -fsSL "$M/main/x86_64/$(cat /tmp/apkname)" | tar -xz -C /tmp sbin/apk.static 2>/dev/null || true
+          R=/tmp/alp
+          sudo /tmp/sbin/apk.static -X $M/main -X $M/community -U --allow-untrusted --root $R --initdb \
+            add alpine-base firefox-esr mobile-config-firefox font-dejavu dbus
+          # Cheip's own Firefox settings, as the phone installs them
+          if [ -d system/firefox ]; then
+            sudo cp -r system/firefox/. $R/usr/lib/firefox-esr/
+          fi
+          sudo mkdir -p $R/run/user/0 $R/dev/shm
+      - name: Run Firefox in the compositor
+        run: |
+          R=/tmp/alp
+          export XDG_RUNTIME_DIR=/tmp/xdg; mkdir -p $XDG_RUNTIME_DIR; chmod 700 $XDG_RUNTIME_DIR
+          sudo mount --bind /proc $R/proc; sudo mount --bind /dev $R/dev; sudo mount -t tmpfs tmpfs $R/dev/shm || true
+          sudo mount --bind $XDG_RUNTIME_DIR $R/run/user/0
+          cat > /tmp/ff.sh <<'EOF'
+          #!/bin/sh
+          # the client side of wltest: Firefox in the chroot, on the socket
+          exec sudo chroot /tmp/alp /usr/bin/env -i HOME=/root XDG_RUNTIME_DIR=/run/user/0 \
+            WAYLAND_DISPLAY="$WAYLAND_DISPLAY" MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
+            dbus-run-session -- firefox-esr "https://en.wikipedia.org/wiki/Lumia_735"
+          EOF
+          chmod +x /tmp/ff.sh
+          sudo -E env XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WLTEST_BROWSER=1 WLTEST_SECS=60 WLTEST_SIZE=360x612 \
+            shell/target/release/wltest /tmp/ff.sh 2>&1 | tail -n 30
+          ls -l /tmp/wltest-*.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-shots
+          path: /tmp/wltest-*.png
