@@ -347,7 +347,7 @@ pub fn wire(ui: &AppWindow) {
         }
         if !crate::ctl_wl::android_ready() {
             ui.global::<StoreG>().set_state("Android apps need Android: set it up in Settings, Android apps".into());
-            ui.global::<Settings>().invoke_open_page("android".into());
+            crate::ctl_settings::go(&ui, "android");
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             ui.global::<crate::Shell>().invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
             return;

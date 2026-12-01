@@ -34,12 +34,41 @@ case "${1:-}" in
 			done
 			return 1
 		}
-		if apk add -U -u --repositories-file /run/cheip-ota-repos --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && ! behind; then :; else
-			echo "-- fast path failed, full index" >> "$L"
+		# Two steps, so a problem while downloading (network, a freeze) never
+		# leaves the system half installed (0.4.88 on Eugenio's phone): first
+		# every package that will change is downloaded to the card, checked by
+		# apk, and only then installed, from the card, without the network
+		D=/var/cache/cheip-ota
+		# the plan from the Cheip OS repository alone (small, little memory);
+		# the full index only when a new dependency needs it
+		RF="--repositories-file /run/cheip-ota-repos"
+		apk update $RF >> "$L" 2>&1 || true
+		if ! apk add -s -u $RF $PK >/dev/null 2>>"$L"; then
+			echo "-- new dependencies: full index" >> "$L"
+			RF=""
 			apk update >> "$L" 2>&1 || true
-			apk add -u --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
-			if behind; then echo "-- still behind after the full update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
 		fi
+		plan=$(apk add -s -u $RF $PK 2>>"$L" | sed -n 's/^([0-9]*\/[0-9]*) \(Installing\|Upgrading\|Replacing\) \([^ ]*\) .*/\2/p')
+		echo "-- plan: $plan" >> "$L"
+		if [ -n "$plan" ]; then
+			rm -rf "$D"; mkdir -p "$D"
+			n=$(echo $plan | wc -w); i=0
+			for p in $plan; do
+				i=$((i + 1))
+				echo "$i/$((n * 2)) download" >> "$P"
+				ok=0
+				for try in 1 2 3; do
+					apk fetch $RF -o "$D" "$p" >> "$L" 2>&1 && { ok=1; break; }
+					sleep 3
+				done
+				[ $ok = 1 ] || { echo "-- download failed: $p" >> "$L"; echo "Download failed, nothing was changed. Try again on Wi-Fi" >&2; exit 1; }
+			done
+			sync
+			echo "$n/$((n * 2)) download" >> "$P"
+			apk add -u $RF --no-network --progress-fd 3 "$D"/*.apk $PK 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
+			rm -rf "$D"
+		fi
+		if behind; then echo "-- still behind after the update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
 		;;

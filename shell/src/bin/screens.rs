@@ -217,6 +217,21 @@ fn main() {
         ctx.shot("home-edit");
         shell.set_edit_mode(false);
         ctx.advance(600);
+        open("settings");
+        ctx.advance(900);
+        set.invoke_open_page("display".into());
+        ctx.advance(700);
+        ctx.shot("settings-display");
+        ui.global::<Sys>().set_android_ready(false);
+        ui.global::<Sys>().set_android_state("Not set up yet. Set up downloads Android for the apps, about 600 MB over Wi-Fi".into());
+        set.invoke_open_page("android".into());
+        ctx.advance(700);
+        ctx.shot("settings-android");
+        ui.global::<Sys>().set_android_state("Downloading Android: 212 of 598 MB".into());
+        ctx.advance(300);
+        ctx.shot("settings-android-download");
+        shell.invoke_close_app();
+        ctx.advance(800);
         cheip_shell::ctl_store::push(&ui);
         let g = ui.global::<StoreG>();
         let mk = |id: &str, name: &str, sum: &str, action: &str, busy: bool, p: f32| StoreItem {

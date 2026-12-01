@@ -1684,7 +1684,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             push_apps(&ui, &s);
         }
         if id.as_str() == "settings" {
-            ui.global::<Settings>().invoke_open_page("".into());
+            crate::ctl_settings::go(&ui, "");
         }
         let g = ui.global::<Shell>();
         g.set_edit_mode(false);
@@ -1742,7 +1742,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         } else if n.app_id == "system" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
-            ui.global::<Settings>().invoke_open_page("update".into());
+            crate::ctl_settings::go(&ui, "update");
         }
     }));
     shell.on_dismiss_notification(with!(ui, st, |ui, s, id| {
@@ -1839,7 +1839,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_recents(&ui, &s);
         let set = ui.global::<Settings>();
         if set.get_info_id() == id {
-            set.invoke_open_page("".into());
+            crate::ctl_settings::go(&ui, "");
             ui.global::<Shell>().set_app_open(false);
         }
     }));

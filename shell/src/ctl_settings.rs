@@ -335,6 +335,14 @@ fn search(ui: &AppWindow, st: &State, q: &str) -> Vec<SRow> {
     out
 }
 
+/// Jump to a page from code that may already hold the shared state (no
+/// callback: invoking open_page there borrowed the state twice and the shell
+/// crashed on opening Settings in 0.4.88). Only for "" and custom pages
+pub fn go(ui: &AppWindow, page: &str) {
+    STACK.with(|k| *k.borrow_mut() = if page.is_empty() { vec![] } else { vec![page.to_string()] });
+    ui.global::<Settings>().set_page(page.into());
+}
+
 pub fn wire(ui: &AppWindow, st: &Shared) {
     let s = ui.global::<Settings>();
     s.on_search(with!(ui, st, |ui, s, q| {
