@@ -60,7 +60,7 @@ jobs:
           # the client side of wltest: Firefox in the chroot, on the socket
           exec sudo chroot /tmp/alp /usr/bin/env -i HOME=/root XDG_RUNTIME_DIR=/run/user/0 \
             WAYLAND_DISPLAY="$WAYLAND_DISPLAY" WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
-            dbus-run-session -- sh -c 'cheip-web "https://en.wikipedia.org/wiki/Lumia_735" & sleep 50; echo "--- memory"; ps -o rss,args | sort -rn | head -6' 
+            dbus-run-session -- sh -c 'WAYLAND_DEBUG=1 cheip-web "https://en.wikipedia.org/wiki/Lumia_735" 2> /run/user/0/wl-debug.log & sleep 50; echo "--- text input"; grep -E "text_input|wl_keyboard#[0-9]+\.enter|wl_seat" /run/user/0/wl-debug.log | tail -n 25; echo "--- memory"; ps -o rss,args | sort -rn | head -6' 
           EOF
           chmod +x /tmp/ff.sh
           sudo -E env XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR CHEIP_WL_DEBUG=1 WLTEST_BROWSER=1 WLTEST_SECS=60 WLTEST_SIZE=360x612 \
