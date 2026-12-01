@@ -10,6 +10,12 @@ chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
 # "waydroid session start" stops at once ("Unable to autolaunch a
 # dbus-daemon without a $DISPLAY", 01/12: Android apps never installed)
 # and Firefox logs the same. One per boot, reused by shell restarts
+# Waydroid's container always bind-mounts $XDG_RUNTIME_DIR/pulse/native;
+# with no sound server the mount fails and Android never starts ("Failed to
+# mount /run/user/0/pulse/native", lxc-start on the phone 01/12). An empty
+# file is enough for the container to start (no Android sound yet)
+mkdir -p "$XDG_RUNTIME_DIR/pulse" 2>/dev/null
+[ -e "$XDG_RUNTIME_DIR/pulse/native" ] || : > "$XDG_RUNTIME_DIR/pulse/native" 2>/dev/null
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 if [ ! -S "$XDG_RUNTIME_DIR/bus" ] && command -v dbus-daemon >/dev/null; then
 	dbus-daemon --session --fork --nopidfile --address="$DBUS_SESSION_BUS_ADDRESS" >/dev/null 2>&1
