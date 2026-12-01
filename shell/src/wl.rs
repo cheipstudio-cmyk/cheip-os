@@ -25,6 +25,8 @@ use smithay::delegate_output;
 use smithay::delegate_seat;
 use smithay::delegate_shm;
 use smithay::delegate_xdg_shell;
+use smithay::delegate_viewporter;
+use smithay::wayland::viewporter::{ViewportCachedState, ViewporterState};
 use smithay::input::keyboard::{FilterResult, XkbConfig};
 use smithay::input::touch::{DownEvent, MotionEvent, UpEvent};
 use smithay::input::{Seat, SeatHandler, SeatState};
@@ -177,6 +179,7 @@ struct State {
     held: HashMap<u64, wl_buffer::WlBuffer>,
     next_token: u64,
     _text_input: TextInputManagerState,
+    _viewporter: ViewporterState,
     /// text-input: instances told about the focus, keyboard asked for
     ti_seen: usize,
     ti_focus: Option<WlSurface>,
@@ -473,6 +476,10 @@ delegate_data_device!(State);
 delegate_output!(State);
 delegate_dmabuf!(State);
 delegate_text_input_manager!(State);
+// Firefox draws the page in a subsurface whose buffer is in screen pixels
+// and sets its size in points with wp_viewport. Without the protocol the
+// page came out twice as big and covered the toolbar (Firefox on 0.4.96)
+delegate_viewporter!(State);
 
 /// Window geometry offset (client side shadows): where the window starts in its surface
 fn geometry_offset(top: &ToplevelSurface) -> Point<i32, Logical> {
@@ -484,6 +491,16 @@ fn geometry_offset(top: &ToplevelSurface) -> Point<i32, Logical> {
             .map(|g| g.loc)
             .unwrap_or_default()
     })
+}
+
+/// Size of a surface on screen, in points: the wp_viewport destination when
+/// the client set one, otherwise the buffer divided by its scale
+fn surface_points(states: &smithay::wayland::compositor::SurfaceData, w: i32, h: i32, scale: i32) -> (f32, f32) {
+    if let Some(d) = states.cached_state.get::<ViewportCachedState>().current().dst {
+        return (d.w as f32, d.h as f32);
+    }
+    let sc = scale.max(1) as f32;
+    (w as f32 / sc, h as f32 / sc)
 }
 
 /// CHEIP_WL_DEBUG: every surface of a window, where and how big
@@ -512,7 +529,8 @@ fn debug_tree(surface: &WlSurface, off: Point<i32, Logical>) {
                     (p.w, p.h, p.scale)
                 })
                 .unwrap_or((0, 0, 0));
-            lines.push(format!("{:?} at {},{} buffer {}x{} scale {}", states.role, loc.x, loc.y, w, h, sc));
+            let (pw, ph) = surface_points(states, w, h, sc);
+            lines.push(format!("{:?} at {},{} buffer {}x{} scale {} -> {}x{} pt", states.role, loc.x, loc.y, w, h, sc, pw, ph));
         },
         |_, _, _| true,
     );
@@ -543,23 +561,25 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
             if px.w == 0 {
                 return;
             }
-            // Buffer pixels to screen pixels: the screen is SCALE pixels per point
-            let k = SCALE as f32 / px.scale as f32;
+            // Buffer pixels to screen pixels: the screen is SCALE pixels per
+            // point; the size in points comes from the viewport or the scale
+            let (pw, ph) = surface_points(states, px.w, px.h, px.scale);
             let (dx, dy) = (loc.x * SCALE, loc.y * SCALE);
-            let dw = (px.w as f32 * k) as i32;
-            let dh = (px.h as f32 * k) as i32;
+            let dw = (pw * SCALE as f32) as i32;
+            let dh = (ph * SCALE as f32) as i32;
+            let (kx, ky) = (dw.max(1) as f32 / px.w as f32, dh.max(1) as f32 / px.h as f32);
             for y in 0..dh {
                 let oy = dy + y;
                 if oy < 0 || oy >= oh {
                     continue;
                 }
-                let sy = ((y as f32 / k) as i32).min(px.h - 1);
+                let sy = ((y as f32 / ky) as i32).min(px.h - 1);
                 for x in 0..dw {
                     let ox = dx + x;
                     if ox < 0 || ox >= ow {
                         continue;
                     }
-                    let sx = ((x as f32 / k) as i32).min(px.w - 1);
+                    let sx = ((x as f32 / kx) as i32).min(px.w - 1);
                     let si = ((sy * px.w + sx) * 4) as usize;
                     let oi = ((oy * ow + ox) * 4) as usize;
                     let a = px.rgba[si + 3] as u32;
@@ -679,7 +699,9 @@ impl State {
                         } else {
                             Some((LayerContent::Keep, None))
                         }?;
-                        return Some((size.w as f32 / sc, size.h as f32 / sc, content));
+                        let _ = sc;
+                        let (pw, ph) = surface_points(st, size.w, size.h, d.scale);
+                        return Some((pw, ph, content));
                     }
                 }
                 let px = st.data_map.get::<Mutex<SurfacePixels>>()?;
@@ -694,7 +716,9 @@ impl State {
                 } else {
                     (LayerContent::Keep, None)
                 };
-                Some((px.w as f32 / sc, px.h as f32 / sc, content))
+                let _ = sc;
+                let (pw, ph) = surface_points(st, px.w, px.h, px.scale);
+                Some((pw, ph, content))
             });
             let Some((lw, lh, (mut content, buf))) = layer else { continue };
             if let (LayerContent::Dma { token, .. }, Some(buf)) = (&mut content, buf) {
@@ -1020,6 +1044,7 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 held: HashMap::new(),
                 next_token: 0,
                 _text_input: TextInputManagerState::new::<State>(&dh),
+                _viewporter: ViewporterState::new::<State>(&dh),
                 ti_seen: 0,
                 ti_focus: None,
                 kb_wanted: false,
