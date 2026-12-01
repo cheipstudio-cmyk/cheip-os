@@ -294,11 +294,15 @@ fn install(app: App) {
             with_ui(|ui| ui.global::<StoreG>().set_state("Download failed, try again".into()));
             return;
         }
-        set_busy(&id, Some(("Installing…".into(), 1.0)));
-        // Android must be running for the install
+        set_busy(&id, Some(("Starting Android, the first time takes a few minutes…".into(), 1.0)));
+        // Android must be running for the install (first start: about 4
+        // minutes on the Lumia 735, measured 01/12)
         crate::ctl_wl::ensure_android();
         let mut done = false;
-        for _ in 0..20 {
+        for n in 0..72 {
+            if n == 1 {
+                set_busy(&id, Some(("Installing…".into(), 1.0)));
+            }
             if crate::system::run("waydroid", &["app", "install", &path.to_string_lossy()]) {
                 done = true;
                 break;

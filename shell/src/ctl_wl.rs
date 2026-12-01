@@ -71,6 +71,9 @@ fn android_session() -> bool {
 /// Android up (container + session in our compositor), from any thread;
 /// waits a little for a fresh start
 pub fn ensure_android() {
+    // Android sleeps (container frozen) after a while with no apps: wake it
+    // first, or an install waits forever on a frozen container
+    let _ = std::process::Command::new("waydroid").args(["container", "unfreeze"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
     if android_session() {
         return;
     }
