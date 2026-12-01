@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.1
+- Firefox in its phone layout: page at the right size, toolbar at the bottom, pan with a finger
+- Firefox set up for 738 MB of RAM
+- Android starts and installs apps
+- With little memory left, Firefox in the background is closed instead of slowing the whole phone
+- App names switch in Settings > Display & touch
+- Boot files checked at every reboot and power off
+
 ## 0.5.0
 - App names switch now visible in Settings > Display & touch
 
