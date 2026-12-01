@@ -20,6 +20,7 @@ depend() {
 }
 
 start_pre() {
+	sysctl -q -p /etc/sysctl.d/90-cheip.conf 2>/dev/null || true
 	# Boot files: if an update put back the stock device tree, this boot came up
 	# without the Lumia setup (one core, no GPU). Restore it and restart once
 	if [ ! -e /run/cheip-bootfix-done ]; then
@@ -127,6 +128,12 @@ start_pre() {
 	if [ ! -e /run/cheip-gpu-started ]; then
 		touch /run/cheip-gpu-started
 		( sleep 15; /usr/libexec/cheip/cheip-gpu ) >/dev/null 2>&1 &
+	fi
+	# Firefox after an update, on its own, once the network is up (kernels
+	# from 0.4.90 only: see cheip-helper browser)
+	if [ ! -e /run/cheip-browser-started ] && [ ! -x /usr/bin/firefox-esr ]; then
+		touch /run/cheip-browser-started
+		( sleep 90; /usr/libexec/cheip/cheip-helper browser auto ) >/dev/null 2>&1 &
 	fi
 	# Kernel log kept on disk (the previous boot too), synced every 5 s: after a
 	# freeze the last lines say what hung (GPU, Wi-Fi core, memory)

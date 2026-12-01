@@ -206,6 +206,7 @@ jobs:
           hook = ''.join('\tpatch -N -p1 -i "$srcdir"/' + n + ' || true\n' for n in names) + (
                   '\tgrep -q park_boot_secondary arch/arm/mach-qcom/platsmp.c || { echo "SMP patch missing"; return 1; }\n'
                   '\tgrep -q adreno_display_enabled drivers/gpu/drm/msm/adreno/adreno_device.c || { echo "GPU patch missing"; return 1; }\n'
+                  '\tgrep -q "VRAM carveout buffers" drivers/gpu/drm/msm/msm_gem_shrinker.c || { echo "GPU shrinker patch missing"; return 1; }\n'
                   '\tgrep -q "Cheip OS: the Lumia 735 Pronto" drivers/net/wireless/ath/wcn36xx/main.c && echo "CHEIP-WIFI-SCAN-OK" || echo "CHEIP-WIFI-SCAN-MISSING"\n')
           s, n = re.subn(r'(^\s*default_prepare\s*\n)', lambda m: m.group(1) + hook, s, count=1, flags=re.M)
           if n == 0:

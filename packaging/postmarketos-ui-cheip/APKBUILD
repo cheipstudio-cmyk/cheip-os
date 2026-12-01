@@ -7,7 +7,9 @@ pkgdesc="Cheip OS: interfaccia leggera per telefoni con 1 GB di RAM"
 url="https://cheipstudio.org"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid firefox-esr mobile-config-firefox"
+depends="cheip-shell networkmanager networkmanager-wifi wpa_supplicant waydroid"
+# Firefox is installed after the update, on its own (cheip-helper browser):
+# 250 MB written in the same transaction crashed the old kernel (0.4.88)
 install="$pkgname.post-install"
 # Repository OTA firmato e chiave pubblica per verificarlo
 source="cheip-os.rsa.pub"

@@ -51,22 +51,18 @@ case "${1:-}" in
 		plan=$(apk add -s -u $RF $PK 2>>"$L" | sed -n 's/^([0-9]*\/[0-9]*) \(Installing\|Upgrading\|Replacing\) \([^ ]*\) .*/\2/p')
 		echo "-- plan: $plan" >> "$L"
 		if [ -n "$plan" ]; then
+			# apk downloads every package to the card first (--cache-predownload)
+			# and changes nothing until all of them are there and verified.
+			# Package names only, never files: a file path pins it in world
 			rm -rf "$D"; mkdir -p "$D"
-			n=$(echo $plan | wc -w); i=0
-			for p in $plan; do
-				i=$((i + 1))
-				echo "$i/$((n * 2)) download" >> "$P"
-				ok=0
-				for try in 1 2 3; do
-					apk fetch $RF -o "$D" "$p" >> "$L" 2>&1 && { ok=1; break; }
-					sleep 3
-				done
-				[ $ok = 1 ] || { echo "-- download failed: $p" >> "$L"; echo "Download failed, nothing was changed. Try again on Wi-Fi" >&2; exit 1; }
+			ok=0
+			for try in 1 2 3; do
+				apk add -u $RF --cache-dir "$D" --cache-predownload --progress-fd 3 $PK 3>>"$P" >> "$L" 2>&1 && { ok=1; break; }
+				echo "-- attempt $try failed" >> "$L"
+				sleep 5
 			done
-			sync
-			echo "$n/$((n * 2)) download" >> "$P"
-			apk add -u $RF --no-network --progress-fd 3 "$D"/*.apk $PK 3>>"$P" >> "$L" 2>&1 || { tail -n 5 "$L" >&2; exit 1; }
 			rm -rf "$D"
+			[ $ok = 1 ] || { tail -n 5 "$L" >&2; exit 1; }
 		fi
 		if behind; then echo "-- still behind after the update" >> "$L"; tail -n 5 "$L" >&2; exit 1; fi
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
@@ -115,6 +111,39 @@ case "${1:-}" in
 				;;
 			*) echo "uso: android start|stop|setup" >&2; exit 2 ;;
 		esac
+		;;
+	browser)
+		# Firefox, on its own and after the system update: a big install in the
+		# same transaction as the kernel crashed kernels before 0.4.90 (GPU
+		# shrinker oops under memory pressure, 0.4.88). Background, logged,
+		# packages downloaded first, then installed without the network
+		P=/run/cheip-browser-setup
+		case "${2:-}" in
+			setup|auto) ;;
+			*) echo "uso: browser setup|auto" >&2; exit 2 ;;
+		esac
+		[ -x /usr/bin/firefox-esr ] && exit 0
+		# auto (at boot): only on a kernel with the shrinker fix
+		if [ "$2" = auto ]; then
+			b=$(uname -v | sed -n 's/^#\([0-9]*\).*/\1/p')
+			[ "${b:-0}" -ge 4095 ] || exit 0
+			[ -e /var/lib/cheip/browser-failed ] && exit 0
+		fi
+		if [ -s $P.pid ] && kill -0 "$(cat $P.pid)" 2>/dev/null; then exit 0; fi
+		(
+			D=/var/cache/cheip-browser
+			: > $P.log
+			rc=1
+			for try in 1 2 3; do
+				rm -rf $D; mkdir -p $D
+				nice -n 19 apk add --cache-dir $D --cache-predownload --progress-fd 3 firefox-esr mobile-config-firefox 3>$P.progress >> $P.log 2>&1 && { rc=0; break; }
+				sleep 10
+			done
+			rm -rf $D
+			if [ $rc = 0 ]; then rm -f /var/lib/cheip/browser-failed; else mkdir -p /var/lib/cheip; touch /var/lib/cheip/browser-failed; fi
+			echo "cheip-exit $rc" >> $P.log
+		) >/dev/null 2>&1 &
+		echo $! > $P.pid
 		;;
 	boost)
 		mkdir -p /etc/cheip

@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.90
+- Fixes the phone freezing or the update breaking during big installs (a graphics driver crash when memory got full)
+- Firefox installs on its own after the update, in the background
+- Updates are smaller and safer
+
 ## 0.4.89
 - Settings open again (0.4.88 closed the shell)
 - Updates download everything first and install after: a lost connection changes nothing
