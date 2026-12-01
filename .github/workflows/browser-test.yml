@@ -13,11 +13,16 @@ on:
       - 'shell/src/ctl_wl.rs'
       - 'shell/src/bin/wltest.rs'
       - 'system/firefox/**'
+      - 'system/cheip-web/**'
       - '.github/workflows/browser-test.yml'
 
 jobs:
   firefox:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [cheip-web]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -39,11 +44,9 @@ jobs:
           curl -fsSL "$M/main/x86_64/$(cat /tmp/apkname)" | tar -xz -C /tmp sbin/apk.static 2>/dev/null || true
           R=/tmp/alp
           sudo /tmp/sbin/apk.static -X $M/main -X $M/community -U --allow-untrusted --root $R --initdb \
-            add alpine-base firefox-esr mobile-config-firefox font-dejavu dbus
+            add alpine-base webkit2gtk-6.0 py3-gobject3 gtk4.0 adwaita-icon-theme font-dejavu dbus mesa-dri-gallium
           # Cheip's own Firefox settings, as the phone installs them
-          if [ -d system/firefox ]; then
-            sudo cp -r system/firefox/. $R/usr/lib/firefox-esr/
-          fi
+          sudo install -Dm755 system/cheip-web/cheip-web $R/usr/bin/cheip-web
           sudo mkdir -p $R/run/user/0 $R/dev/shm
           sudo cp /etc/resolv.conf $R/etc/resolv.conf || echo 'nameserver 1.1.1.1' | sudo tee $R/etc/resolv.conf
       - name: Run Firefox in the compositor
@@ -57,7 +60,7 @@ jobs:
           # the client side of wltest: Firefox in the chroot, on the socket
           exec sudo chroot /tmp/alp /usr/bin/env -i HOME=/root XDG_RUNTIME_DIR=/run/user/0 \
             WAYLAND_DISPLAY="$WAYLAND_DISPLAY" MOZ_ENABLE_WAYLAND=1 GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
-            dbus-run-session -- firefox-esr "https://en.wikipedia.org/wiki/Lumia_735"
+            dbus-run-session -- sh -c 'cheip-web "https://en.wikipedia.org/wiki/Lumia_735" & sleep 50; echo "--- memory"; ps -o rss,args | sort -rn | head -6' 
           EOF
           chmod +x /tmp/ff.sh
           sudo -E env XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR CHEIP_WL_DEBUG=1 WLTEST_BROWSER=1 WLTEST_SECS=60 WLTEST_SIZE=360x612 \
@@ -66,7 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-shots
+          name: browser-shots-${{ matrix.browser }}
           path: /tmp/wltest-*.png
       - name: Screenshot in the log (base64)
         if: always()

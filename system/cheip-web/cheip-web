@@ -1,0 +1,168 @@
+#!/usr/bin/python3
+# Cheip Web: the Cheip OS browser. One WebKit view, a bar at the bottom
+# (back, address, reload), mobile pages, touch scrolling and pinch zoom.
+# Light on purpose: the Lumia 735 has 738 MB of RAM and a 1.2 GHz CPU.
+import os
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("WebKit", "6.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
+
+HOME = "https://duckduckgo.com/"
+SEARCH = "https://duckduckgo.com/?q="
+# Mobile pages: sites look for "Mobile" and "Android"
+UA = (
+    "Mozilla/5.0 (Linux; Android 13; Lumia 735) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/17.0 Mobile Safari/605.1.15 CheipWeb/1.0"
+)
+DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
+CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")
+
+CSS = b"""
+window { background: #101114; }
+.bar { background: #1b1d22; padding: 6px 8px; border-top: 1px solid #2a2d34; }
+.bar button { min-width: 40px; min-height: 40px; border-radius: 20px; padding: 0;
+  background: transparent; color: #e6e8ee; border: none; box-shadow: none; }
+.bar button:active { background: #2c3038; }
+.bar button:disabled { color: #5b606b; }
+.addr { min-height: 40px; border-radius: 20px; padding: 0 16px; background: #2a2d34;
+  color: #f1f3f8; border: none; box-shadow: none; font-size: 15px; caret-color: #8ab4ff; }
+.addr:focus-within { background: #33373f; }
+progressbar.load trough { min-height: 2px; background: transparent; border: none; }
+progressbar.load progress { min-height: 2px; background: #8ab4ff; border: none; border-radius: 0; }
+"""
+
+
+def to_url(text):
+    t = text.strip()
+    if not t:
+        return HOME
+    if "://" in t or t.startswith("about:"):
+        return t
+    if " " not in t and "." in t:
+        return "https://" + t
+    return SEARCH + GLib.uri_escape_string(t, None, True)
+
+
+class Browser(Gtk.ApplicationWindow):
+    def __init__(self, app, url):
+        super().__init__(application=app, title="Browser")
+        self.set_default_size(360, 612)
+
+        session = WebKit.NetworkSession.new(DATA, CACHE)
+        session.set_itp_enabled(True)
+        ctx = WebKit.WebContext.get_default()
+        ctx.set_cache_model(WebKit.CacheModel.DOCUMENT_BROWSER)
+        self.view = WebKit.WebView(network_session=session, web_context=ctx)
+        s = self.view.get_settings()
+        s.set_user_agent(UA)
+        s.set_enable_smooth_scrolling(True)
+        s.set_enable_back_forward_navigation_gestures(True)
+        s.set_enable_webgl(False)
+        s.set_enable_webaudio(False)
+        s.set_enable_media_stream(False)
+        s.set_enable_developer_extras(False)
+        s.set_enable_page_cache(False)
+        s.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.NEVER)
+        self.view.set_vexpand(True)
+
+        self.progress = Gtk.ProgressBar()
+        self.progress.add_css_class("load")
+        self.progress.set_visible(False)
+
+        self.back = Gtk.Button(icon_name="go-previous-symbolic")
+        self.back.set_sensitive(False)
+        self.back.connect("clicked", lambda *_: self.view.go_back())
+        self.addr = Gtk.Entry()
+        self.addr.add_css_class("addr")
+        self.addr.set_hexpand(True)
+        self.addr.set_input_purpose(Gtk.InputPurpose.URL)
+        self.addr.set_placeholder_text("Search or type a web address")
+        self.addr.connect("activate", self.on_go)
+        self.reload = Gtk.Button(icon_name="view-refresh-symbolic")
+        self.reload.connect("clicked", self.on_reload)
+
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        bar.add_css_class("bar")
+        bar.append(self.back)
+        bar.append(self.addr)
+        bar.append(self.reload)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(self.view)
+        box.append(self.progress)
+        box.append(bar)
+        self.set_child(box)
+
+        self.view.connect("notify::uri", self.on_uri)
+        self.view.connect("notify::title", self.on_title)
+        self.view.connect("notify::estimated-load-progress", self.on_progress)
+        self.view.connect("notify::is-loading", self.on_loading)
+        self.view.connect("create", self.on_create)
+        self.view.load_uri(to_url(url) if url else HOME)
+
+    def on_go(self, entry):
+        self.view.load_uri(to_url(entry.get_text()))
+        self.view.grab_focus()
+
+    def on_reload(self, *_):
+        if self.view.is_loading():
+            self.view.stop_loading()
+        else:
+            self.view.reload()
+
+    def on_uri(self, *_):
+        uri = self.view.get_uri() or ""
+        if not self.addr.has_focus():
+            self.addr.set_text(uri.removeprefix("https://").removesuffix("/"))
+        self.back.set_sensitive(self.view.can_go_back())
+
+    def on_title(self, *_):
+        self.set_title(self.view.get_title() or "Browser")
+
+    def on_progress(self, *_):
+        self.progress.set_fraction(self.view.get_estimated_load_progress())
+
+    def on_loading(self, *_):
+        loading = self.view.is_loading()
+        self.progress.set_visible(loading)
+        self.reload.set_icon_name("process-stop-symbolic" if loading else "view-refresh-symbolic")
+        self.back.set_sensitive(self.view.can_go_back())
+
+    def on_create(self, view, action):
+        # links that open a new window open here: one page at a time
+        req = action.get_request()
+        if req is not None:
+            self.view.load_uri(req.get_uri())
+        return None
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.cheipos.Web", flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE)
+        self.url = None
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        p = Gtk.CssProvider()
+        p.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+
+    def do_activate(self):
+        Browser(self, self.url).present()
+
+    def do_open(self, files, n, hint):
+        self.url = files[0].get_uri() if files else None
+        self.do_activate()
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    app = App()
+    if args:
+        app.url = args[0]
+    sys.exit(app.run([sys.argv[0]]))
