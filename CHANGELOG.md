@@ -2,6 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.99
+- Android starts and installs apps (it stopped at once)
+- With little memory left, Firefox in the background is closed instead of slowing the whole phone
+
 ## 0.4.98
 - Boot files checked again at every reboot and power off, and at the end of every update even when it fails
 

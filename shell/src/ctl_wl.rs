@@ -429,10 +429,42 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
                 Ok(f) => { c.stderr(f); }
                 Err(_) => { c.stderr(std::process::Stdio::null()); }
             }
-            if let Err(e) = c.spawn() {
-                eprintln!("wayland: {prog}: {e}");
+            // own process group, so a low-memory close takes every process
+            std::os::unix::process::CommandExt::process_group(&mut c, 0);
+            match c.spawn() {
+                Ok(child) => {
+                    PIDS.lock().unwrap_or_else(|e| e.into_inner()).push((app.to_string(), child.id()));
+                }
+                Err(e) => {
+                    eprintln!("wayland: {prog}: {e}");
+                }
             }
         }
+    }
+}
+
+/// Desktop apps started by the shell: (app, pid)
+static PIDS: std::sync::Mutex<Vec<(String, u32)>> = std::sync::Mutex::new(Vec::new());
+
+fn mem_available_mb() -> u64 {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|m| m.lines().find(|l| l.starts_with("MemAvailable:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()))
+        .map(|kb| kb / 1024)
+        .unwrap_or(u64::MAX)
+}
+
+/// With little memory left, an app in the background is closed (Firefox in
+/// the background kept 500 MB in swap and the whole phone lagged, 01/12)
+fn trim_background_apps() {
+    if mem_available_mb() > 250 {
+        return;
+    }
+    let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
+    for (app, pid) in pids.drain(..) {
+        eprintln!("wayland: low memory, closing {app} ({pid})");
+        // the whole process group: Firefox has a process per tab
+        let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
     }
 }
 
@@ -442,6 +474,10 @@ pub fn hide(ui: &AppWindow) {
     if !g.get_wl_app() {
         return;
     }
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        trim_background_apps();
+    });
     WL.with(|w| w.borrow_mut().shown = None);
     send(ToWl::Show(None));
     g.set_wl_kb(false);
