@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.2
+- New browser, Cheip Web: light and fast, address bar at the bottom, mobile pages
+- Android starts and installs apps (Store and APKs)
+- New Store: featured app, categories, Open and Remove, system apps grid, phones
+- Clock, Browser and Camera can no longer be removed
+- Documents open on a clean white page
+- Smoother windows of outside apps
+
 ## 0.5.1
 - Firefox in its phone layout: page at the right size, toolbar at the bottom, pan with a finger
 - Firefox set up for 738 MB of RAM
