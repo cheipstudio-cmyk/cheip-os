@@ -893,6 +893,9 @@ impl State {
         let focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
         let mut n = 0;
         ti.with_focused_text_input(|_, _| n += 1);
+        if (focus != self.ti_focus || n != self.ti_seen) && std::env::var_os("CHEIP_WL_DEBUG").is_some() {
+            eprintln!("text input: focus {:?} -> {:?}, instances {} -> {n}", self.ti_focus.as_ref().map(|s| s.id()), focus.as_ref().map(|s| s.id()), self.ti_seen);
+        }
         if focus != self.ti_focus || n != self.ti_seen {
             if focus != self.ti_focus {
                 ti.leave();
@@ -903,6 +906,9 @@ impl State {
             self.ti_seen = n;
         }
         let want = self.text_active();
+        if want != self.kb_wanted && std::env::var_os("CHEIP_WL_DEBUG").is_some() {
+            eprintln!("text input: active {want}, focused instances {n}");
+        }
         if want != self.kb_wanted {
             self.kb_wanted = want;
             (self.ui)(ToUi::Keyboard(want));

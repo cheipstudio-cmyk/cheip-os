@@ -173,7 +173,29 @@ pub fn start(ui: &AppWindow) {
     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
         *s = Some(h.socket.clone());
     }
+    let socket_now = h.as_ref().map(|h| h.socket.clone());
     WL.with(|w| w.borrow_mut().handle = h);
+    // The browser starts in the background shortly after boot (window kept
+    // hidden), so opening it is instant like a system app; only with room
+    // in memory, and closed again by the low-memory trim when needed
+    if let Some(socket) = socket_now {
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(45));
+            let Some(prog) = program("browser") else { return };
+            if !prog.ends_with("cheip-web") || mem_available_mb() < 320 {
+                return;
+            }
+            let _ = slint::invoke_from_event_loop(move || {
+                let running = PIDS.lock().map(|p| p.iter().any(|(a, _)| a == "browser")).unwrap_or(true);
+                if !running {
+                    if let Ok(mut p) = PRELOAD.lock() {
+                        *p = Some("browser");
+                    }
+                    spawn_app("browser", prog, &socket);
+                }
+            });
+        });
+    }
     let g = ui.global::<Shell>();
     g.on_wl_touch(|kind, slot, x, y| {
         send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
@@ -217,7 +239,9 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                     .find(|(_, _, a)| lower.contains(a))
                     .map(|(s, _, _)| s.to_string())
                     .or_else(|| lower.strip_prefix("waydroid.").map(|p| p.to_string()))
-                    .or_else(|| w.pending.clone());
+                    .or_else(|| w.pending.clone())
+                    // the browser started in the background has no app_id yet
+                    .or_else(|| PRELOAD.lock().ok().and_then(|mut p| p.take()).map(|a| a.to_string()));
                 if let Some(app) = app {
                     if !w.windows.contains_key(&app) {
                         w.windows.insert(app.clone(), id);
@@ -418,57 +442,13 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
                 android_launch(socket, app.to_string());
                 return;
             }
-            let mut c = std::process::Command::new(prog);
-            c.env("WAYLAND_DISPLAY", &socket)
-                .env("XDG_SESSION_TYPE", "wayland")
-                .env("GDK_BACKEND", "wayland")
-                .env("MOZ_ENABLE_WAYLAND", "1")
-                .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
-                // No LIBGL_ALWAYS_SOFTWARE / MOZ_WEBRENDER: with them Firefox
-                // 153 segfaults at start on the phone (tested 01/12); without
-                // them it runs and draws into shm buffers
-                .env_remove("DISPLAY")
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null());
-            // stderr in /run, to see why an app closed
-            match std::fs::File::create(format!("/run/cheip-app-{app}.log")) {
-                Ok(f) => { c.stderr(f); }
-                Err(_) => { c.stderr(std::process::Stdio::null()); }
-            }
-            // own process group, so a low-memory close takes every process
-            std::os::unix::process::CommandExt::process_group(&mut c, 0);
-            match c.spawn() {
-                Ok(mut child) => {
-                    PIDS.lock().unwrap_or_else(|e| e.into_inner()).push((app.to_string(), child.id()));
-                    // An app that dies at start must not leave "Opening…" on
-                    // screen: back to the home, after a few seconds
-                    let app_s = app.to_string();
-                    std::thread::spawn(move || {
-                        let t = std::time::Instant::now();
-                        let quick = match child.wait() {
-                            Ok(_) => t.elapsed() < std::time::Duration::from_secs(30),
-                            Err(_) => false,
-                        };
-                        if quick {
-                            eprintln!("wayland: {app_s} closed at start");
-                            let _ = slint::invoke_from_event_loop(move || {
-                                let Some(ui) = crate::controller::ui_handle() else { return };
-                                let g = ui.global::<Shell>();
-                                let no_window = WL.with(|w| !w.borrow().windows.contains_key(&app_s));
-                                if no_window && g.get_app_open() && g.get_app_id().as_str() == app_s {
-                                    g.invoke_close_app();
-                                }
-                            });
-                        }
-                    });
-                }
-                Err(e) => {
-                    eprintln!("wayland: {prog}: {e}");
-                }
-            }
+            spawn_app(app, prog, &socket);
         }
     }
 }
+
+/// An app started in the background, waiting for its window
+static PRELOAD: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
 
 /// Desktop apps started by the shell: (app, pid)
 static PIDS: std::sync::Mutex<Vec<(String, u32)>> = std::sync::Mutex::new(Vec::new());
@@ -492,6 +472,59 @@ fn trim_background_apps() {
         eprintln!("wayland: low memory, closing {app} ({pid})");
         // the whole process group: Firefox has a process per tab
         let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
+    }
+}
+
+/// Start an outside app on the shell's Wayland socket; its stderr goes to
+/// /run/cheip-app-<app>.log, its processes are remembered for closing
+fn spawn_app(app: &str, prog: &str, socket: &str) {
+    let mut c = std::process::Command::new(prog);
+    c.env("WAYLAND_DISPLAY", &socket)
+        .env("XDG_SESSION_TYPE", "wayland")
+        .env("GDK_BACKEND", "wayland")
+        .env("MOZ_ENABLE_WAYLAND", "1")
+        .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
+        // No LIBGL_ALWAYS_SOFTWARE / MOZ_WEBRENDER: with them Firefox
+        // 153 segfaults at start on the phone (tested 01/12); without
+        // them it runs and draws into shm buffers
+        .env_remove("DISPLAY")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null());
+    // stderr in /run, to see why an app closed
+    match std::fs::File::create(format!("/run/cheip-app-{app}.log")) {
+        Ok(f) => { c.stderr(f); }
+        Err(_) => { c.stderr(std::process::Stdio::null()); }
+    }
+    // own process group, so a low-memory close takes every process
+    std::os::unix::process::CommandExt::process_group(&mut c, 0);
+    match c.spawn() {
+        Ok(mut child) => {
+            PIDS.lock().unwrap_or_else(|e| e.into_inner()).push((app.to_string(), child.id()));
+            // An app that dies at start must not leave "Opening…" on
+            // screen: back to the home, after a few seconds
+            let app_s = app.to_string();
+            std::thread::spawn(move || {
+                let t = std::time::Instant::now();
+                let quick = match child.wait() {
+                    Ok(_) => t.elapsed() < std::time::Duration::from_secs(30),
+                    Err(_) => false,
+                };
+                if quick {
+                    eprintln!("wayland: {app_s} closed at start");
+                    let _ = slint::invoke_from_event_loop(move || {
+                        let Some(ui) = crate::controller::ui_handle() else { return };
+                        let g = ui.global::<Shell>();
+                        let no_window = WL.with(|w| !w.borrow().windows.contains_key(&app_s));
+                        if no_window && g.get_app_open() && g.get_app_id().as_str() == app_s {
+                            g.invoke_close_app();
+                        }
+                    });
+                }
+            });
+        }
+        Err(e) => {
+            eprintln!("wayland: {prog}: {e}");
+        }
     }
 }
 
