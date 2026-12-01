@@ -362,6 +362,10 @@ export component SettingsApp inherits Rectangle {
             first: true; last: true; height: 84px;
             Slider { x: 16px; width: parent.width - 32px; track: 52px; icon: Icons.brightness; value: Sys.brightness; changed(v) => { Sys.brightness = v; Sys.brightness-changed(v); } }
         }
+        Header { text: "   Home screen"; }
+        // App names under the icons (the generated Display rows are not shown:
+        // this page is custom, so the switch lives here)
+        SwitchItem { first: true; last: true; label: "App names"; detail: "Show the name under each app on the home screen"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
         Header { text: "   System navigation"; }
         RadioRow { first: true; label: "3-button navigation"; on: Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 1); } }
         RadioRow { last: true; label: "Gesture navigation"; on: !Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 0); } }

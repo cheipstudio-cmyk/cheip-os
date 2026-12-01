@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.0
+- App names switch now visible in Settings > Display & touch
+
 ## 0.4.99
 - Android starts and installs apps (it stopped at once)
 - With little memory left, Firefox in the background is closed instead of slowing the whole phone
