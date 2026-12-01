@@ -486,6 +486,39 @@ fn geometry_offset(top: &ToplevelSurface) -> Point<i32, Logical> {
     })
 }
 
+/// CHEIP_WL_DEBUG: every surface of a window, where and how big
+fn debug_tree(surface: &WlSurface, off: Point<i32, Logical>) {
+    let mut lines = Vec::new();
+    with_surface_tree_downward(
+        surface,
+        Point::<i32, Logical>::from((-off.x, -off.y)),
+        |_, states, loc| {
+            let mut loc = *loc;
+            if states.role == Some("subsurface") {
+                loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
+            }
+            TraversalAction::DoChildren(loc)
+        },
+        |_, states, loc| {
+            let mut loc = *loc;
+            if states.role == Some("subsurface") {
+                loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
+            }
+            let (w, h, sc) = states
+                .data_map
+                .get::<Mutex<SurfacePixels>>()
+                .map(|p| {
+                    let p = p.lock().unwrap();
+                    (p.w, p.h, p.scale)
+                })
+                .unwrap_or((0, 0, 0));
+            lines.push(format!("{:?} at {},{} buffer {}x{} scale {}", states.role, loc.x, loc.y, w, h, sc));
+        },
+        |_, _, _| true,
+    );
+    eprintln!("wl tree (offset {},{}): {}", off.x, off.y, lines.join(" | "));
+}
+
 /// Draw a surface tree into `out` (RGBA, ow x oh pixels) at `at` (points)
 fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: i32, oh: i32) {
     with_surface_tree_downward(
@@ -561,6 +594,9 @@ impl State {
         let (ow, oh) = (self.size.0 * SCALE, self.size.1 * SCALE);
         let mut out = vec![0u8; (ow * oh * 4) as usize];
         let off = geometry_offset(&w.top);
+        if std::env::var_os("CHEIP_WL_DEBUG").is_some() {
+            debug_tree(w.top.wl_surface(), off);
+        }
         paint_tree(w.top.wl_surface(), Point::from((-off.x, -off.y)), &mut out, ow, oh);
         for (p, pid) in &self.popups {
             if *pid != id {

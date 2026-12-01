@@ -42,7 +42,13 @@ fn main() {
             ToUi::Frame { id, w, h: hh, rgba } => {
                 frames += 1;
                 if frames == 1 || frames >= 4 {
-                    let p = if browser { "/tmp/wltest-last.png".to_string() } else { format!("/tmp/wltest-{frames}.png") };
+                    let p = if browser {
+                        // a few moments of the start, then the last frame
+                        let t = start.elapsed().as_secs();
+                        if [15, 30, 45].iter().any(|s| t == *s) { format!("/tmp/wltest-t{t}.png") } else { "/tmp/wltest-last.png".to_string() }
+                    } else {
+                        format!("/tmp/wltest-{frames}.png")
+                    };
                     image::save_buffer(&p, &rgba, w, hh, image::ColorType::Rgba8).ok();
                     eprintln!("frame {frames} of {id}: {w}x{hh} -> {p}");
                 }

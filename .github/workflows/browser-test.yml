@@ -45,6 +45,7 @@ jobs:
             sudo cp -r system/firefox/. $R/usr/lib/firefox-esr/
           fi
           sudo mkdir -p $R/run/user/0 $R/dev/shm
+          sudo cp /etc/resolv.conf $R/etc/resolv.conf || echo 'nameserver 1.1.1.1' | sudo tee $R/etc/resolv.conf
       - name: Run Firefox in the compositor
         run: |
           R=/tmp/alp
@@ -59,8 +60,8 @@ jobs:
             dbus-run-session -- firefox-esr "https://en.wikipedia.org/wiki/Lumia_735"
           EOF
           chmod +x /tmp/ff.sh
-          sudo -E env XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WLTEST_BROWSER=1 WLTEST_SECS=60 WLTEST_SIZE=360x612 \
-            shell/target/release/wltest /tmp/ff.sh 2>&1 | tail -n 30
+          sudo -E env XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR CHEIP_WL_DEBUG=1 WLTEST_BROWSER=1 WLTEST_SECS=60 WLTEST_SIZE=360x612 \
+            shell/target/release/wltest /tmp/ff.sh 2>&1 | grep -v '^frame ' | uniq | tail -n 60
           sudo chmod a+r /tmp/wltest-*.png; ls -l /tmp/wltest-*.png || true
       - uses: actions/upload-artifact@v4
         if: always()
