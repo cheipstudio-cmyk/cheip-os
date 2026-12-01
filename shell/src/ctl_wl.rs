@@ -417,14 +417,18 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
                 .env("XDG_SESSION_TYPE", "wayland")
                 .env("GDK_BACKEND", "wayland")
                 .env("MOZ_ENABLE_WAYLAND", "1")
-                // no GPU buffers yet: Firefox and GTK draw on the CPU
-                .env("GSK_RENDERER", "cairo")
-                .env("LIBGL_ALWAYS_SOFTWARE", "1")
-                .env("MOZ_WEBRENDER", "1")
+                .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
+                // No LIBGL_ALWAYS_SOFTWARE / MOZ_WEBRENDER: with them Firefox
+                // 153 segfaults at start on the phone (tested 01/12); without
+                // them it runs and draws into shm buffers
                 .env_remove("DISPLAY")
                 .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
+                .stdout(std::process::Stdio::null());
+            // stderr in /run, to see why an app closed
+            match std::fs::File::create(format!("/run/cheip-app-{app}.log")) {
+                Ok(f) => { c.stderr(f); }
+                Err(_) => { c.stderr(std::process::Stdio::null()); }
+            }
             if let Err(e) = c.spawn() {
                 eprintln!("wayland: {prog}: {e}");
             }

@@ -2,6 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.95
+- Firefox opens (it crashed at start)
+- Android download resumes after a drop instead of starting over, with progress
+
 ## 0.4.94
 - Boot files always checked at the end of every update
 
