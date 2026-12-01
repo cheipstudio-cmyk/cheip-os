@@ -53,7 +53,7 @@ jobs:
         run: |
           R=/tmp/alp
           export XDG_RUNTIME_DIR=/tmp/xdg; sudo mkdir -p $XDG_RUNTIME_DIR; sudo chown root:root $XDG_RUNTIME_DIR; sudo chmod 700 $XDG_RUNTIME_DIR
-          sudo mount --bind /proc $R/proc; sudo mount --bind /dev $R/dev; sudo mount -t tmpfs tmpfs $R/dev/shm || true
+          sudo mount --bind /proc $R/proc; sudo mount --bind /dev $R/dev; sudo mkdir -p $R/sys; sudo mount --bind /sys $R/sys; sudo mount -t tmpfs tmpfs $R/dev/shm || true
           sudo mount --bind $XDG_RUNTIME_DIR $R/run/user/0
           cat > /tmp/ff.sh <<'EOF'
           #!/bin/sh

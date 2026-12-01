@@ -31,7 +31,7 @@ jobs:
       # Cheip Store: curated Android apps from F-Droid (32-bit ARM builds) and the phones
       - name: Store catalog
         continue-on-error: true
-        run: mkdir -p site/store && python3 scripts/store-catalog.py site/store/catalog.json
+        run: mkdir -p site/store && (python3 -c 'import PIL' 2>/dev/null || pip install --quiet pillow) && python3 scripts/store-catalog.py site/store/catalog.json
       - name: Demo web (WebAssembly)
         run: |
           rustup target add wasm32-unknown-unknown

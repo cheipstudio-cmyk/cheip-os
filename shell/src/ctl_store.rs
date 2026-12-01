@@ -85,7 +85,8 @@ fn installed_android() -> Vec<String> {
 pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
     if let Some(v) = prefs.get("removed_apps") {
         if let Ok(mut r) = REMOVED.lock() {
-            *r = v.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+            // a built-in app removed by an older version comes back (Clock)
+            *r = v.split(',').filter(|s| !s.is_empty() && !FIXED_APPS.contains(s)).map(String::from).collect();
         }
     }
 }
@@ -201,7 +202,8 @@ fn refresh(ui: &AppWindow) {
             if a.icon.is_empty() {
                 continue;
             }
-            let p = dir().join(format!("{}.png", a.id));
+            // v2: small PNGs from the site (the old F-Droid files could be WebP)
+            let p = dir().join(format!("{}-v2.png", a.id));
             if !p.exists() {
                 if let Ok(r) = ureq::get(&a.icon).timeout(std::time::Duration::from_secs(15)).call() {
                     let mut buf = Vec::new();
@@ -220,8 +222,14 @@ fn refresh(ui: &AppWindow) {
                 st.cat = cat;
                 st.loaded = true;
                 for (id, p) in icons {
-                    if let Ok(img) = Image::load_from_path(&p) {
-                        st.icons.insert(id, img);
+                    match Image::load_from_path(&p) {
+                        Ok(img) => {
+                            st.icons.insert(id, img);
+                        }
+                        // unreadable: fetched again next time
+                        Err(_) => {
+                            let _ = std::fs::remove_file(&p);
+                        }
                     }
                 }
             });

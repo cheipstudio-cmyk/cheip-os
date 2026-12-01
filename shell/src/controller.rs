@@ -141,7 +141,7 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 11] = [
 ];
 
 /// System apps that stay (no "Remove" in the Store)
-pub const FIXED_APPS: [&str; 5] = ["phone", "messages", "settings", "files", "store"];
+pub const FIXED_APPS: [&str; 8] = ["phone", "messages", "browser", "camera", "clock", "settings", "files", "store"];
 
 /// System apps removed from the Store (prefs "removed_apps"), hidden everywhere
 pub static REMOVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());

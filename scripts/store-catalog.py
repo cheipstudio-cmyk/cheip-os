@@ -3,7 +3,7 @@
 build that runs on a 32-bit ARM phone with Android 13), plus the phones sold
 in the shop. Written to site/store/catalog.json by the site workflow.
 Usage: store-catalog.py OUT.json"""
-import json, sys, urllib.request
+import io, json, os, sys, urllib.request
 
 # (package, category); names, summaries, icons and APKs come from F-Droid
 APPS = [
@@ -36,6 +36,26 @@ def text(v, lang="en-US"):
     if isinstance(v, dict):
         return v.get(lang) or v.get("en-US") or next(iter(v.values()), "")
     return v or ""
+
+
+SITE = "https://cheipstudio-cmyk.github.io/cheip-os/store/icons"
+
+
+def small_icon(pkg, url, out):
+    """F-Droid icons are 640 px and not always PNG (the phone showed 'Invalid
+    PNG signature'): a 128 px PNG on the site, small and always readable"""
+    try:
+        from PIL import Image
+        raw = urllib.request.urlopen(url, timeout=60).read()
+        im = Image.open(io.BytesIO(raw)).convert("RGBA")
+        im.thumbnail((128, 128), Image.LANCZOS)
+        d = os.path.join(os.path.dirname(out), "icons")
+        os.makedirs(d, exist_ok=True)
+        im.save(os.path.join(d, pkg + ".png"), optimize=True)
+        return f"{SITE}/{pkg}.png"
+    except Exception as e:
+        print("icon", pkg, e, file=sys.stderr)
+        return ""
 
 
 def main(out):
@@ -72,7 +92,7 @@ def main(out):
             "size": v.get("size", 0),
             "apk": f"{REPO}/{v['apkName']}",
             "sha256": v.get("hash", ""),
-            "icon": f"{REPO}/icons-640/{icon}" if icon else "",
+            "icon": small_icon(pkg, f"{REPO}/icons-640/{icon}", out) if icon else "",
         })
     json.dump({"apps": items, "phones": PHONES}, open(out, "w"), indent=1)
     print(len(items), "apps")
