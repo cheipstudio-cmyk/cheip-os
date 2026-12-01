@@ -160,7 +160,6 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             h("Appearance"),
             sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
             nav("nav:style", "Wallpaper & home", "Style, app names, widget, icons", i.get_palette_f()),
-            sw("p:labels", "App names", "Show the name under each app on the home screen", pb(st, "labels", false)),
             sw("p:nightlight", "Night Light", "Tints the screen amber", pb(st, "nightlight", false)),
             h("Screen"),
             val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
@@ -190,12 +189,22 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             note("GPS needs the modem firmware. It works once the modem is supported on this phone."),
         ]),
         "system" => {
+            let sysg = ui.global::<Sys>();
             let mut v = vec![
                 val("", "Languages", "English (United States)"),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
-                sl("sl:cpu", &format!("CPU speed: {} · applies after restart", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0),
+                h("Performance"),
+                sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0),
+                h("Hardware, live"),
+                val("", "Processor", &sysg.get_cpu_clock()),
+                val("", "Cores", &sysg.get_cores()),
+                val("", "Graphics", &sysg.get_gpu_clock()),
+                val("", "Memory (RAM)", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
+                val("", "Swap", &if sysg.get_swap_total() > 0 { format!("{} of {} MB in use, compressed RAM", sysg.get_swap_used(), sysg.get_swap_total()) } else { "Off".to_string() }),
+                note(&format!("The phone has 1 GB of RAM: about 280 MB are kept by graphics, modem and Wi-Fi, so {} MB are left for the system and apps. Swap packs apps in the background into compressed RAM instead of closing them.{}", sysg.get_mem_total(), if sysg.get_eco_on() { " Battery Saver is on: processor and graphics run slower and two cores are off." } else { "" })),
+                h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
                 act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first until you set Cheip OS again from the installer page" }, i.get_restart()),
             ];
@@ -271,7 +280,7 @@ fn show(ui: &AppWindow, st: &State) {
     }
 }
 
-fn refresh(ui: &AppWindow) {
+pub fn refresh(ui: &AppWindow) {
     if let Some(st) = shared() {
         show(ui, &st.borrow());
     }
@@ -386,6 +395,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     // read at boot by cheip-shell.initd (CPU top speed)
                     let _ = std::fs::create_dir_all("/var/lib/cheip");
                     let _ = std::fs::write("/var/lib/cheip/perf", list[(i + 1) % list.len()].to_lowercase());
+                    std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
                 }
             }
             show(&ui, &s);
@@ -488,6 +498,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     if st.live {
                         let _ = std::fs::create_dir_all("/var/lib/cheip");
                         let _ = std::fs::write("/var/lib/cheip/perf", CPU_STEPS[step].0.to_string());
+                        std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
                     }
                     drop(st);
                     refresh(&ui);

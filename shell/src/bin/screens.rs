@@ -223,6 +223,26 @@ fn main() {
         set.invoke_open_page("display".into());
         ctx.advance(700);
         ctx.shot("settings-display");
+        {
+            let y = ui.global::<Sys>();
+            y.set_battery(64); y.set_has_battery(true); y.set_charging(false); y.set_eco_on(true);
+            y.set_bat_time("About 9 h 40 min left".into());
+            y.set_bat_current("Using 182 mA".into());
+            y.set_bat_health("Not reported by this battery".into());
+            y.set_bat_cycles("3.4 since Cheip OS was installed".into());
+            y.set_saver_auto(15); y.set_low_warn(15);
+            y.set_cpu_clock("787 MHz now, top 787 MHz".into());
+            y.set_gpu_clock("200 MHz now, top 320 MHz".into());
+            y.set_cores("2 of 4 on".into());
+            y.set_mem_used(352); y.set_mem_total(737); y.set_swap_used(146); y.set_swap_total(1105);
+        }
+        set.invoke_open_page("battery".into());
+        ctx.advance(700);
+        ctx.shot("settings-battery");
+        set.invoke_open_page("system".into());
+        ctx.advance(700);
+        ctx.shot("settings-system");
+        ui.global::<Sys>().set_mem_used(352);
         set.invoke_open_page("style".into());
         ctx.advance(700);
         ctx.shot("settings-style");

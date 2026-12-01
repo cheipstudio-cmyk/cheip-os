@@ -53,6 +53,19 @@ export global Sys {
     in-out property <bool> snd-lock: true;
     in-out property <bool> kbd-vibrate: false;
     in-out property <bool> boost: false;
+    // Battery page: estimates, health, cycles; Battery Saver automation
+    in property <string> bat-time: "";
+    in property <string> bat-current: "";
+    in property <string> bat-health: "";
+    in property <string> bat-cycles: "";
+    in-out property <int> saver-auto: 15;
+    in-out property <int> low-warn: 15;
+    // System page: live clocks and swap (limited while Battery Saver is on)
+    in property <string> cpu-clock: "";
+    in property <string> gpu-clock: "";
+    in property <string> cores: "";
+    in property <int> swap-used: 0;
+    in property <int> swap-total: 0;
     // System navigation: true = Back/Home/Recents buttons, false = gestures
     in-out property <bool> nav-buttons: false;
     // Home widget: which tiles it shows (Settings > Wallpaper & style)

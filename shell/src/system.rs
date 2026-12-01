@@ -306,6 +306,158 @@ pub fn vbat_mv() -> Option<i32> {
     None
 }
 
+
+/// Battery numbers for Settings > Battery. Charge and current come from the
+/// PMIC gauge when it answers; health and cycles from the battery driver when
+/// it has them, otherwise cycles are counted by Cheip OS itself
+#[derive(Clone, Default, Debug)]
+pub struct PowerInfo {
+    /// charge left in mAh (gauge), None without a current sensor
+    pub mah: Option<f64>,
+    /// average current in mA over the last minutes, positive = draining
+    pub ma: Option<f64>,
+    pub capacity_mah: f64,
+    pub health: Option<i32>,
+    pub cycles: Option<f64>,
+    /// true: counted by Cheip OS (the battery does not report them)
+    pub cycles_counted: bool,
+}
+
+static POWER_EMA: std::sync::Mutex<Option<(f64, web_time::Instant, f64)>> = std::sync::Mutex::new(None);
+
+fn cycles_file() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME")?;
+    Some(PathBuf::from(home).join(".local/state/cheip-cycles"))
+}
+
+pub fn power_info() -> PowerInfo {
+    let mut info = PowerInfo { capacity_mah: BATTERY_MAH, ..Default::default() };
+    let (mah, raw) = {
+        let g = GAUGE.lock().ok();
+        let g = g.as_ref().and_then(|g| g.as_ref());
+        (g.map(|g| g.mah), g.filter(|g| g.sign != 0.0).map(|g| g.last_ma))
+    };
+    info.mah = mah;
+    if let Some(ma) = raw {
+        let mut e = POWER_EMA.lock().unwrap_or_else(|e| e.into_inner());
+        let now = web_time::Instant::now();
+        let (avg, drained) = match *e {
+            Some((avg, t, drained)) => {
+                let dt = now.duration_since(t).as_secs_f64().min(60.0);
+                // about a 3 minute average: phone calls and app starts do
+                // not make the estimate jump
+                let a = (dt / 180.0).min(1.0);
+                (avg + (ma - avg) * a, drained + ma.max(0.0) * dt / 3600.0)
+            }
+            None => {
+                let d = cycles_file().and_then(|p| fs::read_to_string(p).ok()).and_then(|t| t.trim().parse().ok()).unwrap_or(0.0);
+                (ma, d)
+            }
+        };
+        // the drained total is saved every ~20 mAh
+        if let Some((_, _, old)) = *e {
+            if (drained / 20.0).floor() != (old / 20.0).floor() {
+                if let Some(p) = cycles_file() {
+                    let _ = fs::write(p, format!("{drained:.1}"));
+                }
+            }
+        }
+        *e = Some((avg, now, drained));
+        info.ma = Some(avg);
+        info.cycles = Some(drained / BATTERY_MAH);
+        info.cycles_counted = true;
+    }
+    for d in class_dirs("power_supply") {
+        if read_trim(d.join("type")).as_deref() != Some("Battery") {
+            continue;
+        }
+        let num = |f: &str| read_trim(d.join(f)).and_then(|v| v.parse::<f64>().ok());
+        if let (Some(full), Some(design)) = (num("charge_full").or(num("energy_full")), num("charge_full_design").or(num("energy_full_design"))) {
+            if design > 0.0 {
+                info.health = Some(((full / design) * 100.0).round().clamp(1.0, 100.0) as i32);
+            }
+        }
+        if let Some(c) = num("cycle_count").filter(|c| *c > 0.0) {
+            info.cycles = Some(c);
+            info.cycles_counted = false;
+        }
+    }
+    info
+}
+
+/// CPU and graphics clocks, cores, swap: Settings > System
+#[derive(Clone, Default, Debug)]
+pub struct ClockInfo {
+    pub cores_online: usize,
+    pub cores_total: usize,
+    pub cpu_mhz: i32,
+    pub cpu_max_mhz: i32,
+    pub gpu_mhz: Option<i32>,
+    pub gpu_max_mhz: Option<i32>,
+    pub swap_used_mb: i32,
+    pub swap_total_mb: i32,
+}
+
+fn cpu_list_count(s: &str) -> usize {
+    s.trim()
+        .split(',')
+        .filter(|p| !p.is_empty())
+        .map(|p| match p.split_once('-') {
+            Some((a, b)) => b.parse::<usize>().unwrap_or(0).saturating_sub(a.parse::<usize>().unwrap_or(0)) + 1,
+            None => 1,
+        })
+        .sum()
+}
+
+fn gpu_dir() -> Option<PathBuf> {
+    for d in class_dirs("devfreq") {
+        let name = read_trim(d.join("name")).unwrap_or_default().to_lowercase() + &d.to_string_lossy().to_lowercase();
+        if name.contains("gpu") || name.contains("kgsl") || name.contains("adreno") {
+            return Some(d);
+        }
+    }
+    None
+}
+
+pub fn clock_info() -> ClockInfo {
+    let cpu = Path::new("/sys/devices/system/cpu");
+    let online = read_trim(cpu.join("online")).map(|s| cpu_list_count(&s)).unwrap_or(1);
+    let total = read_trim(cpu.join("present")).map(|s| cpu_list_count(&s)).unwrap_or(online).max(online);
+    let khz = |p: PathBuf| read_trim(p).and_then(|v| v.parse::<i64>().ok());
+    let mut cur = 0i64;
+    for i in 0..total {
+        if let Some(f) = khz(cpu.join(format!("cpu{i}/cpufreq/scaling_cur_freq"))) {
+            cur = cur.max(f);
+        }
+    }
+    let max = (0..total).filter_map(|i| khz(cpu.join(format!("cpu{i}/cpufreq/scaling_max_freq")))).max().unwrap_or(0);
+    let (gpu_mhz, gpu_max_mhz) = match gpu_dir() {
+        Some(d) => (khz(d.join("cur_freq")).map(|h| (h / 1_000_000) as i32), khz(d.join("max_freq")).map(|h| (h / 1_000_000) as i32)),
+        None => {
+            let k = Path::new("/sys/class/kgsl/kgsl-3d0");
+            (khz(k.join("gpuclk")).map(|h| (h / 1_000_000) as i32), khz(k.join("max_gpuclk")).map(|h| (h / 1_000_000) as i32))
+        }
+    };
+    let info = fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    let field = |name: &str| -> i64 { info.lines().find(|l| l.starts_with(name)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse().ok()).unwrap_or(0) };
+    let (st, sf) = (field("SwapTotal:"), field("SwapFree:"));
+    ClockInfo {
+        cores_online: online,
+        cores_total: total,
+        cpu_mhz: (cur / 1000) as i32,
+        cpu_max_mhz: (max / 1000) as i32,
+        gpu_mhz,
+        gpu_max_mhz,
+        swap_used_mb: ((st - sf) / 1024) as i32,
+        swap_total_mb: (st / 1024) as i32,
+    }
+}
+
+/// Battery Saver as the system has it (the helper keeps this flag)
+pub fn saver_on() -> bool {
+    Path::new("/var/lib/cheip/saver").exists()
+}
+
 /// (usata MB, totale MB)
 pub fn memory() -> (i32, i32) {
     let info = fs::read_to_string("/proc/meminfo").unwrap_or_default();

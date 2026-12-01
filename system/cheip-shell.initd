@@ -97,20 +97,9 @@ start_pre() {
 			# so the charger is not eaten by four cores pinned at maximum
 			[ -w "$f" ] && { echo schedutil > "$f" 2>/dev/null || echo ondemand > "$f"; }
 		done
-		# Top speed from Settings > System > Performance (high by default;
-		# 1.19 GHz tested stable on the Lumia 735 with all cores busy)
-		p=$(cat /var/lib/cheip/perf 2>/dev/null)
-		case "$p" in
-			low) max=787200 ;;
-			medium) max=1094400 ;;
-			787200|998400|1094400|1190400) max=$p ;;
-			*) max=1190400 ;;
-		esac
-		for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_max_freq; do
-			[ -w "$f" ] && echo "$max" > "$f"
-		done
-		# Screen is on at boot: no 300 MHz floor (see cheip-helper ui)
-		/usr/libexec/cheip/cheip-helper ui on
+		# Top speed from Settings > System > Performance, Battery Saver
+		# (cores and caps), screen-on floor: all in one place
+		/usr/libexec/cheip/cheip-helper cpu-apply
 		sleep 10
 	done ) >/dev/null 2>&1 &
 	# Why only one core: kernel lines about the secondary CPUs, shown in the diagnostics

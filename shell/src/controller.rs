@@ -660,8 +660,8 @@ pub struct Hw {
     pub mem_android: i32,
     pub android: (bool, String),
     pub modem: Option<crate::modem::Status>,
-    /// (temperature, description) from open-meteo, refreshed every 30 minutes
-    pub weather: Option<(String, String)>,
+    pub power: sys::PowerInfo,
+    pub clocks: sys::ClockInfo,
     pub disk: (String, f32),
 }
 
@@ -732,7 +732,8 @@ fn read_hw(last_ticks: &mut Option<u64>, secs: f32, waydroid_tick: bool, prev: &
         mem_android,
         android,
         modem,
-        weather: prev.as_ref().and_then(|p| p.weather.clone()),
+        power: sys::power_info(),
+        clocks: sys::clock_info(),
         disk: disk_usage(),
     }
 }
@@ -906,6 +907,102 @@ fn plug_changed(ui: &AppWindow, ch: bool) {
     }
 }
 
+fn dur_text(h: f64) -> String {
+    let m = (h * 60.0).round() as i64;
+    if m < 60 {
+        format!("{m} min")
+    } else if m < 600 {
+        format!("{} h {} min", m / 60, m % 60)
+    } else {
+        format!("{} h", m / 60)
+    }
+}
+
+thread_local! {
+    /// Battery Saver turned on by the automatic threshold (off again on charge)
+    static AUTO_SAVER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Battery Saver on or off, everywhere: quick setting, Battery page, helper
+pub fn set_saver(ui: &AppWindow, on: bool) {
+    let Some(st) = shared() else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    if let Some(t) = s.toggles.iter_mut().find(|t| t.id == "eco") {
+        if t.on == on {
+            return;
+        }
+        t.on = on;
+    }
+    if s.live {
+        let arg = if on { "on" } else { "off" };
+        std::thread::spawn(move || {
+            sys::helper(&["saver", arg]);
+        });
+    }
+    push_toggles(ui, &s);
+    ui.global::<Sys>().set_eco_on(on);
+}
+
+/// Battery page numbers, System page clocks, automatic Battery Saver
+fn push_power(ui: &AppWindow, hw: &Hw) {
+    let s = ui.global::<Sys>();
+    let p = &hw.power;
+    let level = hw.battery.map(|b| b.0).unwrap_or(-1);
+    let ch = hw.battery.map(|b| b.1).unwrap_or(false);
+    let time = match (p.mah, p.ma) {
+        (Some(mah), Some(ma)) if ch && ma < -30.0 => {
+            let left = (p.capacity_mah - mah).max(0.0);
+            if level >= 100 { "Charged".to_string() } else { format!("Full in about {}", dur_text(left / -ma * 1.1)) }
+        }
+        (Some(mah), Some(ma)) if !ch && ma > 10.0 => format!("About {} left", dur_text(mah / ma)),
+        _ if ch && level >= 100 => "Charged".to_string(),
+        _ if level >= 0 => "Estimating, it takes a few minutes".to_string(),
+        _ => String::new(),
+    };
+    s.set_bat_time(time.into());
+    s.set_bat_current(match p.ma {
+        Some(ma) if ma < -5.0 => format!("Charging at {:.0} mA", -ma),
+        Some(ma) => format!("Using {:.0} mA", ma.max(0.0)),
+        None => String::new(),
+    }.into());
+    s.set_bat_health(match p.health {
+        Some(h) => format!("{h}%"),
+        None => "Not reported by this battery".to_string(),
+    }.into());
+    s.set_bat_cycles(match p.cycles {
+        Some(c) if p.cycles_counted => format!("{c:.1} since Cheip OS was installed"),
+        Some(c) => format!("{c:.0}"),
+        None => String::new(),
+    }.into());
+    let c = &hw.clocks;
+    let saver = s.get_eco_on();
+    s.set_cores(format!("{} of {} on", c.cores_online, c.cores_total).into());
+    s.set_cpu_clock(if c.cpu_max_mhz > 0 { format!("{} MHz now, top {} MHz", c.cpu_mhz, c.cpu_max_mhz) } else { "Not reported".into() }.into());
+    s.set_gpu_clock(match (c.gpu_mhz, c.gpu_max_mhz) {
+        (Some(cur), Some(max)) => format!("{cur} MHz now, top {max} MHz"),
+        (Some(cur), None) => format!("{cur} MHz now"),
+        _ => "Not reported by the driver".into(),
+    }.into());
+    s.set_swap_used(c.swap_used_mb);
+    s.set_swap_total(c.swap_total_mb);
+    // the System page shows the clocks live
+    if ui.global::<Settings>().get_page().as_str() == "system" {
+        crate::ctl_settings::refresh(ui);
+    }
+    // automatic Battery Saver
+    let auto = s.get_saver_auto();
+    if level >= 0 {
+        if !ch && auto > 0 && level <= auto && !saver && !AUTO_SAVER.with(|a| a.get()) {
+            AUTO_SAVER.with(|a| a.set(true));
+            set_saver(ui, true);
+            toast(ui, &format!("Battery Saver on: battery at {level}%"));
+        } else if ch && AUTO_SAVER.with(|a| a.replace(false)) && saver {
+            set_saver(ui, false);
+            toast(ui, "Charging: Battery Saver off");
+        }
+    }
+}
+
 fn push_hw(ui: &AppWindow) {
     let Some(mut hw) = hw_snapshot() else { return };
     let s = ui.global::<Sys>();
@@ -917,7 +1014,8 @@ fn push_hw(ui: &AppWindow) {
         plug_changed(ui, ch);
     }
     if let Some((level, ch)) = hw.battery.filter(|b| b.0 >= 0) {
-        if ch || level > 20 {
+        let warn = s.get_low_warn().clamp(5, 50);
+        if ch || level > warn + 5 {
             LOW_WARNED.with(|w| w.set(false));
             // The "Battery low" card goes away once charging (it kept showing
             // the old 5% in the shade and on the lock screen)
@@ -930,7 +1028,7 @@ fn push_hw(ui: &AppWindow) {
                     }
                 }
             }
-        } else if level <= 15 && !LOW_WARNED.with(|w| w.replace(true)) {
+        } else if level <= warn && !LOW_WARNED.with(|w| w.replace(true)) {
             if let Some(st) = shared() {
                 if let Ok(mut st) = st.try_borrow_mut() {
                     let snd = if s.get_snd_lowbat() { crate::feedback::Sound::LowBattery } else { crate::feedback::Sound::Notification };
@@ -955,18 +1053,9 @@ fn push_hw(ui: &AppWindow) {
     s.set_has_wifi(hw.has_wifi);
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
-    s.set_disk_used(hw.disk.0.into());
+    s.set_disk_used(hw.disk.0.clone().into());
     s.set_disk_frac(hw.disk.1);
-    match &hw.weather {
-        Some((t, d)) => {
-            s.set_weather_temp(t.into());
-            s.set_weather_desc(d.into());
-        }
-        None => {
-            s.set_weather_temp("".into());
-            s.set_weather_desc("".into());
-        }
-    }
+    push_power(ui, &hw);
     s.set_has_cell(hw.has_cell);
     s.set_diag(hw.diag.clone().into());
     let mut lines: Vec<SharedString> = hw.diag.split(" | ").map(|l| l.into()).collect();
@@ -1342,6 +1431,8 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "kbd_vibrate" => s.set_kbd_vibrate(v != 0),
         "kbd_preview" => ui.global::<Kbd>().set_preview(v != 0),
         "boost" => s.set_boost(v != 0),
+        "saver_auto" => s.set_saver_auto(v),
+        "low_warn" => s.set_low_warn(v),
         "nav_buttons" => s.set_nav_buttons(v != 0),
         "w_show" => s.set_w_show(v != 0),
         "w_ram" => s.set_w_ram(v != 0),
@@ -1423,9 +1514,6 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             let c = c.trim().to_string();
             if let Ok(mut g) = WEATHER_CITY.lock() {
                 *g = c.clone();
-            }
-            if let Ok(mut h) = HW.lock() {
-                if let Some(h) = h.as_mut() { h.weather = None; }
             }
             if let Some(ui) = w.upgrade() {
                 ui.global::<Sys>().set_weather_city(c.clone().into());
@@ -1622,7 +1710,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     "bt" => sys::radio("bluetooth", t.on),
                     "torcia" => sys::set_torch(t.on),
                     "eco" => {
-                        sys::helper(&["governor", if t.on { "powersave" } else { "schedutil" }]);
+                        let arg = if t.on { "on" } else { "off" };
+                        std::thread::spawn(move || {
+                            sys::helper(&["saver", arg]);
+                        });
                     }
                     "airplane" => {
                         sys::radio("all", !t.on);
@@ -2004,6 +2095,16 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             set_lite_pref(ui, true);
         }
         ui.global::<Style>().set_labels(s.store.data.prefs.get("labels").map(|v| v == "1").unwrap_or(false));
+        // Battery Saver as the system left it (it survives a reboot)
+        let saver = s.live && sys::saver_on();
+        drop(s);
+        if let Ok(mut s) = st.try_borrow_mut() {
+            if let Some(t) = s.toggles.iter_mut().find(|t| t.id == "eco") {
+                t.on = saver;
+            }
+        }
+        ui.global::<Sys>().set_eco_on(saver);
+        let s = st.borrow();
         if let Some(c) = s.store.data.prefs.get("weather_city") {
             ui.global::<Sys>().set_weather_city(c.clone().into());
             if let Ok(mut g) = WEATHER_CITY.lock() { *g = c.clone(); }

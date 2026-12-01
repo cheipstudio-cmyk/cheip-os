@@ -49,12 +49,19 @@ component GenRow inherits GroupItem {
     in property <SRow> item;
     callback picked();
     property <bool> has-sub: root.item.subtitle != "";
-    height: root.item.kind == 4 ? 96px : (root.has-sub ? 76px : 60px);
+    height: root.item.kind == 8 ? nt.preferred-height + 24px : root.item.kind == 4 ? 96px : (root.has-sub ? 76px : 60px);
     pressed: ta.pressed && root.item.kind != 4;
-    opacity: root.item.kind == 8 ? 1 : 1;
+    // notes: plain explanatory text under a group, no card
+    background: root.item.kind == 8 ? transparent : root.pressed ? Theme.container-highest : Theme.container-high;
+    nt := Text {
+        x: 20px; y: 12px; width: parent.width - 40px;
+        visible: root.item.kind == 8;
+        text: root.item.kind == 8 ? root.item.title : "";
+        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap;
+    }
     if root.item.glyph != "": Icon { x: 18px; d: root.item.glyph; size: 24px; tint: root.item.kind == 7 ? Theme.error : Theme.on-surface-variant; y: root.item.kind == 4 ? 16px : (parent.height - 24px) / 2; }
     property <length> tx: root.item.glyph != "" ? 58px : 20px;
-    VerticalLayout {
+    if root.item.kind != 8: VerticalLayout {
         x: root.tx; y: root.item.kind == 4 ? 12px : 0px; height: root.item.kind == 4 ? 32px : parent.height;
         width: parent.width - root.tx - (root.item.kind == 2 || root.item.kind == 5 ? 76px : 16px);
         alignment: center; spacing: 2px;
@@ -232,8 +239,8 @@ export component SettingsApp inherits Rectangle {
         title: Settings.title;
         for r[i] in Settings.rows: Rectangle {
             height: r.kind == 0 ? 48px : g.height;
-            property <bool> first: i == 0 || Settings.rows[i - 1].kind == 0;
-            property <bool> last: i == Settings.rows.length - 1 || Settings.rows[i + 1].kind == 0;
+            property <bool> first: i == 0 || Settings.rows[i - 1].kind == 0 || Settings.rows[i - 1].kind == 8;
+            property <bool> last: i == Settings.rows.length - 1 || Settings.rows[i + 1].kind == 0 || Settings.rows[i + 1].kind == 8;
             if r.kind == 0: Header { x: 20px; width: parent.width - 20px; height: 48px; text: r.title; }
             g := GenRow {
                 visible: r.kind != 0;
@@ -410,17 +417,69 @@ export component SettingsApp inherits Rectangle {
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Battery";
         GroupItem {
-            first: true; last: true; height: 170px;
-            Text { x: 24px; y: 18px; text: Sys.battery + "%"; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 64px; }
-            Text { x: 26px; y: 96px; text: Sys.charging ? "Charging" : (Sys.eco-on ? "Battery Saver is on" : "Discharging"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; }
+            first: true; last: true; height: 206px;
+            Text { x: 24px; y: 14px; text: Sys.has-battery ? Sys.battery + "%" : "--"; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 64px; }
+            if Sys.charging: Rectangle {
+                x: parent.width - 72px; y: 26px; width: 48px; height: 48px; border-radius: 24px; background: Theme.primary-container;
+                Icon { d: Icons.bolt-f; size: 26px; tint: Theme.on-primary-container; }
+            }
+            if !Sys.charging && Sys.eco-on: Rectangle {
+                x: parent.width - 72px; y: 26px; width: 48px; height: 48px; border-radius: 24px; background: Theme.tertiary-container;
+                Icon { d: Icons.leaf-f; size: 26px; tint: Theme.on-tertiary-container; }
+            }
+            Text { x: 26px; y: 92px; width: parent.width - 52px; text: Sys.bat-time; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; font-weight: 500; overflow: elide; }
+            Text {
+                x: 26px; y: 118px; width: parent.width - 52px;
+                text: (Sys.charging ? "Charging" : Sys.eco-on ? "Battery Saver on" : "On battery") + (Sys.bat-current != "" ? "  ·  " + Sys.bat-current : "");
+                color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
+            }
             Rectangle {
-                x: 24px; y: 134px; width: parent.width - 48px; height: 14px; border-radius: 7px; background: Theme.secondary-container; clip: true;
-                Rectangle { x: 0; width: parent.width * Sys.battery / 100; border-radius: 7px; background: Sys.battery <= 20 ? Theme.error : Theme.primary; animate width { duration: 600ms; easing: Theme.ease; } }
+                x: 24px; y: 160px; width: parent.width - 48px; height: 16px; border-radius: 8px; background: Theme.secondary-container; clip: true;
+                Rectangle {
+                    x: 0; width: parent.width * max(0, Sys.battery) / 100; border-radius: 8px;
+                    background: Sys.charging ? Theme.primary : Sys.battery <= Sys.low-warn ? Theme.error : Sys.eco-on ? Theme.tertiary : Theme.primary;
+                    animate width { duration: 600ms; easing: Theme.ease; }
+                }
             }
         }
-        Rectangle { height: 14px; }
-        SwitchItem { first: true; last: true; label: "Battery Saver"; detail: "Limits background work"; on: Sys.eco-on; toggled => { Sys.toggle("eco"); } }
-
+        Header { text: "   Battery Saver"; }
+        SwitchItem {
+            first: true; label: "Battery Saver";
+            detail: "787 MHz, 2 cores, slower graphics";
+            on: Sys.eco-on; toggled => { Sys.toggle("eco"); }
+        }
+        GroupItem {
+            last: true; height: 112px;
+            Text { x: 20px; y: 16px; text: "Turn on automatically"; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+            Text {
+                x: 20px; y: 40px; width: parent.width - 40px;
+                text: Sys.saver-auto == 0 ? "Never" : "At " + Sys.saver-auto + "%, off again on the charger";
+                color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
+            }
+            Slider {
+                x: 16px; y: 64px; width: parent.width - 32px; track: 16px;
+                value: Sys.saver-auto / 50;
+                changed(v) => { Sys.pref("saver_auto", round(v * 10) * 5); }
+            }
+        }
+        Header { text: "   Alerts"; }
+        GroupItem {
+            first: true; last: true; height: 112px;
+            Text { x: 20px; y: 16px; text: "Low battery warning"; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+            Text {
+                x: 20px; y: 40px; width: parent.width - 40px;
+                text: "A notification at " + Sys.low-warn + "%";
+                color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
+            }
+            Slider {
+                x: 16px; y: 64px; width: parent.width - 32px; track: 16px;
+                value: (Sys.low-warn - 5) / 45;
+                changed(v) => { Sys.pref("low_warn", 5 + round(v * 9) * 5); }
+            }
+        }
+        Header { text: "   Battery health"; }
+        InfoItem { first: true; last: Sys.bat-cycles == ""; label: "Health"; value: Sys.bat-health; }
+        if Sys.bat-cycles != "": InfoItem { last: true; label: "Charge cycles"; value: Sys.bat-cycles; }
     }
 
     Page {

@@ -614,19 +614,26 @@ export component EmptyState inherits Rectangle {
     in property <string> icon;
     in property <string> title;
     in property <string> hint;
-    Rectangle {
-        x: (root.width - 96px) / 2; y: root.height / 2 - 96px;
+    // never spills over the bars: with the keyboard open (little room) the
+    // icon goes, with almost no room the whole thing goes
+    clip: true;
+    property <bool> roomy: root.height >= 240px;
+    property <length> block: (root.roomy ? 112px : 0px) + 30px + (root.hint != "" ? 44px : 0px);
+    property <length> top: max(0px, (root.height - root.block) / 2);
+    visible: root.height >= 60px;
+    if root.roomy: Rectangle {
+        x: (root.width - 96px) / 2; y: root.top;
         width: 96px; height: 96px; border-radius: 32px;
         background: Theme.container-high;
         Icon { d: root.icon; size: 44px; tint: Theme.on-surface-variant; weight: 1.5px; }
     }
     Text {
-        x: 32px; y: root.height / 2 + 16px; width: root.width - 64px;
+        x: 32px; y: root.top + (root.roomy ? 112px : 0px); width: root.width - 64px;
         text: root.title; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500;
         horizontal-alignment: center; wrap: word-wrap;
     }
     if root.hint != "": Text {
-        x: 32px; y: root.height / 2 + 48px; width: root.width - 64px;
+        x: 32px; y: root.top + (root.roomy ? 112px : 0px) + 32px; width: root.width - 64px;
         text: root.hint; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
         horizontal-alignment: center; wrap: word-wrap;
     }
