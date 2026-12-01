@@ -278,6 +278,7 @@ export component AppWindow inherits Window {
             if (Shell.app-id == "browser" && Web.can-back) { Web.back(); return; }
             if (Shell.app-id == "messages" && Msg.open-number != "") { Msg.close-thread(); return; }
             if (Shell.app-id == "store" && StoreG.detail-open) { StoreG.detail-open = false; return; }
+            if (Shell.app-id == "store" && StoreG.updates-open) { StoreG.updates-open = false; return; }
             if (Shell.app-id == "store" && StoreG.query != "") { StoreG.search(""); return; }
             if (Shell.wl-app) { Shell.wl-back(); return; }
             Shell.close-app();

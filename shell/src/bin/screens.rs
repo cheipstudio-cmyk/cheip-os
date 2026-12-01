@@ -223,6 +223,9 @@ fn main() {
         set.invoke_open_page("display".into());
         ctx.advance(700);
         ctx.shot("settings-display");
+        set.invoke_open_page("style".into());
+        ctx.advance(700);
+        ctx.shot("settings-style");
         ui.global::<Sys>().set_android_ready(false);
         ui.global::<Sys>().set_android_state("Not set up yet. Set up downloads Android for the apps, about 600 MB over Wi-Fi".into());
         set.invoke_open_page("android".into());
@@ -255,9 +258,23 @@ fn main() {
             PhoneItem { name: "Lumia 650".into(), price: "€119".into(), note: "With a 32 GB card".into(), url: "".into() },
             PhoneItem { name: "Lumia 830".into(), price: "€129".into(), note: "With a 32 GB card".into(), url: "".into() },
         ])));
+        let ups = vec![
+            mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Update", false, 0.0),
+            mk("org.schabi.newpipe", "NewPipe", "Lightweight YouTube frontend", "Updating…", true, 0.9),
+            mk("app.organicmaps", "Organic Maps", "Offline maps for travellers", "Waiting…", true, 0.0),
+        ];
+        g.set_updates(slint::ModelRc::new(slint::VecModel::from(ups)));
         open("store");
         ctx.advance(900);
         ctx.shot("store-apps");
+        g.set_updates_open(true);
+        ctx.advance(900);
+        ctx.shot("store-updates");
+        g.set_updates(slint::ModelRc::new(slint::VecModel::from(Vec::<StoreItem>::new())));
+        ctx.advance(300);
+        ctx.shot("store-updates-none");
+        g.set_updates_open(false);
+        ctx.advance(600);
         // search
         g.set_query("v".into());
         g.set_results(slint::ModelRc::new(slint::VecModel::from(vec![

@@ -53,7 +53,7 @@ pub fn android_ready() -> bool {
         || std::path::Path::new("/etc/waydroid-extra/images/system.img").exists()
 }
 
-fn android_session() -> bool {
+pub fn android_session() -> bool {
     std::fs::read_dir("/proc")
         .map(|rd| {
             rd.flatten().any(|e| {

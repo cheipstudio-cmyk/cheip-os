@@ -210,7 +210,7 @@ export component HomeScreen inherits Rectangle {
     in property <length> inset: 0px;
     property <length> dock-y: root.height - root.inset - 100px;
     // stays in edit mode too: the grid doesn't jump up under the finger
-    property <bool> widget: Sys.w-show && (Sys.w-ram || Sys.w-bat || Sys.w-disk || Sys.w-weather) && !Shell.searching;
+    property <bool> widget: Sys.w-show && (Sys.w-ram || Sys.w-bat || Sys.w-disk) && !Shell.searching;
     property <length> grid-y: self.widget ? 226px : 150px;
     property <int> n: Shell.apps.length;
     property <int> press-index: -1;
@@ -301,11 +301,6 @@ export component HomeScreen inherits Rectangle {
             warn: Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
         }
         if Sys.w-disk: WTile { label: "Storage"; value: Sys.disk-used; frac: Sys.disk-frac; }
-        if Sys.w-weather: WTile {
-            label: Sys.weather-city == "" ? "Weather" : Sys.weather-city;
-            value: Sys.weather-temp == "" ? (Sys.weather-city == "" ? "Set a city" : "No internet") : Sys.weather-temp;
-            sub: Sys.weather-desc; frac: -1;
-        }
     }
 
 

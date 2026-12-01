@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
-use crate::controller::{self, catalog, removed, FIXED_APPS, REMOVED, SYSTEM_APPS};
-use crate::{AppWindow, PhoneItem, Settings, StoreG, StoreItem};
+use crate::controller::{self, removed, FIXED_APPS, REMOVED, SYSTEM_APPS};
+use crate::{AppWindow, PhoneItem, StoreG, StoreItem};
 
 const CATALOG: &str = "https://cheipstudio-cmyk.github.io/cheip-os/store/catalog.json";
 
@@ -40,6 +40,9 @@ struct App {
     license: String,
     #[serde(default)]
     shots: Vec<String>,
+    /// Android versionCode of the catalog's APK (updates: newer than installed)
+    #[serde(default)]
+    code: u64,
 }
 
 #[derive(Deserialize, Clone, Default)]
@@ -77,6 +80,83 @@ fn dir() -> PathBuf {
     d
 }
 
+/// versionCode of every installed Android app, read from Android when it
+/// runs and kept on the card (Android sleeps most of the time)
+static CODES: std::sync::Mutex<Option<HashMap<String, u64>>> = std::sync::Mutex::new(None);
+
+fn codes() -> HashMap<String, u64> {
+    let mut g = CODES.lock().unwrap();
+    if g.is_none() {
+        let mut m = HashMap::new();
+        if let Ok(t) = std::fs::read_to_string(dir().join("codes.txt")) {
+            for l in t.lines() {
+                if let Some((k, v)) = l.split_once(' ') {
+                    if let Ok(v) = v.parse() {
+                        m.insert(k.to_string(), v);
+                    }
+                }
+            }
+        }
+        *g = Some(m);
+    }
+    g.clone().unwrap_or_default()
+}
+
+/// Ask Android for the installed versions (only when it is up: never wakes it)
+fn read_codes() -> bool {
+    let Ok(o) = std::process::Command::new("waydroid").args(["shell", "--", "pm", "list", "packages", "--show-versioncode", "-3"]).output() else { return false };
+    let t = String::from_utf8_lossy(&o.stdout);
+    let mut m = HashMap::new();
+    for l in t.lines() {
+        let Some(rest) = l.trim().strip_prefix("package:") else { continue };
+        let mut it = rest.split_whitespace();
+        let Some(pkg) = it.next() else { continue };
+        let code = it.find_map(|w| w.strip_prefix("versionCode:")).and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+        m.insert(pkg.to_string(), code);
+    }
+    if m.is_empty() {
+        return false;
+    }
+    let txt: String = m.iter().map(|(k, v)| format!("{k} {v}\n")).collect();
+    let _ = std::fs::write(dir().join("codes.txt"), txt);
+    *CODES.lock().unwrap() = Some(m);
+    true
+}
+
+fn has_update(a: &App, inst: &[String], codes: &HashMap<String, u64>) -> bool {
+    a.code > 0 && inst.contains(&a.id) && codes.get(&a.id).is_some_and(|c| *c > 0 && a.code > *c)
+}
+
+/// One install at a time (1 GB of RAM): Install, Update and Update all queue here
+static QUEUE: std::sync::Mutex<std::collections::VecDeque<App>> = std::sync::Mutex::new(std::collections::VecDeque::new());
+static WORKER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn enqueue(app: App) {
+    {
+        let mut q = QUEUE.lock().unwrap();
+        if q.iter().any(|a| a.id == app.id) {
+            return;
+        }
+        set_busy(&app.id, Some(("Waiting…".into(), 0.0)));
+        q.push_back(app);
+    }
+    if WORKER.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        let next = {
+            let mut q = QUEUE.lock().unwrap();
+            let n = q.pop_front();
+            if n.is_none() {
+                WORKER.store(false, std::sync::atomic::Ordering::SeqCst);
+            }
+            n
+        };
+        let Some(app) = next else { break };
+        install_blocking(app);
+    });
+}
+
 fn size_text(b: u64) -> String {
     if b >= 1 << 20 {
         format!("{:.0} MB", b as f64 / 1048576.0)
@@ -102,6 +182,7 @@ pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
 pub fn push(ui: &AppWindow) {
     let g = ui.global::<StoreG>();
     let inst = installed_android();
+    let codes = codes();
     ST.with(|st| {
         let st = st.borrow();
         let apps: Vec<StoreItem> = st
@@ -111,6 +192,7 @@ pub fn push(ui: &AppWindow) {
             .map(|a| {
                 let (action, busy, progress) = match st.busy.get(&a.id) {
                     Some((t, p)) => (t.clone(), true, *p),
+                    None if has_update(a, &inst, &codes) => ("Update".to_string(), false, 0.0),
                     None if inst.contains(&a.id) => ("Open".to_string(), false, 0.0),
                     None => ("Install".to_string(), false, 0.0),
                 };
@@ -152,6 +234,14 @@ pub fn push(ui: &AppWindow) {
             .cloned()
             .collect();
         g.set_results(ModelRc::new(VecModel::from(results)));
+        // updates: installed apps with a newer version in the catalog (and
+        // the ones updating right now, so the page keeps their progress)
+        let ups: Vec<StoreItem> = apps
+            .iter()
+            .filter(|a| a.action.as_str() == "Update" || (a.busy && st.cat.apps.iter().any(|c| c.id == a.id.as_str() && has_update(c, &inst, &codes))))
+            .cloned()
+            .collect();
+        g.set_updates(ModelRc::new(VecModel::from(ups)));
         // the open app page follows its row (progress, Open after install)
         if g.get_detail_open() {
             let cur = g.get_detail().id.to_string();
@@ -357,7 +447,12 @@ pub fn uninstall_android(pkg: &str) {
 }
 
 fn install(app: App) {
-    std::thread::spawn(move || {
+    enqueue(app);
+}
+
+fn install_blocking(app: App) {
+    let updating = installed_android().contains(&app.id);
+    {
         let id = app.id.clone();
         let key = format!("install:{id}");
         let name = app.name.clone();
@@ -416,8 +511,9 @@ fn install(app: App) {
         while !android_booted() && t.elapsed() < std::time::Duration::from_secs(420) {
             std::thread::sleep(std::time::Duration::from_secs(5));
         }
-        set_busy(&id, Some(("Installing…".into(), 0.9)));
-        note("Installing…", Some(0.9));
+        let verb = if updating { "Updating…" } else { "Installing…" };
+        set_busy(&id, Some((verb.into(), 0.9)));
+        note(verb, Some(0.9));
         let mut done = false;
         for _ in 0..3 {
             if crate::system::run("waydroid", &["app", "install", &path.to_string_lossy()]) {
@@ -433,8 +529,14 @@ fn install(app: App) {
             controller::toast_any(&format!("{name} was not installed"));
             with_ui(|ui| ui.global::<StoreG>().set_state("Android did not take the app: try again in a minute".into()));
         } else {
-            note("Installed. Tap Open in the Store or find it on the home screen", None);
-            controller::toast_any(&format!("{name} installed"));
+            read_codes();
+            if updating {
+                note("Updated", None);
+                controller::toast_any(&format!("{name} updated"));
+            } else {
+                note("Installed. Tap Open in the Store or find it on the home screen", None);
+                controller::toast_any(&format!("{name} installed"));
+            }
             with_ui(|ui| {
                 if let Some(st) = controller::shared() {
                     controller::push_apps(ui, &st.borrow());
@@ -442,7 +544,7 @@ fn install(app: App) {
                 push(ui);
             });
         }
-    });
+    }
 }
 
 /// The app page: everything about it, its screenshots loaded from the card
@@ -556,7 +658,12 @@ pub fn wire(ui: &AppWindow) {
         }
         let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id.as_str()).cloned());
         let Some(app) = app else { return };
-        if installed_android().contains(&app.id) {
+        let inst = installed_android();
+        if has_update(&app, &inst, &codes()) {
+            install(app);
+            return;
+        }
+        if inst.contains(&app.id) {
             // installed: the button opens it (remove is the small bin)
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             ui.global::<crate::Shell>().invoke_open_app(app.id.clone().into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
@@ -569,6 +676,49 @@ pub fn wire(ui: &AppWindow) {
         let Some(_ui) = w.upgrade() else { return };
         if installed_android().contains(&id.to_string()) {
             uninstall_android(id.as_str());
+        }
+    });
+    g.on_update_all(move || {
+        let ui = controller::ui_handle();
+        let Some(ui) = ui else { return };
+        let ids: Vec<String> = ui.global::<StoreG>().get_updates().iter().filter(|a| !a.busy).map(|a| a.id.to_string()).collect();
+        let apps: Vec<App> = ST.with(|st| st.borrow().cat.apps.iter().filter(|a| ids.contains(&a.id)).cloned().collect());
+        if apps.is_empty() {
+            return;
+        }
+        controller::toast_any(&format!("Updating {} apps, one at a time", apps.len()));
+        for a in apps {
+            enqueue(a);
+        }
+    });
+    // updates check: two minutes after start, then every 6 hours. The
+    // catalog comes from the site; installed versions come from Android only
+    // if it is already running
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(120));
+        let mut told = 0usize;
+        loop {
+            if crate::ctl_wl::android_session() && android_booted() {
+                read_codes();
+            }
+            with_ui(|ui| {
+                ST.with(|st| st.borrow_mut().loaded = false);
+                refresh(ui);
+            });
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            let (tx, rx) = std::sync::mpsc::channel();
+            with_ui(move |ui| {
+                let names: Vec<String> = ui.global::<StoreG>().get_updates().iter().map(|a| a.name.to_string()).collect();
+                let _ = tx.send(names);
+            });
+            if let Ok(names) = rx.recv_timeout(std::time::Duration::from_secs(10)) {
+                if !names.is_empty() && names.len() != told {
+                    let text = if names.len() == 1 { format!("{} has an update. Tap to update", names[0]) } else { format!("{} apps can be updated: {}", names.len(), names.join(", ")) };
+                    controller::work_notif("store-updates", "store", "App updates", &text, None);
+                }
+                told = names.len();
+            }
+            std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
         }
     });
     let w = ui.as_weak();

@@ -183,6 +183,40 @@ component PhoneCard inherits Rectangle {
     PillButton { x: 20px + 84px; y: root.height - 52px; label: "Shop"; solid: true; clicked => { StoreG.shop(root.p.url); } }
 }
 
+// Updates: every installed app with a newer version, Update all on top
+component UpdatesPage inherits Rectangle {
+    background: Theme.surface;
+    TouchArea { }
+    StatusBar { y: 0; width: parent.width; }
+    Rectangle {
+        x: 8px; y: 32px; width: 44px; height: 44px; border-radius: 22px;
+        background: ub.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
+        Icon { d: Icons.back; size: 22px; tint: Theme.on-surface; }
+        ub := TouchArea { clicked => { StoreG.updates-open = false; } }
+    }
+    Text { x: 24px; y: 84px; text: "Updates"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    Text {
+        x: 24px; y: 124px; width: root.width - 48px;
+        text: StoreG.updates.length == 0 ? "All your apps are up to date" : (StoreG.updates.length == 1 ? "1 app can be updated" : StoreG.updates.length + " apps can be updated");
+        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
+    }
+    if StoreG.updates.length > 1: PillButton {
+        x: root.width - self.width - 20px; y: 92px; label: "Update all"; solid: true;
+        clicked => { StoreG.update-all(); }
+    }
+    if StoreG.updates.length == 0: EmptyState {
+        y: 160px; height: root.height - 160px;
+        icon: Icons.check;
+        title: "Up to date";
+        hint: "Cheip OS checks for app updates every few hours";
+    }
+    if StoreG.updates.length > 0: Flickable {
+        y: 160px; height: root.height - 160px;
+        viewport-height: StoreG.updates.length * 80px + 24px;
+        for it[i] in StoreG.updates: AppRow { y: i * 80px; width: parent.width; item: it; }
+    }
+}
+
 export component StoreApp inherits Rectangle {
     background: Theme.surface;
     init => { StoreG.refresh(); }
@@ -251,6 +285,29 @@ export component StoreApp inherits Rectangle {
         viewport-height: lay.preferred-height + 24px;
         lay := VerticalLayout {
             y: 0; width: parent.width;
+            if StoreG.updates.length > 0: Rectangle {
+                height: 84px;
+                Rectangle {
+                    x: 16px; y: 8px; width: parent.width - 32px; height: 68px; border-radius: 22px;
+                    background: uc.pressed ? Theme.primary-container.darker(0.1) : Theme.primary-container;
+                    Rectangle {
+                        x: 14px; width: 40px; height: 40px; border-radius: 20px; background: Theme.primary;
+                        Icon { d: Icons.update; size: 22px; tint: Theme.on-primary; }
+                    }
+                    Text {
+                        x: 66px; y: 14px; width: parent.width - 110px;
+                        text: StoreG.updates.length == 1 ? "1 update available" : StoreG.updates.length + " updates available";
+                        color: Theme.on-primary-container; font-family: Theme.body; font-size: 16px; font-weight: 600; overflow: elide;
+                    }
+                    Text {
+                        x: 66px; y: 37px; width: parent.width - 110px;
+                        text: StoreG.updates[0].name + (StoreG.updates.length > 1 ? " and " + (StoreG.updates.length - 1) + " more" : "");
+                        color: Theme.on-primary-container.with-alpha(0.8); font-family: Theme.body; font-size: 13px; overflow: elide;
+                    }
+                    Icon { x: parent.width - 36px; d: Icons.chevron; size: 20px; tint: Theme.on-primary-container; }
+                    uc := TouchArea { clicked => { StoreG.updates-open = true; } }
+                }
+            }
             for it[i] in StoreG.apps: VerticalLayout {
                 if i == 0 || StoreG.apps[i - 1].category != it.category: Text {
                     height: 36px; x: 24px;
@@ -279,7 +336,13 @@ export component StoreApp inherits Rectangle {
         viewport-height: StoreG.phones.length * 160px + 24px;
         for p[i] in StoreG.phones: PhoneCard { x: 16px; y: i * 160px; width: parent.width - 32px; p: p; n: i; }
     }
-    // the app page slides in from the right
+    UpdatesPage {
+        x: StoreG.updates-open ? 0px : root.width;
+        animate x { duration: Theme.spatial; easing: Theme.ease; }
+        width: root.width; height: root.height;
+        visible: self.x < root.width - 1px;
+    }
+    // the app page slides in from the right (over the updates page too)
     AppPage {
         x: StoreG.detail-open ? 0px : root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }

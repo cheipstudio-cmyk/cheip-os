@@ -208,7 +208,7 @@ export component SettingsApp inherits Rectangle {
                     Rectangle { height: 14px; }
                     MainRow { first: true; icon: Sys.ringer == 0 ? Icons.speaker-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); hue: 2; label: "Sound & vibration"; detail: (Sys.ringer == 0 ? "Ring" : (Sys.ringer == 1 ? "Vibrate" : "Silent")) + " · Volume " + round(Sys.volume * 100) + "%"; clicked => { Settings.open-page("sound"); } }
                     MainRow { icon: Icons.brightness; hue: 2; label: "Display & touch"; detail: "Brightness, navigation, screen timeout"; clicked => { Settings.open-page("display"); } }
-                    MainRow { icon: Icons.palette-f; hue: 2; label: "Wallpaper & style"; detail: "Colors, themed icons, app grid"; clicked => { Settings.open-page("style"); } }
+                    MainRow { icon: Icons.palette-f; hue: 2; label: "Wallpaper & home"; detail: "Style, app names, widget, icons"; clicked => { Settings.open-page("style"); } }
                     MainRow { last: true; icon: Icons.a11y; hue: 2; label: "Accessibility"; detail: "Remove animations"; clicked => { Settings.open-page("a11y"); } }
                     Rectangle { height: 14px; }
                     MainRow { first: true; icon: Icons.android-f; hue: 1; label: "Android apps"; detail: Sys.android-running ? "Running" : "Suspended"; clicked => { Settings.open-page("android"); } }
@@ -362,10 +362,6 @@ export component SettingsApp inherits Rectangle {
             first: true; last: true; height: 84px;
             Slider { x: 16px; width: parent.width - 32px; track: 52px; icon: Icons.brightness; value: Sys.brightness; changed(v) => { Sys.brightness = v; Sys.brightness-changed(v); } }
         }
-        Header { text: "   Home screen"; }
-        // App names under the icons (the generated Display rows are not shown:
-        // this page is custom, so the switch lives here)
-        SwitchItem { first: true; last: true; label: "App names"; detail: "Show the name under each app on the home screen"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
         Header { text: "   System navigation"; }
         RadioRow { first: true; label: "3-button navigation"; on: Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 1); } }
         RadioRow { last: true; label: "Gesture navigation"; on: !Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 0); } }
@@ -530,18 +526,7 @@ export component SettingsApp inherits Rectangle {
         x: Settings.page == "style" ? 0px : root.width;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
-        title: "Wallpaper & style";
-        Header { text: "   Home widget"; }
-        SwitchItem { first: true; label: "Show widget"; detail: "Above the apps on the home screen"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
-        SwitchItem { label: "Memory"; detail: "RAM used, Android share in a second color"; on: Sys.w-ram; toggled(v) => { Sys.pref("w_ram", v ? 1 : 0); } }
-        SwitchItem { label: "Battery"; detail: "Level and charging"; on: Sys.w-bat; toggled(v) => { Sys.pref("w_bat", v ? 1 : 0); } }
-        SwitchItem { label: "Storage"; detail: "Space used on the phone"; on: Sys.w-disk; toggled(v) => { Sys.pref("w_disk", v ? 1 : 0); } }
-        SwitchItem { last: true; label: "Weather"; detail: "Needs internet and a city"; on: Sys.w-weather; toggled(v) => { Sys.pref("w_weather", v ? 1 : 0); } }
-        if Sys.w-weather: Field {
-            placeholder: Sys.weather-city == "" ? "City for the weather" : Sys.weather-city;
-            accepted(t) => { Sys.set-weather-city(t); }
-        }
-        Header { text: "   Look"; }
+        title: "Wallpaper & home";
         // Anteprima: blocco e home affiancati
         HorizontalLayout {
             height: 280px; spacing: 12px; alignment: center;
@@ -565,6 +550,12 @@ export component SettingsApp inherits Rectangle {
                 }
             }
         }
+        Header { text: "   Home screen"; }
+        SwitchItem { first: true; label: "App names"; detail: "Show the name under each app"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
+        SwitchItem { last: !Sys.w-show; label: "Home widget"; detail: "A card above the apps"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
+        if Sys.w-show: SwitchItem { label: "Memory"; detail: "RAM used, Android share in a second color"; on: Sys.w-ram; toggled(v) => { Sys.pref("w_ram", v ? 1 : 0); } }
+        if Sys.w-show: SwitchItem { label: "Battery"; detail: "Level and charging"; on: Sys.w-bat; toggled(v) => { Sys.pref("w_bat", v ? 1 : 0); } }
+        if Sys.w-show: SwitchItem { last: true; label: "Storage"; detail: "Space used on the phone"; on: Sys.w-disk; toggled(v) => { Sys.pref("w_disk", v ? 1 : 0); } }
         Header { text: "   Wallpaper"; }
         Flickable {
             height: 132px; content-width: Style.wallpapers.length * 92px + 8px;

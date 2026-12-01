@@ -753,40 +753,6 @@ fn disk_usage() -> (String, f32) {
     (format!("{:.1} / {:.1} GB", gb(total - free), gb(total)), ((total - free) / total.max(1.0)) as f32)
 }
 
-fn weather_text(code: i64) -> &'static str {
-    match code {
-        0 => "Clear",
-        1 | 2 => "Partly cloudy",
-        3 => "Cloudy",
-        45 | 48 => "Fog",
-        51..=57 => "Drizzle",
-        61..=67 | 80..=82 => "Rain",
-        71..=77 | 85 | 86 => "Snow",
-        95..=99 => "Thunderstorm",
-        _ => "",
-    }
-}
-
-#[cfg(not(feature = "native"))]
-fn fetch_weather(_city: &str) -> Option<(String, String)> { None }
-
-/// open-meteo: free, no key. City name to coordinates, then current weather
-#[cfg(feature = "native")]
-fn fetch_weather(city: &str) -> Option<(String, String)> {
-    let get = |url: &str| -> Option<serde_json::Value> {
-        ureq::get(url).timeout(std::time::Duration::from_secs(10)).call().ok()?.into_json().ok()
-    };
-    let q: String = city.chars().map(|c| if c == ' ' { '+' } else { c }).filter(|c| c.is_alphanumeric() || *c == '+' || *c == '-').collect();
-    let g = get(&format!("https://geocoding-api.open-meteo.com/v1/search?name={q}&count=1"))?;
-    let r = g.get("results")?.get(0)?;
-    let (lat, lon) = (r.get("latitude")?.as_f64()?, r.get("longitude")?.as_f64()?);
-    let w = get(&format!("https://api.open-meteo.com/v1/forecast?latitude={lat:.3}&longitude={lon:.3}&current=temperature_2m,weather_code"))?;
-    let c = w.get("current")?;
-    let t = c.get("temperature_2m")?.as_f64()?;
-    let code = c.get("weather_code").and_then(|v| v.as_i64()).unwrap_or(-1);
-    Some((format!("{:.0}°C", t), weather_text(code).to_string()))
-}
-
 fn android_ready() -> bool {
     #[cfg(feature = "native")]
     return crate::ctl_wl::android_ready();
@@ -851,7 +817,7 @@ pub fn start_hw_thread() {
         loop {
             let prev = hw_snapshot();
             // A panic in one reading must not stop the battery and the rest
-            let Ok(mut hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0, n % 6 == 0, &prev))) else {
+            let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0, n % 6 == 0, &prev))) else {
                 std::thread::sleep(std::time::Duration::from_secs(5));
                 continue;
             };
@@ -861,14 +827,6 @@ pub fn start_hw_thread() {
                     let mut h = VBAT_HIST.lock().unwrap_or_else(|e| e.into_inner());
                     h.push_back((crate::keys::mono_secs(), mv));
                     while h.len() > 30 { h.pop_front(); }
-                }
-            }
-            // Weather every 30 minutes (every 360 rounds of 5 s), or right after a city change
-            let city = WEATHER_CITY.lock().map(|c| c.clone()).unwrap_or_default();
-            let force = n % 360 == 0 || hw.weather.is_none() && n % 12 == 0;
-            if WEATHER_ON.load(std::sync::atomic::Ordering::Relaxed) && !city.is_empty() && force {
-                if let Some(w) = fetch_weather(&city) {
-                    hw.weather = Some(w);
                 }
             }
             *HW.lock().unwrap_or_else(|e| e.into_inner()) = Some(hw);
@@ -1801,6 +1759,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if !n.app_id.is_empty() && n.app_id != "system" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app(n.app_id.clone(), w.width / 2.0 - 28.0, 60.0, 56.0);
+            if n.app_id == "store" && n.app == "App updates" {
+                ui.global::<crate::StoreG>().set_tab(0);
+                ui.global::<crate::StoreG>().set_updates_open(true);
+            }
         } else if n.app_id == "system" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
