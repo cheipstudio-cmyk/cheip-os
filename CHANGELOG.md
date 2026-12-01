@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.4.89
+- Settings open again (0.4.88 closed the shell)
+- Updates download everything first and install after: a lost connection changes nothing
+- Better battery with the screen off
+
 ## 0.4.88
 - Home: no search bar, app names under the icons (Settings, Display), the widget stays put while you move icons
 - Settings: back always goes back, taps no longer open the wrong entry
