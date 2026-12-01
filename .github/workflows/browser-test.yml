@@ -67,3 +67,10 @@ jobs:
         with:
           name: browser-shots
           path: /tmp/wltest-*.png
+      - name: Screenshot in the log (base64)
+        if: always()
+        run: |
+          for f in /tmp/wltest-*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT-BEGIN $(basename $f)"; base64 -w 0 "$f" | fold -w 4000; echo; echo "SHOT-END"
+          done
