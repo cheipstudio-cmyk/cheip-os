@@ -1892,6 +1892,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if s.live {
             // the real removal runs in the background with its own feedback
             drop(s);
+            #[cfg(feature = "native")]
             crate::ctl_store::uninstall_android(id.as_str());
         } else {
             remove_demo_android(&id);
