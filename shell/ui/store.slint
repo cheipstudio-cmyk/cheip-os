@@ -1,4 +1,4 @@
-// Cheip Store: System and Linux apps (search, app pages with screenshots)
+// Cheip Store: Android apps (search, app pages with screenshots), Linux apps
 // for touch, the Cheip apps (each with its page and version). Every size
 // follows the window width (any screen)
 import { Theme } from "theme.slint";
@@ -188,7 +188,7 @@ export component StoreApp inherits Rectangle {
     }
     AppGear { x: root.width - 64px; y: 38px; app: "store"; }
     property <bool> searching: StoreG.query != "";
-    // search: System and Linux apps, above the tabs
+    // search: every app (Android, Linux, System), above the tabs
     Rectangle {
         x: 16px; y: 92px; width: root.width - 32px; height: 48px; border-radius: 24px;
         background: Theme.container-high;
@@ -209,7 +209,7 @@ export component StoreApp inherits Rectangle {
     property <length> tabs-y: 152px;
     if !root.searching: Segmented {
         x: 16px; y: root.tabs-y; width: root.width - 32px;
-        items: ["System", "Linux"];
+        items: ["Android", "Linux", "System"];
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }
@@ -226,6 +226,12 @@ export component StoreApp inherits Rectangle {
     }
     property <length> top: root.bar-y + (StoreG.state != "" ? 48px : 0px);
 
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length == 0: EmptyState {
+        y: root.top; height: root.height - root.top;
+        icon: Icons.apps-f;
+        title: StoreG.loading ? "Loading the Store" : "No apps yet";
+        hint: StoreG.loading ? "" : "Connect to Wi-Fi and open the Store again";
+    }
     // search results: one flat list
     if root.searching && StoreG.results.length == 0: EmptyState {
         y: root.top; height: root.height - root.top;
@@ -238,6 +244,45 @@ export component StoreApp inherits Rectangle {
         viewport-height: StoreG.results.length * 80px + 24px;
         for it[i] in StoreG.results: AppRow { y: i * 80px; width: parent.width; item: it; }
     }
+    // Apps: every app, with a heading per category
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length > 0: Flickable {
+        y: root.top; height: root.height - root.top;
+        viewport-height: lay.preferred-height + 24px;
+        lay := VerticalLayout {
+            y: 0; width: parent.width;
+            if StoreG.updates.length > 0: Rectangle {
+                height: 84px;
+                Rectangle {
+                    x: 16px; y: 8px; width: parent.width - 32px; height: 68px; border-radius: 22px;
+                    background: uc.pressed ? Theme.primary-container.darker(0.1) : Theme.primary-container;
+                    Rectangle {
+                        x: 14px; width: 40px; height: 40px; border-radius: 20px; background: Theme.primary;
+                        Icon { d: Icons.update; size: 22px; tint: Theme.on-primary; }
+                    }
+                    Text {
+                        x: 66px; y: 14px; width: parent.width - 110px;
+                        text: StoreG.updates.length == 1 ? "1 update available" : StoreG.updates.length + " updates available";
+                        color: Theme.on-primary-container; font-family: Theme.body; font-size: 16px; font-weight: 600; overflow: elide;
+                    }
+                    Text {
+                        x: 66px; y: 37px; width: parent.width - 110px;
+                        text: StoreG.updates[0].name + (StoreG.updates.length > 1 ? " and " + (StoreG.updates.length - 1) + " more" : "");
+                        color: Theme.on-primary-container.with-alpha(0.8); font-family: Theme.body; font-size: 13px; overflow: elide;
+                    }
+                    Icon { x: parent.width - 36px; d: Icons.chevron; size: 20px; tint: Theme.on-primary-container; }
+                    uc := TouchArea { clicked => { StoreG.updates-open = true; } }
+                }
+            }
+            for it[i] in StoreG.apps: VerticalLayout {
+                if i == 0 || StoreG.apps[i - 1].category != it.category: Text {
+                    height: 36px; x: 24px;
+                    text: it.category; color: Theme.primary; font-family: Theme.body; font-size: 13px; font-weight: 700;
+                    vertical-alignment: bottom;
+                }
+                AppRow { item: it; }
+            }
+        }
+    }
     // Linux: light GTK apps from the system's own repositories
     if StoreG.tab == 1 && !root.searching: Flickable {
         y: root.top; height: root.height - root.top;
@@ -245,7 +290,7 @@ export component StoreApp inherits Rectangle {
         for it[i] in StoreG.linux: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }
     }
     // System apps: made for this phone, updated with Cheip OS
-    if StoreG.tab == 0 && !root.searching: Flickable {
+    if StoreG.tab == 2 && !root.searching: Flickable {
         y: root.top; height: root.height - root.top;
         viewport-height: 8px + StoreG.system.length * 80px + 24px;
         for it[i] in StoreG.system: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }

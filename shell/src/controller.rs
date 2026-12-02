@@ -211,6 +211,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "dnd" => i.get_dnd_f(),
         "airplane" => i.get_airplane_f(),
         "hotspot" => i.get_hotspot_f(),
+        "android" => i.get_android_f(),
         "alarm" => i.get_alarm_f(),
         _ => i.get_android_f(),
     }
@@ -237,6 +238,7 @@ impl State {
                 Toggle { id: "eco", label: "Battery Saver", on: false },
                 Toggle { id: "airplane", label: "Airplane mode", on: false },
                 Toggle { id: "alarm", label: "Alarm", on: false },
+                Toggle { id: "android", label: "Android", on: false },
             ],
             recents: Vec::new(),
             search: String::new(),
@@ -1369,6 +1371,18 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_total(hw.mem.1);
     s.set_mem_android(hw.mem_android);
     s.set_android_running(hw.android.0);
+    // the Android quick setting follows Android itself
+    if let Some(st) = shared() {
+        if let Ok(mut st) = st.try_borrow_mut() {
+            let on = hw.android.0;
+            if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "android") {
+                if t.on != on {
+                    t.on = on;
+                    push_toggles(ui, &st);
+                }
+            }
+        }
+    }
     s.set_android_ready(android_ready());
     match ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
         Some((phase, p, text)) => {
@@ -1457,8 +1471,14 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
         .filter(|(id, _, _)| !removed(id))
         .map(|(id, n, _)| (id.to_string(), n.to_string(), false, None))
         .collect();
-    // 0.6.0: Android is gone (Waydroid was too heavy for 1 GB); its apps
-    // no longer show up, the system removes it in the background
+    DEMO_ANDROID.with(|d| {
+        for (id, n) in d.borrow().iter() {
+            v.push((id.clone(), n.clone(), true, None));
+        }
+    });
+    for (pkg, name, icon) in sys::android_apps() {
+        v.push((pkg, name, true, icon));
+    }
     for (id, name, icon) in crate::linux_apps::installed_apps() {
         v.push((id, name, false, icon));
     }
@@ -2119,6 +2139,12 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     let sysg = ui.global::<Sys>();
     sysg.on_toggle(with!(ui, st, |ui, s, id| {
         let live = s.live;
+        // Android: start or suspend (its state comes back from the readings)
+        if id.as_str() == "android" {
+            drop(s);
+            ui.global::<Sys>().invoke_android_toggle();
+            return;
+        }
         if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {
             t.on = !t.on;
             if live {

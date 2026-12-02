@@ -682,8 +682,9 @@ export component ControlsPanel inherits Rectangle {
                 open => { Shell.controls-open = false; Shell.open-notification(n.id); }
                 dismiss => { Shell.dismiss-notification(n.id); }
             }
-            Rectangle { height: 10px; }
-            Rectangle {
+            // the system update card: only when there is something to do
+            if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle { height: 10px; }
+            if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle {
                 height: 64px; border-radius: 24px; background: Theme.container-high;
                 Icon { x: 16px; d: Icons.update-f; size: 22px; tint: Sys.update-available ? Theme.primary : Theme.on-surface-variant; }
                 VerticalLayout {

@@ -50,8 +50,6 @@ start_pre() {
 	# Boot logo: Plymouth lets go of the screen but leaves the logo on it; the
 	# shell's first frame replaces it (its own splash starts from the same logo)
 	command -v plymouth >/dev/null && plymouth quit --retain-splash 2>/dev/null
-	# Android (Waydroid) removed in 0.6.0: package and images go, once
-	/usr/libexec/cheip/cheip-helper android-purge >/dev/null 2>&1
 	# Charger, battery ADC and power key drivers (no-op if built in or missing)
 	for m in qcom_smbb qcom_spmi_vadc pm8941_pwrkey; do modprobe "$m" 2>/dev/null; done
 	# Charging: the charger may start with the 100 mA USB default, less than the

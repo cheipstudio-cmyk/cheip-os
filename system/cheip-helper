@@ -253,26 +253,6 @@ case "${1:-}" in
 			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|has|uninstall|force-stop" >&2; exit 2 ;;
 		esac
 		;;
-	android-purge)
-		# 0.6.0: Android (Waydroid) removed. Once, in the background, two
-		# minutes after boot: container stopped, package and images gone
-		# (about 1 GB back), its app shortcuts removed
-		[ -e /var/lib/cheip/android-purged ] && exit 0
-		(
-			sleep 120
-			rc-service waydroid-container stop >/dev/null 2>&1
-			pkill -f "waydroid" 2>/dev/null
-			lxc-stop -P /var/lib/waydroid/lxc -n waydroid -k >/dev/null 2>&1
-			for try in 1 2 3; do
-				nice -n 19 apk del waydroid waydroid-openrc > /run/cheip-android-purge.log 2>&1 && break
-				sleep 60
-			done
-			umount -R /var/lib/waydroid/rootfs 2>/dev/null
-			rm -rf /var/lib/waydroid /home/*/.local/share/waydroid /root/.local/share/waydroid
-			rm -f /home/*/.local/share/applications/waydroid.* /root/.local/share/applications/waydroid.*
-			mkdir -p /var/lib/cheip && touch /var/lib/cheip/android-purged
-		) >/dev/null 2>&1 &
-		;;
 	browser)
 		# The browser is Cheip Web (WebKit). Firefox, installed by 0.4.9x and
 		# 0.5.0-0.5.2, is removed once Cheip Web can run: about 200 MB back

@@ -170,8 +170,8 @@ pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
     }
 }
 
-/// The Android app catalog (F-Droid apps run in Waydroid): off since 0.6.0
-const ANDROID_CATALOG: bool = false;
+/// The Android app catalog (F-Droid apps run in Waydroid)
+const ANDROID_CATALOG: bool = true;
 
 pub fn push(ui: &AppWindow) {
     let g = ui.global::<StoreG>();
@@ -301,10 +301,10 @@ pub fn push(ui: &AppWindow) {
             g.set_detail(it.clone());
         }
     }
-    // search: System and Linux apps together
+    // search: Android, System and Linux apps together
     let q = g.get_query().to_lowercase();
     let hit = |a: &StoreItem| q.is_empty() || a.name.to_lowercase().contains(&q) || a.summary.to_lowercase().contains(&q) || a.category.to_lowercase().contains(&q);
-    let results: Vec<StoreItem> = system.iter().chain(g.get_linux().iter().collect::<Vec<_>>().iter()).filter(|a| hit(a)).cloned().collect();
+    let results: Vec<StoreItem> = g.get_apps().iter().chain(system.iter().cloned()).chain(g.get_linux().iter()).filter(|a| hit(a)).collect();
     g.set_results(ModelRc::new(VecModel::from(results)));
     g.set_system(ModelRc::new(VecModel::from(system)));
 }
@@ -386,7 +386,6 @@ fn set_busy(id: &str, text: Option<(String, f32)>) {
 
 fn refresh(ui: &AppWindow) {
     push(ui);
-    // 0.6.0: Android is gone, the Store lists System and Linux apps only
     if !ANDROID_CATALOG {
         return;
     }

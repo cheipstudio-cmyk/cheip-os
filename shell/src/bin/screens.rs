@@ -373,7 +373,7 @@ fn main() {
         g.set_tab(1);
         ctx.advance(400);
         ctx.shot("store-linux");
-        g.set_tab(0);
+        g.set_tab(2);
         ctx.advance(400);
         ctx.shot("store-system");
         g.invoke_search("ra".into());

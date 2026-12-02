@@ -218,7 +218,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
             shell.invoke_open_app("store".into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
         }
         let sg = ui.global::<crate::StoreG>();
-        sg.set_tab(0);
+        sg.set_tab(2);
         sg.invoke_open_detail(format!("sys:{id}").into());
     });
     g.on_update(|| {
