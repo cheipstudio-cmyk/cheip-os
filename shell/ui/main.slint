@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG } from "data.slint";
+import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
 import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
@@ -7,6 +7,7 @@ import { MessagesApp } from "messages.slint";
 import { BrowserApp } from "browser.slint";
 import { FilesApp } from "files.slint";
 import { StoreApp } from "store.slint";
+import { DetoxApp, DetoxHome } from "detox.slint";
 import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay } from "clock.slint";
 import { CalculatorApp } from "calculator.slint";
@@ -15,7 +16,7 @@ import { Icon, Icons, StatusBar, Shapes, PillButton } from "components.slint";
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 
-export { StoreG, StoreItem, PhoneItem, WlLayer } from "data.slint";
+export { StoreG, StoreItem, PhoneItem, WlLayer, DetoxG, DetoxItem } from "data.slint";
 export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
 
 // System log: what the phone is doing (cores, clock, charger, USB, network, input)
@@ -95,7 +96,7 @@ export component AppWindow inherits Window {
     default-font-family: "Google Sans Flex";
 
     property <bool> unlocked: Shell.screen != ScreenId.lock;
-    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store";
+    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox";
 
     // Avanzamento del gesto di chiusura (0 = app intera, 1 = scheda piccola)
     property <float> drag-p: min(1, max(0, Shell.close-drag / 420px));
@@ -114,11 +115,16 @@ export component AppWindow inherits Window {
         // covers it, and a translucent home is a full-screen layer to blend.
         // Lite hides it at once; on the GPU only once the window has fully grown
         // and is not being dragged or easing back from a drag
-        visible: !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001)));
+        visible: !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001))) && !(DetoxG.active && !Shell.app-open);
         // No scaling of the home while an app opens or closes: a scale that
         // changes every frame makes Skia rasterize every label and icon again
         // at a new size, on the CPU (open and close at about 5 fps, 0.4.93).
         // The dim layer below carries the depth
+    }
+    // Detox on: the quiet home takes the home's place (apps still open over it)
+    if DetoxG.active: DetoxHome {
+        width: root.width; height: root.height;
+        visible: Shell.screen == ScreenId.home && !(Shell.app-open && !root.dragging && host.t > 0.999);
     }
     // Home dimmed under an app: one translucent rectangle over it. An opacity
     // on the home itself made the GPU draw the whole home into a layer and
@@ -211,6 +217,7 @@ export component AppWindow inherits Window {
             if Shell.wl-app: WlView { width: parent.width; height: parent.height; }
             if Shell.app-id == "files": FilesApp { }
             if Shell.app-id == "store": StoreApp { }
+            if Shell.app-id == "detox": DetoxApp { }
             if Shell.app-id == "calendar": CalendarApp { }
             if Shell.app-id == "notes": NotesApp { }
             if Shell.app-id == "camera": CameraApp { }

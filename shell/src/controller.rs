@@ -128,7 +128,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 11] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 12] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -140,6 +140,7 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 11] = [
     ("calculator", "Calculator", false),
     ("settings", "Settings", false),
     ("store", "Store", false),
+    ("detox", "Detox", false),
 ];
 
 /// System apps that stay (no "Remove" in the Store)
@@ -167,6 +168,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "log" => i.get_code_f(),
         "calculator" => i.get_keypad_f(),
         "store" => i.get_apps_f(),
+        "detox" => i.get_hourglass_f(),
         "wifi" => i.get_wifi_f(),
         "dati" => i.get_data_f(),
         "bt" => i.get_bluetooth_f(),
@@ -314,6 +316,11 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
     push_apps(ui, st);
     let shell = ui.global::<Shell>();
     let in_app = shell.get_app_open() && shell.get_app_id() == app_id;
+    // Detox: only calls, messages and the system speak up; the rest waits
+    // quietly in the shade
+    if crate::ctl_detox::quiet(ui, app_id) {
+        return;
+    }
     if !in_app {
         shell.set_headsup(item);
         shell.set_headsup_shown(true);
@@ -1475,6 +1482,10 @@ fn screen_timeout_tick(ui: &AppWindow) {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
     };
+    // Detox night clock: the screen stays on, dim, with only the clock
+    if crate::ctl_detox::keep_awake(ui, !busy && last > 0 && now.saturating_sub(last) >= limit) {
+        return;
+    }
     if !busy && last > 0 && now.saturating_sub(last) >= limit {
         on_key(crate::keys::Key::Power);
     }
@@ -2083,6 +2094,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_files::wire_apk(ui, &st);
     crate::ctl_style::wire(ui, &st);
     crate::ctl_clock::wire(ui, &st);
+    crate::ctl_detox::wire(ui, &st);
     {
         let s = st.borrow();
         let h24 = s.store.data.prefs.get("h24").map(|v| v == "1").unwrap_or(true);

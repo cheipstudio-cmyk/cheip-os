@@ -196,6 +196,47 @@ fn main() {
     let set = ui.global::<Settings>();
     let open = |id: &str| shell.invoke_open_app(id.into(), 152.0, 300.0, 56.0);
 
+    // CHEIP_DETOX: the Detox app, every clock style on the Detox home, night
+    if std::env::var("CHEIP_DETOX").is_ok() {
+        shell.invoke_unlock();
+        ctx.advance(1200);
+        let d = ui.global::<DetoxG>();
+        let it = |id: &str, name: &str, g: slint::SharedString, on: bool| DetoxItem { id: id.into(), name: name.into(), glyph: g, on };
+        let ic = ui.global::<Icons>();
+        let all = vec![
+            it("phone", "Phone", ic.get_phone_f(), true),
+            it("messages", "Messages", ic.get_message_f(), true),
+            it("camera", "Camera", ic.get_camera_f(), false),
+            it("org.videolan.vlc", "VLC", ic.get_music_f(), true),
+            it("notes", "Notes", ic.get_notes_f(), false),
+            it("browser", "Browser", ic.get_globe_f(), false),
+        ];
+        let chosen: Vec<DetoxItem> = all.iter().filter(|a| a.on).cloned().collect();
+        d.set_apps(slint::ModelRc::new(slint::VecModel::from(all)));
+        d.set_chosen(slint::ModelRc::new(slint::VecModel::from(chosen)));
+        d.set_words_a("twenty five past".into());
+        d.set_words_b("ten".into());
+        d.set_since("Detox for 1 h 20 min".into());
+        d.set_style(0);
+        open("detox");
+        ctx.advance(1200);
+        ctx.shot("detox-app");
+        shell.invoke_close_app();
+        ctx.advance(900);
+        d.set_active(true);
+        for i in 0..8 {
+            d.set_style(i);
+            ctx.advance(500);
+            ctx.shot(&format!("detox-home-{i}"));
+        }
+        d.set_style(5);
+        d.set_night(true);
+        d.set_drift_x(0.2);
+        d.set_drift_y(0.65);
+        ctx.advance(5000);
+        ctx.shot("detox-night");
+        return;
+    }
     // CHEIP_PREVIEW: the screens added lately (Store, new contact with country
     // code, new message with contacts, keyboard edit bar)
     if std::env::var("CHEIP_PREVIEW").is_ok() {

@@ -24,6 +24,7 @@ pub mod store;
 pub mod style;
 pub mod ctl_style;
 pub mod ctl_clock;
+pub mod ctl_detox;
 pub mod system;
 pub mod update;
 pub mod web;

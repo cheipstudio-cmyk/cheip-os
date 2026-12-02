@@ -508,6 +508,29 @@ export global Setup {
 
 // Cheip Store: Android apps (F-Droid, curated), system apps, the phones in the shop
 export struct StoreItem { id: string, glyph: string, name: string, summary: string, category: string, version: string, size: string, icon: image, has-icon: bool, action: string, busy: bool, progress: float, fixed: bool }
+export struct DetoxItem { id: string, name: string, glyph: string, on: bool }
+// Detox: a quiet phone. A big clock, two or three apps, nothing else
+export global DetoxG {
+    in-out property <bool> active: false;
+    in-out property <int> style: 0;
+    in-out property <bool> night-auto: true;
+    in-out property <bool> night: false;
+    in property <[DetoxItem]> apps;
+    in property <[DetoxItem]> chosen;
+    in property <string> words-a: "ten past";
+    in property <string> words-b: "nine";
+    // night clock position, 0..1 each, moved every minute against burn-in
+    in property <float> drift-x: 0.5;
+    in property <float> drift-y: 0.4;
+    in property <string> since: "";
+    out property <[string]> styles: ["Stack", "Bold", "Slim", "Outline", "Shapes", "Analog", "Orbit", "Words"];
+    callback toggle-app(string);
+    callback start();
+    callback stop();
+    callback open(string);
+    callback set-style(int);
+    callback refresh();
+}
 export struct PhoneItem { name: string, price: string, note: string, url: string }
 export global StoreG {
     // search: the text, and the apps that match (all of them when empty)
