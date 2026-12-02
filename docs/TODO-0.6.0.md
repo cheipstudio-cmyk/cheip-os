@@ -36,6 +36,7 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 ## Status bar and lock screen
 - [ ] Opening an app (system ones too) the status bar redraws together with the app: it must stay the same, still, always on top
 - [ ] Notification icons at the top left, right of the clock, as on Android
+- [ ] Lock screen notifications as on Motorola: a row of app icons (one per app with notifications) centered above the lock; tap an icon and its notification preview opens above it; tapping the preview does nothing, unlock first. Same height and style as the photo of 02/12 (clock big in the middle, date and weather under it)
 - [ ] Lock screen settings page (with PIN and pattern): choose the two shortcuts (today flashlight and camera)
 
 ## Home
