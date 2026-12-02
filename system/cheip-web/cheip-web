@@ -80,7 +80,8 @@ class Browser(Gtk.ApplicationWindow):
         self.view = WebKit.WebView(network_session=session, web_context=ctx)
         s = self.view.get_settings()
         s.set_user_agent(UA)
-        s.set_enable_smooth_scrolling(True)
+        # no scroll animations: every animated frame is a full software repaint
+        s.set_enable_smooth_scrolling(False)
         s.set_enable_back_forward_navigation_gestures(True)
         s.set_enable_webgl(False)
         s.set_enable_webaudio(False)

@@ -173,7 +173,29 @@ case "${1:-}" in
 				) >/dev/null 2>&1 &
 				echo $! > $P.pid
 				;;
-			*) echo "uso: android start|stop|setup" >&2; exit 2 ;;
+			# Inside Android: these need root (waydroid shell), the shell runs as
+			# the user. 0.5.5 called them directly: they failed in silence and
+			# apps stayed on "Opening", removals on "Removing"
+			booted)
+				# lxc-attach directly: "waydroid shell" is Python and costs a
+				# second of CPU each time, polled every few seconds it lagged
+				# the whole phone while Android started
+				[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] ;;
+			unfreeze)
+				waydroid container unfreeze >/dev/null 2>&1; true ;;
+			pkgs)
+				timeout 20 waydroid shell -- pm list packages --show-versioncode -3 2>/dev/null ;;
+			has|uninstall|force-stop)
+				case "${3:-}" in
+					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
+				esac
+				case "$2" in
+					has) timeout 15 waydroid shell -- pm path "$3" 2>/dev/null | grep -q '^package:' ;;
+					uninstall) timeout 60 waydroid shell -- pm uninstall "$3" 2>&1 | grep -q Success ;;
+					force-stop) timeout 15 waydroid shell -- am force-stop "$3" >/dev/null 2>&1; true ;;
+				esac
+				;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|pkgs|has|uninstall|force-stop" >&2; exit 2 ;;
 		esac
 		;;
 	browser)

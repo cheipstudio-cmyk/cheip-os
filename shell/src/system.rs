@@ -571,6 +571,19 @@ pub fn helper(args: &[&str]) -> bool {
     run("doas", &full)
 }
 
+/// The helper's output (Android queries): None when it failed
+pub fn helper_out(args: &[&str]) -> Option<String> {
+    let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
+    full.extend_from_slice(args);
+    let o = Command::new("doas").args(&full).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+/// Android has finished booting (asked as root through the helper)
+pub fn android_booted() -> bool {
+    helper(&["android", "booted"])
+}
+
 pub fn radio(kind: &str, on: bool) {
     // NetworkManager per wifi e dati, rfkill per il bluetooth
     match kind {

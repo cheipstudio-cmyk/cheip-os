@@ -1134,9 +1134,11 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
     }.into());
     s.set_swap_used(c.swap_used_mb);
     s.set_swap_total(c.swap_total_mb);
-    // the System page shows the clocks live
-    if ui.global::<Settings>().get_page().as_str() == "system" {
-        crate::ctl_settings::refresh(ui);
+    // the System page shows the clocks live; the Battery page its app list
+    match ui.global::<Settings>().get_page().as_str() {
+        "system" => crate::ctl_settings::refresh(ui),
+        "battery" => push_standby(ui),
+        _ => {}
     }
     // automatic Battery Saver
     let auto = s.get_saver_auto();
@@ -1338,7 +1340,6 @@ pub fn grid_apps(st: &State) -> Vec<(String, String, bool, Option<PathBuf>)> {
 }
 
 pub fn push_apps(ui: &AppWindow, st: &State) {
-    push_standby_from(ui, st);
     let q = st.search.to_lowercase();
     let grid: Vec<AppEntry> = if q.is_empty() {
         grid_apps(st).into_iter().map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon)).collect()
@@ -1963,13 +1964,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             if start {
                 crate::ctl_wl::ensure_android();
                 let t = std::time::Instant::now();
-                let booted = || {
-                    std::process::Command::new("waydroid")
-                        .args(["shell", "--", "getprop", "sys.boot_completed"])
-                        .output()
-                        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "1")
-                        .unwrap_or(false)
-                };
+                let booted = sys::android_booted;
                 let mut ok = false;
                 while t.elapsed() < std::time::Duration::from_secs(420) {
                     if booted() {

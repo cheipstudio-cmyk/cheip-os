@@ -317,8 +317,9 @@ export component WlView inherits Rectangle {
             if Shell.app-has-picture: Image { width: parent.width; height: parent.height; source: Shell.app-picture; image-fit: contain; }
         }
         Text {
-            y: parent.height / 2 + 56px; width: parent.width;
-            text: "Opening…"; horizontal-alignment: center;
+            y: parent.height / 2 + 56px;
+            x: 32px; width: parent.width - 64px;
+            text: Shell.wl-status; horizontal-alignment: center; wrap: word-wrap;
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
         }
     }

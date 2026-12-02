@@ -168,6 +168,8 @@ export global Shell {
     // its latest picture, drawn by the compositor thread
     in-out property <bool> wl-app: false;
     in-out property <bool> wl-has-frame: false;
+    // under the icon while an outside app opens
+    in-out property <string> wl-status: "Opening…";
     in-out property <image> wl-frame;
     // GPU path: the window's surfaces as layers (no copy)
     in-out property <[WlLayer]> wl-layers;

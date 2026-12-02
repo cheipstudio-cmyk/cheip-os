@@ -104,8 +104,7 @@ fn codes() -> HashMap<String, u64> {
 
 /// Ask Android for the installed versions (only when it is up: never wakes it)
 fn read_codes() -> bool {
-    let Ok(o) = std::process::Command::new("waydroid").args(["shell", "--", "pm", "list", "packages", "--show-versioncode", "-3"]).output() else { return false };
-    let t = String::from_utf8_lossy(&o.stdout);
+    let Some(t) = crate::system::helper_out(&["android", "pkgs"]) else { return false };
     let mut m = HashMap::new();
     for l in t.lines() {
         let Some(rest) = l.trim().strip_prefix("package:") else { continue };
@@ -412,8 +411,7 @@ fn refresh(ui: &AppWindow) {
 /// Download an APK with progress, check it, install it in Android
 /// Android is up when its session runs and it says it finished booting
 fn android_booted() -> bool {
-    let out = std::process::Command::new("waydroid").args(["shell", "--", "getprop", "sys.boot_completed"]).output();
-    matches!(out, Ok(o) if String::from_utf8_lossy(&o.stdout).trim() == "1")
+    crate::system::android_booted()
 }
 
 /// A Linux app from the Store: apk through the helper, progress from apk's
@@ -509,37 +507,27 @@ pub fn uninstall_android(pkg: &str) {
     set_busy(&pkg, Some(("Removing…".into(), 1.0)));
     controller::toast_any(&format!("Removing {name}"));
     std::thread::spawn(move || {
-        let present = || {
-            std::process::Command::new("waydroid")
-                .args(["shell", "--", "pm", "path", &pkg])
-                .output()
-                .map(|o| String::from_utf8_lossy(&o.stdout).contains("package:"))
-                .unwrap_or(true)
-        };
+        let present = || crate::system::helper(&["android", "has", &pkg]);
         crate::ctl_wl::ensure_android();
         let mut waited = 0;
-        while !android_booted() && waited < 180 {
-            std::thread::sleep(std::time::Duration::from_secs(3));
-            waited += 3;
+        while !android_booted() && waited < 300 {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            waited += 5;
         }
         let mut gone = false;
         if android_booted() {
             for _ in 0..3 {
-                let _ = std::process::Command::new("waydroid")
-                    .args(["shell", "--", "pm", "uninstall", &pkg])
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status();
+                crate::system::helper(&["android", "uninstall", &pkg]);
                 if !present() {
                     gone = true;
                     break;
                 }
                 crate::system::run("waydroid", &["app", "remove", &pkg]);
+                std::thread::sleep(std::time::Duration::from_secs(2));
                 if !present() {
                     gone = true;
                     break;
                 }
-                std::thread::sleep(std::time::Duration::from_secs(2));
             }
         }
         if gone {

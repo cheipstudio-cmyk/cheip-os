@@ -73,7 +73,7 @@ pub fn android_session() -> bool {
 pub fn ensure_android() {
     // Android sleeps (container frozen) after a while with no apps: wake it
     // first, or an install waits forever on a frozen container
-    let _ = std::process::Command::new("waydroid").args(["container", "unfreeze"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    crate::system::helper(&["android", "unfreeze"]);
     if android_session() {
         return;
     }
@@ -122,6 +122,33 @@ pub fn open_url(ui: &AppWindow, url: &str) {
 fn android_launch(socket: String, pkg: String) {
     std::thread::spawn(move || {
         ensure_android();
+        // first start of the day: Android boots in one to four minutes; the
+        // app is launched once it is up (0.5.5 gave up after two minutes)
+        let t = std::time::Instant::now();
+        let status = |text: &'static str| {
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = crate::controller::ui_handle() {
+                    ui.global::<Shell>().set_wl_status(text.into());
+                }
+            });
+        };
+        let mut booted = crate::system::android_booted();
+        if !booted {
+            status("Starting Android. The first time today takes a minute or two");
+        }
+        while !booted && t.elapsed() < std::time::Duration::from_secs(300) {
+            if WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str())) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            booted = crate::system::android_booted();
+        }
+        if !booted {
+            status("Android did not start. Try again, or restart the phone");
+            crate::controller::toast_any("Android did not start");
+            return;
+        }
+        status("Opening…");
         for _ in 0..24 {
             let opened = WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str()));
             if opened {
@@ -421,6 +448,7 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     };
     g.set_wl_app(true);
     g.set_wl_has_frame(false);
+    g.set_wl_status(if android && !android_session() { "Starting Android. The first time today takes a minute or two".into() } else { "Opening…".into() });
     WL.with(|w| w.borrow_mut().android_shown = android);
     g.set_wl_kb(false);
     let (win, socket) = WL.with(|w| {
@@ -557,7 +585,7 @@ pub fn kill_app(app: &str) {
 pub fn stop_android_apps(pkgs: Vec<String>, stop_android: bool) {
     std::thread::spawn(move || {
         for p in &pkgs {
-            let _ = std::process::Command::new("waydroid").args(["shell", "--", "am", "force-stop", p]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+            crate::system::helper(&["android", "force-stop", p]);
         }
         if stop_android {
             let _ = std::process::Command::new("waydroid").args(["session", "stop"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
