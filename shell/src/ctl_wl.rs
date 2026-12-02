@@ -111,6 +111,7 @@ pub fn open_url(ui: &AppWindow, url: &str) {
     if !running {
         WL.with(|w| w.borrow_mut().pending = Some("browser".into()));
     }
+    crate::ctl_browser::connect();
     let g = ui.global::<Shell>();
     let w = ui.window().size().to_logical(ui.window().scale_factor());
     g.invoke_open_app("browser".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
@@ -438,6 +439,9 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
 /// The shell opens `app`: show its window, start it if it isn't running
 pub fn open(ui: &AppWindow, app: &str, android: bool) {
     let g = ui.global::<Shell>();
+    if app == "browser" {
+        crate::ctl_browser::connect();
+    }
     // a Linux app from the Store: its desktop file says how to start it
     let linux = if app.starts_with("linux.") { crate::linux_apps::command(app) } else { None };
     let prog = if android && android_ready() { Some("waydroid") } else if linux.is_some() { Some("") } else { program(app) };

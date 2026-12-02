@@ -11,6 +11,8 @@ pub mod ctl_web;
 #[cfg(feature = "native")]
 pub mod ctl_wl;
 #[cfg(feature = "native")]
+pub mod ctl_browser;
+#[cfg(feature = "native")]
 pub mod ctl_store;
 #[cfg(feature = "native")]
 pub mod evdev_lite;

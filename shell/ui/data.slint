@@ -304,6 +304,37 @@ export global Msg {
     callback send(string, string);
 }
 
+export struct WebTab { title: string, url: string, host: string }
+// Cheip Web: the native bar, tabs and menu over the page engine
+export global WebG {
+    in property <string> url: "";
+    in property <string> host: "";
+    in property <string> title: "";
+    in property <float> progress: 0;
+    in property <bool> loading: false;
+    in property <bool> can-back: false;
+    in property <bool> can-forward: false;
+    in property <bool> secure: true;
+    in property <[WebTab]> tabs;
+    in property <int> cur: 0;
+    in-out property <bool> lite: true;
+    in-out property <bool> editing: false;
+    in-out property <bool> tabs-open: false;
+    in-out property <bool> menu-open: false;
+    in property <[WebTab]> suggestions;
+    callback go(string);
+    callback back();
+    callback forward();
+    callback reload();
+    callback stop();
+    callback new-tab();
+    callback select(int);
+    callback close(int);
+    callback set-lite(bool);
+    callback typed(string);
+    callback copy-link();
+}
+
 export global Web {
     in property <string> url: "";
     in property <string> title: "";

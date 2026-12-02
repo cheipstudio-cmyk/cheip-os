@@ -780,8 +780,42 @@ fn main() {
     ctx.shot("conversazione");
     ui.global::<Msg>().invoke_close_thread();
 
-    // the browser is Cheip Web, an app of its own drawn by WebKit: its
-    // screenshots come from the browser test in CI, not from here
+    // Cheip Web: the native bar, address field, tabs and menu (the page
+    // itself is WebKit's, its screenshots come from the browser test in CI)
+    shell.invoke_close_app();
+    ctx.advance(600);
+    {
+        let w = ui.global::<WebG>();
+        w.set_url("https://en.wikipedia.org/wiki/Nokia_Lumia_735".into());
+        w.set_host("en.wikipedia.org".into());
+        w.set_title("Nokia Lumia 735".into());
+        w.set_loading(true);
+        w.set_progress(0.6);
+        w.set_can_back(true);
+        let t = |a: &str, h: &str| WebTab { title: a.into(), host: h.into(), url: format!("https://{h}/").into() };
+        w.set_tabs(slint::ModelRc::new(slint::VecModel::from(vec![t("Nokia Lumia 735", "en.wikipedia.org"), t("Cheip OS", "cheipstudio-cmyk.github.io"), t("Weather in Sesto Calende", "html.duckduckgo.com")])));
+        w.set_cur(0);
+        w.set_suggestions(slint::ModelRc::new(slint::VecModel::from(vec![
+            WebTab { title: "lumia".into(), host: "Search".into(), url: "".into() },
+            t("Nokia Lumia 735", "en.wikipedia.org"),
+            t("Lumia 735 specs", "gsmarena.com"),
+        ])));
+    }
+    open("browser");
+    ctx.advance(900);
+    ctx.shot("browser");
+    ui.global::<WebG>().set_menu_open(true);
+    ctx.advance(600);
+    ctx.shot("browser-menu");
+    ui.global::<WebG>().set_menu_open(false);
+    ui.global::<WebG>().set_tabs_open(true);
+    ctx.advance(600);
+    ctx.shot("browser-tabs");
+    ui.global::<WebG>().set_tabs_open(false);
+    ui.global::<WebG>().set_editing(true);
+    ctx.advance(800);
+    ctx.shot("browser-address");
+    ui.global::<WebG>().set_editing(false);
 
     shell.invoke_close_app();
     ctx.advance(600);

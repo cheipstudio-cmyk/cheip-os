@@ -2313,6 +2313,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_style::wire(ui, &st);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
+    #[cfg(feature = "native")]
+    crate::ctl_browser::wire(ui);
     ui.global::<Sys>().on_standby_pick(|id| {
         let Some(ui) = ui_handle() else { return };
         let Some(st) = shared() else { return };

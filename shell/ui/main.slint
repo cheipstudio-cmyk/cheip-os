@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG } from "data.slint";
+import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
 import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
@@ -8,6 +8,7 @@ import { BrowserApp } from "browser.slint";
 import { FilesApp } from "files.slint";
 import { StoreApp } from "store.slint";
 import { DetoxApp, DetoxHome } from "detox.slint";
+import { WebBar, WebAddress, WebTabs, WebMenu } from "webchrome.slint";
 import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay } from "clock.slint";
 import { CalculatorApp } from "calculator.slint";
@@ -16,7 +17,7 @@ import { Icon, Icons, StatusBar, Shapes, PillButton } from "components.slint";
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 
-export { StoreG, StoreItem, PhoneItem, WlLayer, DetoxG, DetoxItem } from "data.slint";
+export { StoreG, StoreItem, PhoneItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab } from "data.slint";
 export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
 
 // System log: what the phone is doing (cores, clock, charger, USB, network, input)
@@ -213,8 +214,19 @@ export component AppWindow inherits Window {
             visible: !host.moving;
             if Shell.app-id == "phone": PhoneApp { }
             if Shell.app-id == "messages": MessagesApp { }
-            if Shell.app-id == "browser" && !Shell.wl-app: BrowserApp { }
-            if Shell.wl-app: WlView { width: parent.width; height: parent.height; }
+            // Cheip Web: the page from the engine, the bar and sheets native
+            if Shell.app-id == "browser" && !Shell.wl-app: Rectangle {
+                // no engine (previews, the web demo): a sample page under the bar
+                background: Theme.surface;
+                Rectangle { x: 0; y: 28px; width: parent.width; height: 180px; background: @linear-gradient(160deg, Theme.primary-container 0%, Theme.tertiary-container 100%); }
+                Text { x: 20px; y: 222px; width: parent.width - 40px; text: WebG.title; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 600; wrap: word-wrap; }
+                for i in 6: Rectangle { x: 20px; y: 300px + i * 22px; width: (parent.width - 40px) * (i == 5 ? 0.6 : 1); height: 10px; border-radius: 5px; background: Theme.container-high; }
+            }
+            if Shell.wl-app: WlView { width: parent.width; height: parent.height; bottom: Shell.app-id == "browser" ? 64px : 0px; }
+            if Shell.app-id == "browser": WebBar { y: parent.height - 64px; width: parent.width; }
+            if Shell.app-id == "browser" && WebG.tabs-open: WebTabs { width: parent.width; height: parent.height; }
+            if Shell.app-id == "browser" && WebG.editing: WebAddress { width: parent.width; height: parent.height; }
+            if Shell.app-id == "browser" && WebG.menu-open: WebMenu { width: parent.width; height: parent.height; }
             if Shell.app-id == "files": FilesApp { }
             if Shell.app-id == "store": StoreApp { }
             if Shell.app-id == "detox": DetoxApp { }
@@ -282,12 +294,13 @@ export component AppWindow inherits Window {
                 if (Files.view == "folder" && Files.can-up) { Files.up(); return; }
                 if (Files.view != "home") { Files.open-home(); return; }
             }
-            if (Shell.app-id == "browser" && Web.can-back) { Web.back(); return; }
+            if (Shell.app-id == "browser" && WebG.can-back && !(WebG.editing || WebG.tabs-open || WebG.menu-open)) { WebG.back(); return; }
             if (Shell.app-id == "messages" && Msg.open-number != "") { Msg.close-thread(); return; }
             if (Shell.app-id == "store" && StoreG.detail-open) { StoreG.detail-open = false; return; }
+            if (Shell.app-id == "browser" && (WebG.editing || WebG.tabs-open || WebG.menu-open)) { WebG.editing = false; WebG.tabs-open = false; WebG.menu-open = false; return; }
             if (Shell.app-id == "store" && StoreG.updates-open) { StoreG.updates-open = false; return; }
             if (Shell.app-id == "store" && StoreG.query != "") { StoreG.search(""); return; }
-            if (Shell.wl-app) { Shell.wl-back(); return; }
+            if (Shell.wl-app && Shell.app-id != "browser") { Shell.wl-back(); return; }
             Shell.close-app();
             Shell.screen = ScreenId.home;
             return;

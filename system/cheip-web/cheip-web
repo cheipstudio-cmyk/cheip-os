@@ -1,20 +1,24 @@
 #!/usr/bin/python3
-# Cheip Web: the Cheip OS browser. One WebKit view, a bar at the bottom
-# (back, address, reload), mobile pages, touch scrolling and pinch zoom.
-# Light on purpose: the Lumia 735 has 738 MB of RAM and a 1.2 GHz CPU.
+# Cheip Web: the page engine of the Cheip OS browser. The bar, the tabs, the
+# address field and the keyboard are the shell's own (native, fluid); this
+# process only shows the page (WebKit) and is driven over a socket:
+#   $XDG_RUNTIME_DIR/cheip-web.sock, one JSON object per line both ways.
+# Shell -> engine: {"go": text} {"back":1} {"forward":1} {"reload":1}
+#   {"stop":1} {"new_tab": text} {"select": i} {"close": i} {"lite": bool}
+# Engine -> shell: {"state": {...}} after every change.
+# Lite (default): ads and trackers blocked, no autoplay, the light search
+# page. The Lumia 735 has 738 MB of RAM and a 1.2 GHz CPU.
+import json
 import os
+import socket
 import sys
 
-# No accessibility bus: the sandbox's D-Bus proxy for it failed to start
-# (and the phone has no screen reader yet)
 os.environ.setdefault("GTK_A11Y", "none")
 os.environ.setdefault("NO_AT_BRIDGE", "1")
-# The shell's keyboard is the input method: text-input-v3 (GTK's "wayland"
-# module), so the keyboard opens by itself on the address bar
+# the shell's keyboard is the input method (text-input-v3): it opens by itself
+# on a text field of the page
 os.environ.setdefault("GTK_IM_MODULE", "wayland")
-# Draw with cairo into shared memory: the compositor copies it row by row.
-# GL buffers are read back from graphics memory (very slow on the Lumia)
-# and they used the graphics memory the shell needs
+# CPU drawing into shared memory (GL buffers: slow read-back, graphics memory)
 os.environ.setdefault("GSK_RENDERER", "cairo")
 os.environ.setdefault("GDK_DISABLE", "gl,vulkan")
 
@@ -26,142 +30,320 @@ try:
     gi.require_version("WebKit", "6.0")
     from gi.repository import Gdk, Gio, GLib, Gtk, WebKit  # noqa: E402
 except (ImportError, ValueError) as e:
-    # WebKit missing (an update not finished): the shell shows it could not open
     print("cheip-web:", e, file=sys.stderr)
     sys.exit(1)
 
-HOME = "https://duckduckgo.com/"
-SEARCH = "https://duckduckgo.com/?q="
-# Mobile pages: sites look for "Mobile" and "Android"
+HOME = "https://html.duckduckgo.com/html/"
+SEARCH_LITE = "https://html.duckduckgo.com/html/?q="
+SEARCH_FULL = "https://duckduckgo.com/?q="
 UA = (
     "Mozilla/5.0 (Linux; Android 13; Lumia 735) AppleWebKit/605.1.15 "
-    "(KHTML, like Gecko) Version/17.0 Mobile Safari/605.1.15 CheipWeb/1.0"
+    "(KHTML, like Gecko) Version/17.0 Mobile Safari/605.1.15 CheipWeb/2.0"
 )
 DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
 CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "cheip-web.sock")
+# As many tabs as you like, like Chrome: only the last two pages stay
+# loaded in memory, the others keep their address and title and load again
+# when you go back to them. Tabs survive a restart of the browser
+LIVE_TABS = 2
+TABS_FILE = os.path.join(DATA, "tabs.json")
 
-CSS = b"""
-window { background: #101114; }
-.bar { background: #1b1d22; padding: 6px 8px; border-top: 1px solid #2a2d34; }
-.bar button { min-width: 40px; min-height: 40px; border-radius: 20px; padding: 0;
-  background: transparent; color: #e6e8ee; border: none; box-shadow: none; }
-.bar button:active { background: #2c3038; }
-.bar button:disabled { color: #5b606b; }
-.addr { min-height: 40px; border-radius: 20px; padding: 0 16px; background: #2a2d34;
-  color: #f1f3f8; border: none; box-shadow: none; font-size: 15px; caret-color: #8ab4ff; }
-.addr:focus-within { background: #33373f; }
-progressbar.load trough { min-height: 2px; background: transparent; border: none; }
-progressbar.load progress { min-height: 2px; background: #8ab4ff; border: none; border-radius: 0; }
-"""
+# Lite: the biggest ad and tracking networks. Each one is scripts,
+# frames and pictures the phone does not download, parse or draw
+BLOCK = [
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "google-analytics.com",
+    "googletagmanager.com", "googletagservices.com", "adservice.google.", "pagead2.",
+    "amazon-adsystem.com", "adnxs.com", "criteo.com", "criteo.net", "taboola.com", "outbrain.com",
+    "scorecardresearch.com", "quantserve.com", "moatads.com", "rubiconproject.com", "pubmatic.com",
+    "openx.net", "casalemedia.com", "adsrvr.org", "smartadserver.com", "teads.tv", "yieldmo.com",
+    "facebook.net", "connect.facebook.net", "hotjar.com", "mixpanel.com", "segment.io",
+    "branch.io", "adform.net", "bidswitch.net", "3lift.com", "sharethrough.com", "media.net",
+    "zemanta.com", "mgid.com", "revcontent.com", "adcolony.com", "applovin.com", "unityads.",
+    "chartbeat.com", "newrelic.com", "nr-data.net", "optimizely.com", "crwdcntrl.net",
+    "everesttech.net", "demdex.net", "omtrdc.net", "2mdn.net", "imasdk.googleapis.com",
+    "ads.yahoo.com", "advertising.com", "adition.com", "seedtag.com", "onetag-sys.com",
+]
 
 
-def to_url(text):
-    t = text.strip()
+def rules():
+    r = []
+    for d in BLOCK:
+        pat = d.replace(".", "\\.")
+        r.append({"trigger": {"url-filter": "^https?://([^/]*\\.)?" + pat, "load-type": ["third-party"]},
+                  "action": {"type": "block"}})
+    # cookie banners: hide the most common ones instead of drawing them
+    r.append({"trigger": {"url-filter": ".*"}, "action": {"type": "css-display-none", "selector":
+              "#onetrust-banner-sdk, #CybotCookiebotDialog, .qc-cmp2-container, #didomi-host, "
+              ".fc-consent-root, #cookie-law-info-bar, .cc-window, #usercentrics-root, "
+              ".adsbygoogle, ins.adsbygoogle, [id^=google_ads_iframe], .ad-slot, .advertisement"}})
+    return json.dumps(r)
+
+
+def to_url(text, lite):
+    t = (text or "").strip()
     if not t:
         return HOME
     if "://" in t or t.startswith("about:"):
         return t
     if " " not in t and "." in t:
         return "https://" + t
-    return SEARCH + GLib.uri_escape_string(t, None, True)
+    return (SEARCH_LITE if lite else SEARCH_FULL) + GLib.uri_escape_string(t, None, True)
 
 
-class Browser(Gtk.ApplicationWindow):
+class Tab:
+    def __init__(self, url):
+        self.url = url
+        self.title = ""
+        self.view = None
+
+
+class Engine(Gtk.ApplicationWindow):
     def __init__(self, app, url):
         super().__init__(application=app, title="Browser")
-        self.set_default_size(360, 612)
-        # no title bar: the shell is the frame (full screen, its own back)
+        self.set_default_size(360, 560)
         self.set_decorated(False)
+        self.lite = True
+        self.filter = None
+        self.clients = []
+        self.session = WebKit.NetworkSession.new(DATA, CACHE)
+        self.session.set_itp_enabled(True)
+        self.ctx = WebKit.WebContext.get_default()
+        self.ctx.set_cache_model(WebKit.CacheModel.DOCUMENT_BROWSER)
+        self.ucm = WebKit.UserContentManager()
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.set_child(self.stack)
+        self.tabs = []
+        self.cur = 0
+        self.load_filter()
+        # the tabs of last time, then the link that opened us (if any)
+        try:
+            with open(TABS_FILE) as f:
+                saved = json.load(f)
+            for t in saved.get("tabs", []):
+                tab = Tab(t.get("url") or HOME)
+                tab.title = t.get("title", "")
+                self.tabs.append(tab)
+            self.cur = min(int(saved.get("cur", 0)), max(len(self.tabs) - 1, 0))
+        except (OSError, ValueError):
+            pass
+        if url or not self.tabs:
+            self.new_tab(url or HOME)
+        else:
+            self.show_tab(self.cur)
+        self.serve()
 
-        session = WebKit.NetworkSession.new(DATA, CACHE)
-        session.set_itp_enabled(True)
-        ctx = WebKit.WebContext.get_default()
-        ctx.set_cache_model(WebKit.CacheModel.DOCUMENT_BROWSER)
-        self.view = WebKit.WebView(network_session=session, web_context=ctx)
-        s = self.view.get_settings()
+    # ---- content blocking (Lite) ----
+    def load_filter(self):
+        store = WebKit.UserContentFilterStore.new(os.path.join(CACHE, "filters"))
+        data = GLib.Bytes.new(rules().encode())
+
+        def done(st, res):
+            try:
+                self.filter = st.save_finish(res)
+                self.apply_lite()
+            except GLib.Error as e:
+                print("cheip-web: filter", e, file=sys.stderr)
+        store.save("cheip-lite-1", data, None, done)
+
+    def apply_lite(self):
+        self.ucm.remove_all_filters()
+        if self.lite and self.filter is not None:
+            self.ucm.add_filter(self.filter)
+        for t in self.tabs:
+            if t.view is not None:
+                s = t.view.get_settings()
+                s.set_media_playback_requires_user_gesture(self.lite)
+
+    # ---- tabs ----
+    def make_view(self):
+        v = WebKit.WebView(network_session=self.session, web_context=self.ctx, user_content_manager=self.ucm)
+        s = v.get_settings()
         s.set_user_agent(UA)
-        # no scroll animations: every animated frame is a full software repaint
         s.set_enable_smooth_scrolling(False)
-        s.set_enable_back_forward_navigation_gestures(True)
+        s.set_enable_back_forward_navigation_gestures(False)
         s.set_enable_webgl(False)
         s.set_enable_webaudio(False)
         s.set_enable_media_stream(False)
         s.set_enable_developer_extras(False)
         s.set_enable_page_cache(False)
+        s.set_enable_dns_prefetching(True)
+        s.set_media_playback_requires_user_gesture(self.lite)
         s.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.NEVER)
-        self.view.set_vexpand(True)
+        v.set_vexpand(True)
+        v.set_hexpand(True)
+        v.connect("notify::uri", self.changed)
+        v.connect("notify::title", self.changed)
+        v.connect("notify::estimated-load-progress", self.changed)
+        v.connect("notify::is-loading", self.changed)
+        v.connect("create", self.on_create)
+        return v
 
-        self.progress = Gtk.ProgressBar()
-        self.progress.add_css_class("load")
-        self.progress.set_visible(False)
+    def ensure_view(self, i):
+        t = self.tabs[i]
+        if t.view is None:
+            t.view = self.make_view()
+            self.stack.add_child(t.view)
+            t.view.load_uri(t.url)
+        # keep only the most recent pages alive
+        alive = [k for k, x in enumerate(self.tabs) if x.view is not None and k != i]
+        while len(alive) >= LIVE_TABS:
+            k = alive.pop(0)
+            x = self.tabs[k]
+            x.url = x.view.get_uri() or x.url
+            self.stack.remove(x.view)
+            x.view = None
+        return t.view
 
-        self.back = Gtk.Button(icon_name="go-previous-symbolic")
-        self.back.set_sensitive(False)
-        self.back.connect("clicked", lambda *_: self.view.go_back())
-        self.addr = Gtk.Entry()
-        self.addr.add_css_class("addr")
-        self.addr.set_hexpand(True)
-        self.addr.set_input_purpose(Gtk.InputPurpose.URL)
-        self.addr.set_placeholder_text("Search or type a web address")
-        self.addr.connect("activate", self.on_go)
-        self.reload = Gtk.Button(icon_name="view-refresh-symbolic")
-        self.reload.connect("clicked", self.on_reload)
+    def show_tab(self, i):
+        self.cur = max(0, min(i, len(self.tabs) - 1))
+        v = self.ensure_view(self.cur)
+        self.stack.set_visible_child(v)
+        v.grab_focus()
+        self.changed()
 
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        bar.add_css_class("bar")
-        bar.append(self.back)
-        bar.append(self.addr)
-        bar.append(self.reload)
+    def new_tab(self, url):
+        self.tabs.append(Tab(to_url(url, self.lite)))
+        self.show_tab(len(self.tabs) - 1)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(self.view)
-        box.append(self.progress)
-        box.append(bar)
-        self.set_child(box)
+    def close_tab(self, i):
+        if not (0 <= i < len(self.tabs)):
+            return
+        t = self.tabs.pop(i)
+        if t.view is not None:
+            self.stack.remove(t.view)
+        if not self.tabs:
+            self.tabs.append(Tab(HOME))
+        nxt = self.cur if i > self.cur else max(self.cur - 1, 0)
+        self.show_tab(min(nxt, len(self.tabs) - 1))
 
-        self.view.connect("notify::uri", self.on_uri)
-        self.view.connect("notify::title", self.on_title)
-        self.view.connect("notify::estimated-load-progress", self.on_progress)
-        self.view.connect("notify::is-loading", self.on_loading)
-        self.view.connect("create", self.on_create)
-        self.view.load_uri(to_url(url) if url else HOME)
-        # the page has the focus at start: no keyboard until the address is tapped
-        self.view.grab_focus()
-
-    def on_go(self, entry):
-        self.view.load_uri(to_url(entry.get_text()))
-        self.view.grab_focus()
-
-    def on_reload(self, *_):
-        if self.view.is_loading():
-            self.view.stop_loading()
-        else:
-            self.view.reload()
-
-    def on_uri(self, *_):
-        uri = self.view.get_uri() or ""
-        if not self.addr.has_focus():
-            self.addr.set_text(uri.removeprefix("https://").removesuffix("/"))
-        self.back.set_sensitive(self.view.can_go_back())
-
-    def on_title(self, *_):
-        self.set_title(self.view.get_title() or "Browser")
-
-    def on_progress(self, *_):
-        self.progress.set_fraction(self.view.get_estimated_load_progress())
-
-    def on_loading(self, *_):
-        loading = self.view.is_loading()
-        self.progress.set_visible(loading)
-        self.reload.set_icon_name("process-stop-symbolic" if loading else "view-refresh-symbolic")
-        self.back.set_sensitive(self.view.can_go_back())
+    def view(self):
+        return self.ensure_view(self.cur)
 
     def on_create(self, view, action):
-        # links that open a new window open here: one page at a time
         req = action.get_request()
         if req is not None:
-            self.view.load_uri(req.get_uri())
+            self.new_tab(req.get_uri())
         return None
+
+    # ---- state to the shell ----
+    def state(self):
+        v = self.tabs[self.cur].view
+        tabs = []
+        for t in self.tabs:
+            if t.view is not None:
+                t.url = t.view.get_uri() or t.url
+                t.title = t.view.get_title() or t.title
+            tabs.append({"title": t.title or t.url, "url": t.url})
+        uri = (v.get_uri() if v else None) or self.tabs[self.cur].url
+        return {
+            "url": uri,
+            "title": (v.get_title() if v else "") or "",
+            "progress": v.get_estimated_load_progress() if v else 1.0,
+            "loading": bool(v and v.is_loading()),
+            "can_back": bool(v and v.can_go_back()),
+            "can_forward": bool(v and v.can_go_forward()),
+            "secure": uri.startswith("https://"),
+            "tabs": tabs,
+            "cur": self.cur,
+            "lite": self.lite,
+        }
+
+    def changed(self, *_):
+        st = self.state()
+        self.send({"state": st})
+        # remember the tabs (not while a page is still loading: fewer writes)
+        if not st["loading"]:
+            try:
+                os.makedirs(DATA, exist_ok=True)
+                with open(TABS_FILE + ".tmp", "w") as f:
+                    json.dump({"tabs": st["tabs"], "cur": st["cur"]}, f)
+                os.replace(TABS_FILE + ".tmp", TABS_FILE)
+            except OSError:
+                pass
+
+    def send(self, obj):
+        line = (json.dumps(obj) + "\n").encode()
+        for c in list(self.clients):
+            try:
+                c.sendall(line)
+            except OSError:
+                self.clients.remove(c)
+
+    # ---- commands from the shell ----
+    def serve(self):
+        try:
+            os.unlink(SOCK)
+        except FileNotFoundError:
+            pass
+        self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.srv.bind(SOCK)
+        self.srv.listen(4)
+        self.srv.setblocking(False)
+        GLib.io_add_watch(self.srv.fileno(), GLib.IO_IN, self.on_accept)
+
+    def on_accept(self, *_):
+        try:
+            c, _ = self.srv.accept()
+        except OSError:
+            return True
+        c.setblocking(False)
+        self.clients.append(c)
+        buf = bytearray()
+
+        def on_data(fd, cond):
+            try:
+                d = c.recv(65536)
+            except BlockingIOError:
+                return True
+            except OSError:
+                d = b""
+            if not d:
+                if c in self.clients:
+                    self.clients.remove(c)
+                c.close()
+                return False
+            buf.extend(d)
+            while b"\n" in buf:
+                i = buf.index(b"\n")
+                line = bytes(buf[:i])
+                del buf[: i + 1]
+                try:
+                    self.command(json.loads(line))
+                except Exception as e:  # a bad line never stops the browser
+                    print("cheip-web: command", e, file=sys.stderr)
+            return True
+        GLib.io_add_watch(c.fileno(), GLib.IO_IN | GLib.IO_HUP, on_data)
+        self.changed()
+        return True
+
+    def command(self, m):
+        v = self.view()
+        if "go" in m:
+            v.load_uri(to_url(m["go"], self.lite))
+            v.grab_focus()
+        elif "back" in m:
+            if v.can_go_back():
+                v.go_back()
+        elif "forward" in m:
+            if v.can_go_forward():
+                v.go_forward()
+        elif "reload" in m:
+            v.reload()
+        elif "stop" in m:
+            v.stop_loading()
+        elif "new_tab" in m:
+            self.new_tab(m["new_tab"] or HOME)
+        elif "select" in m:
+            self.show_tab(int(m["select"]))
+        elif "close" in m:
+            self.close_tab(int(m["close"]))
+        elif "lite" in m:
+            self.lite = bool(m["lite"])
+            self.apply_lite()
+            v.reload()
+        self.changed()
 
 
 class App(Gtk.Application):
@@ -171,9 +353,6 @@ class App(Gtk.Application):
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        p = Gtk.CssProvider()
-        p.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), p, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         st = Gtk.Settings.get_default()
         try:
             st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK)
@@ -183,13 +362,13 @@ class App(Gtk.Application):
     def do_activate(self):
         win = self.get_active_window()
         if win is None:
-            win = Browser(self, self.url)
+            win = Engine(self, self.url)
         elif self.url:
-            win.view.load_uri(to_url(self.url))
+            win.new_tab(self.url)
         win.present()
 
     def do_open(self, files, n, hint):
-        # a link from another app: into the open window when there is one
+        # a link from another app: a new tab in the open browser
         self.url = files[0].get_uri() if files else None
         self.do_activate()
 
