@@ -52,6 +52,10 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Radio & Podcasts (and every app): content by the country of the Clock time zone, never Italy by default
 - [ ] Detox: more clock styles and colors, nicer start animation (neon particles), no fixed white bar at the bottom (burn-in), landscape bedside-clock mode, screensaver shows next alarm and date, everything slowly moving against burn-in
 
+## Release 0.6.0: site and GitHub
+- [ ] Every text and every screenshot updated, on the site and in the GitHub README: no Android, the new features, the real look of 0.6.0
+- [ ] Detox as the highlight: its own section with the new clock styles, the neon start, the bedside mode
+
 ## Native apps plan (not started)
 - No automatic APK conversion: port app by app (logic from the FOSS source or a Rust library, UI in Slint with shared Cheip components)
 - Libraries: rustypipe (YouTube), TDLib (Telegram), Mastodon/Matrix Rust SDKs, IMAP for mail
