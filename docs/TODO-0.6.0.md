@@ -24,6 +24,11 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Wallpaper & style preview identical to the real home (our icons, shapes)
 - [ ] Lock screen: PIN and pattern
 
+## Status bar and lock screen
+- [ ] Opening an app (system ones too) the status bar redraws together with the app: it must stay the same, still, always on top
+- [ ] Notification icons at the top left, right of the clock, as on Android
+- [ ] Lock screen settings page (with PIN and pattern): choose the two shortcuts (today flashlight and camera)
+
 ## Home
 - [ ] Less crowded: smaller icons, more space, max 4 rows, page dots between grid and dock, dock apart
 - [ ] Dock: a nicer pill background like the Pixel; a thin line under the apps that are open (as on the ChromeOS shelf)
@@ -50,6 +55,7 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Browser crashes at start, then unusable: must open at once, no "Opening", as fluid as the system apps
 - [ ] RAM boost: choose the swap size; the widget shows swap too
 - [ ] Radio & Podcasts (and every app): content by the country of the Clock time zone, never Italy by default
+- [ ] Detox: app picker list glitches, check it all
 - [ ] Detox: more clock styles and colors, nicer start animation (neon particles), no fixed white bar at the bottom (burn-in), landscape bedside-clock mode, screensaver shows next alarm and date, everything slowly moving against burn-in
 
 ## Release 0.6.0: site and GitHub
