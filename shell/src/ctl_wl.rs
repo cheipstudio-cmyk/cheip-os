@@ -191,7 +191,7 @@ pub fn start(ui: &AppWindow) {
                     if let Ok(mut p) = PRELOAD.lock() {
                         *p = Some("browser");
                     }
-                    spawn_app("browser", prog, &socket);
+                    spawn_app("browser", prog, &[], &socket);
                 }
             });
         });
@@ -239,6 +239,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                     .find(|(_, _, a)| lower.contains(a))
                     .map(|(s, _, _)| s.to_string())
                     .or_else(|| lower.strip_prefix("waydroid.").map(|p| p.to_string()))
+                    .or_else(|| crate::linux_apps::matches_app_id(&lower))
                     .or_else(|| w.pending.clone())
                     // the browser started in the background has no app_id yet
                     .or_else(|| PRELOAD.lock().ok().and_then(|mut p| p.take()).map(|a| a.to_string()));
@@ -409,7 +410,9 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
 /// The shell opens `app`: show its window, start it if it isn't running
 pub fn open(ui: &AppWindow, app: &str, android: bool) {
     let g = ui.global::<Shell>();
-    let prog = if android && android_ready() { Some("waydroid") } else { program(app) };
+    // a Linux app from the Store: its desktop file says how to start it
+    let linux = if app.starts_with("linux.") { crate::linux_apps::command(app) } else { None };
+    let prog = if android && android_ready() { Some("waydroid") } else if linux.is_some() { Some("") } else { program(app) };
     let Some(prog) = prog else {
         // a system app: the outside app (if one was shown) goes to the background
         hide(ui);
@@ -442,7 +445,10 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
                 android_launch(socket, app.to_string());
                 return;
             }
-            spawn_app(app, prog, &socket);
+            match &linux {
+                Some(argv) => spawn_app(app, &argv[0], &argv[1..], &socket),
+                None => spawn_app(app, prog, &[], &socket),
+            }
         }
     }
 }
@@ -477,8 +483,9 @@ fn trim_background_apps() {
 
 /// Start an outside app on the shell's Wayland socket; its stderr goes to
 /// /run/cheip-app-<app>.log, its processes are remembered for closing
-fn spawn_app(app: &str, prog: &str, socket: &str) {
+fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     let mut c = std::process::Command::new(prog);
+    c.args(args);
     c.env("WAYLAND_DISPLAY", &socket)
         .env("XDG_SESSION_TYPE", "wayland")
         .env("GDK_BACKEND", "wayland")

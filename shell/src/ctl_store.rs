@@ -242,10 +242,53 @@ pub fn push(ui: &AppWindow) {
             .cloned()
             .collect();
         g.set_updates(ModelRc::new(VecModel::from(ups)));
+        // Linux apps: curated, from the system's repositories
+        let ic = ui.global::<crate::Icons>();
+        let glyph_for = |pkg: &str| match pkg {
+            "amberol" => ic.get_music_f(),
+            "foliate" => ic.get_doc_f(),
+            "tuba" => ic.get_message_f(),
+            "dialect" => ic.get_language_f(),
+            "gnome-text-editor" => ic.get_edit_f(),
+            "loupe" => ic.get_picture_f(),
+            "gnome-weather" => ic.get_sun_f(),
+            "gnome-sudoku" => ic.get_keypad_f(),
+            "gnome-mines" => ic.get_flag_f(),
+            _ => ic.get_code_f(),
+        };
+        let linux: Vec<StoreItem> = crate::linux_apps::CURATED
+            .iter()
+            .map(|c| {
+                let id = crate::linux_apps::shell_id(c.pkg);
+                let inst = crate::linux_apps::installed(c);
+                let (action, busy, progress) = match st.busy.get(&id) {
+                    Some((t, p)) => (t.clone(), true, *p),
+                    None if inst => ("Open".to_string(), false, 0.0),
+                    None => ("Install".to_string(), false, 0.0),
+                };
+                let icon = if inst { crate::linux_apps::icon(c).and_then(|p| slint::Image::load_from_path(&p).ok()) } else { None };
+                StoreItem {
+                    id: id.into(),
+                    glyph: glyph_for(c.pkg),
+                    name: c.name.into(),
+                    summary: c.summary.into(),
+                    category: c.category.into(),
+                    version: SharedString::default(),
+                    size: SharedString::default(),
+                    has_icon: icon.is_some(),
+                    icon: icon.unwrap_or_default(),
+                    action: action.into(),
+                    busy,
+                    progress,
+                    fixed: false,
+                }
+            })
+            .collect();
+        g.set_linux(ModelRc::new(VecModel::from(linux.clone())));
         // the open app page follows its row (progress, Open after install)
         if g.get_detail_open() {
             let cur = g.get_detail().id.to_string();
-            if let Some(it) = apps.iter().find(|a| a.id.as_str() == cur) {
+            if let Some(it) = apps.iter().chain(linux.iter()).find(|a| a.id.as_str() == cur) {
                 g.set_detail(it.clone());
             }
         }
@@ -371,6 +414,89 @@ fn refresh(ui: &AppWindow) {
 fn android_booted() -> bool {
     let out = std::process::Command::new("waydroid").args(["shell", "--", "getprop", "sys.boot_completed"]).output();
     matches!(out, Ok(o) if String::from_utf8_lossy(&o.stdout).trim() == "1")
+}
+
+/// A Linux app from the Store: apk through the helper, progress from apk's
+/// own progress lines, the app on the home when it is done
+pub fn install_linux(pkg: &str) {
+    let Some(c) = crate::linux_apps::CURATED.iter().find(|c| c.pkg == pkg) else { return };
+    let id = crate::linux_apps::shell_id(c.pkg);
+    let (pkg, name) = (c.pkg.to_string(), c.name.to_string());
+    set_busy(&id, Some(("Downloading…".into(), 0.02)));
+    controller::toast_any(&format!("Installing {name}"));
+    controller::work_notif(&id, "store", &name, "Downloading…", Some(0.0));
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        // progress: apk writes "done/total" to the progress file
+        let (done, id, name, pkg) = (done.clone(), id.clone(), name.clone(), pkg.clone());
+        std::thread::spawn(move || {
+            let f = crate::linux_apps::progress_file(&pkg);
+            let _ = std::fs::remove_file(&f);
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+                let t = std::fs::read_to_string(&f).unwrap_or_default();
+                let p = t.lines().rev().find_map(|l| {
+                    let (a, b) = l.trim().split_once('/')?;
+                    let (a, b): (f32, f32) = (a.parse().ok()?, b.parse().ok()?);
+                    (b > 0.0).then_some(a / b)
+                });
+                if let Some(p) = p {
+                    let p = p.clamp(0.02, 0.98);
+                    let text = if p < 0.9 { "Downloading…" } else { "Installing…" };
+                    set_busy(&id, Some((text.into(), p)));
+                    controller::work_notif(&id, "store", &name, text, Some(p));
+                }
+            }
+        });
+    }
+    std::thread::spawn(move || {
+        let ok = crate::system::helper(&["linux", "add", &pkg]);
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        let ok = ok && crate::linux_apps::CURATED.iter().any(|c| c.pkg == pkg && crate::linux_apps::installed(c));
+        set_busy(&id, None);
+        if ok {
+            controller::work_notif(&id, "store", &name, "Installed. Find it on the home screen", None);
+            controller::toast_any(&format!("{name} installed"));
+        } else {
+            controller::work_notif(&id, "store", &name, "Install failed. Check the Wi-Fi and try again", None);
+            controller::toast_any(&format!("{name}: install failed"));
+        }
+        with_ui(|ui| {
+            if let Some(st) = controller::shared() {
+                controller::push_apps(ui, &st.borrow());
+            }
+            push(ui);
+        });
+    });
+}
+
+pub fn uninstall_linux(id: &str) {
+    let Some(c) = crate::linux_apps::by_id(id) else { return };
+    let (id, pkg, name) = (id.to_string(), c.pkg.to_string(), c.name.to_string());
+    set_busy(&id, Some(("Removing…".into(), 1.0)));
+    controller::toast_any(&format!("Removing {name}"));
+    #[cfg(feature = "native")]
+    crate::ctl_wl::kill_app(&id);
+    std::thread::spawn(move || {
+        crate::system::helper(&["linux", "del", &pkg]);
+        let gone = !crate::linux_apps::CURATED.iter().any(|c| c.pkg == pkg && crate::linux_apps::installed(c));
+        controller::toast_any(&if gone { format!("{name} removed") } else { format!("Couldn't remove {name}, try again") });
+        set_busy(&id, None);
+        with_ui(move |ui| {
+            if let Some(st) = controller::shared() {
+                let mut s = st.borrow_mut();
+                if gone {
+                    s.store.data.app_order.retain(|o| *o != id);
+                    s.store.data.dock.retain(|d| *d != id);
+                    s.recents.retain(|r| r.id.as_str() != id);
+                    s.store.save();
+                }
+                controller::push_apps(ui, &s);
+                controller::push_recents(ui, &s);
+            }
+            push(ui);
+        });
+    });
 }
 
 /// Remove an Android app for real: wake Android, `pm uninstall` inside it,
@@ -551,6 +677,16 @@ fn install_blocking(app: App) {
 /// cache (fetched once in the background)
 fn open_detail(ui: &AppWindow, id: &str) {
     let g = ui.global::<StoreG>();
+    if let Some(c) = crate::linux_apps::by_id(id) {
+        push(ui);
+        let Some(item) = g.get_linux().iter().find(|a| a.id.as_str() == id) else { return };
+        g.set_detail(item);
+        g.set_detail_desc(c.about.into());
+        g.set_detail_meta(format!("Linux app  ·  {}  ·  from the Alpine repositories, signed", c.pkg).into());
+        g.set_detail_shots(ModelRc::default());
+        g.set_detail_open(true);
+        return;
+    }
     let app = ST.with(|st| st.borrow().cat.apps.iter().find(|a| a.id == id).cloned());
     let Some(app) = app else { return };
     push(ui);
@@ -649,6 +785,15 @@ pub fn wire(ui: &AppWindow) {
             set_removed(&ui, sys_id, gone);
             return;
         }
+        if let Some(c) = crate::linux_apps::by_id(&id) {
+            if crate::linux_apps::installed(c) {
+                let w = ui.window().size().to_logical(ui.window().scale_factor());
+                ui.global::<crate::Shell>().invoke_open_app(id.clone(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+            } else {
+                install_linux(c.pkg);
+            }
+            return;
+        }
         if !crate::ctl_wl::android_ready() {
             ui.global::<StoreG>().set_state("Android apps need Android: set it up in Settings, Android apps".into());
             crate::ctl_settings::go(&ui, "android");
@@ -674,6 +819,10 @@ pub fn wire(ui: &AppWindow) {
     let w = ui.as_weak();
     g.on_remove(move |id| {
         let Some(_ui) = w.upgrade() else { return };
+        if id.starts_with("linux.") {
+            uninstall_linux(id.as_str());
+            return;
+        }
         if installed_android().contains(&id.to_string()) {
             uninstall_android(id.as_str());
         }

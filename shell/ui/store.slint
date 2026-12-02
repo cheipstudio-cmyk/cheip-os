@@ -244,7 +244,7 @@ export component StoreApp inherits Rectangle {
     property <length> tabs-y: StoreG.tab == 0 ? 152px : 92px;
     if !root.searching: Segmented {
         x: 16px; y: root.tabs-y; width: root.width - 32px;
-        items: ["Apps", "System", "Phones"];
+        items: ["Apps", "Linux", "System", "Phones"];
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }
@@ -321,7 +321,23 @@ export component StoreApp inherits Rectangle {
     // System: a grid of cards, as many columns as fit
     property <int> cols: max(2, floor((root.width - 16px) / 112px));
     property <length> card-w: (root.width - 32px - (root.cols - 1) * 10px) / root.cols;
+    // Linux: light GTK apps from the system's own repositories
     if StoreG.tab == 1: Flickable {
+        y: root.top; height: root.height - root.top;
+        viewport-height: 92px + StoreG.linux.length * 80px + 24px;
+        Rectangle {
+            x: 16px; y: 4px; width: parent.width - 32px; height: 76px; border-radius: 22px;
+            background: Theme.tertiary-container;
+            Icon { x: 16px; d: Icons.code-f; size: 24px; tint: Theme.on-tertiary-container; }
+            Text {
+                x: 54px; width: parent.width - 70px; height: parent.height;
+                text: "Real Linux apps, the same as on a PC, built for touch. They come signed from the system's own repositories";
+                color: Theme.on-tertiary-container; font-family: Theme.body; font-size: 13px; wrap: word-wrap; vertical-alignment: center;
+            }
+        }
+        for it[i] in StoreG.linux: AppRow { y: 92px + i * 80px; width: parent.width; item: it; }
+    }
+    if StoreG.tab == 2: Flickable {
         y: root.top; height: root.height - root.top;
         viewport-height: ceil(StoreG.system.length / root.cols) * 150px + 24px;
         for it[i] in StoreG.system: SystemCard {
@@ -331,7 +347,7 @@ export component StoreApp inherits Rectangle {
             item: it;
         }
     }
-    if StoreG.tab == 2: Flickable {
+    if StoreG.tab == 3: Flickable {
         y: root.top; height: root.height - root.top;
         viewport-height: StoreG.phones.length * 160px + 24px;
         for p[i] in StoreG.phones: PhoneCard { x: 16px; y: i * 160px; width: parent.width - 32px; p: p; n: i; }

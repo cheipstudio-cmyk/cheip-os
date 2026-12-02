@@ -169,6 +169,15 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "calculator" => i.get_keypad_f(),
         "store" => i.get_bag_f(),
         "detox" => i.get_hourglass_f(),
+        "linux.amberol" => i.get_music_f(),
+        "linux.foliate" => i.get_doc_f(),
+        "linux.tuba" => i.get_message_f(),
+        "linux.dialect" => i.get_language_f(),
+        "linux.gnome-text-editor" => i.get_edit_f(),
+        "linux.loupe" => i.get_picture_f(),
+        "linux.gnome-weather" => i.get_sun_f(),
+        "linux.gnome-sudoku" => i.get_keypad_f(),
+        "linux.gnome-mines" => i.get_flag_f(),
         "wifi" => i.get_wifi_f(),
         "dati" => i.get_data_f(),
         "bt" => i.get_bluetooth_f(),
@@ -536,7 +545,7 @@ fn push_standby_from(ui: &AppWindow, s: &State) {
     let keep = standby_keep(s);
     let v: Vec<crate::DetoxItem> = catalog()
         .into_iter()
-        .filter(|(id, _, android, _)| *android || id == "browser")
+        .filter(|(id, _, android, _)| *android || id == "browser" || id.starts_with("linux."))
         .map(|(id, name, _, _)| crate::DetoxItem { glyph: glyph(ui, &id), on: keep.contains(&id), id: id.into(), name: name.into() })
         .collect();
     ui.global::<Sys>().set_standby_apps(slint::ModelRc::new(slint::VecModel::from(v)));
@@ -1276,6 +1285,7 @@ fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: 
         badge: badge_for(st, id),
         tone: crate::style::app_tone(id).0,
         tone_on: crate::style::app_tone(id).1,
+        removable: android || id.starts_with("linux."),
     }
 }
 
@@ -1312,6 +1322,9 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
     });
     for (pkg, name, icon) in sys::android_apps() {
         v.push((pkg, name, true, icon));
+    }
+    for (id, name, icon) in crate::linux_apps::installed_apps() {
+        v.push((id, name, false, icon));
     }
     v
 }
@@ -2159,7 +2172,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         ui.global::<Settings>().invoke_open_page("appinfo".into());
     }));
     shell.on_uninstall(with!(ui, st, |ui, s, id| {
-        if s.live {
+        if s.live && id.starts_with("linux.") {
+            drop(s);
+            #[cfg(feature = "native")]
+            crate::ctl_store::uninstall_linux(id.as_str());
+        } else if s.live {
             // the real removal runs in the background with its own feedback
             drop(s);
             #[cfg(feature = "native")]

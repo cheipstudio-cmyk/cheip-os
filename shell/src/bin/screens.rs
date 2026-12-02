@@ -378,8 +378,11 @@ fn main() {
         ctx.advance(600);
         g.set_tab(1);
         ctx.advance(400);
-        ctx.shot("store-system");
+        ctx.shot("store-linux");
         g.set_tab(2);
+        ctx.advance(400);
+        ctx.shot("store-system");
+        g.set_tab(3);
         ctx.advance(400);
         ctx.shot("store-phones");
         shell.invoke_close_app();

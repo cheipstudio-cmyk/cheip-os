@@ -352,7 +352,7 @@ export component HomeScreen inherits Rectangle {
                 horizontal-alignment: center; overflow: elide;
             }
             Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
-            if Shell.edit-mode && a.android: Rectangle {
+            if Shell.edit-mode && a.removable: Rectangle {
                 x: -6px; y: -6px; width: 26px; height: 26px; border-radius: 13px; background: Theme.error;
                 Icon { d: Icons.close; size: 16px; tint: Theme.on-error; }
                 TouchArea { clicked => { Shell.uninstall(a.id); } }
@@ -517,7 +517,7 @@ export component HomeScreen inherits Rectangle {
                     icon: Icons.info; label: "App info";
                     clicked => { root.close-menu(); Shell.app-info(root.menu-app.id); }
                 }
-                if !root.menu-dock && root.menu-app.android: MenuRow {
+                if !root.menu-dock && root.menu-app.removable: MenuRow {
                     icon: Icons.trash; label: "Uninstall"; danger: true;
                     clicked => { root.close-menu(); Shell.uninstall(root.menu-app.id); }
                 }

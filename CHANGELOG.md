@@ -2,6 +2,12 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.5
+- Linux apps in the Store: Amberol, Foliate, Tuba, Dialect, Text Editor, Image Viewer, Weather, Sudoku, Mines. Signed from the system's repositories, progress in the notifications, open and remove like any app
+- Firefox is gone: removed from phones that still have it, about 200 MB back. The browser is Cheip Web
+- Keypad during calls, for "press 1" menus
+- Store has its own bag icon
+
 ## 0.5.4
 - App updates in the Store: an Updates page, Update all, one at a time, progress in the notifications
 - Detox: a quiet phone with one big clock (eight styles), up to three apps, notifications held back, night clock on black that moves against burn-in
