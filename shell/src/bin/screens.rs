@@ -816,10 +816,20 @@ fn main() {
     ctx.advance(800);
     ctx.shot("browser-address");
     ui.global::<WebG>().set_editing(false);
-    // games (added from the Store)
+    // games and weather (added from the Store)
     if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
-        o.extend(["sudoku".to_string(), "2048".to_string(), "mines".to_string()]);
+        o.extend(["sudoku".to_string(), "2048".to_string(), "mines".to_string(), "weather".to_string()]);
     }
+    cheip_shell::ctl_weather::preview(&ui);
+    shell.invoke_close_app();
+    ctx.advance(500);
+    open("weather");
+    ctx.advance(300);
+    ui.global::<Weather>().set_adding(false);
+    ui.global::<Weather>().set_loading(false);
+    cheip_shell::ctl_weather::preview(&ui);
+    ctx.advance(900);
+    ctx.shot("weather");
     for (app, name) in [("sudoku", "sudoku"), ("2048", "2048"), ("mines", "mines")] {
         shell.invoke_close_app();
         ctx.advance(500);

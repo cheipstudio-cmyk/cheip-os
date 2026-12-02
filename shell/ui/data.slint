@@ -344,6 +344,38 @@ export global Games {
     callback mi-new(int);
 }
 
+export struct WxHour { time: string, temp: string, glyph: string, rain: string }
+export struct WxDay { day: string, glyph: string, lo: int, hi: int, rain: string, desc: string }
+export struct WxPlace { name: string, sub: string, cur: bool }
+// Weather (open-meteo, no account, no key)
+export global Weather {
+    in property <string> place: "";
+    in property <string> temp: "";
+    in property <string> desc: "";
+    in property <string> glyph: "";
+    in property <string> feels: "";
+    in property <string> humidity: "";
+    in property <string> wind: "";
+    in property <string> sun: "";
+    in property <string> updated: "";
+    in property <string> error: "";
+    in property <bool> loading: false;
+    in property <bool> day: true;
+    in property <[WxHour]> hours;
+    in property <[WxDay]> days;
+    in property <int> lo-all: 0;
+    in property <int> hi-all: 30;
+    in property <[WxPlace]> places;
+    in property <[WxPlace]> results;
+    in-out property <bool> adding: false;
+    callback refresh();
+    callback search(string);
+    callback add(int);
+    callback select(int);
+    callback remove(int);
+    callback opened();
+}
+
 export struct WebTab { title: string, url: string, host: string }
 // Cheip Web: the native bar, tabs and menu over the page engine
 export global WebG {
