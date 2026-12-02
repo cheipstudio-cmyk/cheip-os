@@ -2,6 +2,13 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.6
+- Android apps open: Android commands that need administrator rights now go through the system helper (before they failed in silence and apps stayed on "Opening")
+- While Android starts, the app screen says so, and says if it does not start
+- Uninstall works for Android apps, and only says "removed" when the app is gone
+- Less lag while Android starts: the readiness check is light now
+- Cheip Web without scroll animations
+
 ## 0.5.5
 - Linux apps in the Store: Amberol, Foliate, Tuba, Dialect, Text Editor, Image Viewer, Weather, Sudoku, Mines. Signed from the system's repositories, progress in the notifications, open and remove like any app
 - Firefox is gone: removed from phones that still have it, about 200 MB back. The browser is Cheip Web
