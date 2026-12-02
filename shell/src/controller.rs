@@ -2259,6 +2259,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             }
             None => ui.global::<Shell>().set_app_has_picture(false),
         }
+        let was_recent = s.recents.iter().any(|r| r.id == id.as_str());
         s.recents.retain(|r| r.id != id.as_str());
         s.recents.insert(0, Recent { id: id.to_string(), name, android });
         // Its last picture (if any) carries the opening animation
@@ -2274,8 +2275,18 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             s.missed = 0;
             push_apps(&ui, &s);
         }
+        // Settings: back where you left it (still in the recent apps), or
+        // from the top after it was closed
         if id.as_str() == "settings" {
-            crate::ctl_settings::go(&ui, "");
+            if was_recent {
+                slint::Timer::single_shot(std::time::Duration::from_millis(0), || {
+                    if let Some(ui) = ui_handle() {
+                        crate::ctl_settings::refresh(&ui);
+                    }
+                });
+            } else {
+                crate::ctl_settings::go(&ui, "");
+            }
         }
         let g = ui.global::<Shell>();
         g.set_edit_mode(false);
