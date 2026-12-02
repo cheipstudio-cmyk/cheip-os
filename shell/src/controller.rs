@@ -128,7 +128,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 16] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -145,10 +145,12 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 16] = [
     ("2048", "2048", false),
     ("mines", "Mines", false),
     ("weather", "Weather", false),
+    ("music", "Music", false),
+    ("radio", "Radio & Podcasts", false),
 ];
 
 /// Cheip apps that start out of the home: installed from the Store
-pub const OPTIONAL_APPS: [&str; 4] = ["weather", "sudoku", "2048", "mines"];
+pub const OPTIONAL_APPS: [&str; 6] = ["music", "radio", "weather", "sudoku", "2048", "mines"];
 
 /// System apps that stay (no "Remove" in the Store)
 pub const FIXED_APPS: [&str; 8] = ["phone", "messages", "browser", "camera", "clock", "settings", "files", "store"];
@@ -186,6 +188,8 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "2048" => i.get_apps_f(),
         "mines" => i.get_flag_f(),
         "weather" => i.get_sun_f(),
+        "music" => i.get_music_f(),
+        "radio" => i.get_radio_f(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -2332,6 +2336,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_detox::wire(ui, &st);
     crate::ctl_games::wire(ui, &st);
     crate::ctl_weather::wire(ui, &st);
+    crate::ctl_audio::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_browser::wire(ui);
     ui.global::<Sys>().on_standby_pick(|id| {

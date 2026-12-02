@@ -820,6 +820,21 @@ fn main() {
     if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
         o.extend(["sudoku".to_string(), "2048".to_string(), "mines".to_string(), "weather".to_string()]);
     }
+    if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
+        o.extend(["music".to_string(), "radio".to_string()]);
+    }
+    cheip_shell::ctl_audio::preview(&ui);
+    for app in ["music", "radio"] {
+        shell.invoke_close_app();
+        ctx.advance(500);
+        open(app);
+        ctx.advance(900);
+        ctx.shot(app);
+    }
+    ui.global::<Audio>().set_full(true);
+    ctx.advance(600);
+    ctx.shot("now-playing");
+    ui.global::<Audio>().set_full(false);
     cheip_shell::ctl_weather::preview(&ui);
     shell.invoke_close_app();
     ctx.advance(500);

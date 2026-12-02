@@ -50,6 +50,12 @@ mod stub {
             self.playing = true;
             Ok(())
         }
+        pub fn load_uri(&mut self, _uri: &str) -> Result<(), String> {
+            self.dur = 0;
+            self.pos.set(0.0);
+            self.playing = true;
+            Ok(())
+        }
         pub fn is_playing(&self) -> bool {
             self.playing
         }
@@ -138,6 +144,15 @@ impl Player {
         let uri = media::file_uri(path).ok_or("percorso non valido")?;
         let _ = self.playbin.set_state(gst::State::Null);
         self.playbin.set_property("uri", &uri);
+        self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
+        self.playing = true;
+        Ok(())
+    }
+
+    /// A stream or a podcast episode on the network (http, https)
+    pub fn load_uri(&mut self, uri: &str) -> Result<(), String> {
+        let _ = self.playbin.set_state(gst::State::Null);
+        self.playbin.set_property("uri", uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
         Ok(())

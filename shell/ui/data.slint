@@ -376,6 +376,53 @@ export global Weather {
     callback opened();
 }
 
+export struct MediaRow { id: string, title: string, sub: string, art: image, has-art: bool, letter: string, playing: bool }
+// What plays now (Music, Radio, Podcasts share one player)
+export global Audio {
+    in property <bool> active: false;
+    in property <string> title: "";
+    in property <string> sub: "";
+    in property <image> art;
+    in property <bool> has-art: false;
+    in property <bool> playing: false;
+    in property <bool> live: false;
+    in property <bool> buffering: false;
+    in property <float> progress: 0;
+    in property <string> pos: "";
+    in property <string> dur: "";
+    in property <string> source: "";
+    in-out property <bool> full: false;
+    callback toggle();
+    callback next();
+    callback prev();
+    callback seek(float);
+    callback stop();
+}
+export global Music {
+    in property <[MediaRow]> tracks;
+    in property <bool> scanning: false;
+    in property <string> summary: "";
+    callback play(int);
+    callback shuffle();
+    callback rescan();
+}
+export global Radio {
+    in-out property <int> tab: 0;
+    in property <[MediaRow]> stations;
+    in property <[MediaRow]> pods;
+    in property <[MediaRow]> episodes;
+    in property <string> pod-title: "";
+    in property <image> pod-art;
+    in-out property <bool> pod-open: false;
+    in property <bool> loading: false;
+    in property <string> error: "";
+    callback load();
+    callback search(string);
+    callback play-station(int);
+    callback open-pod(int);
+    callback play-episode(int);
+}
+
 export struct WebTab { title: string, url: string, host: string }
 // Cheip Web: the native bar, tabs and menu over the page engine
 export global WebG {

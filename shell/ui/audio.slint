@@ -1,0 +1,197 @@
+// Music, Radio & Podcasts: one player for all three. A bar at the bottom
+// while something plays, a full screen with the big cover on a tap
+import { Theme } from "theme.slint";
+import { Audio, Music, Radio, MediaRow } from "data.slint";
+import { Icon, Icons, StatusBar, Field } from "components.slint";
+
+component Art inherits Rectangle {
+    in property <MediaRow> item;
+    in property <length> size: 52px;
+    width: root.size; height: root.size; border-radius: root.size * 0.22; clip: true;
+    background: Theme.tertiary-container;
+    if root.item.has-art: Image { width: parent.width; height: parent.height; source: root.item.art; image-fit: cover; }
+    if !root.item.has-art: Text { text: root.item.letter; color: Theme.on-tertiary-container; font-family: Theme.display; font-size: root.size * 0.42; font-weight: 600; }
+}
+
+component Row inherits Rectangle {
+    in property <MediaRow> item;
+    callback clicked();
+    height: 72px;
+    background: ta.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
+    Art { x: 20px; y: 10px; item: root.item; }
+    Text { x: 86px; y: 14px; width: parent.width - 140px; text: root.item.title; color: root.item.playing ? Theme.primary : Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: root.item.playing ? 600 : 400; overflow: elide; }
+    Text { x: 86px; y: 38px; width: parent.width - 140px; text: root.item.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+    if root.item.playing: Icon { x: parent.width - 44px; d: Audio.playing ? Icons.music-f : Icons.pause; size: 22px; tint: Theme.primary; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The bar under the list while something plays
+export component NowBar inherits Rectangle {
+    height: 76px;
+    visible: Audio.active;
+    Rectangle {
+        x: 12px; y: 6px; width: parent.width - 24px; height: 64px; border-radius: 24px;
+        background: Theme.secondary-container; clip: true;
+        Rectangle { y: parent.height - 3px; height: 3px; width: Audio.live ? 0px : parent.width * Audio.progress; background: Theme.primary; }
+        Rectangle {
+            x: 8px; y: 8px; width: 48px; height: 48px; border-radius: 14px; clip: true; background: Theme.tertiary-container;
+            if Audio.has-art: Image { width: parent.width; height: parent.height; source: Audio.art; image-fit: cover; }
+            if !Audio.has-art: Icon { d: Audio.live ? Icons.radio-f : Icons.music-f; size: 24px; tint: Theme.on-tertiary-container; }
+        }
+        Text { x: 66px; y: 12px; width: parent.width - 66px - 112px; text: Audio.title; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
+        Text { x: 66px; y: 34px; width: parent.width - 66px - 112px; text: Audio.buffering ? "Connecting…" : Audio.sub; color: Theme.on-secondary-container.with-alpha(0.75); font-family: Theme.body; font-size: 13px; overflow: elide; }
+        TouchArea { width: parent.width - 108px; clicked => { Audio.full = true; } }
+        Rectangle {
+            x: parent.width - 104px; y: 8px; width: 48px; height: 48px; border-radius: 24px;
+            background: pp.pressed ? Theme.primary.darker(0.15) : Theme.primary;
+            Icon { d: Audio.playing ? Icons.pause : Icons.play; size: 24px; tint: Theme.on-primary; }
+            pp := TouchArea { clicked => { Audio.toggle(); } }
+        }
+        Rectangle {
+            x: parent.width - 52px; y: 8px; width: 44px; height: 48px; border-radius: 22px;
+            background: nx.pressed ? Theme.on-secondary-container.with-alpha(0.12) : transparent;
+            Icon { d: Audio.live ? Icons.close : Icons.next; size: 22px; tint: Theme.on-secondary-container; }
+            nx := TouchArea { clicked => { if (Audio.live) { Audio.stop(); } else { Audio.next(); } } }
+        }
+    }
+}
+
+// Full screen player
+export component NowFull inherits Rectangle {
+    background: @linear-gradient(180deg, Theme.secondary-container 0%, Theme.surface 70%);
+    TouchArea { }
+    StatusBar { y: 0; width: parent.width; }
+    Rectangle {
+        x: 8px; y: 34px; width: 48px; height: 48px; border-radius: 24px;
+        background: dn.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+        Icon { d: Icons.expand-more; size: 26px; tint: Theme.on-surface; }
+        dn := TouchArea { clicked => { Audio.full = false; } }
+    }
+    Text { y: 48px; width: parent.width; text: Audio.source; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
+    property <length> cs: min(root.width - 64px, root.height - 400px);
+    Rectangle {
+        x: (parent.width - root.cs) / 2; y: 100px; width: root.cs; height: root.cs; border-radius: 36px; clip: true;
+        background: Theme.tertiary-container;
+        if Audio.has-art: Image { width: parent.width; height: parent.height; source: Audio.art; image-fit: cover; }
+        if !Audio.has-art: Icon { d: Audio.live ? Icons.radio-f : Icons.music-f; size: root.cs * 0.4; tint: Theme.on-tertiary-container; }
+    }
+    Text { x: 32px; y: 124px + root.cs; width: parent.width - 64px; text: Audio.title; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 600; overflow: elide; }
+    Text { x: 32px; y: 160px + root.cs; width: parent.width - 64px; text: Audio.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px; overflow: elide; }
+    if !Audio.live: Rectangle {
+        x: 32px; y: 206px + root.cs; width: parent.width - 64px; height: 28px;
+        Rectangle { y: 10px; height: 8px; border-radius: 4px; background: Theme.container-highest;
+            Rectangle { x: 0; width: parent.width * Audio.progress; border-radius: 4px; background: Theme.primary; }
+        }
+        Rectangle { x: parent.width * Audio.progress - 9px; y: 5px; width: 18px; height: 18px; border-radius: 9px; background: Theme.primary; }
+        TouchArea { clicked => { Audio.seek(self.mouse-x / self.width); } }
+        Text { y: 30px; text: Audio.pos; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
+        Text { y: 30px; width: parent.width; text: Audio.dur; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; horizontal-alignment: right; }
+    }
+    if Audio.live: Rectangle {
+        x: (parent.width - 72px) / 2; y: 212px + root.cs; width: 72px; height: 26px; border-radius: 13px; background: Theme.error;
+        Text { text: "LIVE"; color: Theme.on-error; font-family: Theme.body; font-size: 12px; font-weight: 700; }
+    }
+    HorizontalLayout {
+        y: 260px + root.cs; height: 88px; alignment: center; spacing: 24px;
+        Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: pv.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
+            Icon { d: Icons.prev; size: 28px; tint: Theme.on-surface; } pv := TouchArea { clicked => { Audio.prev(); } } }
+        Rectangle { width: 88px; height: 88px; border-radius: Audio.playing ? 28px : 44px; background: bp.pressed ? Theme.primary.darker(0.15) : Theme.primary;
+            animate border-radius { duration: 350ms; easing: spring(0.3); }
+            Icon { d: Audio.playing ? Icons.pause : Icons.play; size: 40px; tint: Theme.on-primary; } bp := TouchArea { clicked => { Audio.toggle(); } } }
+        Rectangle { width: 64px; height: 64px; y: 12px; border-radius: 32px; background: nn.pressed ? Theme.container-highest : Theme.container-high; visible: !Audio.live;
+            Icon { d: Icons.next; size: 28px; tint: Theme.on-surface; } nn := TouchArea { clicked => { Audio.next(); } } }
+    }
+}
+
+export component MusicApp inherits Rectangle {
+    background: Theme.surface;
+    StatusBar { y: 0; width: parent.width; }
+    Text { x: 24px; y: 40px; text: "Music"; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
+    Text { x: 24px; y: 82px; width: parent.width - 48px; text: Music.scanning ? "Looking for your songs…" : Music.summary; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+    if Music.tracks.length > 0: Rectangle {
+        x: parent.width - 150px; y: 36px; width: 126px; height: 44px; border-radius: 22px;
+        background: sh.pressed ? Theme.primary.darker(0.15) : Theme.primary;
+        HorizontalLayout { alignment: center; spacing: 6px;
+            Icon { d: Icons.shuffle; size: 20px; tint: Theme.on-primary; y: 12px; }
+            Text { text: "Shuffle"; color: Theme.on-primary; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+        }
+        sh := TouchArea { clicked => { Music.shuffle(); } }
+    }
+    if Music.tracks.length == 0 && !Music.scanning: VerticalLayout {
+        y: 200px; x: 32px; width: parent.width - 64px; spacing: 12px;
+        Icon { d: Icons.music-f; size: 64px; tint: Theme.primary; }
+        Text { text: "No songs yet"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; horizontal-alignment: center; }
+        Text { text: "Copy MP3, M4A, FLAC or OGG files into the Music folder (from a PC over USB, or downloaded), then pull to look again."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }
+        Rectangle { height: 48px; border-radius: 24px; background: Theme.secondary-container;
+            Text { text: "Look again"; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 15px; font-weight: 600; }
+            TouchArea { clicked => { Music.rescan(); } } }
+    }
+    Flickable {
+        y: 112px; height: parent.height - 112px - (Audio.active ? 76px : 0px);
+        viewport-height: Music.tracks.length * 72px + 12px;
+        for t[i] in Music.tracks: Row { y: i * 72px; width: parent.width; item: t; clicked => { Music.play(i); } }
+    }
+    NowBar { y: parent.height - 76px; width: parent.width; }
+    if Audio.full: NowFull { width: parent.width; height: parent.height; }
+}
+
+component Tab inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    callback clicked();
+    height: 44px; border-radius: 22px;
+    background: root.on ? Theme.secondary-container : transparent;
+    Text { text: root.label; color: root.on ? Theme.on-secondary-container : Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; font-weight: 600; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component RadioApp inherits Rectangle {
+    background: Theme.surface;
+    init => { Radio.load(); }
+    StatusBar { y: 0; width: parent.width; }
+    Text { x: 24px; y: 40px; text: "Radio & Podcasts"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    Rectangle {
+        x: 16px; y: 86px; width: parent.width - 32px; height: 48px; border-radius: 24px; background: Theme.container-high;
+        Tab { x: 2px; y: 2px; width: (parent.width - 4px) / 2; label: "Radio"; on: Radio.tab == 0; clicked => { Radio.tab = 0; Radio.load(); } }
+        Tab { x: parent.width / 2; y: 2px; width: (parent.width - 4px) / 2; label: "Podcasts"; on: Radio.tab == 1; clicked => { Radio.tab = 1; Radio.load(); } }
+    }
+    Field {
+        x: 16px; y: 144px; width: parent.width - 32px; height: 48px;
+        placeholder: Radio.tab == 0 ? "Search stations" : "Search podcasts";
+        accepted(t) => { Radio.search(t); }
+    }
+    if Radio.error != "": Text { x: 24px; y: 210px; width: parent.width - 48px; text: Radio.error; color: Theme.error; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+    if Radio.loading: Text { x: 24px; y: 210px; text: "Loading…"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+    property <[MediaRow]> list: Radio.tab == 0 ? Radio.stations : Radio.pods;
+    Flickable {
+        y: 200px; height: parent.height - 200px - (Audio.active ? 76px : 0px);
+        viewport-height: root.list.length * 72px + 12px;
+        for r[i] in root.list: Row {
+            y: i * 72px; width: parent.width; item: r;
+            clicked => { if (Radio.tab == 0) { Radio.play-station(i); } else { Radio.open-pod(i); } }
+        }
+    }
+    // a podcast's episodes
+    if Radio.pod-open: Rectangle {
+        background: Theme.surface;
+        TouchArea { }
+        StatusBar { y: 0; width: parent.width; }
+        Rectangle {
+            x: 8px; y: 34px; width: 48px; height: 48px; border-radius: 24px;
+            background: pb.pressed ? Theme.on-surface.with-alpha(0.1) : transparent;
+            Icon { d: Icons.back; size: 22px; tint: Theme.on-surface; }
+            pb := TouchArea { clicked => { Radio.pod-open = false; } }
+        }
+        Rectangle { x: 20px; y: 92px; width: 96px; height: 96px; border-radius: 22px; clip: true; background: Theme.tertiary-container;
+            Image { width: parent.width; height: parent.height; source: Radio.pod-art; image-fit: cover; } }
+        Text { x: 132px; y: 100px; width: parent.width - 152px; height: 80px; text: Radio.pod-title; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 600; wrap: word-wrap; overflow: elide; }
+        if Radio.loading: Text { x: 24px; y: 204px; text: "Loading episodes…"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+        Flickable {
+            y: 204px; height: parent.height - 204px - (Audio.active ? 76px : 0px);
+            viewport-height: Radio.episodes.length * 72px + 12px;
+            for e[i] in Radio.episodes: Row { y: i * 72px; width: parent.width; item: e; clicked => { Radio.play-episode(i); } }
+        }
+    }
+    NowBar { y: parent.height - 76px; width: parent.width; }
+    if Audio.full: NowFull { width: parent.width; height: parent.height; }
+}
