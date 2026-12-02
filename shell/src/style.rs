@@ -12,13 +12,20 @@ use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::RefCell;
 
 /// Colori base offerti oltre a quelli presi dallo sfondo
-pub const BASIC: [(&str, u32); 6] = [
+pub const BASIC: [(&str, u32); 12] = [
+    // the first six keep their place: saved choices are indexes
     ("Blue", 0x4285f4),
     ("Green", 0x2e9e5b),
     ("Purple", 0x8e6cef),
     ("Pink", 0xe8508a),
     ("Orange", 0xf08a24),
     ("Lime", 0xa8d930),
+    ("Cheip", 0x1f8a70),
+    ("Indigo", 0x5b5fd6),
+    ("Red", 0xd93b3b),
+    ("Amber", 0xf2b705),
+    ("Teal", 0x16a5a5),
+    ("Cyan", 0x22b8e0),
 ];
 
 thread_local! {
@@ -97,12 +104,19 @@ fn ensure_seeds(ui: &AppWindow) {
 
 /// Colori e luminosita degli sfondi inclusi, calcolati in anticipo con lo
 /// stesso algoritmo (test print_wallpaper_seeds): niente lavoro all'avvio.
-const BUILTIN: [(&[u32], bool); 5] = [
+const BUILTIN: [(&[u32], bool); 11] = [
     (&[0xd0557c, 0x7c2e60], true),
     (&[0x12695e, 0x0e3036, 0x07141c], false),
     (&[0x8c2f1f, 0xfcc78e, 0xfff9df], true),
     (&[0x28204e, 0x0e5d87, 0x8b4374], false),
     (&[0x696d78, 0x60656b, 0x16161b], false),
+    (&[0x3e52ba, 0x289c97, 0x276786], false),
+    (&[0x7d2e22, 0x3d2313, 0x7a5524], false),
+    (&[0x174b71, 0x1d5369, 0x2f717f], false),
+    (&[0x345b34, 0x313d22], false),
+    (&[0xc2736c, 0x7e4463, 0x62397a], false),
+    // Midnight: pure black (saves battery on OLED), Cheip teal for colours
+    (&[0x1f8a70, 0x0b151d], false),
 ];
 
 fn wallpaper_seeds(ui: &AppWindow, wp: i32) -> Vec<Rgb> {
@@ -259,7 +273,7 @@ mod gen {
     #[test]
     #[ignore]
     fn print_wallpaper_seeds() {
-        for n in ["petal", "lagoon", "dune", "bloom", "graphite"] {
+        for n in ["petal", "lagoon", "dune", "bloom", "graphite", "aurora", "ember", "ocean", "moss", "dusk", "midnight"] {
             let img = slint::Image::load_from_path(std::path::Path::new(&format!("ui/wallpapers/{n}.jpg"))).unwrap();
             let s: Vec<String> = super::seeds_of(&img).iter().map(|c| format!("0x{:02x}{:02x}{:02x}", c.red, c.green, c.blue)).collect();
             println!("SEED {n} [{}] light={}", s.join(", "), super::is_light(&img));

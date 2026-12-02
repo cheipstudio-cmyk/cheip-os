@@ -651,3 +651,21 @@ export component AppGear inherits Rectangle {
     Icon { d: Icons.gear; size: 24px; tint: root.tint; }
     gt := TouchArea { clicked => { AppOpts.show(root.app); } }
 }
+
+// The Cheip OS loader: the logo's wavy star in the theme colour, turning
+// smoothly. One loader for everything that waits: opening an app, the
+// Store, Wi-Fi scans
+export component CheipLoader inherits Rectangle {
+    in property <length> size: 64px;
+    in property <bool> running: true;
+    in property <color> tint: Theme.primary;
+    width: root.size; height: root.size;
+    property <float> t: root.running ? mod(animation-tick() / 1ms, 1800) / 1800 : 0;
+    Path {
+        width: root.size; height: root.size;
+        commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100;
+        fill: root.tint;
+        transform-rotation: root.t * 360deg;
+        transform-scale: 0.92 + 0.08 * (1 - cos(root.t * 720deg)) / 2;
+    }
+}

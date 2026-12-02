@@ -465,6 +465,18 @@ fn main() {
         );
         ctx.advance(700);
         ctx.shot("settings-bluetooth");
+        // an outside app opening: the Cheip loader, then its first start note
+        shell.invoke_close_app();
+        ctx.advance(500);
+        open("browser");
+        shell.set_wl_app(true);
+        shell.set_wl_has_frame(false);
+        shell.set_wl_status("Opening…".into());
+        ctx.advance(450);
+        ctx.shot("app-opening");
+        shell.set_wl_status("Starting Android. The first time today takes a minute or two".into());
+        ctx.advance(900);
+        ctx.shot("app-opening-android");
         return;
     }
 

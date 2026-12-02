@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Sys, Shell, Cal, Notes, Cam, EventItem } from "data.slint";
-import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented } from "components.slint";
+import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader } from "components.slint";
 import { TimePicker } from "clock.slint";
 
 // ---------- Calendario ----------
@@ -405,15 +405,10 @@ export component WlView inherits Rectangle {
     }
     if !Shell.wl-has-frame: Rectangle {
         y: root.top; height: root.ah;
-        Rectangle {
-            width: 72px; height: 72px; border-radius: 36px;
-            background: Shell.app-has-picture ? transparent : Theme.primary-container;
-            clip: true;
-            if !Shell.app-has-picture: Icon { d: Shell.app-glyph; size: 36px; tint: Theme.on-primary-container; }
-            if Shell.app-has-picture: Image { width: parent.width; height: parent.height; source: Shell.app-picture; image-fit: contain; }
-        }
-        Text {
-            y: parent.height / 2 + 56px;
+        CheipLoader { size: 72px; }
+        // only real news under the loader (a slow first start), never "Opening"
+        if Shell.wl-status != "Opening…": Text {
+            y: parent.height / 2 + 68px;
             x: 32px; width: parent.width - 64px;
             text: Shell.wl-status; horizontal-alignment: center; wrap: word-wrap;
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
