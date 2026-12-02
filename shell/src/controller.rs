@@ -480,8 +480,66 @@ pub fn on_key(k: crate::keys::Key) {
             // outside apps stop drawing while the screen is off
             #[cfg(feature = "native")]
             crate::ctl_wl::screen(&ui, !s.screen_off);
+            // standby: a minute later, close every app but the two kept
+            if s.screen_off && s.live {
+                let t = slint::Timer::default();
+                t.start(slint::TimerMode::SingleShot, std::time::Duration::from_secs(60), standby_clean);
+                STANDBY.with(|x| *x.borrow_mut() = Some(t));
+            } else {
+                STANDBY.with(|x| *x.borrow_mut() = None);
+            }
         }
     }
+}
+
+thread_local! {
+    static STANDBY: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
+
+fn standby_keep(st: &State) -> Vec<String> {
+    st.store.data.prefs.get("standby_keep").map(|v| v.split(',').filter(|x| !x.is_empty()).map(String::from).collect()).unwrap_or_default()
+}
+
+/// Screen off for a minute: apps closed (memory and battery), calls and
+/// messages untouched (they live in the shell), the two chosen apps kept
+fn standby_clean() {
+    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    if !s.screen_off || s.call.is_some() || s.store.data.prefs.get("p_standby_clean").map(|v| v == "0").unwrap_or(false) {
+        return;
+    }
+    let keep = standby_keep(&s);
+    #[cfg(feature = "native")]
+    {
+        let android: Vec<String> = s.recents.iter().filter(|r| r.android && !keep.contains(&r.id)).map(|r| r.id.clone()).collect();
+        let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
+        if !android.is_empty() || !keep_android {
+            crate::ctl_wl::stop_android_apps(android, !keep_android);
+        }
+        for r in s.recents.iter().filter(|r| !r.android && !keep.contains(&r.id)) {
+            crate::ctl_wl::kill_app(&r.id);
+        }
+    }
+    s.recents.retain(|r| keep.contains(&r.id));
+    push_recents(&ui, &s);
+}
+
+/// The apps that can be kept running in standby: the ones with a process
+/// of their own (the browser, Android apps)
+pub fn push_standby(ui: &AppWindow) {
+    let Some(st) = shared() else { return };
+    let Ok(s) = st.try_borrow() else { return };
+    push_standby_from(ui, &s);
+}
+
+fn push_standby_from(ui: &AppWindow, s: &State) {
+    let keep = standby_keep(s);
+    let v: Vec<crate::DetoxItem> = catalog()
+        .into_iter()
+        .filter(|(id, _, android, _)| *android || id == "browser")
+        .map(|(id, name, _, _)| crate::DetoxItem { glyph: glyph(ui, &id), on: keep.contains(&id), id: id.into(), name: name.into() })
+        .collect();
+    ui.global::<Sys>().set_standby_apps(slint::ModelRc::new(slint::VecModel::from(v)));
 }
 
 // ---------- refresh verso la UI ----------
@@ -1173,6 +1231,7 @@ pub fn grid_apps(st: &State) -> Vec<(String, String, bool, Option<PathBuf>)> {
 }
 
 pub fn push_apps(ui: &AppWindow, st: &State) {
+    push_standby_from(ui, st);
     let q = st.search.to_lowercase();
     let grid: Vec<AppEntry> = if q.is_empty() {
         grid_apps(st).into_iter().map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon)).collect()
@@ -1439,6 +1498,7 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "kbd_preview" => ui.global::<Kbd>().set_preview(v != 0),
         "boost" => s.set_boost(v != 0),
         "saver_auto" => s.set_saver_auto(v),
+        "standby_clean" => s.set_standby_clean(v != 0),
         "low_warn" => s.set_low_warn(v),
         "nav_buttons" => s.set_nav_buttons(v != 0),
         "w_show" => s.set_w_show(v != 0),
@@ -2095,6 +2155,27 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_style::wire(ui, &st);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
+    ui.global::<Sys>().on_standby_pick(|id| {
+        let Some(ui) = ui_handle() else { return };
+        let Some(st) = shared() else { return };
+        {
+            let Ok(mut s) = st.try_borrow_mut() else { return };
+            let mut keep = standby_keep(&s);
+            if let Some(p) = keep.iter().position(|x| x.as_str() == id.as_str()) {
+                keep.remove(p);
+            } else if keep.len() < 2 {
+                keep.push(id.to_string());
+            } else {
+                drop(s);
+                toast(&ui, "Two apps at most: remove one first");
+                return;
+            }
+            s.store.data.prefs.insert("standby_keep".into(), keep.join(","));
+            s.store.save();
+        }
+        push_standby(&ui);
+    });
+    push_standby(ui);
     {
         let s = st.borrow();
         let h24 = s.store.data.prefs.get("h24").map(|v| v == "1").unwrap_or(true);

@@ -477,6 +477,26 @@ export component SettingsApp inherits Rectangle {
                 changed(v) => { Sys.pref("low_warn", 5 + round(v * 9) * 5); }
             }
         }
+        Header { text: "   Standby"; }
+        SwitchItem {
+            first: true; last: !Sys.standby-clean; label: "Close apps in standby";
+            detail: "A minute after the screen goes off";
+            on: Sys.standby-clean; toggled(v) => { Sys.pref("standby_clean", v ? 1 : 0); }
+        }
+        if Sys.standby-clean: GroupItem {
+            last: true; height: 84px + max(1, ceil(Sys.standby-apps.length / 2)) * 56px;
+            Text { x: 20px; y: 16px; width: parent.width - 40px; text: "Keep running, up to two. Calls and messages always arrive"; wrap: word-wrap; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+            if Sys.standby-apps.length == 0: Text { x: 20px; y: 64px; width: parent.width - 40px; text: "Apps you install from the Store show up here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            for a[i] in Sys.standby-apps: Rectangle {
+                x: 16px + mod(i, 2) * (parent.width - 32px + 8px) / 2; y: 72px + floor(i / 2) * 56px;
+                width: (parent.width - 40px) / 2; height: 46px; border-radius: 23px;
+                background: a.on ? Theme.secondary-container : Theme.container-highest;
+                animate background { duration: Theme.fast; }
+                Icon { x: 14px; d: a.on ? Icons.check : (a.glyph != "" ? a.glyph : Icons.android-f); size: 20px; tint: a.on ? Theme.on-secondary-container : Theme.on-surface-variant; }
+                Text { x: 44px; width: parent.width - 56px; text: a.name; color: a.on ? Theme.on-secondary-container : Theme.on-surface; font-family: Theme.body; font-size: 14px; vertical-alignment: center; overflow: elide; }
+                TouchArea { clicked => { Sys.standby-pick(a.id); } }
+            }
+        }
         Header { text: "   Battery health"; }
         InfoItem { first: true; last: Sys.bat-cycles == ""; label: "Health"; value: Sys.bat-health; }
         if Sys.bat-cycles != "": InfoItem { last: true; label: "Charge cycles"; value: Sys.bat-cycles; }

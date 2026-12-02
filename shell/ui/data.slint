@@ -1,5 +1,6 @@
 // Strutture e global riempiti dal codice Rust
 
+export struct DetoxItem { id: string, name: string, glyph: string, on: bool }
 export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color }
 export struct NotifItem { id: int, app: string, app-id: string, glyph: string, time: string, text: string, android: bool, progress: float }
 export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
@@ -66,6 +67,10 @@ export global Sys {
     in property <string> cores: "";
     in property <int> swap-used: 0;
     in property <int> swap-total: 0;
+    // Standby: apps closed a minute after the screen goes off, but two kept
+    in-out property <bool> standby-clean: true;
+    in property <[DetoxItem]> standby-apps;
+    callback standby-pick(string);
     // System navigation: true = Back/Home/Recents buttons, false = gestures
     in-out property <bool> nav-buttons: false;
     // Home widget: which tiles it shows (Settings > Wallpaper & style)
@@ -508,7 +513,6 @@ export global Setup {
 
 // Cheip Store: Android apps (F-Droid, curated), system apps, the phones in the shop
 export struct StoreItem { id: string, glyph: string, name: string, summary: string, category: string, version: string, size: string, icon: image, has-icon: bool, action: string, busy: bool, progress: float, fixed: bool }
-export struct DetoxItem { id: string, name: string, glyph: string, on: bool }
 // Detox: a quiet phone. A big clock, two or three apps, nothing else
 export global DetoxG {
     in-out property <bool> active: false;
