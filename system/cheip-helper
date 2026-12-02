@@ -377,10 +377,24 @@ case "${1:-}" in
 		# Boot files right before any restart (an update may have regenerated them)
 		/usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1 || true
 		case "${2:-}" in
-			off) setsid sh -c 'sleep 1; poweroff' >/dev/null 2>&1 & ;;
-			reboot) setsid sh -c 'sleep 1; reboot' >/dev/null 2>&1 & ;;
+			off) how=poweroff ;;
+			reboot) how=reboot ;;
 			*) echo "uso: power off|reboot" >&2; exit 2 ;;
 		esac
+		# Fast: the services' own stop took 10-15 s (Android's Python, the
+		# modem, the network one by one). Android goes down at once, every
+		# process gets a second to save, then the disks are written and
+		# made read-only before the power goes: nothing is lost
+		setsid sh -c "
+			sync
+			lxc-stop -P /var/lib/waydroid/lxc -n waydroid -k >/dev/null 2>&1
+			killall5 -15; sleep 1; killall5 -9
+			sync
+			umount -a -r >/dev/null 2>&1
+			mount -o remount,ro / >/dev/null 2>&1
+			sync
+			$how -f
+		" >/dev/null 2>&1 &
 		;;
 	*)
 		echo "uso: cheip-helper update | governor <nome> | android start|stop" >&2
