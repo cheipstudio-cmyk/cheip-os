@@ -2,6 +2,18 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.0
+- Detox redone: twelve clock styles in your colour (the outline one now shows everywhere), a neon start, the apps chosen from a list in a sheet (smooth, no long page), the gear scrolls with the page. On the Detox home one moon in the middle: tap for the night clock, hold to leave. The hint blinks for five seconds, then goes
+- Night clock with date and next alarm, moving against burn-in; sideways bedside clock
+- Lock screen like a modern phone: notification icons with a preview, the player, your two shortcuts. PIN and pattern over your wallpaper, blurred
+- Dock: the pill fits your apps (one centred, two close together, three or four across) and disappears when the dock is empty
+- Recent apps: shorter cards with more space between them
+- RAM boost: a slider in Settings, System (Off, 256 MB to 1 GB)
+- Wallpaper & home: the preview shows your real home, your apps, icon shape and style, names and dock
+- Uninstall from the icon menu: hold any app on the home or the dock. Android, Linux and system apps (only Phone, Messages, Clock, Settings and Store stay). The app's data goes with it; get it again from the Store
+- Store: the Cheip star turns while it loads, searches and installs
+- Speaker, wired headphones and microphone still need the audio codec driver: Bluetooth audio works
+
 ## 0.5.12 (test build for 0.6.0)
 - Recent apps redone: a vertical carousel. Scroll up and down, the cards follow the finger and keep their speed; swipe a card right to close it; the apps above and below stay in view
 - Back, Home and Recents vibrate the moment you touch them, not after the animation

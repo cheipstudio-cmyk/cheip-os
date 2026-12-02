@@ -581,7 +581,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
 
   <section id="look" class="wrap">
     <span class="kicker">Make it yours</span>
-    <h2 class="round">Five wallpapers. <em>Four icon styles.</em></h2>
+    <h2 class="round">Twelve wallpapers. <em>Four icon styles.</em></h2>
     <p class="lead">Colors follow your wallpaper, Material You style. Pick a look below: these are real screens rendered by the same code that runs on the phone.</p>
     <div class="custom reveal">
       <div class="lumia grey"><div class="glass"><div class="screen" id="look-screen"><img src="img/wp1.webp" alt="Cheip OS home"></div></div></div>
@@ -613,6 +613,18 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <div class="bento">
       <div class="tile t-big g1">
         <span class="tag ok">Working</span>
+        <h3>Home with widgets</h3>
+        <p>Weather, now playing, next event, alarm, notes, battery, memory and storage. Hold an empty spot to add or move them.</p>
+        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/home-widgets.webp" alt="Home with widgets"></div></div></div>
+      </div>
+      <div class="tile t-sm g3">
+        <span class="tag ok">Working</span>
+        <h3>Recent apps</h3>
+        <p>A vertical carousel. Swipe a card right to close it.</p>
+        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/recents.webp" alt="Recent apps"></div></div></div>
+      </div>
+      <div class="tile t-big g1">
+        <span class="tag ok">Working</span>
         <h3>Drawn by the GPU</h3>
         <p>The Adreno 305 renders the whole interface straight to the screen, with all four CPU cores free for your apps.</p>
         <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/controls.webp" alt="Quick settings"></div></div></div>
@@ -642,10 +654,42 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
         <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/clock.webp" alt="Clock"></div></div></div>
       </div>
       <div class="tile t-md g1">
-        <span class="tag soon">Coming</span>
-        <h3>Android apps</h3>
-        <p>Open an APK from Files, check that it fits your phone, install. The Android layer behind it is still in the works.</p>
-        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/apk-sheet.webp" alt="APK installer preview"></div></div></div>
+        <span class="tag ok">New in 0.6.0</span>
+        <h3>A lock screen like a modern phone</h3>
+        <p>Notification icons with a preview, the music player, your two shortcuts, PIN or pattern over a blurred wallpaper.</p>
+        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/lock-icons.webp" alt="Lock screen with notification icons and player"></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="detox" class="wrap">
+    <span class="kicker">Detox</span>
+    <h2 class="round">One big clock. <em>Three apps. Nothing else.</em></h2>
+    <p class="lead">Turn the phone into a calm one in a tap. Calls and messages still reach you, everything else waits.</p>
+    <div class="bento">
+      <div class="tile t-big g3">
+        <span class="tag ok">New in 0.6.0</span>
+        <h3>Twelve clock styles</h3>
+        <p>Stack, bold, slim, outline, shapes, analog, words, neon, split, ring, mono and more, each in the colour you choose. A spark of neon light opens Detox.</p>
+        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/detox-neon.webp" alt="Detox with the neon clock"></div></div></div>
+      </div>
+      <div class="tile t-sm g1">
+        <span class="tag ok">New in 0.6.0</span>
+        <h3>Your three apps</h3>
+        <p>Pick them from a list. Phone and Messages always work.</p>
+        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/detox-home.webp" alt="Detox home"></div></div></div>
+      </div>
+      <div class="tile t-md g4">
+        <span class="tag ok">New in 0.6.0</span>
+        <h3>Night clock</h3>
+        <p>Dim on black with the date and your next alarm, moving a little every minute so nothing burns in. Sideways for the bedside.</p>
+        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/detox-night.webp" alt="Detox night clock"></div></div></div>
+      </div>
+      <div class="tile t-md g2">
+        <span class="tag ok">New in 0.6.0</span>
+        <h3>Hard to leave</h3>
+        <p>Hold the moon to go back to the full phone. A tap shows the night clock.</p>
+        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/detox-outline.webp" alt="Detox outline clock"></div></div></div>
       </div>
     </div>
   </section>
@@ -662,7 +706,10 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <li><b>Screen, touch</b>, keyboard, vibration</li>
           <li><b>Charging</b> and a battery level that counts the real charge</li>
           <li><b>Wi-Fi:</b> finds networks, connects, remembers them</li>
-          <li><b>Apps:</b> home, quick settings, settings, files, clock, calendar, notes, calculator</li>
+          <li><b>Apps:</b> home with widgets, quick settings, settings, files, clock, calendar, notes, calculator, weather, music, radio, Detox</li>
+          <li><b>Lock screen</b> with PIN or pattern, notification icons and the player</li>
+          <li><b>Updates over the air</b>, keeping your data</li>
+          <li><b>Store</b> for system, Linux and Android apps</li>
           <li><b>Dual boot</b> with Windows Phone, restart into Windows from Settings</li>
           <li><b>Install</b> from this page</li>
         </ul>
@@ -671,9 +718,9 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
         <h3><i></i>In progress</h3>
         <ul>
           <li><b>60 fps</b> everywhere</li>
-          <li><b>Updates over the air</b>, keeping your data</li>
+          <li><b>Bluetooth</b> headphones and speakers</li>
           <li><b>Browser</b> with downloads</li>
-          <li><b>Android apps</b></li>
+          <li><b>Android apps</b>, start or suspend them from quick settings</li>
         </ul>
       </div>
       <div class="scol no">
@@ -682,11 +729,11 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <li><b>Sound</b> and microphone</li>
           <li><b>Calls</b>, SMS, mobile data</li>
           <li><b>Camera</b> and flash</li>
-          <li>GPS, Bluetooth</li>
+          <li>GPS</li>
         </ul>
       </div>
     </div>
-    <p class="updated">Updated for Cheip OS 0.4.77, November 30, 2026.</p>
+    <p class="updated">Updated for Cheip OS 0.6.0, December 3, 2026.</p>
   </section>
 
 

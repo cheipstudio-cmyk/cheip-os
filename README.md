@@ -15,6 +15,12 @@
 
 <p align="center"><img src="docs/gallery.jpg" alt="Cheip OS screens" width="100%"></p>
 
+## Detox
+
+One big clock, the three apps you choose, calls and messages. Nothing else. Twelve clock styles in your colour, a neon start, a night clock that moves against burn-in and shows your next alarm, a sideways bedside mode. Hold the moon to leave.
+
+<p align="center"><img src="site/img/detox-neon.webp" width="24%"> <img src="site/img/detox-home.webp" width="24%"> <img src="site/img/detox-night.webp" width="24%"> <img src="site/img/lock-icons.webp" width="24%"></p>
+
 ## Devices
 
 | Device | Chip | Status |
@@ -38,21 +44,24 @@ For the one-time bootloader unlock with [WPInternals](https://github.com/ReneLer
 
 | Working | In progress | Next |
 |---|---|---|
-| GPU-drawn interface, 4 cores at 1.19 GHz | 60 fps everywhere | Sound and microphone |
-| Screen, touch, keyboard, vibration | Over-the-air updates keeping your data | Calls, SMS, mobile data |
+| GPU-drawn interface, 4 cores at 1.19 GHz | 60 fps everywhere | Speaker, wired headphones, microphone |
+| Screen, touch, keyboard, vibration | Bluetooth headphones and speakers | Calls, SMS, mobile data |
 | Charging and a real battery level | Browser with downloads | Camera and flash |
-| Wi-Fi: scan, connect, saved networks | Android apps | GPS, Bluetooth |
-| Home, multitasking with app previews, quick settings | | |
-| Settings, files, clock with world time, calendar, notes, calculator | | |
+| Wi-Fi: scan, connect, saved networks | Android apps (start or suspend from quick settings) | GPS |
+| Home with widgets, vertical recent apps, quick settings | | |
+| Lock screen with PIN or pattern, notification icons, player | | |
+| Settings, files, clock, calendar, notes, calculator, weather, music, radio, Detox | | |
+| Store for system, Linux and Android apps; uninstall any app but Phone, Messages and Clock | | |
+| Over-the-air updates keeping your data | | |
 | Dual boot with Windows Phone | | |
 
-Tested on the Lumia 735, Cheip OS 0.4.77. Only what works on real hardware is listed as working.
+Tested on the Lumia 735, Cheip OS 0.6.0. Only what works on real hardware is listed as working.
 
 ## Make it yours
 
 <p align="center"><img src="docs/looks.jpg" alt="Wallpapers and icon styles" width="100%"></p>
 
-Five wallpapers, Material You colors and four icon styles: themed, colorful, monochrome and outline.
+Twelve wallpapers, twelve colours, Material You and four icon styles: themed, colorful, monochrome and outline.
 
 ## Goals
 
