@@ -129,6 +129,8 @@ fn show_call(ui: &AppWindow, st: &mut State) {
 /// Fine chiamata: registro, eventuale notifica di chiamata persa
 fn end_call(ui: &AppWindow, st: &mut State) {
     let Some(c) = st.call.take() else { return };
+    ui.global::<Phone>().set_call_pad(false);
+    ui.global::<Phone>().set_call_tones("".into());
     if !c.number.is_empty() && (st.modem_ok || !st.live) {
         let (dir, secs) = match (c.incoming, c.answered_at) {
             (true, None) => ("missed", 0),
@@ -269,6 +271,16 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             c.answered_at = Some(now_ts());
         }
         show_call(&ui, &mut s);
+    }));
+    p.on_tone(with!(ui, st, |_ui, s, t| {
+        if let Some(c) = &s.call {
+            if s.live && !c.path.is_empty() {
+                let (path, t) = (c.path.clone(), t.to_string());
+                std::thread::spawn(move || {
+                    modem::dtmf(&path, &t);
+                });
+            }
+        }
     }));
     p.on_hangup(with!(ui, st, |ui, s| {
         if let Some(c) = &s.call {

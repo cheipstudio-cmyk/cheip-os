@@ -102,6 +102,8 @@ start_pre() {
 		/usr/libexec/cheip/cheip-helper cpu-apply
 		sleep 10
 	done ) >/dev/null 2>&1 &
+	# Firefox from older versions goes away (Cheip Web is the browser)
+	/usr/libexec/cheip/cheip-helper browser cleanup >/dev/null 2>&1
 	# Why only one core: kernel lines about the secondary CPUs, shown in the diagnostics
 	dmesg 2>/dev/null | grep -iE "smp|secondary|cpu[123]|scm|boot address" | tail -n 3 | cut -c1-90 | tr '\n' ' ' > /var/log/cheip-smp.txt
 	chmod 644 /var/log/cheip-smp.txt

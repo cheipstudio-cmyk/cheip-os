@@ -99,6 +99,11 @@ pub fn accept(path: &str) -> bool {
     mmcli(&["-o", path, "--accept"]).is_some()
 }
 
+/// A keypad tone during the call (IVR menus)
+pub fn dtmf(path: &str, tone: &str) -> bool {
+    mmcli(&["-o", path, &format!("--send-dtmf={tone}")]).is_some()
+}
+
 pub fn hangup(path: &str) -> bool {
     mmcli(&["-o", path, "--hangup"]).is_some()
 }

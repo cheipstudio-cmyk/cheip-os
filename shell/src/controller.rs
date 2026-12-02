@@ -167,7 +167,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "settings" | "system" => i.get_gear_f(),
         "log" => i.get_code_f(),
         "calculator" => i.get_keypad_f(),
-        "store" => i.get_apps_f(),
+        "store" => i.get_bag_f(),
         "detox" => i.get_hourglass_f(),
         "wifi" => i.get_wifi_f(),
         "dati" => i.get_data_f(),
@@ -2021,7 +2021,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         g.set_from_size(size);
         g.set_from_h(-1.0);
         g.set_app_glyph(glyph(&ui, id.as_str()));
-        // Outside app (the browser is Firefox when installed)
+        // Outside app (the browser: Cheip Web)
         #[cfg(feature = "native")]
         if s.live {
             crate::ctl_wl::open(&ui, id.as_str(), android);

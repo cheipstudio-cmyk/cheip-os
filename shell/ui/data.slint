@@ -275,6 +275,10 @@ export global Phone {
     callback call(string);
     callback answer();
     callback hangup();
+    // tones during a call (menus: "press 1"), sent through the modem
+    in-out property <bool> call-pad: false;
+    in-out property <string> call-tones: "";
+    callback tone(string);
     callback add-contact(string, string);
     // Country calling code for new numbers (+39 by default)
     in-out property <string> prefix: "+39";

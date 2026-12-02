@@ -502,7 +502,7 @@ fn main() {
     if std::env::var("CHEIP_SWTEST").is_ok() {
         shell.invoke_unlock();
         ctx.advance(900);
-        for a in ["clock", "files", "settings", "browser", "notes"] {
+        for a in ["clock", "files", "settings", "calculator", "notes"] {
             shell.invoke_open_app(a.into(), 100.0, 300.0, 56.0);
             ctx.advance(600);
             shell.invoke_close_app();
@@ -759,6 +759,11 @@ fn main() {
     ui.global::<Phone>().invoke_call("+393331234567".into());
     ctx.advance(700);
     ctx.shot("chiamata");
+    ui.global::<Phone>().set_call_pad(true);
+    ui.global::<Phone>().set_call_tones("1#".into());
+    ctx.advance(500);
+    ctx.shot("chiamata-tastierino");
+    ui.global::<Phone>().set_call_pad(false);
     ui.global::<Phone>().invoke_hangup();
     ctx.advance(700);
 
@@ -772,18 +777,8 @@ fn main() {
     ctx.shot("conversazione");
     ui.global::<Msg>().invoke_close_thread();
 
-    shell.invoke_close_app();
-    ctx.advance(600);
-    open("browser");
-    ctx.advance(700);
-    ctx.shot("browser-inizio");
-    {
-        let page = cheip_shell::web::parse(cheip_shell::demo::PAGE, "https://cheipstudio.org/blog/cheip-os-0-2");
-        let mut s = st.borrow_mut();
-        cheip_shell::ctl_web::show_page(&ui, &mut s, page);
-    }
-    ctx.advance(300);
-    ctx.shot("browser-pagina");
+    // the browser is Cheip Web, an app of its own drawn by WebKit: its
+    // screenshots come from the browser test in CI, not from here
 
     shell.invoke_close_app();
     ctx.advance(600);

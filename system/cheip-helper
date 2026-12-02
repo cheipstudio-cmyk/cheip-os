@@ -177,36 +177,22 @@ case "${1:-}" in
 		esac
 		;;
 	browser)
-		# Firefox, on its own and after the system update: a big install in the
-		# same transaction as the kernel crashed kernels before 0.4.90 (GPU
-		# shrinker oops under memory pressure, 0.4.88). Background, logged,
-		# packages downloaded first, then installed without the network
-		P=/run/cheip-browser-setup
+		# The browser is Cheip Web (WebKit). Firefox, installed by 0.4.9x and
+		# 0.5.0-0.5.2, is removed once Cheip Web can run: about 200 MB back
 		case "${2:-}" in
-			setup|auto) ;;
-			*) echo "uso: browser setup|auto" >&2; exit 2 ;;
+			cleanup) ;;
+			*) echo "uso: browser cleanup" >&2; exit 2 ;;
 		esac
-		[ -x /usr/bin/firefox-esr ] && exit 0
-		# auto (at boot): only on a kernel with the shrinker fix
-		if [ "$2" = auto ]; then
-			b=$(uname -v | sed -n 's/^#\([0-9]*\).*/\1/p')
-			[ "${b:-0}" -ge 4095 ] || exit 0
-			[ -e /var/lib/cheip/browser-failed ] && exit 0
-		fi
-		if [ -s $P.pid ] && kill -0 "$(cat $P.pid)" 2>/dev/null; then exit 0; fi
+		apk info -e firefox-esr >/dev/null 2>&1 || apk info -e mobile-config-firefox >/dev/null 2>&1 || exit 0
+		[ -x /usr/bin/cheip-web ] && apk info -e webkit2gtk-6.0 >/dev/null 2>&1 || exit 0
 		(
-			D=/var/cache/cheip-browser
-			: > $P.log
-			rc=1
+			sleep 120
 			for try in 1 2 3; do
-				nice -n 19 apk add --progress-fd 3 firefox-esr mobile-config-firefox 3>$P.progress >> $P.log 2>&1 && { rc=0; break; }
-				apk update >> $P.log 2>&1
-				sleep 10
+				nice -n 19 apk del firefox-esr mobile-config-firefox > /run/cheip-browser-cleanup.log 2>&1 && break
+				sleep 30
 			done
-			if [ $rc = 0 ]; then rm -f /var/lib/cheip/browser-failed; else mkdir -p /var/lib/cheip; touch /var/lib/cheip/browser-failed; fi
-			echo "cheip-exit $rc" >> $P.log
+			rm -rf /usr/lib/firefox-esr/defaults/pref/cheip.js /var/lib/cheip/browser-failed
 		) >/dev/null 2>&1 &
-		echo $! > $P.pid
 		;;
 	saver)
 		# Battery Saver for real: CPU capped at 787 MHz, cores 3 and 4 off,

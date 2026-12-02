@@ -1,5 +1,5 @@
 //! Outside apps in the shell: the compositor thread (wl.rs) on one side, the
-//! app window on the other. For now one app: the browser (Firefox), opened in
+//! app window on the other. For now one app: the browser (Cheip Web), opened in
 //! place of the built-in reader when it is installed. Android through
 //! Waydroid comes in the same way next.
 
@@ -14,8 +14,8 @@ use crate::{AppWindow, Shell, WlLayer};
 
 /// App id in the shell -> program and the Wayland app_id it shows up with
 const APPS: &[(&str, &[&str], &str)] = &[
-    // Cheip Web (WebKit, light); Firefox only if Cheip Web is missing
-    ("browser", &["/usr/bin/cheip-web", "/usr/bin/firefox-esr", "/usr/bin/firefox"], "org.cheipos.web"),
+    // Cheip Web (WebKit, light)
+    ("browser", &["/usr/bin/cheip-web"], "org.cheipos.web"),
 ];
 
 #[derive(Default)]
