@@ -37,6 +37,8 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] One loader everywhere: the Cheip OS logo turning, very smooth (Store loading, app opening, Wi-Fi scan, anything that waits)
 - [ ] Every tap gives perfect feedback (press state, ripple or scale, haptic where it fits)
 - [ ] Music empty state redone
+- [ ] No more "..." cut texts: subtitles and summaries wrap on two lines, status texts short ("Starting Android", "Installing 75%"), check every system app and the shell at 360 dp
+- [ ] Store: the list scrolls under the search bar and tabs without being cut (K-9 row shows behind the tabs)
 
 ## Apps
 - [x] Linux apps: keyboard closes with the check key and with the screen off
