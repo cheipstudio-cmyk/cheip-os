@@ -24,6 +24,15 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Wallpaper & style preview identical to the real home (our icons, shapes)
 - [ ] Lock screen: PIN and pattern
 
+## Home edit and widgets
+- [ ] Edit mode also from a long press on an empty spot of the home
+- [ ] Widgets move like apps in edit mode
+- [ ] More widgets, same size as today's, for several apps (weather, music, calendar, clock, notes, ...)
+
+## Media
+- [ ] Music, radio, podcast player stays in the notification shade until the app is closed, as on Android
+- [ ] The same player on the lock screen
+
 ## Status bar and lock screen
 - [ ] Opening an app (system ones too) the status bar redraws together with the app: it must stay the same, still, always on top
 - [ ] Notification icons at the top left, right of the clock, as on Android
