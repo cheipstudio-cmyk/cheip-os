@@ -20,6 +20,25 @@ pub struct Event {
     /// HH:MM
     pub time: String,
     pub title: String,
+    /// Stable id (edit, delete); 0 in files from before 0.5.8, set on open
+    #[serde(default)]
+    pub id: i64,
+    /// Reminder, minutes before the start (0: none)
+    #[serde(default = "default_remind")]
+    pub remind: i32,
+    /// The reminder was shown (it never comes twice)
+    #[serde(default)]
+    pub reminded: bool,
+}
+
+fn default_remind() -> i32 {
+    30
+}
+
+impl Event {
+    pub fn new(date: &str, time: &str, title: &str) -> Self {
+        Event { date: date.into(), time: time.into(), title: title.into(), id: 0, remind: 30, reminded: false }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -167,12 +186,25 @@ impl Store {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        Store { path: Some(path), data }
+        let mut st = Store { path: Some(path), data };
+        st.ensure_ids();
+        st
+    }
+
+    /// Events without an id (older files) get one
+    pub fn ensure_ids(&mut self) {
+        let mut next = self.data.events.iter().map(|e| e.id).max().unwrap_or(0) + 1;
+        for e in self.data.events.iter_mut().filter(|e| e.id == 0) {
+            e.id = next;
+            next += 1;
+        }
     }
 
     /// Solo in memoria, per gli screenshot e i test
     pub fn memory(data: Data) -> Self {
-        Store { path: None, data }
+        let mut st = Store { path: None, data };
+        st.ensure_ids();
+        st
     }
 
     pub fn save(&self) {
@@ -218,8 +250,38 @@ impl Store {
         v
     }
 
-    pub fn add_event(&mut self, date: &str, time: &str, title: &str) {
-        self.data.events.push(Event { date: date.into(), time: time.into(), title: title.into() });
+    pub fn add_event(&mut self, date: &str, time: &str, title: &str) -> i64 {
+        self.add_event_full(date, time, title, 30)
+    }
+
+    pub fn add_event_full(&mut self, date: &str, time: &str, title: &str, remind: i32) -> i64 {
+        let id = self.data.events.iter().map(|e| e.id).max().unwrap_or(0) + 1;
+        self.data.events.push(Event { id, remind, ..Event::new(date, time, title) });
+        id
+    }
+
+    /// Change an event: title, time, reminder (the reminder can come again)
+    pub fn update_event(&mut self, id: i64, time: &str, title: &str, remind: i32) -> bool {
+        let Some(e) = self.data.events.iter_mut().find(|e| e.id == id) else { return false };
+        e.time = time.into();
+        e.title = title.into();
+        e.remind = remind;
+        e.reminded = false;
+        true
+    }
+
+    pub fn delete_event(&mut self, id: i64) -> bool {
+        let n = self.data.events.len();
+        self.data.events.retain(|e| e.id != id);
+        self.data.events.len() != n
+    }
+
+    /// The next events from this date on (date, time order)
+    pub fn upcoming(&self, from: &str, n: usize) -> Vec<Event> {
+        let mut v: Vec<Event> = self.data.events.iter().filter(|e| e.date.as_str() >= from).cloned().collect();
+        v.sort_by(|a, b| (a.date.as_str(), a.time.as_str()).cmp(&(b.date.as_str(), b.time.as_str())));
+        v.truncate(n);
+        v
     }
 
     pub fn events_on(&self, date: &str) -> Vec<Event> {
@@ -316,6 +378,20 @@ mod tests {
         assert_eq!(s.data.notes.iter().find(|n| n.id == b).unwrap().title, "Idee OS");
         s.remove_note(a);
         assert_eq!(s.sorted_notes(true).len(), 0);
+    }
+
+    #[test]
+    fn events_edit_delete_upcoming() {
+        let mut s = Store::memory(Data::default());
+        let a = s.add_event("2026-12-03", "09:00", "A");
+        let b = s.add_event_full("2026-12-02", "18:00", "B", 120);
+        assert_ne!(a, b);
+        assert!(s.update_event(a, "10:00", "A2", 60));
+        let up = s.upcoming("2026-12-01", 5);
+        assert_eq!(up[0].title, "B");
+        assert_eq!(up[1].time, "10:00");
+        assert!(s.delete_event(b));
+        assert_eq!(s.data.events.len(), 1);
     }
 
     #[test]

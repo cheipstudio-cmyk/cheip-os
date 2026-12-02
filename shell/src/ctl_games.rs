@@ -94,6 +94,17 @@ fn new_sudoku(ui: &AppWindow, level: usize) {
     });
 }
 
+/// 2048: best score back to zero
+pub fn reset_best(ui: &AppWindow) {
+    save("2048_best", "0".into());
+    TW.with(|t| {
+        if let Some(t) = t.borrow_mut().as_mut() {
+            t.best = 0;
+        }
+    });
+    push_tw(ui);
+}
+
 fn push_tw(ui: &AppWindow) {
     let g = ui.global::<Games>();
     TW.with(|t| {

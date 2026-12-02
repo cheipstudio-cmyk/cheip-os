@@ -2,7 +2,7 @@
 // Material You colors from the wallpaper, no ads, no accounts
 import { Theme } from "theme.slint";
 import { Games, SudCell, TileCell, MineCell } from "data.slint";
-import { Icon, Icons, StatusBar } from "components.slint";
+import { Icon, Icons, StatusBar, AppGear } from "components.slint";
 
 component Chip inherits Rectangle {
     in property <string> label;
@@ -54,6 +54,7 @@ export component SudokuApp inherits Rectangle {
     background: Theme.surface;
     StatusBar { y: 0; width: parent.width; }
     Text { x: 20px; y: 36px; text: "Sudoku"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    AppGear { x: root.width - 60px; y: 34px; app: "sudoku"; }
     Text {
         x: 20px; y: 74px; width: parent.width - 40px;
         text: Games.sud-level + (Games.sud-mistakes > 0 ? "  ·  " + Games.sud-mistakes + (Games.sud-mistakes == 1 ? " mistake" : " mistakes") : "");
@@ -125,11 +126,12 @@ export component TwentyApp inherits Rectangle {
     Text { x: 20px; y: 36px; text: "2048"; color: Theme.on-surface; font-family: Theme.display; font-size: 34px; font-weight: 700; }
     // score and best
     for k[i] in ["Score", "Best"]: Rectangle {
-        x: root.width - 20px - (2 - i) * 98px + 8px; y: 34px; width: 90px; height: 56px; border-radius: 18px;
+        x: root.width - 64px - (2 - i) * 82px + 6px; y: 34px; width: 76px; height: 56px; border-radius: 18px;
         background: i == 0 ? Theme.primary-container : Theme.container-high;
         Text { y: 8px; width: parent.width; text: k; color: i == 0 ? Theme.on-primary-container : Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; horizontal-alignment: center; }
         Text { y: 24px; width: parent.width; text: i == 0 ? Games.tw-score : Games.tw-best; color: i == 0 ? Theme.on-primary-container : Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
     }
+    AppGear { x: root.width - 54px; y: 40px; app: "2048"; }
     Text { x: 20px; y: 104px; width: root.width - 40px; text: "Swipe to move the tiles. Two equal tiles become one. Reach 2048."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     property <length> bs: min(root.width - 24px, root.height - 260px);
     property <length> ts: (root.bs - 10px * 5) / 4;
@@ -191,8 +193,9 @@ export component MinesApp inherits Rectangle {
     background: Theme.surface;
     StatusBar { y: 0; width: parent.width; }
     Text { x: 20px; y: 36px; text: "Mines"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    AppGear { x: root.width - 60px; y: 34px; app: "mines"; }
     Rectangle {
-        x: root.width - 110px; y: 36px; width: 90px; height: 40px; border-radius: 20px; background: Theme.error-container;
+        x: root.width - 158px; y: 36px; width: 90px; height: 40px; border-radius: 20px; background: Theme.error-container;
         HorizontalLayout { alignment: center; spacing: 6px;
             Icon { d: Icons.flag-f; size: 18px; tint: Theme.on-error-container; y: 11px; }
             Text { text: Games.mi-flags; color: Theme.on-error-container; font-family: Theme.display; font-size: 18px; font-weight: 600; vertical-alignment: center; }

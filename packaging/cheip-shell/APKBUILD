@@ -77,6 +77,10 @@ package() {
 	install -Dm755 system/cheip-gpu "$pkgdir"/usr/libexec/cheip/cheip-gpu
 	install -Dm755 tools/gpuflip/cheip-gpuflip "$pkgdir"/usr/libexec/cheip/cheip-gpuflip
 	install -Dm644 system/www/index.html "$pkgdir"/usr/share/cheip/www/index.html
+	# Store pictures of the Cheip apps (rendered from the shell, scripts/store-shots.py)
+	for f in system/shots/*.jpg; do
+		[ -e "$f" ] && install -Dm644 "$f" "$pkgdir"/usr/share/cheip/shots/"$(basename "$f")"
+	done
 	install -Dm755 system/cheip-report "$pkgdir"/usr/libexec/cheip/cheip-report
 	install -Dm755 system/cheip-remote "$pkgdir"/usr/libexec/cheip/cheip-remote
 	install -Dm755 system/cheip-charge "$pkgdir"/usr/libexec/cheip/cheip-charge

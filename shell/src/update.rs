@@ -15,6 +15,9 @@ pub struct Manifest {
     /// Modelli supportati da questa release (compatible del device tree). Vuoto = tutti
     #[serde(default)]
     pub devices: Vec<String>,
+    /// Versions and notes of the Cheip apps in this release (apps.json)
+    #[serde(default)]
+    pub apps: serde_json::Value,
 }
 
 #[derive(Deserialize)]

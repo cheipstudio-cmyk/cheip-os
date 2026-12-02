@@ -206,7 +206,7 @@ export component SettingsApp inherits Rectangle {
                     spacing: 2px;
                     Rectangle { height: 14px; }
                     MainRow { first: true; icon: Icons.wifi-f; hue: 0; label: "Network & internet"; detail: !Sys.has-wifi ? "No Wi-Fi hardware found" : (Sys.wifi-on ? "Wi-Fi, mobile data" : "Wi-Fi off"); clicked => { Settings.open-page("network"); } }
-                    MainRow { last: true; icon: Icons.devices; hue: 0; label: "Connected devices"; detail: "Bluetooth"; clicked => { Settings.open-page("devices"); } }
+                    MainRow { last: true; icon: Icons.devices; hue: 0; label: "Connected devices"; detail: "Bluetooth, USB file transfer"; clicked => { Settings.open-page("devices"); } }
                     Rectangle { height: 14px; }
                     MainRow { first: true; icon: Icons.apps; hue: 1; label: "Apps"; detail: "Recent apps, default apps"; clicked => { Settings.open-page("apps"); } }
                     MainRow { icon: Icons.bell-f; hue: 1; label: "Notifications"; detail: "Do Not Disturb"; clicked => { Settings.open-page("notifications"); } }

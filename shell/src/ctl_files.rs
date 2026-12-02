@@ -277,8 +277,9 @@ pub fn index(ui: &AppWindow, st: &Shared, background: bool) {
     });
 }
 
-fn refresh_folder(ui: &AppWindow, st: &mut State) {
-    st.entries = files::list(&st.cwd, false);
+pub fn refresh_folder(ui: &AppWindow, st: &mut State) {
+    let hidden = st.store.data.prefs.get("files_hidden").map(|v| v == "1").unwrap_or(false);
+    st.entries = files::list(&st.cwd, hidden);
     st.fx.list = st.entries.clone();
     push_list(ui, st);
 }

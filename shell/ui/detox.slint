@@ -4,7 +4,7 @@
 // pixels are off and cost nothing)
 import { Theme } from "theme.slint";
 import { DetoxG, DetoxItem, Sys } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, Switch } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, Switch, AppGear } from "components.slint";
 
 // One clock, every style. `u` is the design unit: the clock is drawn on a
 // 300 x 330 grid and scales with the width (big on the home, small in the picker)
@@ -198,6 +198,7 @@ export component DetoxApp inherits Rectangle {
             }
         }
     }
+    AppGear { x: root.width - 60px; y: 44px; app: "detox"; }
     // Start: always in reach at the bottom
     Rectangle {
         x: 20px; y: root.height - 84px; width: root.width - 40px; height: 60px; border-radius: 30px;

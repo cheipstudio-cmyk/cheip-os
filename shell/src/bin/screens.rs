@@ -315,12 +315,6 @@ fn main() {
             mk("org.telegram.messenger", "Telegram FOSS", "Fast and secure messaging", "Install", false, 0.0),
             mk("de.danoeh.antennapod", "AntennaPod", "Podcast player", "Install", false, 0.0),
         ])));
-        g.set_phones(slint::ModelRc::new(slint::VecModel::from(vec![
-            PhoneItem { name: "Lumia 735".into(), price: "€99".into(), note: "Preorder offer, with a 32 GB card".into(), url: "".into() },
-            PhoneItem { name: "Lumia 640".into(), price: "€89".into(), note: "With a 32 GB card".into(), url: "".into() },
-            PhoneItem { name: "Lumia 650".into(), price: "€119".into(), note: "With a 32 GB card".into(), url: "".into() },
-            PhoneItem { name: "Lumia 830".into(), price: "€129".into(), note: "With a 32 GB card".into(), url: "".into() },
-        ])));
         let ups = vec![
             mk("org.videolan.vlc", "VLC", "Plays every video and music file", "Update", false, 0.0),
             mk("org.schabi.newpipe", "NewPipe", "Lightweight YouTube frontend", "Updating…", true, 0.9),
@@ -382,9 +376,16 @@ fn main() {
         g.set_tab(2);
         ctx.advance(400);
         ctx.shot("store-system");
-        g.set_tab(3);
+        cheip_shell::ctl_store::open_detail(&ui, "sys:weather");
+        ctx.advance(800);
+        ctx.shot("store-system-detail");
+        g.set_detail_open(false);
+        ctx.advance(600);
+        ui.global::<AppOpts>().invoke_show("weather".into());
         ctx.advance(400);
-        ctx.shot("store-phones");
+        ctx.shot("app-options");
+        ui.global::<AppOpts>().set_open(false);
+        ctx.advance(600);
         shell.invoke_close_app();
         ctx.advance(800);
         open("phone");
@@ -406,6 +407,49 @@ fn main() {
         tap(275.0, 588.0);
         ctx.advance(600);
         ctx.shot("messages-new");
+        // every Cheip app with its gear, and the options of a few
+        if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
+            o.extend(["sudoku", "2048", "mines", "weather", "music", "radio"].map(String::from));
+        }
+        cheip_shell::ctl_audio::preview(&ui);
+        for app in ["camera", "clock", "notes", "calculator", "calendar", "files", "store", "detox", "music", "2048", "mines"] {
+            shell.invoke_close_app();
+            ctx.advance(500);
+            open(app);
+            ctx.advance(900);
+            ctx.shot(&format!("app-{app}"));
+            if app == "calendar" {
+                tap(180.0, 490.0);
+                ctx.advance(700);
+                ctx.shot("calendar-edit");
+                tap(330.0, 140.0);
+                ctx.advance(200);
+                tap(180.0, 100.0);
+                ctx.advance(600);
+                ui.global::<Cal>().invoke_select(10);
+                ctx.advance(400);
+                ctx.shot("calendar-empty-day");
+                tap(304.0, 584.0);
+                ctx.advance(700);
+                ctx.shot("calendar-new");
+                tap(180.0, 100.0);
+                ctx.advance(600);
+            }
+        }
+        for app in ["phone", "browser", "store"] {
+            ui.global::<AppOpts>().invoke_show(app.into());
+            ctx.advance(600);
+            ctx.shot(&format!("options-{app}"));
+            ui.global::<AppOpts>().set_open(false);
+            ctx.advance(400);
+        }
+        shell.invoke_close_app();
+        ctx.advance(600);
+        open("settings");
+        ctx.advance(900);
+        ui.global::<Settings>().invoke_open_page("devices".into());
+        ctx.advance(700);
+        ctx.shot("settings-usb");
         return;
     }
 

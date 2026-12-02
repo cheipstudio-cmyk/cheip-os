@@ -152,8 +152,10 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
 /// Cheip apps that start out of the home: installed from the Store
 pub const OPTIONAL_APPS: [&str; 6] = ["music", "radio", "weather", "sudoku", "2048", "mines"];
 
-/// System apps that stay (no "Remove" in the Store)
-pub const FIXED_APPS: [&str; 8] = ["phone", "messages", "browser", "camera", "clock", "settings", "files", "store"];
+/// System apps that stay (no "Remove"): calls, texts, the clock and alarms,
+/// the camera, plus Settings and the Store (without them nothing could be
+/// put back)
+pub const FIXED_APPS: [&str; 6] = ["phone", "messages", "camera", "clock", "settings", "store"];
 
 /// System apps removed from the Store (prefs "removed_apps"), hidden everywhere
 pub static REMOVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -340,7 +342,15 @@ pub fn icon_path(app_id: &str) -> String {
 }
 
 /// Notifica completa: elenco, banner in alto, suono e vibrazione secondo la modalità
+/// Notifications turned off for this app in its options
+pub fn notif_off(st: &State, app_id: &str) -> bool {
+    st.store.data.prefs.get("notif_off").map(|v| v.split(',').any(|x| x == app_id)).unwrap_or(false)
+}
+
 pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &str, sound: crate::feedback::Sound) {
+    if notif_off(st, app_id) {
+        return;
+    }
     let item = st.notify(app_id, title, text);
     push_notifs(ui, st);
     push_apps(ui, st);
@@ -1027,17 +1037,86 @@ fn plugged_now() -> Option<bool> {
     }
 }
 
+/// A computer at the other end of the cable (the USB gadget is configured)
+static USB_HOST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn usb_host_now() -> bool {
+    std::fs::read_dir("/sys/class/udc")
+        .ok()
+        .and_then(|mut d| d.next())
+        .and_then(|e| e.ok())
+        .and_then(|e| std::fs::read_to_string(e.path().join("state")).ok())
+        .map(|s| s.trim() == "configured")
+        .unwrap_or(false)
+}
+
 pub fn start_plug_watch() {
-    let _ = std::thread::Builder::new().name("plug-watch".into()).spawn(|| loop {
-        if let Some(on) = sys::charger_online() {
-            PLUGGED.store(if on { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
+    let _ = std::thread::Builder::new().name("plug-watch".into()).spawn(|| {
+        let mut n = 0u32;
+        loop {
+            if let Some(on) = sys::charger_online() {
+                PLUGGED.store(if on { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
+            }
+            if n % 8 == 0 {
+                USB_HOST.store(usb_host_now(), std::sync::atomic::Ordering::Relaxed);
+            }
+            n = n.wrapping_add(1);
+            std::thread::sleep(std::time::Duration::from_millis(250));
         }
-        std::thread::sleep(std::time::Duration::from_millis(250));
+    });
+}
+
+thread_local! {
+    static PREV_HOST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Plugged into a computer: say how to see the files from there (as Android
+/// does), once per connection
+fn check_usb_host(ui: &AppWindow) {
+    let host = USB_HOST.load(std::sync::atomic::Ordering::Relaxed);
+    if PREV_HOST.with(|p| p.replace(host)) == host || !host {
+        return;
+    }
+    let Some(st) = shared() else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    let on = s.store.data.prefs.get("usb_files").map(|v| v == "1").unwrap_or(false);
+    let text = if on { "File transfer on: open Cheip OS on the computer" } else { "Charging. Tap to turn on File transfer" };
+    s.notify("usb", "Connected to a computer", text);
+    push_notifs(ui, &s);
+}
+
+/// File transfer over the cable on or off (Settings > Connected devices)
+pub fn set_usb_files(ui: &AppWindow, on: bool) {
+    if let Some(st) = shared() {
+        if let Ok(mut s) = st.try_borrow_mut() {
+            s.store.data.prefs.insert("usb_files".into(), if on { "1" } else { "0" }.into());
+            s.store.save();
+        }
+    }
+    toast(ui, if on { "Turning on file transfer…" } else { "File transfer off" });
+    std::thread::spawn(move || {
+        let ok = sys::helper(&["usb", "files", if on { "on" } else { "off" }]);
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(ui) = ui_handle() else { return };
+            if on {
+                toast(&ui, if ok { "File transfer on: the computer sees the phone" } else { "File transfer could not start. Try the cable again" });
+            }
+            if !ok && on {
+                if let Some(st) = shared() {
+                    if let Ok(mut s) = st.try_borrow_mut() {
+                        s.store.data.prefs.insert("usb_files".into(), "0".into());
+                        s.store.save();
+                    }
+                }
+                crate::ctl_settings::refresh(&ui);
+            }
+        });
     });
 }
 
 /// Every 250 ms on the UI thread: the cable was just plugged in or out
 fn check_plug(ui: &AppWindow) {
+    check_usb_host(ui);
     let Some(ch) = plugged_now() else { return };
     if PREV_CHARGING.with(|p| p.get()) == Some(ch) {
         return;
@@ -1308,7 +1387,7 @@ fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: 
         badge: badge_for(st, id),
         tone: crate::style::app_tone(id).0,
         tone_on: crate::style::app_tone(id).1,
-        removable: android || id.starts_with("linux."),
+        removable: android || id.starts_with("linux.") || (SYSTEM_APPS.iter().any(|(a, _, _)| *a == id) && !FIXED_APPS.contains(&id)),
     }
 }
 
@@ -1467,18 +1546,90 @@ fn push_calendar(ui: &AppWindow, st: &State) {
         })
         .collect();
     let c = ui.global::<Cal>();
-    c.set_month_label(format!("{} {}", cal::MONTHS[(m - 1) as usize], y).into());
+    // "November" this year, "Jan 2027" another year (always fits)
+    let label = if y == st.today.year() { cal::MONTHS[(m - 1) as usize].to_string() } else { format!("{} {}", &cal::MONTHS[(m - 1) as usize][..3], y) };
+    c.set_month_label(label.into());
     c.set_cells(model(cells));
     if let Some(date) = NaiveDate::from_ymd_opt(y, m, sel) {
         c.set_selected_label(cal::long_label(date).into());
     }
-    let events = st
-        .store
-        .events_on(&cal::iso(y, m, sel))
-        .into_iter()
-        .map(|e| EventItem { time: e.time.into(), title: e.title.into() })
-        .collect();
+    let item = |e: crate::store::Event, with_day: bool| {
+        let d = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok();
+        let start = d.and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t + chrono::Duration::minutes(time_minutes(&e.time)));
+        let tm = time_minutes(&e.time);
+        EventItem {
+            id: e.id as i32,
+            h: (tm / 60) as i32,
+            m: (tm % 60) as i32,
+            time: e.time.into(),
+            title: e.title.into(),
+            remind: REMIND_MINUTES.iter().position(|m| *m == e.remind).unwrap_or(0) as i32,
+            remind_label: remind_label(e.remind).into(),
+            day: if with_day {
+                d.map(|d| if d == st.today { "Today".to_string() } else if d == st.today.succ_opt().unwrap_or(d) { "Tomorrow".to_string() } else { cal::short_label(d) }).unwrap_or_default()
+            } else {
+                String::new()
+            }
+            .into(),
+            past: start.map(|t| t < Local::now().naive_local()).unwrap_or(false),
+        }
+    };
+    let events = st.store.events_on(&cal::iso(y, m, sel)).into_iter().map(|e| item(e, false)).collect();
     c.set_events(model(events));
+    let upcoming = st.store.upcoming(&st.today.format("%Y-%m-%d").to_string(), 4).into_iter().map(|e| item(e, true)).collect();
+    c.set_upcoming(model(upcoming));
+    c.set_on_today(y == st.today.year() && m == st.today.month() && sel == st.today.day());
+    let def = st.store.data.prefs.get("cal_remind").and_then(|v| v.parse().ok()).unwrap_or(1);
+    c.set_default_remind(def);
+}
+
+/// Reminder choices, in minutes (0: none)
+pub const REMIND_MINUTES: [i32; 4] = [0, 30, 60, 120];
+
+fn remind_label(m: i32) -> String {
+    match m {
+        0 => "No reminder".into(),
+        m if m < 60 => format!("{m} min before"),
+        60 => "1 hour before".into(),
+        m => format!("{} hours before", m / 60),
+    }
+}
+
+fn time_minutes(t: &str) -> i64 {
+    let (h, m) = t.split_once(':').unwrap_or(("0", "0"));
+    h.parse::<i64>().unwrap_or(0) * 60 + m.parse::<i64>().unwrap_or(0)
+}
+
+/// Every minute: events whose reminder time came (and not started yet more
+/// than a minute ago) ring once, like Google Calendar
+fn calendar_reminders(ui: &AppWindow) {
+    let Some(st) = shared() else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    let now = Local::now().naive_local();
+    let mut due = Vec::new();
+    for e in s.store.data.events.iter_mut() {
+        if e.remind <= 0 || e.reminded {
+            continue;
+        }
+        let Some(start) = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t + chrono::Duration::minutes(time_minutes(&e.time))) else { continue };
+        let at = start - chrono::Duration::minutes(e.remind as i64);
+        if now >= at && now < start + chrono::Duration::minutes(1) {
+            e.reminded = true;
+            let left = (start - now).num_minutes().max(0);
+            let when = if left == 0 { "Now".to_string() } else if left < 60 { format!("In {left} min") } else if left % 60 == 0 { format!("In {} h", left / 60) } else { format!("In {} h {} min", left / 60, left % 60) };
+            due.push((e.title.clone(), format!("{when}, at {}", e.time)));
+        } else if now >= start + chrono::Duration::minutes(1) && now < start + chrono::Duration::hours(24) {
+            // the phone was off at reminder time: never ring late
+            e.reminded = true;
+        }
+    }
+    if due.is_empty() {
+        return;
+    }
+    s.store.save();
+    for (title, text) in due {
+        post(ui, &mut s, "calendar", &title, &text, crate::feedback::Sound::Notification);
+    }
 }
 
 fn push_notes(ui: &AppWindow, st: &State) {
@@ -1516,6 +1667,12 @@ pub fn push_all(ui: &AppWindow, st: &State) {
 
 // ---------- OTA ----------
 
+/// Store: "Check for updates" also asks for a new Cheip OS
+pub fn check_os_update(ui: &AppWindow) {
+    let live = shared().map(|s| s.borrow().live).unwrap_or(false);
+    check_update(ui, live);
+}
+
 fn check_update(ui: &AppWindow, live: bool) {
     let s = ui.global::<Sys>();
     if !live {
@@ -1532,6 +1689,9 @@ fn check_update(ui: &AppWindow, live: bool) {
             let s = ui.global::<Sys>();
             match res {
                 Ok(m) if update::is_newer(&m.version, VERSION) && update::supports_device(&m) => {
+                    crate::appinfo::set_remote(&m.apps);
+                    #[cfg(feature = "native")]
+                    crate::ctl_store::push(&ui);
                     if !s.get_update_available() {
                         if let Some(st) = shared() {
                             let mut st = st.borrow_mut();
@@ -1545,6 +1705,7 @@ fn check_update(ui: &AppWindow, live: bool) {
                     s.set_update_state(note.into());
                 }
                 Ok(_) => {
+                    crate::appinfo::clear_remote();
                     s.set_update_available(false);
                     s.set_update_state("You're up to date".into());
                 }
@@ -1552,6 +1713,12 @@ fn check_update(ui: &AppWindow, live: bool) {
             }
         });
     });
+}
+
+/// Install the waiting Cheip OS update (the Store's Update on a Cheip app)
+pub fn start_os_update(ui: &AppWindow) {
+    let live = shared().map(|s| s.borrow().live).unwrap_or(false);
+    install_update(ui, live);
 }
 
 fn install_update(ui: &AppWindow, live: bool) {
@@ -1586,6 +1753,8 @@ fn install_update(ui: &AppWindow, live: bool) {
                             let s = ui.global::<Sys>();
                             s.set_update_progress(p);
                             s.set_update_state(format!("Installing… {}%", (p * 100.0).round() as i32).into());
+                            #[cfg(feature = "native")]
+                            crate::ctl_store::push(&ui);
                         }
                     });
                 }
@@ -1601,6 +1770,11 @@ fn install_update(ui: &AppWindow, live: bool) {
             let Some(ui) = weak.upgrade() else { return };
             let s = ui.global::<Sys>();
             s.set_update_progress(-1.0);
+            if ok {
+                crate::appinfo::clear_remote();
+            }
+            #[cfg(feature = "native")]
+            crate::ctl_store::push(&ui);
             if ok {
                 s.set_update_available(false);
                 s.set_update_ready(true);
@@ -1624,6 +1798,7 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "snd_lowbat" => s.set_snd_lowbat(v != 0),
         "snd_lock" => s.set_snd_lock(v != 0),
         "kbd_vibrate" => s.set_kbd_vibrate(v != 0),
+        "vibrate_ring" => s.set_vibrate_on_ring(v != 0),
         "kbd_preview" => ui.global::<Kbd>().set_preview(v != 0),
         "boost" => s.set_boost(v != 0),
         "saver_auto" => s.set_saver_auto(v),
@@ -2093,13 +2268,17 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let g = ui.global::<Shell>();
         g.set_headsup_shown(false);
         g.set_screen(ScreenId::Home);
-        if !n.app_id.is_empty() && n.app_id != "system" {
+        if !n.app_id.is_empty() && n.app_id != "system" && n.app_id != "usb" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app(n.app_id.clone(), w.width / 2.0 - 28.0, 60.0, 56.0);
             if n.app_id == "store" && n.app == "App updates" {
                 ui.global::<crate::StoreG>().set_tab(0);
                 ui.global::<crate::StoreG>().set_updates_open(true);
             }
+        } else if n.app_id == "usb" {
+            let w = ui.window().size().to_logical(ui.window().scale_factor());
+            g.invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
+            ui.global::<Settings>().invoke_open_page("devices".into());
         } else if n.app_id == "system" {
             let w = ui.window().size().to_logical(ui.window().scale_factor());
             g.invoke_open_app("settings".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
@@ -2175,6 +2354,12 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_apps(&ui, &s);
     }));
     shell.on_app_info(with!(ui, st, |ui, s, id| {
+        // Cheip apps: their own options and info page, over the home
+        if SYSTEM_APPS.iter().any(|a| a.0 == id.as_str()) {
+            drop(s);
+            crate::ctl_appopts::show(&ui, id.as_str());
+            return;
+        }
         let Some((_, name, android, _)) = catalog().into_iter().find(|(a, _, _, _)| a == id.as_str()) else { return };
         let set = ui.global::<Settings>();
         set.set_info_id(id.clone());
@@ -2188,7 +2373,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         ui.global::<Settings>().invoke_open_page("appinfo".into());
     }));
     shell.on_uninstall(with!(ui, st, |ui, s, id| {
-        if s.live && id.starts_with("linux.") {
+        let system = SYSTEM_APPS.iter().any(|(a, _, _)| *a == id.as_str());
+        if system {
+            // a Cheip app: off the home, back from the Store (Cheip tab)
+            drop(s);
+            if !FIXED_APPS.contains(&id.as_str()) {
+                #[cfg(feature = "native")]
+                crate::ctl_store::remove_system(&ui, id.as_str());
+            }
+        } else if s.live && id.starts_with("linux.") {
             drop(s);
             #[cfg(feature = "native")]
             crate::ctl_store::uninstall_linux(id.as_str());
@@ -2272,6 +2465,39 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         s.cal_sel = d.max(1) as u32;
         push_calendar(&ui, &s);
     }));
+    calg.on_today(with!(ui, st, |ui, s| {
+        s.cal_year = s.today.year();
+        s.cal_month = s.today.month();
+        s.cal_sel = s.today.day();
+        push_calendar(&ui, &s);
+    }));
+    calg.on_save_event(with!(ui, st, |ui, s, id, time, title, remind| {
+        let title = title.trim().to_string();
+        if title.is_empty() {
+            drop(s);
+            toast(&ui, "Give the event a title");
+            return;
+        }
+        let r = REMIND_MINUTES[remind.clamp(0, 3) as usize];
+        let time = cal::normalize_time(&time);
+        if id < 0 {
+            let date = cal::iso(s.cal_year, s.cal_month, s.cal_sel);
+            s.store.add_event_full(&date, &time, &title, r);
+            s.store.data.prefs.insert("cal_remind".into(), remind.clamp(0, 3).to_string());
+        } else {
+            s.store.update_event(id as i64, &time, &title, r);
+        }
+        s.store.save();
+        push_calendar(&ui, &s);
+    }));
+    calg.on_delete_event(with!(ui, st, |ui, s, id| {
+        if s.store.delete_event(id as i64) {
+            s.store.save();
+            push_calendar(&ui, &s);
+            drop(s);
+            toast(&ui, "Event deleted");
+        }
+    }));
     calg.on_add_event(with!(ui, st, |ui, s, time, title| {
         let title = title.trim().to_string();
         if title.is_empty() {
@@ -2335,6 +2561,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
     crate::ctl_games::wire(ui, &st);
+    crate::ctl_appopts::wire(ui, &st);
     crate::ctl_weather::wire(ui, &st);
     crate::ctl_audio::wire(ui, &st);
     #[cfg(feature = "native")]
@@ -2405,6 +2632,11 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
         if let Some(ui) = w.upgrade() {
             if live_t {
                 screen_timeout_tick(&ui);
+                // calendar reminders: twice a minute is on time and costs nothing
+                thread_local! { static TICK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+                if TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 20 == 1 }) {
+                    calendar_reminders(&ui);
+                }
             }
             push_clock(&ui, Local::now().naive_local());
             // frame rate overlay: the renderer's own measure (every 120 frames)

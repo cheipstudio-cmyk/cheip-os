@@ -129,6 +129,9 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             for d in paired.iter() {
                 v.push(nav("", &d, "Paired", i.get_bluetooth_f()));
             }
+            v.push(h("USB"));
+            v.push(sw("usb:files", "File transfer", "Your folders on the computer, over the cable", pb(st, "usb_files", false)));
+            v.push(note("Off: the cable only charges, and keeps the link for Cheip OS logs. On a computer, the phone shows up as Cheip OS in File Explorer or Finder (Finder needs Android File Transfer or OpenMTP)"));
             ("Connected devices".into(), v)
         }
         "apps" => {
@@ -147,7 +150,10 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "apps_all" => {
             let v = catalog()
                 .into_iter()
-                .map(|(id, name, android, _)| nav(&format!("app:{id}"), &name, if android { "Android app" } else { "System app" }, glyph(ui, &id)))
+                .map(|(id, name, android, _)| {
+                    let kind = if android { "Android app".to_string() } else if id.starts_with("linux.") { "Linux app".to_string() } else { format!("System app  ·  version {}", crate::appinfo::local(&id).version) };
+                    nav(&format!("app:{id}"), &name, &kind, glyph(ui, &id))
+                })
                 .collect();
             ("All apps".into(), v)
         }
@@ -376,6 +382,12 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         if let Some(p) = key.strip_prefix("nav:") {
             push_page(&ui, &s, p);
         } else if let Some(id) = key.strip_prefix("app:") {
+            // a Cheip app: its own options and info page
+            if crate::controller::SYSTEM_APPS.iter().any(|a| a.0 == id) {
+                drop(s);
+                crate::ctl_appopts::show(&ui, id);
+                return;
+            }
             let Some((_, name, android, _)) = catalog().into_iter().find(|(a, _, _, _)| a == id) else { return };
             let set = ui.global::<Settings>();
             set.set_info_id(id.into());
@@ -466,6 +478,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             } else {
                 toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
             }
+        } else if key == "usb:files" {
+            crate::controller::set_usb_files(&ui, on);
         } else if key == "style:dark" {
             ui.global::<Style>().invoke_set_theme(if on { 0 } else { 1 });
         } else if let Some(k) = key.strip_prefix("p:") {

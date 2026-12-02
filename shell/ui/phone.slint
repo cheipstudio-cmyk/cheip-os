@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Phone, Sys } from "data.slint";
-import { Icon, Icons, StatusBar, RoundButton, Card, Title, Avatar, Field, NavBar, Fab, EmptyState } from "components.slint";
+import { Icon, Icons, StatusBar, RoundButton, Card, Title, Avatar, Field, NavBar, Fab, EmptyState, AppGear } from "components.slint";
 
 // Tasto del tastierino: pillola tonale che si fa piu squadrata quando premuta
 component Key inherits Rectangle {
@@ -70,8 +70,9 @@ export component PhoneApp inherits Rectangle {
         text: Phone.tab == 0 ? "Phone" : Phone.tab == 1 ? "Recents" : "Contacts";
         color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
     }
+    AppGear { x: parent.width - 60px; y: 38px; app: "phone"; }
     if !Phone.modem-ok: Rectangle {
-        x: parent.width - self.width - 20px; y: 46px; height: 28px;
+        x: parent.width - self.width - 68px; y: 46px; height: 28px;
         width: warn.preferred-width + 24px;
         border-radius: 14px; background: Theme.container-high;
         warn := Text { text: Phone.modem-label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 11px; }

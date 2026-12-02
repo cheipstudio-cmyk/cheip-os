@@ -94,7 +94,10 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
     let c = &j["current"];
     let day = c["is_day"].as_i64().unwrap_or(1) == 1;
     let (desc, glyph) = sky(ui, c["weather_code"].as_i64().unwrap_or(-1), day);
-    let t = |v: &Value| v.as_f64().map(|x| format!("{}°", x.round() as i64)).unwrap_or_default();
+    // Fahrenheit when chosen in the app's options
+    let f = pref("wx_unit").as_deref() == Some("1");
+    let cv = move |x: f64| if f { x * 9.0 / 5.0 + 32.0 } else { x };
+    let t = |v: &Value| v.as_f64().map(|x| format!("{}°", cv(x).round() as i64)).unwrap_or_default();
     w.set_place(place.into());
     w.set_day(day);
     w.set_temp(t(&c["temperature_2m"]).into());
@@ -102,7 +105,7 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
     w.set_glyph(glyph);
     w.set_feels(format!("Feels like {}", t(&c["apparent_temperature"])).into());
     w.set_humidity(c["relative_humidity_2m"].as_f64().map(|h| format!("{}%", h.round())).unwrap_or_default().into());
-    w.set_wind(c["wind_speed_10m"].as_f64().map(|h| format!("{} km/h", h.round())).unwrap_or_default().into());
+    w.set_wind(c["wind_speed_10m"].as_f64().map(|h| if f { format!("{} mph", (h / 1.609).round()) } else { format!("{} km/h", h.round()) }).unwrap_or_default().into());
     let d = &j["daily"];
     let hm = |v: &Value| v.as_str().and_then(|s| s.split('T').nth(1)).unwrap_or("").to_string();
     w.set_sun(format!("{} {}", hm(&d["sunrise"][0]), hm(&d["sunset"][0])).trim().replace(' ', "  ").into());
@@ -134,8 +137,8 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
             use chrono::Datelike;
             x.weekday().num_days_from_sunday() as usize
         });
-        let lo = d["temperature_2m_min"][k].as_f64().unwrap_or(0.0).round() as i32;
-        let hi = d["temperature_2m_max"][k].as_f64().unwrap_or(0.0).round() as i32;
+        let lo = cv(d["temperature_2m_min"][k].as_f64().unwrap_or(0.0)).round() as i32;
+        let hi = cv(d["temperature_2m_max"][k].as_f64().unwrap_or(0.0)).round() as i32;
         lo_all = lo_all.min(lo);
         hi_all = hi_all.max(hi);
         let (desc, g) = sky(ui, d["weather_code"][k].as_i64().unwrap_or(-1), true);
@@ -200,6 +203,13 @@ fn refresh(ui: &AppWindow) {
             }
         });
     });
+}
+
+/// Units changed: the last forecast again, converted
+pub fn reapply(ui: &AppWindow) {
+    if let Some(Ok(v)) = cache_file().and_then(|f| std::fs::read_to_string(f).ok()).map(|t| serde_json::from_str::<Value>(&t)) {
+        apply(ui, v["place"].as_str().unwrap_or(""), &v["data"]);
+    }
 }
 
 pub fn wire(ui: &AppWindow, _st: &Shared) {

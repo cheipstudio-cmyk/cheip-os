@@ -281,7 +281,7 @@ fn push_lists(ui: &AppWindow) {
     });
 }
 
-fn scan_music(ui: &AppWindow) {
+pub fn scan_music(ui: &AppWindow) {
     ui.global::<Music>().set_scanning(true);
     std::thread::spawn(|| {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));

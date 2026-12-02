@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Files, FileRow } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, RoundButton, Title, Field, Card, PillButton } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, RoundButton, Title, Field, Card, PillButton, AppGear } from "components.slint";
 
 // Icona per tipo: 0 cartella, 1 testo, 2 immagine, 3 altro, 4 video, 5 audio, 6 pdf, 7 documento
 export global Kinds {
@@ -85,6 +85,7 @@ export component FilesApp inherits Rectangle {
     // ---------- Home di Files ----------
     if Files.view == "home": Rectangle {
         Title { x: 16px; y: 34px; text: "Files"; }
+        AppGear { x: parent.width - 60px; y: 36px; app: "files"; }
         Card {
             x: 16px; y: 92px; width: parent.width - 32px; height: 96px;
             background: sta.pressed ? Theme.raised : Theme.bg;

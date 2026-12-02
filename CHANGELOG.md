@@ -2,6 +2,15 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.8
+- Store: System apps listed like Android and Linux apps, each with its page, screenshots, version and what's new. Their updates show one by one in Updates and install with Cheip OS. The phones shop is gone
+- Every system app has a gear at the top right: its options, version, what's new, Store page and Remove. Also from Settings, Apps
+- Hold an icon on the home to uninstall any app: Android, Linux and system apps (Phone, Messages, Clock, Camera, Settings and Store stay). Removed apps come back from the Store with their data
+- Calendar redone: reminders 30 minutes, 1 or 2 hours before each event, edit and delete events, what is coming up, swipe between months, Today
+- File transfer over the cable: switch it on in Settings, Connected devices, and the computer opens Documents, Downloads, Pictures, Music and Movies. A notification says what to do when you plug into a computer
+- Options that work: notifications per app, ring vibration, browser Lite and Clear history, hidden files, Fahrenheit, game levels, Detox night clock
+- Camera controls no longer under the status bar
+
 ## 0.5.7
 - New browser: the bar, the address field with suggestions, the tabs and the menu are native Cheip parts, fluid like the system apps. As many tabs as you want, kept after a restart, only two pages loaded at a time. Lite mode on by default: no ads, no trackers, the light search page
 - New apps in the Store (Cheip tab), installed and removed like any app: Music, Radio & Podcasts, Weather, Sudoku, 2048, Mines

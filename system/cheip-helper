@@ -256,6 +256,16 @@ case "${1:-}" in
 			*) echo "uso: linux add|del PKG" >&2; exit 2 ;;
 		esac
 		;;
+	usb)
+		# File transfer over the cable (MTP): Settings > Connected devices
+		mkdir -p /var/lib/cheip
+		case "${2:-} ${3:-}" in
+			"files on") touch /var/lib/cheip/mtp ;;
+			"files off") rm -f /var/lib/cheip/mtp ;;
+			*) echo "uso: usb files on|off" >&2; exit 2 ;;
+		esac
+		/usr/libexec/cheip/cheip-usb files
+		;;
 	saver)
 		# Battery Saver for real: CPU capped at 787 MHz, cores 3 and 4 off,
 		# graphics clock at its lowest useful step. Off: everything back as

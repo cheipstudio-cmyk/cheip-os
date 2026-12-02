@@ -2,7 +2,7 @@
 // night) inside the Material You palette. open-meteo.com: free, no account
 import { Theme } from "theme.slint";
 import { Weather, WxHour, WxDay, WxPlace } from "data.slint";
-import { Icon, Icons, StatusBar, Field } from "components.slint";
+import { Icon, Icons, StatusBar, Field, AppGear } from "components.slint";
 
 export component WeatherApp inherits Rectangle {
     background: Theme.surface;
@@ -19,20 +19,21 @@ export component WeatherApp inherits Rectangle {
                     ? @linear-gradient(180deg, Theme.primary-container 0%, Theme.surface 100%)
                     : @linear-gradient(180deg, Theme.tertiary-container.darker(0.35) 0%, Theme.surface 100%);
                 StatusBar { y: 0; width: parent.width; }
-                Text { x: 24px; y: 44px; width: parent.width - 120px; text: Weather.place == "" ? "Weather" : Weather.place; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; overflow: elide; }
+                Text { x: 24px; y: 44px; width: parent.width - 172px; text: Weather.place == "" ? "Weather" : Weather.place; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; overflow: elide; }
                 Text { x: 24px; y: 76px; text: Weather.updated; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
                 Rectangle {
-                    x: parent.width - 120px; y: 38px; width: 44px; height: 44px; border-radius: 22px;
+                    x: parent.width - 164px; y: 38px; width: 44px; height: 44px; border-radius: 22px;
                     background: rf.pressed ? Theme.on-surface.with-alpha(0.12) : transparent;
                     Icon { d: Icons.refresh; size: 22px; tint: Theme.on-surface; }
                     rf := TouchArea { clicked => { Weather.refresh(); } }
                 }
                 Rectangle {
-                    x: parent.width - 68px; y: 38px; width: 44px; height: 44px; border-radius: 22px;
+                    x: parent.width - 116px; y: 38px; width: 44px; height: 44px; border-radius: 22px;
                     background: ad.pressed ? Theme.on-surface.with-alpha(0.12) : transparent;
                     Icon { d: Icons.plus; size: 22px; tint: Theme.on-surface; }
                     ad := TouchArea { clicked => { Weather.adding = true; } }
                 }
+                AppGear { x: parent.width - 64px; y: 38px; app: "weather"; tint: Theme.on-surface; }
                 Text { x: 20px; y: 106px; text: Weather.temp == "" ? "--" : Weather.temp; color: Theme.on-surface; font-family: Theme.display; font-size: 112px; font-weight: 300; }
                 if Weather.glyph != "": Icon { x: parent.width - 150px; y: 120px; d: Weather.glyph; size: 112px; tint: Weather.day ? Theme.primary : Theme.tertiary; }
                 Text { x: 24px; y: 250px; width: parent.width - 48px; text: Weather.desc; color: Theme.on-surface; font-family: Theme.body; font-size: 20px; font-weight: 500; }

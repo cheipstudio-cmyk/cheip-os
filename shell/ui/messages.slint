@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Msg } from "data.slint";
-import { Icon, Icons, StatusBar, RoundButton, Title, Avatar, Field, Fab, EmptyState } from "components.slint";
+import { Icon, Icons, StatusBar, RoundButton, Title, Avatar, Field, Fab, EmptyState, AppGear } from "components.slint";
 
 export component MessagesApp inherits Rectangle {
     background: Theme.surface;
@@ -23,6 +23,7 @@ export component MessagesApp inherits Rectangle {
             text: "Messages";
             color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
         }
+        AppGear { x: parent.width - 60px; y: 38px; app: "messages"; }
         // Conversazioni in un gruppo di schede, angoli grandi solo agli estremi
         Flickable {
             x: 16px; y: 96px; width: parent.width - 32px; height: parent.height - 96px;

@@ -3,10 +3,97 @@
 #  - a serial port (CDC ACM): the installer site reads it with Web Serial and
 #    saves what the phone prints (kernel log, Cheip logs) to Downloads
 #  - a network port (CDC NCM): the phone is 172.16.42.1, the PC gets an address
-#  - file transfer (MTP, umtprd): the phone shows up in File Explorer with the
-#    user's home folder. Only added when umtprd is ready, so a problem there
-#    never costs the serial port and the network
+#  - file transfer (MTP, umtprd), when switched on in Settings: the phone
+#    shows up in File Explorer with the user's folders. Only added when
+#    umtprd is ready, so a problem there never costs the serial port and
+#    the network
 LOG=/var/log/cheip-usb.txt
+# MTP: FunctionFS endpoints come from umtprd; the function joins the gadget
+# only once umtprd has written its descriptors (otherwise the bind fails).
+# Off unless switched on in Settings > Connected devices (/var/lib/cheip/mtp).
+# 0.4.86 froze the phone as soon as the PC talked to it: umtprd then had the
+# whole home (Android's thousands of files), inotify (beta) and 1 MB
+# buffers. Now: only the user's folders, no inotify, small buffers, low
+# priority
+mtp_start() {
+	command -v umtprd >/dev/null || { echo "mtp: umtprd missing"; return 1; }
+	[ -e "$G/cheip/configs/c.1/ffs.mtp" ] && return 0
+	mkdir -p "$G/cheip/functions/ffs.mtp" 2>/dev/null
+	mkdir -p /dev/ffs-mtp
+	mountpoint -q /dev/ffs-mtp || mount -t functionfs mtp /dev/ffs-mtp 2>/dev/null
+	mountpoint -q /dev/ffs-mtp || { echo "mtp: functionfs not mounted"; return 1; }
+	mkdir -p /etc/umtprd
+	H=$(awk -F: '$3 == 10000 {print $6}' /etc/passwd); H=${H:-/home/cheip}
+	STORES=""
+	for d in Documents Downloads Pictures Music Movies; do
+		[ -d "$H/$d" ] || { mkdir -p "$H/$d" && chown 10000:10000 "$H/$d"; }
+		STORES="${STORES}storage \"$H/$d\" \"$d\" \"rw\"
+"
+	done
+	BAT=$(ls -d /sys/class/power_supply/*/capacity 2>/dev/null | head -n 1)
+	BATL=""; [ -n "$BAT" ] && BATL="battery_capacity \"$BAT\""
+	cat > /etc/umtprd/umtprd.conf <<CONF
+loop_on_disconnect 1
+default_uid 10000
+default_gid 10000
+umask 022
+${STORES}manufacturer "Cheip Studio"
+product "Cheip OS"
+serial "cheip-735"
+firmware_version "Cheip OS"
+interface "MTP"
+${BATL}
+no_inotify 0x1
+sync_when_close 0x1
+usb_max_rd_buffer_size 0x4000
+usb_max_wr_buffer_size 0x4000
+read_buffer_cache_size 0x8000
+usb_vendor_id 0x1d6b
+usb_product_id 0x0104
+usb_class 0x6
+usb_subclass 0x1
+usb_protocol 0x1
+usb_dev_version 0x3008
+usb_functionfs_mode 0x1
+usb_dev_path "/dev/ffs-mtp/ep0"
+usb_epin_path "/dev/ffs-mtp/ep1"
+usb_epout_path "/dev/ffs-mtp/ep2"
+usb_epint_path "/dev/ffs-mtp/ep3"
+usb_max_packet_size 0x200
+CONF
+	pkill -x umtprd 2>/dev/null
+	nice -n 10 umtprd >/var/log/cheip-mtp.txt 2>&1 &
+	i=0; while [ ! -e /dev/ffs-mtp/ep1 ] && [ $i -lt 10 ]; do sleep 0.5; i=$((i+1)); done
+	if [ -e /dev/ffs-mtp/ep1 ]; then
+		ln -s "$G/cheip/functions/ffs.mtp" "$G/cheip/configs/c.1/" && echo "mtp: on ($H)"
+		echo "Serial + network + files" > "$G/cheip/configs/c.1/strings/0x409/configuration"
+		return 0
+	fi
+	echo "mtp: umtprd not ready, left out"; pkill -x umtprd 2>/dev/null
+	return 1
+}
+
+mtp_stop() {
+	rm -f "$G/cheip/configs/c.1/ffs.mtp"
+	pkill -x umtprd 2>/dev/null
+	echo "Serial + network" > "$G/cheip/configs/c.1/strings/0x409/configuration" 2>/dev/null
+}
+
+# "cheip-usb files": File transfer switched in Settings. The gadget is
+# unbound, MTP added or taken away, and bound again (the PC sees the phone
+# leave and come back); the serial port and the network stay
+if [ "${1:-}" = files ]; then
+	exec >>"$LOG" 2>&1
+	G=/sys/kernel/config/usb_gadget
+	[ -d "$G/cheip" ] || { echo "files: no gadget"; exit 1; }
+	UDC=$(cat "$G/cheip/UDC" 2>/dev/null); [ -n "$UDC" ] || UDC=$(ls /sys/class/udc | head -n 1)
+	echo "" > "$G/cheip/UDC" 2>/dev/null
+	mtp_stop
+	[ -e /var/lib/cheip/mtp ] && mtp_start
+	echo "$UDC" > "$G/cheip/UDC" || { echo "files: bind failed with MTP, without it"; mtp_stop; echo "$UDC" > "$G/cheip/UDC"; exit 1; }
+	echo "files: $( [ -e "$G/cheip/configs/c.1/ffs.mtp" ] && echo on || echo off )"
+	exit 0
+fi
 exec >"$LOG" 2>&1
 modprobe libcomposite; modprobe usb_f_acm; modprobe usb_f_ncm; modprobe usb_f_fs 2>/dev/null
 mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
@@ -42,53 +129,7 @@ if [ ! -d "$G/cheip" ]; then
 	ln -s functions/acm.GS0 configs/c.1/
 	ln -s functions/ncm.cheip configs/c.1/
 fi
-# MTP: FunctionFS endpoints come from umtprd; the function joins the gadget
-# only once umtprd has written its descriptors (otherwise the bind fails)
-# Off unless switched on (/var/lib/cheip/mtp): with it, 0.4.86 froze the
-# phone as soon as the PC talked to it over the cable
-if command -v umtprd >/dev/null && [ -e /var/lib/cheip/mtp ] && [ ! -e "$G/cheip/configs/c.1/ffs.mtp" ]; then
-	mkdir -p "$G/cheip/functions/ffs.mtp" 2>/dev/null
-	mkdir -p /dev/ffs-mtp
-	mountpoint -q /dev/ffs-mtp || mount -t functionfs mtp /dev/ffs-mtp 2>/dev/null
-	if mountpoint -q /dev/ffs-mtp; then
-		mkdir -p /etc/umtprd
-		U=$(awk -F: '$3 == 10000 {print $1}' /etc/passwd)
-		H=$(awk -F: '$3 == 10000 {print $6}' /etc/passwd)
-		cat > /etc/umtprd/umtprd.conf <<CONF
-loop_on_disconnect 1
-default_uid 10000
-default_gid 10000
-umask 022
-storage "${H:-/home/cheip}" "Phone" "rw"
-manufacturer "Cheip Studio"
-product "Cheip OS"
-serial "cheip-735"
-firmware_version "Cheip OS"
-interface "MTP"
-usb_vendor_id 0x1d6b
-usb_product_id 0x0104
-usb_class 0x6
-usb_subclass 0x1
-usb_protocol 0x1
-usb_dev_version 0x3008
-usb_functionfs_mode 0x1
-usb_dev_path "/dev/ffs-mtp/ep0"
-usb_epin_path "/dev/ffs-mtp/ep1"
-usb_epout_path "/dev/ffs-mtp/ep2"
-usb_epint_path "/dev/ffs-mtp/ep3"
-usb_max_packet_size 0x200
-CONF
-		pkill -x umtprd 2>/dev/null
-		umtprd >/var/log/cheip-mtp.txt 2>&1 &
-		i=0; while [ ! -e /dev/ffs-mtp/ep1 ] && [ $i -lt 10 ]; do sleep 0.5; i=$((i+1)); done
-		if [ -e /dev/ffs-mtp/ep1 ]; then
-			ln -s "$G/cheip/functions/ffs.mtp" "$G/cheip/configs/c.1/" && echo "mtp: on (${H})"
-			echo "Serial + network + files" > "$G/cheip/configs/c.1/strings/0x409/configuration"
-		else
-			echo "mtp: umtprd not ready, left out"; pkill -x umtprd 2>/dev/null
-		fi
-	fi
-fi
+[ -e /var/lib/cheip/mtp ] && mtp_start
 echo "$UDC" > "$G/cheip/UDC" || {
 	# never lose the serial port and the network because of MTP
 	echo "bind failed with MTP: without it"

@@ -2,7 +2,7 @@
 // while something plays, a full screen with the big cover on a tap
 import { Theme } from "theme.slint";
 import { Audio, Music, Radio, MediaRow } from "data.slint";
-import { Icon, Icons, StatusBar, Field } from "components.slint";
+import { Icon, Icons, StatusBar, Field, AppGear } from "components.slint";
 
 component Art inherits Rectangle {
     in property <MediaRow> item;
@@ -107,9 +107,10 @@ export component MusicApp inherits Rectangle {
     background: Theme.surface;
     StatusBar { y: 0; width: parent.width; }
     Text { x: 24px; y: 40px; text: "Music"; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
+    AppGear { x: parent.width - 60px; y: 36px; app: "music"; }
     Text { x: 24px; y: 82px; width: parent.width - 48px; text: Music.scanning ? "Looking for your songs…" : Music.summary; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
     if Music.tracks.length > 0: Rectangle {
-        x: parent.width - 150px; y: 36px; width: 126px; height: 44px; border-radius: 22px;
+        x: parent.width - 194px; y: 36px; width: 126px; height: 44px; border-radius: 22px;
         background: sh.pressed ? Theme.primary.darker(0.15) : Theme.primary;
         HorizontalLayout { alignment: center; spacing: 6px;
             Icon { d: Icons.shuffle; size: 20px; tint: Theme.on-primary; y: 12px; }
@@ -150,6 +151,7 @@ export component RadioApp inherits Rectangle {
     init => { Radio.load(); }
     StatusBar { y: 0; width: parent.width; }
     Text { x: 24px; y: 40px; text: "Radio & Podcasts"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    AppGear { x: parent.width - 60px; y: 36px; app: "radio"; }
     Rectangle {
         x: 16px; y: 86px; width: parent.width - 32px; height: 48px; border-radius: 24px; background: Theme.container-high;
         Tab { x: 2px; y: 2px; width: (parent.width - 4px) / 2; label: "Radio"; on: Radio.tab == 0; clicked => { Radio.tab = 0; Radio.load(); } }

@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather } from "data.slint";
+import { Setup, Calc, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, LogSection, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch, StoreG, DetoxG, WebG, Audio, Radio, Weather, AppOpts } from "data.slint";
 import { LockScreen, HomeScreen, ControlsPanel, SwitcherScreen } from "screens.slint";
 import { CalendarApp, NotesApp, CameraApp, WlView } from "apps.slint";
 import { PhoneApp, CallOverlay } from "phone.slint";
@@ -7,6 +7,7 @@ import { MessagesApp } from "messages.slint";
 import { BrowserApp } from "browser.slint";
 import { FilesApp } from "files.slint";
 import { StoreApp } from "store.slint";
+import { AppOptsPage } from "appopts.slint";
 import { DetoxApp, DetoxHome } from "detox.slint";
 import { WebBar, WebAddress, WebTabs, WebMenu } from "webchrome.slint";
 import { SudokuApp, TwentyApp, MinesApp } from "games.slint";
@@ -20,7 +21,7 @@ import { Icon, Icons, StatusBar, Shapes, PillButton } from "components.slint";
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 
-export { StoreG, StoreItem, PhoneItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab, Games, SudCell, TileCell, MineCell, Weather, WxHour, WxDay, WxPlace, Audio, Music, Radio, MediaRow } from "data.slint";
+export { StoreG, StoreItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab, Games, SudCell, TileCell, MineCell, Weather, WxHour, WxDay, WxPlace, Audio, Music, Radio, MediaRow, AppOpts, OptRow } from "data.slint";
 export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
 
 // System log: what the phone is doing (cores, clock, charger, USB, network, input)
@@ -251,6 +252,15 @@ export component AppWindow inherits Window {
         }
     }
 
+    // Options and info of a Cheip app: slides over the app (or the home,
+    // from a long press)
+    AppOptsPage {
+        x: AppOpts.open ? 0px : root.width;
+        animate x { duration: Theme.spatial; easing: Theme.ease; }
+        width: root.width; height: root.height;
+        visible: self.x < root.width - 1px;
+    }
+
     // The one status bar over apps: fixed while windows grow, pages slide
     // and the keyboard opens
     // Only while the window stands still: moving, the window's picture already
@@ -294,6 +304,7 @@ export component AppWindow inherits Window {
     // the previous web page); the app closes only from its first screen
     function go-back() {
         if (Shell.controls-open) { Shell.controls-open = false; return; }
+        if (AppOpts.open) { AppOpts.open = false; return; }
         if (Shell.app-open) {
             if (Shell.app-id == "settings" && Settings.page != "") { Settings.back(); return; }
             if (Shell.app-id == "files") {

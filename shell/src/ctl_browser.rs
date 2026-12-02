@@ -152,6 +152,14 @@ fn suggest(ui: &AppWindow, q: &str) {
     ui.global::<WebG>().set_suggestions(ModelRc::new(VecModel::from(v)));
 }
 
+/// Forget every visited page
+pub fn clear_history() {
+    HISTORY.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    if let Some(p) = history_file() {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
 pub fn wire(ui: &AppWindow) {
     if let Some(p) = history_file() {
         if let Ok(t) = std::fs::read_to_string(p) {

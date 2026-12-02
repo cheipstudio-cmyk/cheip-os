@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Clock, Sys, AlarmRow, CityRow, LapRow } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, RoundButton, PillButton, Switch, Fab, NavBar, Chip, Field } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, RoundButton, PillButton, Switch, Fab, NavBar, Chip, Field, AppGear } from "components.slint";
 
 // Arco di avanzamento, parte da ore 12 in senso orario. Viewbox 0..100.
 component Arc inherits Path {
@@ -396,6 +396,7 @@ export component ClockApp inherits Rectangle {
         text: Clock.tab == 0 ? "Alarm" : Clock.tab == 1 ? "Clock" : Clock.tab == 2 ? "Timer" : "Stopwatch";
         color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
     }
+    AppGear { x: parent.width - 60px; y: 38px; app: "clock"; }
     Rectangle {
         y: 96px; height: parent.height - 96px - 80px;
         clip: true;

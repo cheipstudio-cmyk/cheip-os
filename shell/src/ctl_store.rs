@@ -1,6 +1,6 @@
 //! Cheip Store: Android apps from a curated F-Droid list (catalog built by the
 //! site workflow, scripts/store-catalog.py), the system apps that can be
-//! removed and put back, and the phones in the shop.
+//! removed and put back, the Linux apps for touch.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -11,7 +11,7 @@ use serde::Deserialize;
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use crate::controller::{self, removed, FIXED_APPS, REMOVED, SYSTEM_APPS};
-use crate::{AppWindow, PhoneItem, StoreG, StoreItem};
+use crate::{AppWindow, StoreG, StoreItem};
 
 const CATALOG: &str = "https://cheipstudio-cmyk.github.io/cheip-os/store/catalog.json";
 
@@ -46,19 +46,8 @@ struct App {
 }
 
 #[derive(Deserialize, Clone, Default)]
-struct Phone {
-    name: String,
-    price: String,
-    #[serde(default)]
-    note: String,
-    url: String,
-}
-
-#[derive(Deserialize, Clone, Default)]
 struct Catalog {
     apps: Vec<App>,
-    #[serde(default)]
-    phones: Vec<Phone>,
 }
 
 #[derive(Default)]
@@ -296,39 +285,79 @@ pub fn push(ui: &AppWindow) {
             }
         }
         g.set_apps(ModelRc::new(VecModel::from(apps)));
-        let phones: Vec<PhoneItem> = st
-            .cat
-            .phones
-            .iter()
-            .map(|p| PhoneItem { name: p.name.clone().into(), price: p.price.clone().into(), note: p.note.clone().into(), url: p.url.clone().into() })
-            .collect();
-        g.set_phones(ModelRc::new(VecModel::from(phones)));
     });
-    // Cheip apps to add first (games and more), then the built-in ones
-    let mut order: Vec<&(&str, &str, bool)> = SYSTEM_APPS.iter().filter(|a| controller::OPTIONAL_APPS.contains(&a.0)).collect();
-    order.extend(SYSTEM_APPS.iter().filter(|a| !controller::OPTIONAL_APPS.contains(&a.0)));
-    let system: Vec<StoreItem> = order
-        .into_iter()
-        .map(|(id, name, _)| {
-            let fixed = FIXED_APPS.contains(id);
-            StoreItem {
-                id: format!("sys:{id}").into(),
-                glyph: controller::glyph(ui, id),
-                name: (*name).into(),
-                summary: (if fixed { "Part of Cheip OS" } else if removed(id) { "Removed" } else { "Updated with Cheip OS" }).into(),
-                category: "System".into(),
-                version: controller::VERSION.into(),
-                size: SharedString::default(),
-                icon: Image::default(),
-                has_icon: false,
-                action: (if removed(id) { "Install" } else { "Remove" }).into(),
-                busy: false,
-                progress: 0.0,
-                fixed,
-            }
-        })
-        .collect();
+    // Cheip apps: the ones not on the phone first (to add), then the rest.
+    // Each has its own version; its update comes with Cheip OS
+    let sys = ui.global::<crate::Sys>();
+    let os_busy = sys.get_update_progress() >= 0.0;
+    let os_p = sys.get_update_progress().max(0.0);
+    let mut order: Vec<&(&str, &str, bool)> = SYSTEM_APPS.iter().filter(|a| removed(a.0)).collect();
+    order.extend(SYSTEM_APPS.iter().filter(|a| !removed(a.0)));
+    let system: Vec<StoreItem> = order.into_iter().map(|(id, name, _)| sys_item(ui, id, name, os_busy, os_p)).collect();
+    // their updates on the Updates page too, after the Android ones
+    let mut ups: Vec<StoreItem> = g.get_updates().iter().collect();
+    ups.extend(system.iter().filter(|a| a.action.as_str() == "Update" || (a.busy && crate::appinfo::update(&a.id[4..]).is_some())).cloned());
+    g.set_updates(ModelRc::new(VecModel::from(ups)));
+    if g.get_detail_open() {
+        let cur = g.get_detail().id.to_string();
+        if let Some(it) = system.iter().find(|a| a.id.as_str() == cur) {
+            g.set_detail(it.clone());
+        }
+    }
     g.set_system(ModelRc::new(VecModel::from(system)));
+}
+
+/// One Cheip app as a Store row: Open, Install (not on the phone) or Update
+fn sys_item(ui: &AppWindow, id: &str, name: &str, os_busy: bool, os_p: f32) -> StoreItem {
+    let info = crate::appinfo::local(id);
+    let up = crate::appinfo::update(id);
+    let gone = removed(id);
+    let (action, busy, progress) = if gone {
+        ("Install", false, 0.0)
+    } else if up.is_some() && os_busy {
+        ("Updating with Cheip OS", true, os_p)
+    } else if up.is_some() {
+        ("Update", false, 0.0)
+    } else {
+        ("Open", false, 0.0)
+    };
+    let summary = info.about.split(". ").next().unwrap_or("").trim_end_matches('.').to_string();
+    StoreItem {
+        id: format!("sys:{id}").into(),
+        glyph: controller::glyph(ui, id),
+        name: name.into(),
+        summary: summary.into(),
+        category: if controller::OPTIONAL_APPS.contains(&id) { "System app" } else { "System app  ·  built in" }.into(),
+        version: info.version.clone().into(),
+        size: format!("v{}", up.as_ref().map(|u| format!("{} → {}", info.version, u.version)).unwrap_or(info.version)).into(),
+        icon: Image::default(),
+        has_icon: false,
+        action: action.into(),
+        busy,
+        progress,
+        fixed: FIXED_APPS.contains(&id),
+    }
+}
+
+/// Pictures of a Cheip app for its Store page: rendered from the shell itself
+/// at build time (/usr/share/cheip/shots, or CHEIP_SHOTS in the previews)
+fn sys_shots(id: &str) -> Vec<Image> {
+    let dir = std::env::var("CHEIP_SHOTS").unwrap_or_else(|_| "/usr/share/cheip/shots".into());
+    (0..4)
+        .filter_map(|i| {
+            ["jpg", "png"].iter().find_map(|e| {
+                let p = std::path::Path::new(&dir).join(format!("{id}-{i}.{e}"));
+                p.exists().then(|| Image::load_from_path(&p).ok()).flatten()
+            })
+        })
+        .collect()
+}
+
+/// Store: Check for updates, from a Cheip app's options
+pub fn check_now(ui: &AppWindow) {
+    ST.with(|st| st.borrow_mut().loaded = false);
+    refresh(ui);
+    controller::check_os_update(ui);
 }
 
 fn with_ui(f: impl FnOnce(&AppWindow) + Send + 'static) {
@@ -670,8 +699,31 @@ fn install_blocking(app: App) {
 
 /// The app page: everything about it, its screenshots loaded from the card
 /// cache (fetched once in the background)
-fn open_detail(ui: &AppWindow, id: &str) {
+pub fn open_detail(ui: &AppWindow, id: &str) {
     let g = ui.global::<StoreG>();
+    if let Some(sid) = id.strip_prefix("sys:") {
+        push(ui);
+        let Some(item) = g.get_system().iter().find(|a| a.id.as_str() == id) else { return };
+        let info = crate::appinfo::local(sid);
+        let mut desc = info.about.clone();
+        if let Some(u) = crate::appinfo::update(sid) {
+            desc.push_str(&format!("\n\nComing in version {}: {}", u.version, if u.new.is_empty() { "fixes and improvements" } else { u.new.as_str() }));
+        }
+        desc.push_str(&format!("\n\nNew in version {}: {}", info.version, info.new));
+        g.set_detail(item);
+        g.set_detail_desc(desc.into());
+        g.set_detail_meta(
+            format!(
+                "Version {}  ·  Cheip Studio  ·  {}  ·  Updates come with Cheip OS",
+                info.version,
+                if FIXED_APPS.contains(&sid) { "Built in" } else { "Can be removed" }
+            )
+            .into(),
+        );
+        g.set_detail_shots(ModelRc::new(VecModel::from(sys_shots(sid))));
+        g.set_detail_open(true);
+        return;
+    }
     if let Some(c) = crate::linux_apps::by_id(id) {
         push(ui);
         let Some(item) = g.get_linux().iter().find(|a| a.id.as_str() == id) else { return };
@@ -734,6 +786,16 @@ fn open_detail(ui: &AppWindow, id: &str) {
     });
 }
 
+/// Put a Cheip app back on the home (its options page, Install)
+pub fn add_system(ui: &AppWindow, id: &str) {
+    set_removed(ui, id, false);
+}
+
+/// Remove a Cheip app from the home (long press, Remove)
+pub fn remove_system(ui: &AppWindow, id: &str) {
+    set_removed(ui, id, true);
+}
+
 fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
     if controller::OPTIONAL_APPS.contains(&id) {
         let list = {
@@ -752,7 +814,7 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
             controller::push_apps(ui, &s);
         }
         let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
-        controller::toast(ui, &if gone { format!("{name} removed") } else { format!("{name} added to the home screen") });
+        controller::toast(ui, &if gone { format!("{name} removed. Put it back from the Store") } else { format!("{name} added to the home screen") });
         push(ui);
         return;
     }
@@ -767,18 +829,13 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
     if let Some(st) = controller::shared() {
         let mut s = st.borrow_mut();
         s.store.data.prefs.insert("removed_apps".into(), list);
-        // its data goes with it
-        if gone {
-            match id {
-                "notes" => s.store.data.notes.clear(),
-                "calendar" => s.store.data.events.clear(),
-                _ => {}
-            }
-        }
+        // its data stays: put back from the Store, everything is there
         s.store.data.dock.retain(|d| d != id);
         s.store.save();
         controller::push_apps(ui, &s);
     }
+    let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
+    controller::toast(ui, &if gone { format!("{name} removed. Put it back from the Store") } else { format!("{name} is back on the home screen") });
     push(ui);
 }
 
@@ -794,11 +851,17 @@ pub fn wire(ui: &AppWindow) {
     g.on_act(move |id| {
         let Some(ui) = w.upgrade() else { return };
         if let Some(sys_id) = id.strip_prefix("sys:") {
-            if FIXED_APPS.contains(&sys_id) {
-                return;
+            if removed(sys_id) {
+                set_removed(&ui, sys_id, false);
+            } else if crate::appinfo::update(sys_id).is_some() {
+                if ui.global::<crate::Sys>().get_update_progress() < 0.0 {
+                    controller::start_os_update(&ui);
+                    controller::toast(&ui, "Updating with Cheip OS");
+                }
+            } else {
+                let w = ui.window().size().to_logical(ui.window().scale_factor());
+                ui.global::<crate::Shell>().invoke_open_app(sys_id.into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
             }
-            let gone = !removed(sys_id);
-            set_removed(&ui, sys_id, gone);
             return;
         }
         if let Some(c) = crate::linux_apps::by_id(&id) {
@@ -834,7 +897,13 @@ pub fn wire(ui: &AppWindow) {
     });
     let w = ui.as_weak();
     g.on_remove(move |id| {
-        let Some(_ui) = w.upgrade() else { return };
+        let Some(ui) = w.upgrade() else { return };
+        if let Some(sys_id) = id.strip_prefix("sys:") {
+            if !FIXED_APPS.contains(&sys_id) {
+                set_removed(&ui, sys_id, true);
+            }
+            return;
+        }
         if id.starts_with("linux.") {
             uninstall_linux(id.as_str());
             return;
@@ -847,6 +916,9 @@ pub fn wire(ui: &AppWindow) {
         let ui = controller::ui_handle();
         let Some(ui) = ui else { return };
         let ids: Vec<String> = ui.global::<StoreG>().get_updates().iter().filter(|a| !a.busy).map(|a| a.id.to_string()).collect();
+        if ids.iter().any(|i| i.starts_with("sys:")) && ui.global::<crate::Sys>().get_update_progress() < 0.0 {
+            controller::start_os_update(&ui);
+        }
         let apps: Vec<App> = ST.with(|st| st.borrow().cat.apps.iter().filter(|a| ids.contains(&a.id)).cloned().collect());
         if apps.is_empty() {
             return;
@@ -877,7 +949,8 @@ pub fn wire(ui: &AppWindow) {
                 let _ = tx.send(names);
             });
             if let Ok(names) = rx.recv_timeout(std::time::Duration::from_secs(10)) {
-                if !names.is_empty() && names.len() != told {
+                let off = controller::shared().map(|s| controller::notif_off(&s.borrow(), "store")).unwrap_or(false);
+                if !off && !names.is_empty() && names.len() != told {
                     let text = if names.len() == 1 { format!("{} has an update. Tap to update", names[0]) } else { format!("{} apps can be updated: {}", names.len(), names.join(", ")) };
                     controller::work_notif("store-updates", "store", "App updates", &text, None);
                 }
@@ -896,10 +969,5 @@ pub fn wire(ui: &AppWindow) {
     g.on_open_detail(move |id| {
         let Some(ui) = w.upgrade() else { return };
         open_detail(&ui, id.as_str());
-    });
-    let w = ui.as_weak();
-    g.on_shop(move |url| {
-        let Some(ui) = w.upgrade() else { return };
-        crate::ctl_wl::open_url(&ui, url.as_str());
     });
 }
