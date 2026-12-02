@@ -18,7 +18,7 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Every row does something real: fake ones wired or removed (tap to wake, pinning, camera/mic access, clipboard, passwords, Wi-Fi/BT scanning, lift, show taps, animation scale, SSH toggle, reset network only toasted)
 - [ ] Do Not Disturb really silences (today it does nothing)
 - [ ] Night Light in Display: switch, intensity slider, schedule (sunset to sunrise or custom times)
-- [ ] Hotspot (Connections), Auto-rotate and Adaptive brightness (Display): shown, disabled, reason underneath, until the drivers exist
+- [ ] Hotspot (Connections), Auto-rotate and Adaptive brightness (Display): shown, disabled, reason underneath. Reasons generic, from what the device really has (Cheip OS goes on many devices), never Lumia names: "Needs a light sensor driver", "Needs an accelerometer driver", "Needs mobile data", "Needs an audio codec driver". Detected at run time (iio sensors, sound cards, modem), so a device that has the driver gets the feature on. Lumia 735: kx022 accelerometer and ak09911 compass already seen on i2c, so auto-rotate may work
 - [ ] Double press power opens the camera (row exists, does nothing)
 - [ ] USB File transfer toggle does not work: read the log on the phone first
 - [ ] Wallpaper & style preview identical to the real home (our icons, shapes)
