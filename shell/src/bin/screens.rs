@@ -816,6 +816,29 @@ fn main() {
     ctx.advance(800);
     ctx.shot("browser-address");
     ui.global::<WebG>().set_editing(false);
+    // games (added from the Store)
+    if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
+        o.extend(["sudoku".to_string(), "2048".to_string(), "mines".to_string()]);
+    }
+    for (app, name) in [("sudoku", "sudoku"), ("2048", "2048"), ("mines", "mines")] {
+        shell.invoke_close_app();
+        ctx.advance(500);
+        if app == "sudoku" {
+            ui.global::<Games>().invoke_sud_tap(30);
+        }
+        if app == "2048" {
+            for d in [0, 2, 1, 3, 0, 2, 0, 2] {
+                ui.global::<Games>().invoke_tw_swipe(d);
+            }
+        }
+        if app == "mines" {
+            ui.global::<Games>().invoke_mi_tap(40);
+            ui.global::<Games>().invoke_mi_long(0);
+        }
+        open(app);
+        ctx.advance(900);
+        ctx.shot(name);
+    }
 
     shell.invoke_close_app();
     ctx.advance(600);

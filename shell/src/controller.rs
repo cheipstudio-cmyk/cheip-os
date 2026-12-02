@@ -128,7 +128,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 12] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 15] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -141,7 +141,13 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 12] = [
     ("settings", "Settings", false),
     ("store", "Store", false),
     ("detox", "Detox", false),
+    ("sudoku", "Sudoku", false),
+    ("2048", "2048", false),
+    ("mines", "Mines", false),
 ];
+
+/// Cheip apps that start out of the home: installed from the Store
+pub const OPTIONAL_APPS: [&str; 3] = ["sudoku", "2048", "mines"];
 
 /// System apps that stay (no "Remove" in the Store)
 pub const FIXED_APPS: [&str; 8] = ["phone", "messages", "browser", "camera", "clock", "settings", "files", "store"];
@@ -149,7 +155,13 @@ pub const FIXED_APPS: [&str; 8] = ["phone", "messages", "browser", "camera", "cl
 /// System apps removed from the Store (prefs "removed_apps"), hidden everywhere
 pub static REMOVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// Optional Cheip apps the user added from the Store (prefs "optional_on")
+pub static OPTIONAL_ON: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 pub fn removed(id: &str) -> bool {
+    if OPTIONAL_APPS.contains(&id) {
+        return !OPTIONAL_ON.lock().map(|r| r.iter().any(|x| x == id)).unwrap_or(false);
+    }
     REMOVED.lock().map(|r| r.iter().any(|x| x == id)).unwrap_or(false)
 }
 
@@ -169,6 +181,9 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "calculator" => i.get_keypad_f(),
         "store" => i.get_bag_f(),
         "detox" => i.get_hourglass_f(),
+        "sudoku" => i.get_keypad_f(),
+        "2048" => i.get_apps_f(),
+        "mines" => i.get_flag_f(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -2313,6 +2328,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     crate::ctl_style::wire(ui, &st);
     crate::ctl_clock::wire(ui, &st);
     crate::ctl_detox::wire(ui, &st);
+    crate::ctl_games::wire(ui, &st);
     #[cfg(feature = "native")]
     crate::ctl_browser::wire(ui);
     ui.global::<Sys>().on_standby_pick(|id| {

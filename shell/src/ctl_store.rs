@@ -170,6 +170,9 @@ fn installed_android() -> Vec<String> {
 
 /// Load the removed system apps from prefs (call at start)
 pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
+    if let (Some(v), Ok(mut o)) = (prefs.get("optional_on"), controller::OPTIONAL_ON.lock()) {
+        *o = v.split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+    }
     if let Some(v) = prefs.get("removed_apps") {
         if let Ok(mut r) = REMOVED.lock() {
             // a built-in app removed by an older version comes back (Clock)
@@ -301,8 +304,11 @@ pub fn push(ui: &AppWindow) {
             .collect();
         g.set_phones(ModelRc::new(VecModel::from(phones)));
     });
-    let system: Vec<StoreItem> = SYSTEM_APPS
-        .iter()
+    // Cheip apps to add first (games and more), then the built-in ones
+    let mut order: Vec<&(&str, &str, bool)> = SYSTEM_APPS.iter().filter(|a| controller::OPTIONAL_APPS.contains(&a.0)).collect();
+    order.extend(SYSTEM_APPS.iter().filter(|a| !controller::OPTIONAL_APPS.contains(&a.0)));
+    let system: Vec<StoreItem> = order
+        .into_iter()
         .map(|(id, name, _)| {
             let fixed = FIXED_APPS.contains(id);
             StoreItem {
@@ -729,6 +735,27 @@ fn open_detail(ui: &AppWindow, id: &str) {
 }
 
 fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
+    if controller::OPTIONAL_APPS.contains(&id) {
+        let list = {
+            let mut o = controller::OPTIONAL_ON.lock().unwrap_or_else(|e| e.into_inner());
+            o.retain(|x| x != id);
+            if !gone {
+                o.push(id.to_string());
+            }
+            o.join(",")
+        };
+        if let Some(st) = controller::shared() {
+            let mut s = st.borrow_mut();
+            s.store.data.prefs.insert("optional_on".into(), list);
+            s.store.data.dock.retain(|d| d != id);
+            s.store.save();
+            controller::push_apps(ui, &s);
+        }
+        let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
+        controller::toast(ui, &if gone { format!("{name} removed") } else { format!("{name} added to the home screen") });
+        push(ui);
+        return;
+    }
     let list = {
         let mut r = REMOVED.lock().unwrap_or_else(|e| e.into_inner());
         r.retain(|x| x != id);

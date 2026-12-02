@@ -1,0 +1,250 @@
+// Cheip games: Sudoku, 2048, Mines. Made for one hand and a 4.7" screen,
+// Material You colors from the wallpaper, no ads, no accounts
+import { Theme } from "theme.slint";
+import { Games, SudCell, TileCell, MineCell } from "data.slint";
+import { Icon, Icons, StatusBar } from "components.slint";
+
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> on: false;
+    callback clicked();
+    height: 36px; width: t.preferred-width + 28px; border-radius: 18px;
+    background: root.on ? Theme.secondary-container : transparent;
+    border-width: root.on ? 0px : 1px; border-color: Theme.outline-variant;
+    t := Text { text: root.label; color: root.on ? Theme.on-secondary-container : Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; font-weight: 500; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component ToolButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> on: false;
+    callback clicked();
+    width: 72px; height: 64px; border-radius: 20px;
+    background: ta.pressed ? Theme.container-highest : root.on ? Theme.primary-container : transparent;
+    animate background { duration: Theme.fast; }
+    Icon { y: 8px; d: root.icon; size: 24px; tint: root.on ? Theme.on-primary-container : Theme.on-surface-variant; }
+    Text { y: 38px; width: parent.width; text: root.label; color: root.on ? Theme.on-primary-container : Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; horizontal-alignment: center; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// A finished game: the card over the board
+component WinCard inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <string> button: "New game";
+    callback again();
+    background: #00000088;
+    TouchArea { }
+    Rectangle {
+        x: 24px; y: (parent.height - 220px) / 2; width: parent.width - 48px; height: 220px; border-radius: 32px;
+        background: Theme.container-high;
+        Text { y: 34px; width: parent.width; text: root.title; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 600; horizontal-alignment: center; }
+        Text { y: 84px; x: 24px; width: parent.width - 48px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+        Rectangle {
+            x: (parent.width - 180px) / 2; y: 144px; width: 180px; height: 52px; border-radius: 26px;
+            background: bt.pressed ? Theme.primary.darker(0.15) : Theme.primary;
+            Text { text: root.button; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
+            bt := TouchArea { clicked => { root.again(); } }
+        }
+    }
+}
+
+export component SudokuApp inherits Rectangle {
+    background: Theme.surface;
+    StatusBar { y: 0; width: parent.width; }
+    Text { x: 20px; y: 36px; text: "Sudoku"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    Text {
+        x: 20px; y: 74px; width: parent.width - 40px;
+        text: Games.sud-level + (Games.sud-mistakes > 0 ? "  ·  " + Games.sud-mistakes + (Games.sud-mistakes == 1 ? " mistake" : " mistakes") : "");
+        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
+    }
+    HorizontalLayout {
+        x: 16px; y: 102px; height: 36px; spacing: 8px; alignment: start;
+        Chip { label: "Easy"; on: Games.sud-level == "Easy"; clicked => { Games.sud-new(0); } }
+        Chip { label: "Medium"; on: Games.sud-level == "Medium"; clicked => { Games.sud-new(1); } }
+        Chip { label: "Hard"; on: Games.sud-level == "Hard"; clicked => { Games.sud-new(2); } }
+        Chip { label: "Expert"; on: Games.sud-level == "Expert"; clicked => { Games.sud-new(3); } }
+    }
+    // the board: as big as the width allows, thicker lines between boxes
+    property <length> bs: min(root.width - 24px, root.height - 150px - 200px);
+    property <length> cs: (root.bs - 8px) / 9;
+    board := Rectangle {
+        x: (root.width - root.bs) / 2; y: 150px; width: root.bs; height: root.bs;
+        border-radius: 16px; background: Theme.outline; clip: true;
+        for c[i] in Games.sud: Rectangle {
+            property <int> r: floor(i / 9);
+            property <int> k: mod(i, 9);
+            x: 2px + self.k * root.cs + floor(self.k / 3) * 2px - (self.k > 0 ? 0px : 0px);
+            y: 2px + self.r * root.cs + floor(self.r / 3) * 2px;
+            width: root.cs - 1px; height: root.cs - 1px;
+            background: i == Games.sud-sel ? Theme.primary-container : c.same ? Theme.secondary-container : c.peer ? Theme.container-high : Theme.surface;
+            if c.v > 0: Text {
+                text: c.v;
+                color: c.bad ? Theme.error : c.given ? Theme.on-surface : (i == Games.sud-sel ? Theme.on-primary-container : Theme.primary);
+                font-family: Theme.display; font-size: root.cs * 0.55; font-weight: c.given ? 600 : 500;
+            }
+            if c.v == 0 && c.notes != "": Text {
+                width: parent.width - 2px; text: c.notes; color: Theme.on-surface-variant;
+                font-family: Theme.body; font-size: root.cs * 0.22; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
+            }
+            TouchArea { clicked => { Games.sud-tap(i); } }
+        }
+    }
+    // tools
+    HorizontalLayout {
+        x: 12px; y: board.y + board.height + 10px; width: root.width - 24px; height: 64px; alignment: space-around;
+        ToolButton { icon: Icons.backspace; label: "Erase"; clicked => { Games.sud-erase(); } }
+        ToolButton { icon: Icons.edit; label: "Notes"; on: Games.sud-notes; clicked => { Games.sud-notes = !Games.sud-notes; } }
+        ToolButton { icon: Icons.lightbulb; label: "Hint"; clicked => { Games.sud-hint(); } }
+        ToolButton { icon: Icons.refresh; label: "New"; clicked => { Games.sud-new(-1); } }
+    }
+    // digits
+    property <length> kw: (root.width - 24px) / 9;
+    for d in 9: Rectangle {
+        x: 12px + d * root.kw; y: board.y + board.height + 84px; width: root.kw - 4px; height: 60px; border-radius: 16px;
+        property <bool> full: Games.sud-done.length > d && Games.sud-done[d] >= 9;
+        background: dk.pressed ? Theme.primary-container : Theme.container-high;
+        opacity: self.full ? 0.35 : 1;
+        Text { text: d + 1; color: Theme.primary; font-family: Theme.display; font-size: 26px; font-weight: 500; }
+        dk := TouchArea { enabled: !parent.full; clicked => { Games.sud-digit(d + 1); } }
+    }
+    if Games.sud-busy: Rectangle {
+        x: board.x; y: board.y; width: board.width; height: board.height; border-radius: 16px; background: Theme.surface.with-alpha(0.85);
+        Text { text: "Making a new puzzle…"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; }
+    }
+    if Games.sud-won: WinCard {
+        title: "Solved!"; sub: Games.sud-level + " in " + Games.sud-time + (Games.sud-mistakes == 0 ? ", no mistakes" : "");
+        again => { Games.sud-new(-1); }
+    }
+}
+
+export component TwentyApp inherits Rectangle {
+    background: Theme.surface;
+    StatusBar { y: 0; width: parent.width; }
+    Text { x: 20px; y: 36px; text: "2048"; color: Theme.on-surface; font-family: Theme.display; font-size: 34px; font-weight: 700; }
+    // score and best
+    for k[i] in ["Score", "Best"]: Rectangle {
+        x: root.width - 20px - (2 - i) * 98px + 8px; y: 34px; width: 90px; height: 56px; border-radius: 18px;
+        background: i == 0 ? Theme.primary-container : Theme.container-high;
+        Text { y: 8px; width: parent.width; text: k; color: i == 0 ? Theme.on-primary-container : Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; horizontal-alignment: center; }
+        Text { y: 24px; width: parent.width; text: i == 0 ? Games.tw-score : Games.tw-best; color: i == 0 ? Theme.on-primary-container : Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 600; horizontal-alignment: center; }
+    }
+    Text { x: 20px; y: 104px; width: root.width - 40px; text: "Swipe to move the tiles. Two equal tiles become one. Reach 2048."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+    property <length> bs: min(root.width - 24px, root.height - 260px);
+    property <length> ts: (root.bs - 10px * 5) / 4;
+    board := Rectangle {
+        x: (root.width - root.bs) / 2; y: 160px; width: root.bs; height: root.bs; border-radius: 24px;
+        background: Theme.container-high;
+        for t[i] in Games.tw: Rectangle {
+            x: 10px + mod(i, 4) * (root.ts + 10px); y: 10px + floor(i / 4) * (root.ts + 10px);
+            width: root.ts; height: root.ts; border-radius: 16px;
+            background: t.v == 0 ? Theme.container-highest.with-alpha(0.5)
+                : t.v == 2 ? Theme.surface-bright
+                : t.v == 4 ? Theme.secondary-container
+                : t.v == 8 ? Theme.tertiary-container
+                : t.v == 16 ? Theme.primary-container
+                : t.v == 32 ? Theme.tertiary
+                : t.v == 64 ? Theme.secondary
+                : t.v == 128 ? Theme.primary
+                : t.v == 256 ? Theme.primary.darker(0.15)
+                : t.v == 512 ? Theme.tertiary.darker(0.2)
+                : t.v == 1024 ? Theme.error
+                : Theme.on-surface;
+            property <float> pop: t.fresh || t.merged ? 1 : 0;
+            if t.v > 0: Text {
+                text: t.v;
+                color: t.v <= 4 ? Theme.on-surface : t.v == 8 ? Theme.on-tertiary-container : t.v == 16 ? Theme.on-primary-container : t.v == 32 ? Theme.on-tertiary : t.v == 64 ? Theme.on-secondary : t.v >= 2048 ? Theme.surface : t.v == 1024 ? Theme.on-error : Theme.on-primary;
+                font-family: Theme.display; font-weight: 700;
+                font-size: t.v < 100 ? root.ts * 0.42 : t.v < 1000 ? root.ts * 0.34 : root.ts * 0.27;
+            }
+        }
+        TouchArea {
+            property <length> sx; property <length> sy;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { self.sx = self.mouse-x; self.sy = self.mouse-y; }
+                if (e.kind == PointerEventKind.up) {
+                    if (abs(self.mouse-x - self.sx) > abs(self.mouse-y - self.sy)) {
+                        if (self.mouse-x - self.sx > 24px) { Games.tw-swipe(1); }
+                        if (self.sx - self.mouse-x > 24px) { Games.tw-swipe(0); }
+                    } else {
+                        if (self.mouse-y - self.sy > 24px) { Games.tw-swipe(3); }
+                        if (self.sy - self.mouse-y > 24px) { Games.tw-swipe(2); }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: (root.width - 180px) / 2; y: board.y + board.height + 20px; width: 180px; height: 52px; border-radius: 26px;
+        background: ng.pressed ? Theme.container-highest : Theme.container-high;
+        HorizontalLayout { alignment: center; spacing: 8px;
+            Icon { d: Icons.refresh; size: 20px; tint: Theme.on-surface; y: 16px; }
+            Text { text: "New game"; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+        }
+        ng := TouchArea { clicked => { Games.tw-new(); } }
+    }
+    if Games.tw-over: WinCard { title: "No moves left"; sub: "Score " + Games.tw-score + (Games.tw-score >= Games.tw-best && Games.tw-score > 0 ? ", your best!" : ""); again => { Games.tw-new(); } }
+}
+
+export component MinesApp inherits Rectangle {
+    background: Theme.surface;
+    StatusBar { y: 0; width: parent.width; }
+    Text { x: 20px; y: 36px; text: "Mines"; color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    Rectangle {
+        x: root.width - 110px; y: 36px; width: 90px; height: 40px; border-radius: 20px; background: Theme.error-container;
+        HorizontalLayout { alignment: center; spacing: 6px;
+            Icon { d: Icons.flag-f; size: 18px; tint: Theme.on-error-container; y: 11px; }
+            Text { text: Games.mi-flags; color: Theme.on-error-container; font-family: Theme.display; font-size: 18px; font-weight: 600; vertical-alignment: center; }
+        }
+    }
+    HorizontalLayout {
+        x: 16px; y: 88px; height: 36px; spacing: 8px; alignment: start;
+        Chip { label: "Easy"; on: Games.mi-level == 0; clicked => { Games.mi-new(0); } }
+        Chip { label: "Medium"; on: Games.mi-level == 1; clicked => { Games.mi-new(1); } }
+        Chip { label: "Hard"; on: Games.mi-level == 2; clicked => { Games.mi-new(2); } }
+    }
+    property <length> cs: min((root.width - 24px) / Games.mi-cols, (root.height - 136px - 100px) / Games.mi-rows);
+    board := Rectangle {
+        x: (root.width - root.cs * Games.mi-cols) / 2; y: 136px; width: root.cs * Games.mi-cols; height: root.cs * Games.mi-rows;
+        for m[i] in Games.mi: Rectangle {
+            x: mod(i, Games.mi-cols) * root.cs; y: floor(i / Games.mi-cols) * root.cs;
+            width: root.cs - 3px; height: root.cs - 3px; border-radius: root.cs * 0.28;
+            background: m.boom ? Theme.error : m.open ? Theme.container-low : m.flag ? Theme.error-container : Theme.primary-container;
+            if m.open && !m.mine && m.near > 0: Text {
+                text: m.near;
+                color: m.near == 1 ? Theme.primary : m.near == 2 ? Theme.tertiary : m.near == 3 ? Theme.error : Theme.on-surface;
+                font-family: Theme.display; font-size: root.cs * 0.5; font-weight: 700;
+            }
+            if m.flag: Icon { d: Icons.flag-f; size: root.cs * 0.5; tint: Theme.on-error-container; }
+            if m.open && m.mine: Rectangle { width: root.cs * 0.42; height: root.cs * 0.42; border-radius: root.cs * 0.21; background: m.boom ? Theme.on-error : Theme.on-surface; }
+            TouchArea {
+                property <duration> t0;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) { self.t0 = animation-tick(); }
+                    if (e.kind == PointerEventKind.up && self.mouse-x >= 0 && self.mouse-y >= 0 && self.mouse-x <= self.width && self.mouse-y <= self.height) {
+                        if (animation-tick() - self.t0 > 380ms || Games.mi-flag-mode) { Games.mi-long(i); } else { Games.mi-tap(i); }
+                    }
+                }
+            }
+        }
+    }
+    // tap = open, hold (or the flag switch) = flag
+    Rectangle {
+        x: (root.width - 220px) / 2; y: board.y + board.height + 16px; width: 220px; height: 52px; border-radius: 26px;
+        background: Games.mi-flag-mode ? Theme.error-container : Theme.container-high;
+        animate background { duration: Theme.fast; }
+        HorizontalLayout { alignment: center; spacing: 8px;
+            Icon { d: Games.mi-flag-mode ? Icons.flag-f : Icons.flag; size: 20px; tint: Games.mi-flag-mode ? Theme.on-error-container : Theme.on-surface; y: 16px; }
+            Text { text: Games.mi-flag-mode ? "Tap puts flags" : "Tap opens, hold flags"; color: Games.mi-flag-mode ? Theme.on-error-container : Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+        }
+        TouchArea { clicked => { Games.mi-flag-mode = !Games.mi-flag-mode; } }
+    }
+    if Games.mi-won: WinCard { title: "Cleared!"; sub: "Every mine found in " + Games.mi-time; again => { Games.mi-new(-1); } }
+    if Games.mi-lost: Rectangle {
+        x: (root.width - 200px) / 2; y: board.y + board.height + 16px; width: 200px; height: 52px; border-radius: 26px;
+        background: Theme.primary;
+        Text { text: "Boom. Try again"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
+        TouchArea { clicked => { Games.mi-new(-1); } }
+    }
+}

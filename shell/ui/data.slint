@@ -304,6 +304,46 @@ export global Msg {
     callback send(string, string);
 }
 
+export struct SudCell { v: int, given: bool, bad: bool, notes: string, same: bool, peer: bool }
+export struct TileCell { v: int, fresh: bool, merged: bool }
+export struct MineCell { open: bool, flag: bool, mine: bool, near: int, boom: bool }
+// Games: Sudoku, 2048, Mines (logic in games.rs)
+export global Games {
+    in property <[SudCell]> sud;
+    in-out property <int> sud-sel: -1;
+    in-out property <bool> sud-notes: false;
+    in property <string> sud-level: "Medium";
+    in property <int> sud-mistakes: 0;
+    in property <bool> sud-won: false;
+    in property <bool> sud-busy: false;
+    in property <[int]> sud-done;
+    in property <string> sud-time: "";
+    callback sud-tap(int);
+    callback sud-digit(int);
+    callback sud-erase();
+    callback sud-hint();
+    callback sud-new(int);
+    in property <[TileCell]> tw;
+    in property <int> tw-score: 0;
+    in property <int> tw-best: 0;
+    in property <bool> tw-over: false;
+    in property <bool> tw-won: false;
+    callback tw-swipe(int);
+    callback tw-new();
+    in property <[MineCell]> mi;
+    in property <int> mi-cols: 9;
+    in property <int> mi-rows: 9;
+    in property <int> mi-flags: 10;
+    in property <bool> mi-lost: false;
+    in property <bool> mi-won: false;
+    in property <int> mi-level: 0;
+    in-out property <bool> mi-flag-mode: false;
+    in property <string> mi-time: "";
+    callback mi-tap(int);
+    callback mi-long(int);
+    callback mi-new(int);
+}
+
 export struct WebTab { title: string, url: string, host: string }
 // Cheip Web: the native bar, tabs and menu over the page engine
 export global WebG {
