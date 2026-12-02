@@ -524,6 +524,15 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         // 153 segfaults at start on the phone (tested 01/12); without
         // them it runs and draws into shm buffers
         .env_remove("DISPLAY")
+        // GTK apps (Cheip Web, Linux apps): CPU drawing into shared memory
+        // (GL buffers cost graphics memory and a slow read-back), the shell
+        // keyboard as input method, no accessibility bus, phone look
+        .env("GSK_RENDERER", "cairo")
+        .env("GDK_DISABLE", "gl,vulkan")
+        .env("GTK_IM_MODULE", "wayland")
+        .env("GTK_A11Y", "none")
+        .env("NO_AT_BRIDGE", "1")
+        .env("ADW_DISABLE_PORTAL", "1")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null());
     // stderr in /run, to see why an app closed

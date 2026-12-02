@@ -257,6 +257,7 @@ pub fn push(ui: &AppWindow) {
         };
         let linux: Vec<StoreItem> = crate::linux_apps::CURATED
             .iter()
+            .filter(|c| !c.hidden || crate::linux_apps::installed(c))
             .map(|c| {
                 let id = crate::linux_apps::shell_id(c.pkg);
                 let inst = crate::linux_apps::installed(c);
