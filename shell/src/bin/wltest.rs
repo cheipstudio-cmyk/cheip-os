@@ -92,9 +92,10 @@ fn main() {
                 for l in &layers {
                     let kind = match &l.content {
                         cheip_shell::wl::LayerContent::Keep => "keep".to_string(),
-                        cheip_shell::wl::LayerContent::Rgba { w, h: hh, rgba } => {
+                        cheip_shell::wl::LayerContent::Rgba { buf } => {
+                            let (w, hh) = (buf.width(), buf.height());
                             if frames >= 4 {
-                                image::save_buffer("/tmp/wltest-scene.png", rgba, *w, *hh, image::ColorType::Rgba8).ok();
+                                image::save_buffer("/tmp/wltest-scene.png", buf.as_bytes(), w, hh, image::ColorType::Rgba8).ok();
                             }
                             format!("rgba {w}x{hh}")
                         }

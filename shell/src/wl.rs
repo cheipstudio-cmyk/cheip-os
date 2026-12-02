@@ -76,8 +76,9 @@ pub enum LayerContent {
     Keep,
     /// a new GPU buffer: make it a texture, give `token` back once replaced
     Dma { w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
-    /// shared memory pixels (RGBA, premultiplied)
-    Rgba { w: u32, h: u32, rgba: Vec<u8> },
+    /// shared memory pixels (RGBA, premultiplied), already in the buffer
+    /// the shell's image uses: one copy per frame instead of two
+    Rgba { buf: slint::SharedPixelBuffer<slint::Rgba8Pixel> },
 }
 
 /// From the compositor to the shell
@@ -740,7 +741,7 @@ impl State {
                 let sc = px.scale.max(1) as f32;
                 let content = if px.version != px.sent {
                     px.sent = px.version;
-                    (LayerContent::Rgba { w: px.w as u32, h: px.h as u32, rgba: px.rgba.clone() }, None)
+                    (LayerContent::Rgba { buf: slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px.rgba, px.w as u32, px.h as u32) }, None)
                 } else {
                     (LayerContent::Keep, None)
                 };

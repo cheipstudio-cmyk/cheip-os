@@ -116,7 +116,19 @@ case "${1:-}" in
 					sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader' $C
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
-				rc-service waydroid-container start ;;
+				# Android Go settings: 1 GB phone. Less memory per app, fewer
+				# background services, so the shell is not starved (0.5.6: the
+				# shell restarted while Android booted)
+				if [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
+					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+					sed -i '/^ro.config.low_ram/d; /^dalvik.vm.heapgrowthlimit/d; /^dalvik.vm.heapsize/d; /^ro.lmk.critical_upgrade/d' $C
+					sed -i '/^\[properties\]/a ro.config.low_ram = true\ndalvik.vm.heapgrowthlimit = 96m\ndalvik.vm.heapsize = 192m\nro.lmk.critical_upgrade = true' $C
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
+				rc-service waydroid-container start
+				# if memory runs out, Android goes first, never the shell
+				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
+				;;
 			stop) rc-service waydroid-container stop ;;
 			setup)
 				# Android for the apps (LineageOS for Waydroid, ARM, no Google
@@ -181,6 +193,10 @@ case "${1:-}" in
 				# second of CPU each time, polled every few seconds it lagged
 				# the whole phone while Android started
 				[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] ;;
+			ime)
+				# Android's own keyboard opens by itself on a text field (Waydroid
+				# reports a hardware keyboard, so Android hid it)
+				timeout 30 waydroid shell -- settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1; true ;;
 			unfreeze)
 				waydroid container unfreeze >/dev/null 2>&1; true ;;
 			pkgs)

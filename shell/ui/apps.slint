@@ -331,12 +331,6 @@ export component WlView inherits Rectangle {
         }
         moved => { Shell.wl-touch(1, 0, self.mouse-x, self.mouse-y); }
     }
-    // Keyboard on and off (the app can't ask for it yet)
-    Rectangle {
-        x: root.width - 56px; y: root.height - 56px;
-        width: 44px; height: 44px; border-radius: 22px;
-        background: Shell.wl-kb ? Theme.primary : Theme.container-highest.with-alpha(0.92);
-        Icon { d: Icons.keyboard; size: 22px; tint: Shell.wl-kb ? Theme.on-primary : Theme.on-surface; }
-        TouchArea { clicked => { Shell.wl-kb = !Shell.wl-kb; } }
-    }
+    // No keyboard button: Linux apps and the browser ask for the keyboard
+    // themselves (text-input), Android shows its own keyboard on a text field
 }

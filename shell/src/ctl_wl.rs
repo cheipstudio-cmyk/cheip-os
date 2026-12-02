@@ -267,9 +267,11 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                     .map(|(s, _, _)| s.to_string())
                     .or_else(|| lower.strip_prefix("waydroid.").map(|p| p.to_string()))
                     .or_else(|| crate::linux_apps::matches_app_id(&lower))
-                    .or_else(|| w.pending.clone())
-                    // the browser started in the background has no app_id yet
-                    .or_else(|| PRELOAD.lock().ok().and_then(|mut p| p.take()).map(|a| a.to_string()));
+                    // a window with no app_id while the browser was started
+                    // in the background is the browser, not the app being
+                    // opened (0.5.6: K-9 Mail showed the browser)
+                    .or_else(|| if lower.is_empty() { PRELOAD.lock().ok().and_then(|mut p| p.take()).map(|a| a.to_string()) } else { None })
+                    .or_else(|| w.pending.clone().filter(|p| lower.is_empty() || !p.contains('.') || lower.contains(&p.to_lowercase())));
                 if let Some(app) = app {
                     if !w.windows.contains_key(&app) {
                         w.windows.insert(app.clone(), id);
@@ -300,8 +302,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                 for l in layers {
                     let entry = match l.content {
                         LayerContent::Keep => sc.cur.remove(&l.key),
-                        LayerContent::Rgba { w, h, rgba } => {
-                            let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
+                        LayerContent::Rgba { buf } => {
                             if let Some(old) = sc.cur.remove(&l.key) {
                                 sc.retire.push(old.1);
                             }

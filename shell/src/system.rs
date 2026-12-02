@@ -579,9 +579,58 @@ pub fn helper_out(args: &[&str]) -> Option<String> {
     o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-/// Android has finished booting (asked as root through the helper)
+/// Android's keyboard on text fields: one setting inside Android, set once
+fn android_ime_once() {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let flag = PathBuf::from(home).join(".local/state/cheip-android-ime");
+    if flag.exists() {
+        return;
+    }
+    std::thread::spawn(move || {
+        if helper(&["android", "ime"]) {
+            let _ = fs::write(flag, "1");
+        }
+    });
+}
+
+/// Android has finished booting. Its processes are visible in our /proc:
+/// system_server plus the System UI or the launcher means the boot is done.
+/// No root, no Python, cheap enough to ask every few seconds. If the
+/// container hides them, the helper asks Android itself
 pub fn android_booted() -> bool {
-    helper(&["android", "booted"])
+    let mut server = false;
+    let mut ui = false;
+    if let Ok(rd) = fs::read_dir("/proc") {
+        for e in rd.flatten() {
+            let name = e.file_name();
+            if !name.to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
+                continue;
+            }
+            let Ok(c) = fs::read(e.path().join("cmdline")) else { continue };
+            let first = c.split(|b| *b == 0).next().unwrap_or(&[]);
+            match first {
+                b"system_server" => server = true,
+                b"com.android.systemui" | b"com.android.launcher3" => ui = true,
+                _ => {}
+            }
+            if server && ui {
+                android_ime_once();
+                return true;
+            }
+        }
+    }
+    // system_server is up but the UI is not visible to us: ask Android.
+    // Nothing visible at all (a /proc that hides other users): ask Android
+    // one time in four
+    static ASKED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    if server || ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 4 == 3 {
+        return helper(&["android", "booted"]);
+    }
+    false
 }
 
 pub fn radio(kind: &str, on: bool) {
