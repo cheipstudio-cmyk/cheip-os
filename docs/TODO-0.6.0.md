@@ -8,6 +8,11 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [x] Charger poll once a second with the screen off
 - [ ] Measure with Cheip Link: current screen on/off, real capacity vs design (gauge)
 
+## Settings kept after restart or power off
+- [x] 0.5.9: ring/vibrate/silent, ringtone, volume, brightness, vibrate on ring, Do Not Disturb, Bluetooth, mobile data, airplane, Detox night clock (saved at once, fsync)
+- [ ] Wi-Fi on/off and saved networks (passwords) after a restart: check on the phone where NetworkManager keeps them, fix if they are lost
+- [ ] Every other toggle and choice: walk all Settings pages and system apps, restart, compare (Battery Saver, auto saver, standby, keyboard, style, timeout, 24 h, night light, lock)
+
 ## Settings
 - [x] Reopen on the page you left (Battery stays Battery), from the top after closing from recents
 - [ ] Every row does something real: fake ones wired or removed (tap to wake, pinning, camera/mic access, clipboard, passwords, Wi-Fi/BT scanning, lift, show taps, animation scale, SSH toggle, reset network only toasted)
