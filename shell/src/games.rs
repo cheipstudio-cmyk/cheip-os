@@ -340,7 +340,8 @@ mod tests {
         let mut t = Twenty::new(0);
         set(&mut t, [2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         assert!(t.slide(0));
-        assert_eq!(&t.cells()[0..4], &[4, 4, 0, 0]);
+        // (the new tile can land anywhere free, also in this row)
+        assert_eq!(&t.cells()[0..2], &[4, 4]);
         assert_eq!(t.score, 8);
         assert_eq!(t.gain, 8);
         // the merged-away tiles are kept for the fade, then dropped
