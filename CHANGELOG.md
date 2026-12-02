@@ -2,6 +2,18 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.7
+- New browser: the bar, the address field with suggestions, the tabs and the menu are native Cheip parts, fluid like the system apps. As many tabs as you want, kept after a restart, only two pages loaded at a time. Lite mode on by default: no ads, no trackers, the light search page
+- New apps in the Store (Cheip tab), installed and removed like any app: Music, Radio & Podcasts, Weather, Sudoku, 2048, Mines
+- Android: start detected without heavy checks, Android Go memory settings, the shell is never the one killed when memory runs out, Android's own keyboard opens on text fields
+- Opening an Android app no longer shows the browser
+- No keyboard button over apps: the keyboard opens by itself on a text field
+- Keypad during calls
+- Power off and restart in a few seconds
+- Linux apps: no desktop window buttons, drawn faster; Sudoku and Mines (Linux) no longer offered, the Cheip ones replace them
+- Each app frame copied once less: smoother browser, Android and Linux apps
+- The phone report (USB) now includes Android and memory details
+
 ## 0.5.6
 - Android apps open: Android commands that need administrator rights now go through the system helper (before they failed in silence and apps stayed on "Opening")
 - While Android starts, the app screen says so, and says if it does not start

@@ -79,12 +79,17 @@ pub fn ensure_android() {
     }
     let Some(socket) = SOCKET.lock().ok().and_then(|s| s.clone()) else { return };
     crate::system::helper(&["android", "start"]);
+    // its output kept for the phone report (Android not starting is hard
+    // to see otherwise)
+    let log = std::env::var("XDG_RUNTIME_DIR").map(|d| format!("{d}/cheip-waydroid-session.log")).unwrap_or_else(|_| "/tmp/cheip-waydroid-session.log".into());
+    let out = std::fs::File::create(&log).ok();
+    let err = out.as_ref().and_then(|f| f.try_clone().ok());
     let _ = std::process::Command::new("waydroid")
         .args(["session", "start"])
         .env("WAYLAND_DISPLAY", &socket)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stdout(out.map(std::process::Stdio::from).unwrap_or_else(std::process::Stdio::null))
+        .stderr(err.map(std::process::Stdio::from).unwrap_or_else(std::process::Stdio::null))
         .spawn();
     std::thread::sleep(std::time::Duration::from_secs(8));
 }
