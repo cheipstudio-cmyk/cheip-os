@@ -2,6 +2,18 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.4
+- App updates in the Store: an Updates page, Update all, one at a time, progress in the notifications
+- Detox: a quiet phone with one big clock (eight styles), up to three apps, notifications held back, night clock on black that moves against burn-in
+- Battery Saver for real: processor at 787 MHz, two cores off, slower graphics. Turns on by itself at the level you choose
+- Battery page: time left, time to full, current, health, charge cycles, low battery warning level
+- System page: live processor and graphics clocks, cores, memory and swap explained
+- Standby: apps close a minute after the screen goes off, except two you choose. Calls and messages always arrive
+- Android settings show what is happening: download with progress, starting, running, suspending
+- Wallpaper & home: style preview first, then app names and the home widget
+- Weather tile removed
+- Empty pages never cover the top bar with the keyboard open
+
 ## 0.5.3
 - Browser opens at once and the keyboard comes up by itself on the address bar
 - Android draws without the graphics memory: no more broken icons or frozen screen
