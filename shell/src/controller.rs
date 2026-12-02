@@ -855,6 +855,92 @@ fn android_setup_progress() -> Option<String> {
     }
 }
 
+/// A phase set by an action (starting, stopping, downloading) wins over
+/// the 30 second reading until the action ends
+static ANDROID_PHASE: std::sync::Mutex<Option<(String, f32, String)>> = std::sync::Mutex::new(None);
+
+fn android_phase(ui: &AppWindow, phase: &str, p: f32, text: &str) {
+    *ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()) = if phase.is_empty() { None } else { Some((phase.into(), p, text.into())) };
+    if !phase.is_empty() {
+        let s = ui.global::<Sys>();
+        s.set_android_phase(phase.into());
+        s.set_android_progress(p);
+        s.set_android_state(text.into());
+    }
+}
+
+fn android_phase_any(phase: &str, p: f32, text: &str) {
+    let (phase, text) = (phase.to_string(), text.to_string());
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui_handle() {
+            android_phase(&ui, &phase, p, &text);
+        }
+    });
+}
+
+/// Read Android's state now (after an action), not in 30 seconds
+fn refresh_android_now() {
+    std::thread::spawn(|| {
+        android_slow_round();
+        let _ = slint::invoke_from_event_loop(|| {
+            if let Some(ui) = ui_handle() {
+                push_hw(&ui);
+            }
+        });
+    });
+}
+
+/// While Android downloads and installs: progress every 3 seconds, in
+/// Settings and in a notification
+fn android_setup_watch() {
+    let t = std::time::Instant::now();
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let log = std::fs::read_to_string("/run/cheip-android-setup.log").unwrap_or_default();
+        if let Some(l) = log.lines().rev().find(|l| l.starts_with("cheip-exit")) {
+            if l.trim() == "cheip-exit 0" {
+                work_notif("android-setup", "settings", "Android", "Set up. Open an Android app or the Store", None);
+                toast_any("Android is set up");
+            } else {
+                work_notif("android-setup", "settings", "Android", "Set up failed. Check the Wi-Fi and tap Set up again", None);
+                toast_any("Android set up failed");
+            }
+            android_phase_any("", -1.0, "");
+            refresh_android_now();
+            return;
+        }
+        let text = android_setup_progress().unwrap_or_else(|| "Setting up Android…".into());
+        let p = text
+            .strip_prefix("Downloading Android: ")
+            .and_then(|r| {
+                let n: Vec<f32> = r.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter_map(|x| x.parse().ok()).collect();
+                (n.len() >= 2 && n[1] > 0.0).then(|| n[0] / n[1])
+            })
+            .unwrap_or(-1.0);
+        let phase = if text.starts_with("Downloading") { "download" } else { "setup" };
+        work_notif("android-setup", "settings", "Android", &text, Some(if p >= 0.0 { p } else { 0.0 }));
+        android_phase_any(phase, p, &text.replace("Downloading Android: ", ""));
+        if t.elapsed() > std::time::Duration::from_secs(3 * 3600) {
+            return;
+        }
+    }
+}
+
+fn android_slow_round() {
+    let android = if !sys::waydroid_installed() {
+        (false, "Waydroid not installed".to_string())
+    } else if let Some(p) = android_setup_progress() {
+        (false, p)
+    } else if !android_ready() {
+        (false, "About 600 MB over Wi-Fi, downloaded once".to_string())
+    } else if sys::waydroid_running() {
+        (true, "Running. It suspends after 2 minutes with no Android apps".to_string())
+    } else {
+        (false, "Suspended. It starts by itself when you open an Android app".to_string())
+    };
+    SLOW.lock().unwrap_or_else(|e| e.into_inner()).0 = Some(android);
+}
+
 /// Starts the background reader (call once, on the phone)
 pub fn start_hw_thread() {
     let _ = std::thread::Builder::new().name("hw-slow".into()).spawn(|| loop {
@@ -862,18 +948,7 @@ pub fn start_hw_thread() {
         std::thread::sleep(std::time::Duration::from_secs(30));
     });
     fn slow_round() {
-        let android = if !sys::waydroid_installed() {
-            (false, "Waydroid not installed".to_string())
-        } else if let Some(p) = android_setup_progress() {
-            (false, p)
-        } else if !android_ready() {
-            (false, "Not set up yet. Set up downloads Android for the apps, about 600 MB over Wi-Fi".to_string())
-        } else if sys::waydroid_running() {
-            (true, "Running, suspends after 2 minutes with no apps".to_string())
-        } else {
-            (false, "Suspended, starts when you open an Android app".to_string())
-        };
-        SLOW.lock().unwrap_or_else(|e| e.into_inner()).0 = Some(android);
+        android_slow_round();
         let modem = crate::modem::status();
         SLOW.lock().unwrap_or_else(|e| e.into_inner()).1 = Some(modem);
     }
@@ -1143,8 +1218,27 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_total(hw.mem.1);
     s.set_mem_android(hw.mem_android);
     s.set_android_running(hw.android.0);
-    s.set_android_state(hw.android.1.into());
     s.set_android_ready(android_ready());
+    match ANDROID_PHASE.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        Some((phase, p, text)) => {
+            s.set_android_phase(phase.into());
+            s.set_android_progress(p);
+            s.set_android_state(text.into());
+        }
+        None => {
+            let st = &hw.android.1;
+            let phase = if !android_ready() {
+                if st.starts_with("Downloading") { "download" } else if st.starts_with("Setting") { "setup" } else if st.contains("failed") { "failed" } else { "none" }
+            } else if hw.android.0 {
+                "running"
+            } else {
+                "suspended"
+            };
+            s.set_android_phase(phase.into());
+            s.set_android_progress(-1.0);
+            s.set_android_state(st.replace("Downloading Android: ", "").into());
+        }
+    }
 }
 
 pub fn push_toggles(ui: &AppWindow, st: &State) {
@@ -1826,16 +1920,68 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_android_toggle(with!(ui, st, |ui, s| {
         if !s.live || !sys::waydroid_installed() {
+            toast(&ui, "Android is not part of this system image");
+            return;
+        }
+        let phase = ui.global::<Sys>().get_android_phase();
+        if matches!(phase.as_str(), "download" | "setup" | "starting" | "stopping") {
+            toast(&ui, "Android is busy, wait a moment");
             return;
         }
         if !android_ready() {
-            sys::helper(&["android", "setup"]);
-            ui.global::<Sys>().set_android_state("Starting the download…".into());
+            android_phase(&ui, "download", -1.0, "Starting the download…");
+            toast(&ui, "Downloading Android, about 600 MB. Follow it in the notifications");
+            std::thread::spawn(|| {
+                sys::helper(&["android", "setup"]);
+                android_setup_watch();
+            });
             return;
         }
         let start = !ui.global::<Sys>().get_android_running();
-        sys::helper(&["android", if start { "start" } else { "stop" }]);
-        push_hw(&ui);
+        if start {
+            android_phase(&ui, "starting", -1.0, "Starting, about a minute");
+            toast(&ui, "Starting Android");
+            work_notif("android", "settings", "Android", "Starting…", Some(0.0));
+        } else {
+            android_phase(&ui, "stopping", -1.0, "Suspending…");
+        }
+        #[cfg(feature = "native")]
+        std::thread::spawn(move || {
+            if start {
+                crate::ctl_wl::ensure_android();
+                let t = std::time::Instant::now();
+                let booted = || {
+                    std::process::Command::new("waydroid")
+                        .args(["shell", "--", "getprop", "sys.boot_completed"])
+                        .output()
+                        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "1")
+                        .unwrap_or(false)
+                };
+                let mut ok = false;
+                while t.elapsed() < std::time::Duration::from_secs(420) {
+                    if booted() {
+                        ok = true;
+                        break;
+                    }
+                    let p = (t.elapsed().as_secs_f32() / 240.0).min(0.95);
+                    work_notif("android", "settings", "Android", "Starting…", Some(p));
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                }
+                if ok {
+                    work_notif("android", "settings", "Android", "Ready: Android apps open at once", None);
+                    toast_any("Android is ready");
+                } else {
+                    work_notif("android", "settings", "Android", "Android did not start. Try again, or restart the phone", None);
+                    toast_any("Android did not start");
+                }
+            } else {
+                sys::helper(&["android", "stop"]);
+                let _ = std::process::Command::new("waydroid").args(["session", "stop"]).status();
+                toast_any("Android suspended");
+            }
+            android_phase_any("", -1.0, "");
+            refresh_android_now();
+        });
     }));
 
     // Shell

@@ -293,6 +293,8 @@ fn main() {
         ctx.advance(700);
         ctx.shot("settings-android");
         ui.global::<Sys>().set_android_state("Downloading Android: 212 of 598 MB".into());
+        ui.global::<Sys>().set_android_phase("download".into());
+        ui.global::<Sys>().set_android_progress(212.0 / 598.0);
         ctx.advance(300);
         ctx.shot("settings-android-download");
         shell.invoke_close_app();

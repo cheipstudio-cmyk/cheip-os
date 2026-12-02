@@ -103,6 +103,10 @@ export global Sys {
     in property <int> mem-android: 0;
     in property <string> android-state: "Not installed";
     in property <bool> android-running: false;
+    // what Android is doing now: none, download, setup, starting, running,
+    // suspended, stopping, failed; progress 0..1 (-1: no number)
+    in property <string> android-phase: "none";
+    in property <float> android-progress: -1;
     // Developer options > Show frame rate: fps and renderer in a corner
     in property <bool> show-fps: false;
     in property <string> fps-text: "";

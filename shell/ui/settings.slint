@@ -218,7 +218,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { icon: Icons.palette-f; hue: 2; label: "Wallpaper & home"; detail: "Style, app names, widget, icons"; clicked => { Settings.open-page("style"); } }
                     MainRow { last: true; icon: Icons.a11y; hue: 2; label: "Accessibility"; detail: "Remove animations"; clicked => { Settings.open-page("a11y"); } }
                     Rectangle { height: 14px; }
-                    MainRow { first: true; icon: Icons.android-f; hue: 1; label: "Android apps"; detail: Sys.android-running ? "Running" : "Suspended"; clicked => { Settings.open-page("android"); } }
+                    MainRow { first: true; icon: Icons.android-f; hue: 1; label: "Android apps"; detail: Sys.android-phase == "download" ? "Downloading" : Sys.android-phase == "setup" ? "Setting up" : Sys.android-phase == "starting" ? "Starting" : Sys.android-running ? "Running" : Sys.android-ready ? "Suspended" : "Not set up"; clicked => { Settings.open-page("android"); } }
                     MainRow { icon: Icons.phone-device; hue: 1; label: "System"; detail: "Languages, time, reset"; clicked => { Settings.open-page("system"); } }
                     MainRow { icon: Icons.update-f; hue: 1; label: "System update"; detail: Sys.update-available ? "Update available: " + Sys.update-version : "Cheip OS " + Sys.version; clicked => { Settings.open-page("update"); } }
                     MainRow { last: true; icon: Icons.info-f; hue: 1; label: "About phone"; detail: Sys.model; clicked => { Settings.open-page("about"); } }
@@ -521,21 +521,46 @@ export component SettingsApp inherits Rectangle {
         InfoItem { last: true; label: "Android apps"; value: Sys.mem-android + " MB"; }
     }
 
-    Page {
+    ap := Page {
         x: Settings.page == "android" ? 0px : root.width;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Android apps";
+        property <string> ph: Sys.android-phase;
+        property <bool> busy: self.ph == "download" || self.ph == "setup" || self.ph == "starting" || self.ph == "stopping";
         GroupItem {
-            first: true; last: true; height: 160px;
+            first: true; last: true; height: ap.busy ? 214px : 190px;
             Rectangle {
-                x: 20px; y: 20px; width: 56px; height: 56px; border-radius: 28px; background: Theme.tertiary-container;
-                Icon { d: Icons.android-f; size: 30px; tint: Theme.on-tertiary-container; }
+                x: 20px; y: 20px; width: 56px; height: 56px; border-radius: 28px;
+                background: ap.ph == "running" ? Theme.primary-container : ap.ph == "failed" ? Theme.error-container : Theme.tertiary-container;
+                Icon { d: Icons.android-f; size: 30px; tint: ap.ph == "running" ? Theme.on-primary-container : ap.ph == "failed" ? Theme.on-error-container : Theme.on-tertiary-container; }
             }
-            Text { x: 92px; y: 24px; text: Sys.android-running ? "Running" : "Suspended"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; }
-            Text { x: 92px; y: 56px; width: parent.width - 110px; text: Sys.android-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
-            PillButton { x: 20px; y: 104px; label: !Sys.android-ready ? "Set up" : Sys.android-running ? "Suspend" : "Start"; solid: true; clicked => { Sys.android-toggle(); } }
+            Text {
+                x: 92px; y: 22px; width: parent.width - 110px;
+                text: ap.ph == "download" ? "Downloading" : ap.ph == "setup" ? "Setting up" : ap.ph == "starting" ? "Starting" : ap.ph == "stopping" ? "Suspending" : ap.ph == "running" ? "Running" : ap.ph == "suspended" ? "Suspended" : ap.ph == "failed" ? "Set up failed" : "Not set up";
+                color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500;
+            }
+            Text { x: 92px; y: 54px; width: parent.width - 110px; height: 44px; text: Sys.android-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; overflow: elide; }
+            if ap.busy: Rectangle {
+                x: 20px; y: 112px; width: parent.width - 40px; height: 8px; border-radius: 4px; background: Theme.secondary-container; clip: true;
+                if Sys.android-progress >= 0: Rectangle {
+                    x: 0; width: parent.width * Sys.android-progress; border-radius: 4px; background: Theme.primary;
+                    animate width { duration: 600ms; easing: Theme.ease; }
+                }
+                if Sys.android-progress < 0: Rectangle {
+                    width: parent.width * 0.3; border-radius: 4px; background: Theme.primary;
+                    x: (mod(animation-tick() / 1ms, 1600) / 1600) * (parent.width * 1.3) - parent.width * 0.3;
+                }
+            }
+            PillButton {
+                x: 20px; y: ap.busy ? 140px : 116px;
+                label: ap.busy ? "Please wait…" : ap.ph == "none" || ap.ph == "failed" ? "Set up" : ap.ph == "running" ? "Suspend" : "Start";
+                solid: !ap.busy; active: ap.busy;
+                clicked => { Sys.android-toggle(); }
+            }
         }
+        Rectangle { height: 12px; }
+        Text { text: "Android runs in its own container: it starts when you open an Android app and suspends by itself two minutes after the last one, so it costs no battery when you do not use it."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
 
     Page {
