@@ -26,6 +26,7 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 
 ## Home
 - [ ] Less crowded: smaller icons, more space, max 4 rows, page dots between grid and dock, dock apart
+- [ ] Dock: a nicer pill background like the Pixel; a thin line under the apps that are open (as on the ChromeOS shelf)
 
 ## Store
 - [x] First tab named Android
