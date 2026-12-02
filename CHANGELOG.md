@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.10 (test build for 0.6.0)
+- Bluetooth: find, pair, connect and forget headphones, speakers and cars in Settings, Connected devices. Music, radio, videos and every sound play on them, with their own volume
+- Speaker sound, first step: the audio processor starts with the firmware already on the phone (Windows partition). Not audible yet: the codec driver comes next
+- Android removed: the Store has System and Linux apps, search works on both. Android and its data are deleted from the card in the background (about 1 GB back)
+
 ## 0.5.9
 - Android: no longer shut down while it starts (the screen turning off killed it). The screen stays on until the app opens
 - Android sleeps instead of shutting down when you leave it: the next app opens in seconds, not minutes

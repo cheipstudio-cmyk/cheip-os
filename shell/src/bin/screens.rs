@@ -373,9 +373,13 @@ fn main() {
         g.set_tab(1);
         ctx.advance(400);
         ctx.shot("store-linux");
-        g.set_tab(2);
+        g.set_tab(0);
         ctx.advance(400);
         ctx.shot("store-system");
+        g.invoke_search("ra".into());
+        ctx.advance(400);
+        ctx.shot("store-search");
+        g.invoke_search("".into());
         cheip_shell::ctl_store::open_detail(&ui, "sys:weather");
         ctx.advance(800);
         ctx.shot("store-system-detail");

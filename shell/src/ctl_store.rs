@@ -170,9 +170,12 @@ pub fn load_prefs(prefs: &std::collections::BTreeMap<String, String>) {
     }
 }
 
+/// The Android app catalog (F-Droid apps run in Waydroid): off since 0.6.0
+const ANDROID_CATALOG: bool = false;
+
 pub fn push(ui: &AppWindow) {
     let g = ui.global::<StoreG>();
-    let inst = installed_android();
+    let inst = if ANDROID_CATALOG { installed_android() } else { Vec::new() };
     let codes = codes();
     ST.with(|st| {
         let st = st.borrow();
@@ -217,14 +220,6 @@ pub fn push(ui: &AppWindow) {
             o
         };
         apps.sort_by_key(|a| order.iter().position(|c| c.as_str() == a.category.as_str()).unwrap_or(usize::MAX));
-        // search results (every app when the search is empty)
-        let q = g.get_query().to_lowercase();
-        let results: Vec<StoreItem> = apps
-            .iter()
-            .filter(|a| q.is_empty() || a.name.to_lowercase().contains(&q) || a.summary.to_lowercase().contains(&q) || a.category.to_lowercase().contains(&q))
-            .cloned()
-            .collect();
-        g.set_results(ModelRc::new(VecModel::from(results)));
         // updates: installed apps with a newer version in the catalog (and
         // the ones updating right now, so the page keeps their progress)
         let ups: Vec<StoreItem> = apps
@@ -306,6 +301,11 @@ pub fn push(ui: &AppWindow) {
             g.set_detail(it.clone());
         }
     }
+    // search: System and Linux apps together
+    let q = g.get_query().to_lowercase();
+    let hit = |a: &StoreItem| q.is_empty() || a.name.to_lowercase().contains(&q) || a.summary.to_lowercase().contains(&q) || a.category.to_lowercase().contains(&q);
+    let results: Vec<StoreItem> = system.iter().chain(g.get_linux().iter().collect::<Vec<_>>().iter()).filter(|a| hit(a)).cloned().collect();
+    g.set_results(ModelRc::new(VecModel::from(results)));
     g.set_system(ModelRc::new(VecModel::from(system)));
 }
 
@@ -385,8 +385,12 @@ fn set_busy(id: &str, text: Option<(String, f32)>) {
 }
 
 fn refresh(ui: &AppWindow) {
-    let g = ui.global::<StoreG>();
     push(ui);
+    // 0.6.0: Android is gone, the Store lists System and Linux apps only
+    if !ANDROID_CATALOG {
+        return;
+    }
+    let g = ui.global::<StoreG>();
     if ST.with(|s| s.borrow().loaded) {
         return;
     }
