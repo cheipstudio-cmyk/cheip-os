@@ -147,6 +147,14 @@ fn cpu_step(st: &State) -> usize {
 fn val(k: &str, t: &str, sub: &str) -> SRow {
     row(3, k, t, sub, "".into(), false, 0.0)
 }
+/// RAM boost sizes on the slider (MB, label)
+const ZRAM_STEPS: [(u32, &str); 5] = [(0, "Off"), (256, "256 MB"), (512, "512 MB"), (768, "768 MB"), (1024, "1 GB")];
+fn zram_step(st: &State) -> usize {
+    let cur = opt(st, "zram");
+    ZRAM_STEPS.iter().position(|z| z.1 == cur).unwrap_or(2)
+}
+thread_local! { static ZRAM_GEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+
 fn sl(k: &str, t: &str, v: f32) -> SRow {
     row(4, k, t, "", "".into(), false, v)
 }
@@ -415,7 +423,9 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 nav("nav:update", "System update", "", i.get_update_f()),
                 h("Performance"),
                 sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0),
-                val("opt:zram", "Extra RAM", &format!("{}, compressed in memory: more apps stay open", opt(st, "zram"))),
+                h("RAM boost"),
+                sl("sl:zram", &format!("Extra RAM: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
+                note("Compressed memory: more apps stay open, a little more work for the processor"),
                 h("Hardware, live"),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
@@ -801,6 +811,32 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     }
                     drop(st);
                     refresh(&ui);
+                }
+            }
+            return;
+        }
+        if key.as_str() == "sl:zram" {
+            let step = ((v * 4.0).round() as usize).min(4);
+            if let Some(st) = crate::controller::shared() {
+                let mut st = st.borrow_mut();
+                if zram_step(&st) != step {
+                    st.store.data.prefs.insert("zram".into(), ZRAM_STEPS[step].1.to_string());
+                    st.store.save();
+                    let live = st.live;
+                    drop(st);
+                    refresh(&ui);
+                    // applied once the finger rests: resizing swap is slow
+                    if live {
+                        let g = ZRAM_GEN.with(|c| { c.set(c.get() + 1); c.get() });
+                        slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+                            if ZRAM_GEN.with(|c| c.get()) == g {
+                                let mb = ZRAM_STEPS[step].0;
+                                std::thread::spawn(move || {
+                                    sys::helper(&["zram", &mb.to_string()]);
+                                });
+                            }
+                        });
+                    }
                 }
             }
             return;

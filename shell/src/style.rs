@@ -51,6 +51,57 @@ fn is_light(img: &slint::Image) -> bool {
     n > 0.0 && sum / n > 150.0
 }
 
+/// The wallpaper blurred, for glass layers (PIN pad, sheets): sampled down to
+/// 144 x 256 and blurred there, once per wallpaper change
+pub fn blurred(img: &slint::Image) -> Option<slint::Image> {
+    let buf = img.to_rgba8()?;
+    let (w, h) = (buf.width() as usize, buf.height() as usize);
+    let (bw, bh) = (144usize, 256usize);
+    if w < bw || h < bh {
+        return None;
+    }
+    let px = buf.as_slice();
+    let mut a = vec![[0f32; 3]; bw * bh];
+    for by in 0..bh {
+        for bx in 0..bw {
+            let p = px[(by * h / bh) * w + bx * w / bw];
+            a[by * bw + bx] = [p.r as f32, p.g as f32, p.b as f32];
+        }
+    }
+    // three separable box passes (about a gaussian), radius 7 at this size
+    let r = 7i32;
+    for _ in 0..3 {
+        for horiz in [true, false] {
+            let src = a.clone();
+            let (n, m) = if horiz { (bh, bw) } else { (bw, bh) };
+            for line in 0..n {
+                for k in 0..m {
+                    let (mut acc, mut cnt) = ([0f32; 3], 0f32);
+                    for d in -r..=r {
+                        let kk = k as i32 + d;
+                        if kk < 0 || kk >= m as i32 {
+                            continue;
+                        }
+                        let idx = if horiz { line * bw + kk as usize } else { kk as usize * bw + line };
+                        let c = src[idx];
+                        acc[0] += c[0];
+                        acc[1] += c[1];
+                        acc[2] += c[2];
+                        cnt += 1.0;
+                    }
+                    let idx = if horiz { line * bw + k } else { k * bw + line };
+                    a[idx] = [acc[0] / cnt, acc[1] / cnt, acc[2] / cnt];
+                }
+            }
+        }
+    }
+    let mut out = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(bw as u32, bh as u32);
+    for (d, c) in out.make_mut_slice().iter_mut().zip(a.iter()) {
+        *d = slint::Rgba8Pixel { r: c[0] as u8, g: c[1] as u8, b: c[2] as u8, a: 255 };
+    }
+    Some(slint::Image::from_rgba8(out))
+}
+
 pub fn wallpaper_light(ui: &AppWindow, wp: i32) -> bool {
     if let Some((_, l)) = BUILTIN.get(wp as usize) {
         return *l;
@@ -194,6 +245,9 @@ pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     let on_wp = scheme(source(ui, wp, palette), kind, !light);
     let g = ui.global::<Style>();
     g.set_wp_light(light);
+    if let Some(b) = g.get_wallpapers().row_data(wp.max(0) as usize).and_then(|i| blurred(&i)) {
+        g.set_wp_blur(b);
+    }
     g.set_wp_ink(if light { Color::from_rgb_u8(0x1b, 0x1b, 0x1f) } else { Color::from_rgb_u8(255, 255, 255) });
     g.set_wp_accent(col(if light { on_wp.on_primary_fixed_variant() } else { on_wp.primary_fixed() }));
 }

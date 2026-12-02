@@ -221,12 +221,21 @@ fn main() {
         open("detox");
         ctx.advance(1200);
         ctx.shot("detox-app");
+        d.set_picking(true);
+        ctx.advance(700);
+        ctx.shot("detox-pick");
+        d.set_picking(false);
+        ctx.advance(500);
         shell.invoke_close_app();
         ctx.advance(900);
         d.set_active(true);
         d.set_intro(true);
+        ctx.advance(16);
+        ctx.shot("detox-intro-start");
         ctx.advance(450);
         ctx.shot("detox-intro");
+        ctx.advance(500);
+        ctx.shot("detox-intro-late");
         ctx.advance(2000);
         for i in 0..12 {
             d.set_style(i);
@@ -234,6 +243,7 @@ fn main() {
             ctx.advance(500);
             ctx.shot(&format!("detox-home-{i}"));
         }
+        ctx.shot("detox-home-nohint");
         d.set_style(8);
         d.set_color(5);
         d.set_night(true);
@@ -310,6 +320,21 @@ fn main() {
         ctx.shot("home-widget-picker");
         shell.set_widget_picker(false);
         shell.set_edit_mode(false);
+        ctx.advance(600);
+        {
+            use slint::Model;
+            let ids: Vec<String> = shell.get_dock().iter().map(|a| a.id.to_string()).collect();
+            let n = ids.len();
+            for (k, id) in ids.iter().enumerate() {
+                shell.invoke_unpin(id.into());
+                ctx.advance(900);
+                ctx.shot(&format!("home-dock-{}", n - k - 1));
+            }
+            for id in ids.iter() {
+                shell.invoke_pin(id.into());
+            }
+            ctx.advance(600);
+        }
         ctx.advance(600);
         open("settings");
         ctx.advance(900);

@@ -611,6 +611,8 @@ export global Style {
         @image-url("wallpapers/bloom.jpg"), @image-url("wallpapers/graphite.jpg"), @image-url("wallpapers/aurora.jpg"),
         @image-url("wallpapers/ember.jpg"), @image-url("wallpapers/ocean.jpg"), @image-url("wallpapers/moss.jpg"),
         @image-url("wallpapers/dusk.jpg"), @image-url("wallpapers/midnight.jpg")];
+    // the wallpaper blurred (glass behind the PIN pad and sheets)
+    in property <image> wp-blur;
     in property <[string]> wallpaper-names: ["Petal", "Lagoon", "Dune", "Bloom", "Graphite", "Aurora", "Ember", "Ocean", "Moss", "Dusk", "Midnight"];
     // 0 cerchio, 1 squircle, 2 cookie, 3 trifoglio, 4 sole
     in-out property <int> icon-shape: 2;
@@ -713,6 +715,8 @@ export global DetoxG {
     in-out property <bool> night: false;
     in property <[DetoxItem]> apps;
     in property <[DetoxItem]> chosen;
+    // the app list sheet in the Detox app
+    in-out property <bool> picking: false;
     in property <string> words-a: "ten past";
     in property <string> words-b: "nine";
     // night clock position, 0..1 each, moved every minute against burn-in

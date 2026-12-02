@@ -637,18 +637,33 @@ export component SettingsApp inherits Rectangle {
                 border-width: 1px; border-color: Theme.outline-variant;
                 Image { width: parent.width; height: parent.height; source: Style.wallpapers[Style.wallpaper]; image-fit: cover; }
                 if i == 0: Text { y: 40px; width: parent.width; text: Sys.hours + "\n" + Sys.minutes; color: Style.wp-accent; font-family: Theme.display; font-size: 50px; font-weight: 500; horizontal-alignment: center; }
-                if i == 1: GridLayout {
-                    x: 12px; y: 90px; width: parent.width - 24px; spacing: 8px;
-                    Row { for a in [Icons.phone-f, Icons.message-f, Icons.camera-f]: Rectangle {
-                        height: 32px;
-                        Path { width: 32px; height: 32px; commands: Style.icon-shape == 0 ? Shapes.circle : Style.icon-shape == 1 ? Shapes.squircle : Style.icon-shape == 2 ? Shapes.cookie : Style.icon-shape == 3 ? Shapes.clover : Shapes.sunny; viewbox-width: 100; viewbox-height: 100; fill: Style.icon-pack == 2 ? Theme.container-highest : Theme.primary-container; }
-                        Icon { d: a; size: 16px; tint: Style.icon-pack == 2 ? Theme.on-surface : Theme.on-primary-container; }
-                    } }
-                    Row { for a in [Icons.clock-f, Icons.gear-f, Icons.folder-f]: Rectangle {
-                        height: 32px;
-                        Path { width: 32px; height: 32px; commands: Style.icon-shape == 0 ? Shapes.circle : Style.icon-shape == 1 ? Shapes.squircle : Style.icon-shape == 2 ? Shapes.cookie : Style.icon-shape == 3 ? Shapes.clover : Shapes.sunny; viewbox-width: 100; viewbox-height: 100; fill: Style.icon-pack == 2 ? Theme.container-highest : Theme.primary-container; }
-                        Icon { d: a; size: 16px; tint: Style.icon-pack == 2 ? Theme.on-surface : Theme.on-primary-container; }
-                    } }
+                if i == 0: Text { y: 160px; width: parent.width; text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 11px; horizontal-alignment: center; }
+                if i == 0: Icon { y: parent.height - 34px; d: Icons.lock-f; size: 16px; tint: Style.wp-ink; }
+                // the real home in miniature: your apps, icon shape and pack,
+                // names, the dock pill as it is
+                if i == 1: mh := Rectangle {
+                    Text { x: 10px; y: 22px; text: Sys.date; color: Style.wp-ink; font-family: Theme.display; font-size: 12px; font-weight: 500; }
+                    for a[k] in Shell.apps: Rectangle {
+                        visible: k < 12;
+                        x: 8px + mod(k, 4) * 31px; y: 52px + floor(k / 4) * (Style.labels ? 40px : 34px);
+                        width: 29px; height: 38px;
+                        AppIcon { x: 2px; y: 0; app: a; size: 25px; interactive: false; }
+                        if Style.labels: Text { y: 27px; width: 29px; text: a.name; color: Style.wp-ink; font-family: Theme.body; font-size: 6px; horizontal-alignment: center; overflow: elide; }
+                    }
+                    property <int> dn: Shell.dock.length;
+                    if self.dn > 0: mdock := Rectangle {
+                        property <length> cw: 30px;
+                        width: mh.dn <= 2 ? mh.dn * self.cw + 14px : mh.width - 16px;
+                        x: (parent.width - self.width) / 2; y: parent.height - 50px; height: 36px;
+                        border-radius: 18px;
+                        background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
+                        for a[k] in Shell.dock: Rectangle {
+                            property <length> step: mdock.width / max(1, mh.dn);
+                            x: mh.dn <= 2 ? 7px + k * mdock.cw + 2px : k * self.step + (self.step - 25px) / 2;
+                            y: 5px; width: 25px; height: 25px;
+                            AppIcon { app: a; size: 25px; interactive: false; }
+                        }
+                    }
                 }
             }
         }

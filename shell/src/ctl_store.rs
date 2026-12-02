@@ -815,11 +815,14 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
             let mut s = st.borrow_mut();
             s.store.data.prefs.insert("optional_on".into(), list);
             s.store.data.dock.retain(|d| d != id);
+            if gone {
+                controller::wipe_app_data(&mut s.store.data, id);
+            }
             s.store.save();
             controller::push_apps(ui, &s);
         }
         let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
-        controller::toast(ui, &if gone { format!("{name} removed. Put it back from the Store") } else { format!("{name} added to the home screen") });
+        controller::toast(ui, &if gone { format!("{name} uninstalled. Get it again from the Store") } else { format!("{name} added to the home screen") });
         push(ui);
         return;
     }
@@ -834,13 +837,16 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
     if let Some(st) = controller::shared() {
         let mut s = st.borrow_mut();
         s.store.data.prefs.insert("removed_apps".into(), list);
-        // its data stays: put back from the Store, everything is there
+        // uninstalled for real: its data goes too
         s.store.data.dock.retain(|d| d != id);
+        if gone {
+            controller::wipe_app_data(&mut s.store.data, id);
+        }
         s.store.save();
         controller::push_apps(ui, &s);
     }
     let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
-    controller::toast(ui, &if gone { format!("{name} removed. Put it back from the Store") } else { format!("{name} is back on the home screen") });
+    controller::toast(ui, &if gone { format!("{name} uninstalled. Get it again from the Store") } else { format!("{name} is back on the home screen") });
     push(ui);
 }
 

@@ -173,8 +173,10 @@ export component LockAuth inherits Rectangle {
             || (root.path.length > 6 && root.path[6] == d) || (root.path.length > 7 && root.path[7] == d) || (root.path.length > 8 && root.path[8] == d);
     }
     changed shown => { root.reset(); }
-    // solid: nothing of the lock screen shows through the keypad
+    // frosted glass: the wallpaper blurred and darkened, nothing sharp behind
     background: root.set-mode ? Theme.surface : #0b0e0d;
+    if !root.set-mode: Image { width: root.width; height: root.height; source: Style.wp-blur; image-fit: fill; image-rendering: smooth; }
+    if !root.set-mode: Rectangle { background: #000000.with-alpha(0.38); }
     visible: root.shown;
     TouchArea { }
     property <color> ink: root.set-mode ? Theme.on-surface : #ffffff;
@@ -519,7 +521,7 @@ export component HomeScreen inherits Rectangle {
     property <AppEntry> menu-app;
     property <length> menu-x; property <length> menu-y;
     property <length> menu-anchor-y;
-    property <length> menu-h: 44px + (root.menu-dock ? 2 : (root.menu-app.android ? 4 : 3)) * 48px;
+    property <length> menu-h: 44px + ((root.menu-dock ? 2 : 3) + (root.menu-app.removable ? 1 : 0)) * 48px;
 
     // Pages of apps, swiped sideways like Android
     // at most four rows: a calm home, more apps go on the next page
@@ -822,15 +824,25 @@ export component HomeScreen inherits Rectangle {
     // Dock: icone fisse come sui Pixel
     // a frosted pill like the Pixel dock; a short line under the apps
     // that are open (as on Chrome OS)
+    // the pill fits the apps: one centred, two close together, three and
+    // four across; no pill at all when the dock is empty
+    property <int> dn: Shell.dock.length;
+    property <length> dock-cw: root.dn <= 2 ? root.icon + 22px : (root.width - 32px - 16px) / root.dn;
+    property <length> dock-w: root.dn <= 2 ? root.dn * root.dock-cw + 40px : root.width - 32px;
     dock := Rectangle {
-        x: 16px; width: root.width - 32px;
+        width: root.dock-w; x: (root.width - self.width) / 2;
+        animate width { duration: 420ms; easing: spring(0.32); }
+        opacity: root.dn > 0 ? 1 : 0;
+        visible: self.opacity > 0.01;
+        animate opacity { duration: 200ms; }
         y: root.dock-y; height: 84px;
         border-radius: 42px;
         background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
         border-width: 1px; border-color: Style.wp-ink.with-alpha(0.08);
         drop-shadow-blur: 18px; drop-shadow-color: #00000030; drop-shadow-offset-y: 4px;
         for a[i] in Shell.dock: Rectangle {
-            x: i * (dock.width / 4) + (dock.width / 4 - root.icon) / 2;
+            x: (dock.width - root.dn * root.dock-cw) / 2 + i * root.dock-cw + (root.dock-cw - root.icon) / 2;
+            animate x { duration: 420ms; easing: spring(0.32); }
             y: 12px;
             width: root.icon; height: root.icon;
             AppIcon { app: a; size: root.icon; interactive: false; pressed: dt.pressed && !dt.long; }
@@ -941,10 +953,45 @@ export component HomeScreen inherits Rectangle {
                     icon: Icons.info; label: "App info";
                     clicked => { root.close-menu(); Shell.app-info(root.menu-app.id); }
                 }
-                if !root.menu-dock && root.menu-app.removable: MenuRow {
+                if root.menu-app.removable: MenuRow {
                     icon: Icons.trash; label: "Uninstall"; danger: true;
-                    clicked => { root.close-menu(); Shell.uninstall(root.menu-app.id); }
+                    clicked => { root.close-menu(); root.ask-app = root.menu-app; root.asking = true; }
                 }
+            }
+        }
+    }
+    // Uninstall: one confirmation, the data goes with the app
+    property <bool> asking: false;
+    property <AppEntry> ask-app;
+    Rectangle {
+        background: #000000.with-alpha(root.asking ? 0.55 : 0);
+        animate background { duration: 200ms; }
+        visible: root.asking || self.background.alpha > 0.01;
+        TouchArea { clicked => { root.asking = false; } }
+    }
+    Rectangle {
+        x: 24px; width: root.width - 48px; height: 236px;
+        y: (root.height - self.height) / 2;
+        border-radius: 32px; background: Theme.container-high;
+        opacity: root.asking ? 1 : 0; visible: self.opacity > 0.01;
+        transform-scale: root.asking ? 1 : 0.9;
+        animate opacity { duration: 160ms; }
+        animate transform-scale { duration: 380ms; easing: spring(0.35); }
+        TouchArea { }
+        AppIcon { x: (parent.width - 56px) / 2; y: 22px; app: root.ask-app; size: 56px; interactive: false; }
+        Text { x: 20px; y: 90px; width: parent.width - 40px; text: "Uninstall " + root.ask-app.name + "?"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; horizontal-alignment: center; overflow: elide; }
+        Text { x: 24px; y: 122px; width: parent.width - 48px; text: "The app and all its data are removed from the phone. You can install it again from the Store."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }
+        HorizontalLayout {
+            x: 20px; y: parent.height - 68px; width: parent.width - 40px; height: 48px; spacing: 12px;
+            Rectangle {
+                border-radius: 24px; background: cn.pressed ? Theme.state-pressed : Theme.container-highest;
+                Text { text: "Cancel"; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; }
+                cn := TouchArea { clicked => { root.asking = false; } }
+            }
+            Rectangle {
+                border-radius: 24px; background: un.pressed ? Theme.error.darker(0.15) : Theme.error;
+                Text { text: "Uninstall"; color: Theme.on-error; font-family: Theme.body; font-size: 15px; font-weight: 600; }
+                un := TouchArea { clicked => { root.asking = false; Shell.uninstall(root.ask-app.id); } }
             }
         }
     }
@@ -1214,13 +1261,13 @@ export component SwitcherScreen inherits Rectangle {
     // the centre card (the window shrinks into it)
     // a small card with the screen's own shape (no status bar), so the apps
     // above and below show around it
-    out property <length> card-w: root.width * 0.5;
-    out property <length> card-h: 32px + root.card-w * (root.height - 28px) / root.width;
+    out property <length> card-w: root.width * 0.52;
+    out property <length> card-h: 32px + root.card-w * 1.32;
     out property <length> card-x: (root.width - root.card-w) / 2;
     out property <length> card-y: (root.height - root.bottom-pad - 72px - root.card-h) / 2 + 20px;
     // distance between two cards and finger travel for one card
     // cards one under the other with a gap: never on top of each other
-    property <length> step: root.card-h * 0.94 + 14px;
+    property <length> step: root.card-h * 0.9 + 44px;
     property <int> n: Shell.recents.length;
     property <bool> open: Shell.screen == ScreenId.switcher;
     // the card in the centre, as a float while scrolling (0 = latest app)

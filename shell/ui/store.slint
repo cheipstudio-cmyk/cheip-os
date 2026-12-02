@@ -47,9 +47,13 @@ component ActionButton inherits Rectangle {
             background: Theme.primary-container;
             animate width { duration: 300ms; easing: Theme.ease; }
         }
-        Text {
-            text: root.item.progress > 0.01 && root.item.progress < 0.999 ? round(root.item.progress * 100) + "%" : "Wait";
-            color: Theme.on-surface; font-family: Theme.body; font-size: 13px; font-weight: 600;
+        HorizontalLayout {
+            alignment: center; spacing: 6px;
+            CheipLoader { size: 20px; y: (parent.height - 20px) / 2; }
+            if root.item.progress > 0.01 && root.item.progress < 0.999: Text {
+                text: round(root.item.progress * 100) + "%";
+                color: Theme.on-surface; font-family: Theme.body; font-size: 13px; font-weight: 600; vertical-alignment: center;
+            }
         }
     }
 }
@@ -237,7 +241,10 @@ export component StoreApp inherits Rectangle {
         hint: "Connect to Wi-Fi and open the Store again";
     }
     // search results: one flat list
-    if root.searching && StoreG.results.length == 0: EmptyState {
+    if StoreG.loading && (root.searching || StoreG.tab != 0): CheipLoader {
+        x: (root.width - 48px) / 2; y: root.top + 8px; size: 48px; z: 10;
+    }
+    if root.searching && StoreG.results.length == 0 && !StoreG.loading: EmptyState {
         y: root.top; height: root.height - root.top;
         icon: Icons.search;
         title: "Nothing found";

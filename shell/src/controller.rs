@@ -151,10 +151,28 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 17] = [
 /// Cheip apps that start out of the home: installed from the Store
 pub const OPTIONAL_APPS: [&str; 5] = ["music", "radio", "weather", "2048", "tower"];
 
-/// System apps that stay (no "Remove"): calls, texts, the clock and alarms,
-/// the camera, plus Settings and the Store (without them nothing could be
-/// put back)
-pub const FIXED_APPS: [&str; 6] = ["phone", "messages", "camera", "clock", "settings", "store"];
+/// System apps that stay (no "Uninstall"): calls, texts, the clock and
+/// alarms, plus Settings and the Store (without them nothing could be put back)
+pub const FIXED_APPS: [&str; 5] = ["phone", "messages", "clock", "settings", "store"];
+
+/// An uninstalled app leaves nothing behind: its data and settings go with it
+pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
+    match id {
+        "notes" => d.notes.clear(),
+        "calendar" => d.events.clear(),
+        "browser" => d.bookmarks.clear(),
+        "weather" => d.cities.clear(),
+        _ => {}
+    }
+    let pre = format!("{id}_");
+    d.prefs.retain(|k, _| !k.starts_with(&pre));
+    if id == "browser" {
+        if let Ok(home) = std::env::var("HOME") {
+            let _ = std::fs::remove_dir_all(std::path::Path::new(&home).join(".local/share/cheip-web"));
+            let _ = std::fs::remove_dir_all(std::path::Path::new(&home).join(".cache/cheip-web"));
+        }
+    }
+}
 
 /// System apps removed from the Store (prefs "removed_apps"), hidden everywhere
 pub static REMOVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
