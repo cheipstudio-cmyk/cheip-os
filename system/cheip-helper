@@ -328,6 +328,8 @@ case "${1:-}" in
 		esac
 		cores=on
 		if [ -e /var/lib/cheip/saver ]; then max=787200; cores=off; fi
+		# screen off: two cores are enough for calls, messages and alarms
+		[ -e /run/cheip-screen-off ] && cores=off
 		for n in 2 3; do
 			f=/sys/devices/system/cpu/cpu$n/online
 			[ -w "$f" ] || continue
@@ -341,7 +343,7 @@ case "${1:-}" in
 			case "$(cat "$d/name" 2>/dev/null)$d" in *gpu*|*kgsl*|*adreno*) ;; *) continue ;; esac
 			fr=$(tr ' ' '\n' < "$d/available_frequencies" 2>/dev/null | grep -E '^[0-9]+$' | sort -n)
 			[ -n "$fr" ] || continue
-			if [ $cores = off ]; then
+			if [ $cores = off ] && [ ! -e /run/cheip-screen-off ]; then
 				# second step from the bottom (the lowest one stutters scrolling)
 				g=$(echo "$fr" | sed -n 2p); [ -n "$g" ] || g=$(echo "$fr" | head -n 1)
 			else
@@ -354,16 +356,23 @@ case "${1:-}" in
 			n=$(cat $K/num_pwrlevels)
 			if [ $cores = off ]; then echo $((n - 2)) > $K/max_pwrlevel 2>/dev/null; else echo 0 > $K/max_pwrlevel 2>/dev/null; fi
 		fi
-		"$0" ui on
+		# the CPU floor for the screen as it is now (this runs every 10 s:
+		# up to 0.5.9 it put the 787 MHz floor back with the screen off,
+		# the main battery drain)
+		if [ -e /run/cheip-screen-off ]; then "$0" ui off; else "$0" ui on; fi
 		;;
 	ui)
 		# Screen on: CPU never below 787 MHz, so a touch never waits for the
 		# clock to ramp up from 300 MHz (lag on 0.4.90). Screen off: 300 MHz
 		case "${2:-}" in
-			on) min=787200 ;;
-			off) min=300000 ;;
+			on) min=787200; was_off=0; [ -e /run/cheip-screen-off ] && was_off=1; rm -f /run/cheip-screen-off ;;
+			off) min=300000; was_off=1; [ -e /run/cheip-screen-off ] || was_off=0; touch /run/cheip-screen-off ;;
 			*) echo "uso: ui on|off" >&2; exit 2 ;;
 		esac
+		# screen state changed: cores and graphics follow (cpu-apply calls
+		# back here once the flag is right)
+		if [ "${2}" = on ] && [ "$was_off" = 1 ]; then exec "$0" cpu-apply; fi
+		if [ "${2}" = off ] && [ "$was_off" = 0 ]; then exec "$0" cpu-apply; fi
 		# Battery Saver: the clock may rest low with the screen on too
 		[ -e /var/lib/cheip/saver ] && min=300000
 		for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_min_freq; do

@@ -1098,7 +1098,9 @@ pub fn start_plug_watch() {
                 USB_HOST.store(usb_host_now(), std::sync::atomic::Ordering::Relaxed);
             }
             n = n.wrapping_add(1);
-            std::thread::sleep(std::time::Duration::from_millis(250));
+            // screen off: a look a second is enough, the CPU can sleep
+            let off = std::path::Path::new("/run/cheip-screen-off").exists();
+            std::thread::sleep(std::time::Duration::from_millis(if off { 1000 } else { 250 }));
         }
     });
 }

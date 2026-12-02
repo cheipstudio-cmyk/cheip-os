@@ -181,9 +181,20 @@ fn start_tick() {
             last = now;
             let Some(ui) = controller::ui_handle() else { return };
             let shell = ui.global::<crate::Shell>();
-            if shell.get_app_open() && shell.get_app_id().as_str() == "tower" && !shell.get_screen_off() {
+            let on = shell.get_app_open() && shell.get_app_id().as_str() == "tower" && !shell.get_screen_off();
+            if on {
                 tower_frame(&ui, dt);
             }
+            // 60 frames a second only while Tower is on screen; otherwise one
+            // look a second (no battery spent on a game in the background)
+            let want = std::time::Duration::from_millis(if on { 16 } else { 1000 });
+            TICK.with(|t| {
+                if let Some(t) = t.borrow().as_ref() {
+                    if t.interval() != want {
+                        t.set_interval(want);
+                    }
+                }
+            });
         });
         *t.borrow_mut() = Some(timer);
     });
