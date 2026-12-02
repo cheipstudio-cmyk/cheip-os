@@ -2,6 +2,17 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.9
+- Android: no longer shut down while it starts (the screen turning off killed it). The screen stays on until the app opens
+- Android sleeps instead of shutting down when you leave it: the next app opens in seconds, not minutes
+- Smoother with Android: the shell never goes to swap and comes first for the processor, Android runs below it, the browser in the background is closed to make room, unused Android system apps are turned off, Android commands no longer start Java
+- Every setting kept after a restart or power off: ring, vibrate or silent, ringtone, volume, brightness, vibration, Do Not Disturb, Bluetooth, mobile data, airplane mode, Detox night clock. Saved to the card at once
+- New game: Tower. Drop the blocks as high as you can
+- 2048 redone: tiles slide, merge and pop, points float up
+- Sudoku and Mines removed
+- Linux apps: only light ones made for touch (Tuba, Dialect, Console, Chess, Text Editor)
+- Settings, app options and Store without long texts
+
 ## 0.5.8
 - Store: System apps listed like Android and Linux apps, each with its page, screenshots, version and what's new. Their updates show one by one in Updates and install with Cheip OS. The phones shop is gone
 - Every system app has a gear at the top right: its options, version, what's new, Store page and Remove. Also from Settings, Apps

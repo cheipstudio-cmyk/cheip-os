@@ -94,10 +94,6 @@ export component AppOptsPage inherits Rectangle {
             }
             if AppOpts.options.length > 0: Head { text: "Options"; }
             for o[i] in AppOpts.options: OptLine { o: o; first: i == 0; last: i == AppOpts.options.length - 1; }
-            Head { text: "About"; }
-            Fact { first: true; label: "What's new in " + AppOpts.version; value: AppOpts.whatsnew; }
-            Fact { label: "This app"; value: AppOpts.about; }
-            Fact { last: true; label: "Details"; value: AppOpts.facts; }
         }
     }
 }

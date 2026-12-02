@@ -316,7 +316,7 @@ export component SettingsApp inherits Rectangle {
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Sound & vibration";
         if !Sys.has-audio: Text {
-            text: "No sound card yet on this phone: the kernel has no audio driver for it. Alerts vibrate instead.";
+            text: "No speaker driver yet: alerts vibrate";
             wrap: word-wrap; color: Theme.error; font-family: Theme.body; font-size: 14px;
         }
         Segmented { items: ["Ring", "Vibrate", "Silent"]; selected: Sys.ringer; height: 52px; picked(i) => { Sys.set-ringer(i); } }
@@ -338,7 +338,7 @@ export component SettingsApp inherits Rectangle {
             clicked => { Sys.pref("notif_tone", i); Sys.preview-tone(i); }
         }
         Rectangle { height: 14px; }
-        SwitchItem { first: true; label: "Vibrate when ringing"; detail: "Also vibrate for calls"; on: Sys.vibrate-on-ring; toggled(v) => { Sys.vibrate-on-ring = v; } }
+        SwitchItem { first: true; label: "Vibrate when ringing"; detail: "Also vibrate for calls"; on: Sys.vibrate-on-ring; toggled(v) => { Sys.vibrate-on-ring = v; Sys.pref("vibrate_ring", v ? 1 : 0); } }
         SwitchItem { label: "Charging sound"; detail: "When you plug in the charger"; on: Sys.snd-charge; toggled(v) => { Sys.pref("snd_charge", v ? 1 : 0); } }
         SwitchItem { label: "Low battery alert"; detail: "Sound and notification at 15%"; on: Sys.snd-lowbat; toggled(v) => { Sys.pref("snd_lowbat", v ? 1 : 0); } }
         SwitchItem { last: true; label: "Screen lock sound"; detail: "Power key on and off"; on: Sys.snd-lock; toggled(v) => { Sys.pref("snd_lock", v ? 1 : 0); } }
@@ -352,11 +352,6 @@ export component SettingsApp inherits Rectangle {
         Header { text: "   Typing"; }
         SwitchItem { first: true; label: "Vibrate on keypress"; detail: "A light tick on every key"; on: Sys.kbd-vibrate; toggled(v) => { Sys.pref("kbd_vibrate", v ? 1 : 0); } }
         SwitchItem { last: true; label: "Popup on keypress"; detail: "Show the letter above your finger"; on: Kbd.preview; toggled(v) => { Sys.pref("kbd_preview", v ? 1 : 0); } }
-        Header { text: "   Closing"; }
-        Text {
-            text: "The keyboard closes with the check key, when you go home, switch app or lock the phone.";
-            wrap: word-wrap; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
-        }
     }
 
     Page {
@@ -559,8 +554,6 @@ export component SettingsApp inherits Rectangle {
                 clicked => { Sys.android-toggle(); }
             }
         }
-        Rectangle { height: 12px; }
-        Text { text: "Android runs in its own container: it starts when you open an Android app and suspends by itself two minutes after the last one, so it costs no battery when you do not use it."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
 
     Page {

@@ -131,7 +131,6 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             }
             v.push(h("USB"));
             v.push(sw("usb:files", "File transfer", "Your folders on the computer, over the cable", pb(st, "usb_files", false)));
-            v.push(note("Off: the cable only charges, and keeps the link for Cheip OS logs. On a computer, the phone shows up as Cheip OS in File Explorer or Finder (Finder needs Android File Transfer or OpenMTP)"));
             ("Connected devices".into(), v)
         }
         "apps" => {
@@ -192,7 +191,6 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             h("Location services"),
             sw("p:wifiscan", "Wi-Fi scanning", "Improves location accuracy", pb(st, "wifiscan", true)),
             sw("p:btscan", "Bluetooth scanning", "Find nearby devices", pb(st, "btscan", false)),
-            note("GPS needs the modem firmware. It works once the modem is supported on this phone."),
         ]),
         "system" => {
             let sysg = ui.global::<Sys>();
@@ -209,17 +207,15 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Graphics", &sysg.get_gpu_clock()),
                 val("", "Memory (RAM)", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
                 val("", "Swap", &if sysg.get_swap_total() > 0 { format!("{} of {} MB in use, compressed RAM", sysg.get_swap_used(), sysg.get_swap_total()) } else { "Off".to_string() }),
-                note(&format!("The phone has 1 GB of RAM: about 280 MB are kept by graphics, modem and Wi-Fi, so {} MB are left for the system and apps. Swap packs apps in the background into compressed RAM instead of closing them.{}", sysg.get_mem_total(), if sysg.get_eco_on() { " Battery Saver is on: processor and graphics run slower and two cores are off." } else { "" })),
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
-                act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first until you set Cheip OS again from the installer page" }, i.get_restart()),
+                act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()),
             ];
             ("System".into(), v)
         }
         "gestures" => ("Gestures".into(), vec![
             h("System navigation"),
             radio("", "Gesture navigation", true),
-            note("Swipe up from the bottom to go home. Swipe up and hold for recent apps. Swipe down from the top for quick settings."),
             h("Quick actions"),
             sw("p:powercam", "Quickly open camera", "Press power button twice", pb(st, "powercam", true)),
             sw("p:lift", "Lift to check phone", "", pb(st, "lift", false)),
@@ -238,7 +234,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             sw("p:fps", "Show frame rate", "", pb(st, "fps", false)),
             val("opt:anim", "Animation scale", &opt(st, "anim")),
             sw("p:usbdebug", "SSH over USB", "Connect with ssh user@172.16.42.1", pb(st, "usbdebug", false)),
-            sw("ch:test", "Test updates", "New builds before everyone else. They can have bugs", crate::update::channel() == "test"),
+            sw("ch:test", "Test updates", "New builds first, may have bugs", crate::update::channel() == "test"),
         ]),
         "about" => {
             let sysg = ui.global::<Sys>();

@@ -68,13 +68,11 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             action("check", "Check for updates", "Android, Linux and System apps"),
         ],
         "detox" => vec![switch("detox_night", "Night clock", "While charging at night, the screen stays on with a dim clock", ui.global::<crate::DetoxG>().get_night_auto())],
-        "sudoku" => vec![choice("sudoku_level", "Level", "A new game starts at this level", &["Easy", "Medium", "Hard", "Expert"], num("sudoku_level", 1))],
         "2048" => vec![action("reset_best", "Reset best score", "")],
-        "mines" => vec![choice("mines_level", "Level", "A new game starts at this level", &["Easy", "Medium", "Hard"], num("mines_level", 0))],
+        "tower" => vec![action("reset_tower", "Reset best height", "")],
         "weather" => vec![choice("wx_unit", "Temperature", "", &["Celsius", "Fahrenheit"], num("wx_unit", 0))],
         "calendar" => vec![
             switch("notif", "Event reminders", "A notification before each event", notif_on("calendar")),
-            choice("cal_remind", "Reminder for new events", "", &["None", "30 min", "1 hour", "2 hours"], num("cal_remind", 1)),
         ],
         "music" => vec![action("rescan", "Look for new songs", "Music, Downloads and Documents")],
         _ => vec![],
@@ -148,8 +146,6 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
     g.on_pick(|key, i| {
         let Some(ui) = controller::ui_handle() else { return };
         match key.as_str() {
-            "sudoku_level" => ui.global::<crate::Games>().invoke_sud_new(i),
-            "mines_level" => ui.global::<crate::Games>().invoke_mi_new(i),
             "cal_remind" => {
                 save("cal_remind", i.to_string());
                 ui.global::<crate::Cal>().set_default_remind(i);
@@ -173,6 +169,10 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
             "reset_best" => {
                 crate::ctl_games::reset_best(&ui);
                 controller::toast(&ui, "Best score reset");
+            }
+            "reset_tower" => {
+                crate::ctl_games::reset_tower_best(&ui);
+                controller::toast(&ui, "Best height reset");
             }
             "rescan" => {
                 crate::ctl_audio::scan_music(&ui);

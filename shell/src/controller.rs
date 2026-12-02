@@ -128,7 +128,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
 }
 
 /// App di sistema: (id, nome, nel dock)
-pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
+pub const SYSTEM_APPS: [(&str, &str, bool); 17] = [
     ("phone", "Phone", true),
     ("messages", "Messages", true),
     ("browser", "Browser", true),
@@ -141,16 +141,15 @@ pub const SYSTEM_APPS: [(&str, &str, bool); 18] = [
     ("settings", "Settings", false),
     ("store", "Store", false),
     ("detox", "Detox", false),
-    ("sudoku", "Sudoku", false),
     ("2048", "2048", false),
-    ("mines", "Mines", false),
+    ("tower", "Tower", false),
     ("weather", "Weather", false),
     ("music", "Music", false),
     ("radio", "Radio & Podcasts", false),
 ];
 
 /// Cheip apps that start out of the home: installed from the Store
-pub const OPTIONAL_APPS: [&str; 6] = ["music", "radio", "weather", "sudoku", "2048", "mines"];
+pub const OPTIONAL_APPS: [&str; 5] = ["music", "radio", "weather", "2048", "tower"];
 
 /// System apps that stay (no "Remove"): calls, texts, the clock and alarms,
 /// the camera, plus Settings and the Store (without them nothing could be
@@ -186,9 +185,8 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "calculator" => i.get_keypad_f(),
         "store" => i.get_bag_f(),
         "detox" => i.get_hourglass_f(),
-        "sudoku" => i.get_keypad_f(),
         "2048" => i.get_apps_f(),
-        "mines" => i.get_flag_f(),
+        "tower" => i.get_tower_f(),
         "weather" => i.get_sun_f(),
         "music" => i.get_music_f(),
         "radio" => i.get_radio_f(),
@@ -197,6 +195,8 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "linux.tuba" => i.get_message_f(),
         "linux.dialect" => i.get_language_f(),
         "linux.gnome-text-editor" => i.get_edit_f(),
+        "linux.gnome-console" => i.get_code_f(),
+        "linux.gnome-chess" => i.get_star_f(),
         "linux.loupe" => i.get_picture_f(),
         "linux.gnome-weather" => i.get_sun_f(),
         "linux.gnome-sudoku" => i.get_keypad_f(),
@@ -463,7 +463,39 @@ fn volume_step(ui: &AppWindow, st: &mut State, dir: i32) {
     } else if v > 0.001 && dir > 0 && sys.get_ringer() != 0 {
         sys.set_ringer(0);
     }
+    let (r, vol) = (sys.get_ringer(), v);
     show_hud(ui, st);
+    let _ = slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+        remember("ringer", r.to_string());
+        remember("volume", format!("{:.3}", vol));
+    });
+}
+
+thread_local! {
+    static SAVE_LATER: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
+
+/// Remember a setting (survives restart and power off). Saved to disk a
+/// second later, so sliders write once and not at every step
+pub fn remember(k: &str, v: String) {
+    let Some(st) = shared() else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    if s.store.data.prefs.get(k) == Some(&v) {
+        return;
+    }
+    s.store.data.prefs.insert(k.to_string(), v);
+    drop(s);
+    SAVE_LATER.with(|t| {
+        let timer = slint::Timer::default();
+        timer.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(900), || {
+            if let Some(st) = shared() {
+                if let Ok(s) = st.try_borrow() {
+                    s.store.save();
+                }
+            }
+        });
+        *t.borrow_mut() = Some(timer);
+    });
 }
 
 fn sys_set_volume(v: f32) {
@@ -549,6 +581,11 @@ fn standby_clean() {
         return;
     }
     let keep = standby_keep(&s);
+    // an Android app still opening (Android starting): nothing is closed
+    #[cfg(feature = "native")]
+    if crate::ctl_wl::android_pending() {
+        return;
+    }
     #[cfg(feature = "native")]
     {
         let android: Vec<String> = s.recents.iter().filter(|r| r.android && !keep.contains(&r.id)).map(|r| r.id.clone()).collect();
@@ -1846,6 +1883,11 @@ fn screen_timeout_tick(ui: &AppWindow) {
         let s = st.borrow();
         s.screen_off || s.ring_timer.is_some() || s.call.is_some()
     };
+    // the screen stays on while an Android app opens (Android starting)
+    #[cfg(feature = "native")]
+    if !busy && crate::ctl_wl::android_pending() {
+        return;
+    }
     // Detox night clock: the screen stays on, dim, with only the clock
     if crate::ctl_detox::keep_awake(ui, !busy && last > 0 && now.saturating_sub(last) >= limit) {
         return;
@@ -1880,7 +1922,11 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             }
             if let Some(st) = shared() {
                 let mut s = st.borrow_mut();
-                s.store.data.prefs.insert(format!("p_{k}"), v.to_string());
+                if k.as_str() == "detox_night" {
+                    s.store.data.prefs.insert("detox_night".into(), v.to_string());
+                } else {
+                    s.store.data.prefs.insert(format!("p_{k}"), v.to_string());
+                }
                 s.store.save();
             }
         });
@@ -2097,6 +2143,12 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
             }
         }
+        // Do Not Disturb, Bluetooth, mobile data, airplane: as you left them
+        if matches!(id.as_str(), "dnd" | "bt" | "dati" | "airplane") {
+            let on = s.toggle_on(id.as_str());
+            s.store.data.prefs.insert(format!("t_{}", id.as_str()), if on { "1" } else { "0" }.into());
+            s.store.save();
+        }
         if id.as_str() == "dark" {
             let on = s.toggle_on("dark");
             s.store.data.style.theme_mode = if on { 0 } else { 1 };
@@ -2115,11 +2167,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if s.live {
             sys::set_brightness(v);
         }
+        drop(s);
+        remember("brightness", format!("{:.3}", v));
     }));
     sysg.on_volume_changed(with!(ui, st, |_ui, s, v| {
         if s.live {
             sys::set_volume(v);
         }
+        drop(s);
+        remember("volume", format!("{:.3}", v));
     }));
     sysg.on_check_update(with!(ui, st, |ui, s| { check_update(&ui, s.live); }));
     sysg.on_install_update(with!(ui, st, |ui, s| { install_update(&ui, s.live); }));
@@ -2316,6 +2372,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     let sysg2 = ui.global::<Sys>();
     sysg2.on_set_ringer(with!(ui, st, |ui, s, m| {
         ui.global::<Sys>().set_ringer(m);
+        s.store.data.prefs.insert("ringer".into(), m.to_string());
+        s.store.save();
         if m == 1 {
             crate::feedback::vibrate(160);
         }
@@ -2326,6 +2384,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     sysg2.on_set_ringtone(with!(ui, st, |ui, _s, t| {
         let sys = ui.global::<Sys>();
         sys.set_ringtone(t);
+        _s.store.data.prefs.insert("ringtone".into(), t.to_string());
+        _s.store.save();
         crate::feedback::play(crate::feedback::Sound::Ring(t), sys.get_volume());
     }));
     shell.on_move_app(with!(ui, st, |ui, s, from, to| {
@@ -2618,6 +2678,52 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 set_pref_ui(ui, name, v);
             }
         }
+        // Sound mode, ringtone, volume and brightness as you left them
+        let sysg = ui.global::<Sys>();
+        let pf = |k: &str| s.store.data.prefs.get(k).and_then(|v| v.parse::<f32>().ok());
+        if let Some(r) = pf("ringer") {
+            sysg.set_ringer(r as i32);
+        }
+        if let Some(r) = pf("ringtone") {
+            sysg.set_ringtone(r as i32);
+        }
+        if let Some(v) = pf("volume") {
+            sysg.set_volume(v);
+            if s.live {
+                sys::set_volume(v);
+            }
+        }
+        if let Some(b) = pf("brightness") {
+            sysg.set_brightness(b);
+            if s.live {
+                sys::set_brightness(b);
+            }
+        }
+        let saved: Vec<(String, bool)> = ["dnd", "bt", "dati", "airplane"]
+            .iter()
+            .filter_map(|t| s.store.data.prefs.get(&format!("t_{t}")).map(|v| (t.to_string(), v == "1")))
+            .collect();
+        let live = s.live;
+        drop(s);
+        if let Ok(mut s) = st.try_borrow_mut() {
+            for (id, on) in &saved {
+                if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {
+                    t.on = *on;
+                }
+            }
+            push_toggles(ui, &s);
+        }
+        if live {
+            for (id, on) in saved {
+                match id.as_str() {
+                    "bt" => sys::radio("bluetooth", on),
+                    "dati" => sys::radio("wwan", on),
+                    "airplane" if on => sys::radio("all", false),
+                    _ => {}
+                }
+            }
+        }
+        let s = st.borrow();
         let _ = size; // display size option removed: the default scale stays
     }
     st

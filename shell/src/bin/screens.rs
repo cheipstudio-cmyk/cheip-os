@@ -409,10 +409,10 @@ fn main() {
         ctx.shot("messages-new");
         // every Cheip app with its gear, and the options of a few
         if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
-            o.extend(["sudoku", "2048", "mines", "weather", "music", "radio"].map(String::from));
+            o.extend(["2048", "tower", "weather", "music", "radio"].map(String::from));
         }
         cheip_shell::ctl_audio::preview(&ui);
-        for app in ["camera", "clock", "notes", "calculator", "calendar", "files", "store", "detox", "music", "2048", "mines"] {
+        for app in ["camera", "clock", "notes", "calculator", "calendar", "files", "store", "detox", "music", "2048", "tower"] {
             shell.invoke_close_app();
             ctx.advance(500);
             open(app);
@@ -862,7 +862,7 @@ fn main() {
     ui.global::<WebG>().set_editing(false);
     // games and weather (added from the Store)
     if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
-        o.extend(["sudoku".to_string(), "2048".to_string(), "mines".to_string(), "weather".to_string()]);
+        o.extend(["2048".to_string(), "tower".to_string(), "weather".to_string()]);
     }
     if let Ok(mut o) = cheip_shell::controller::OPTIONAL_ON.lock() {
         o.extend(["music".to_string(), "radio".to_string()]);
@@ -889,26 +889,33 @@ fn main() {
     cheip_shell::ctl_weather::preview(&ui);
     ctx.advance(900);
     ctx.shot("weather");
-    for (app, name) in [("sudoku", "sudoku"), ("2048", "2048"), ("mines", "mines")] {
-        shell.invoke_close_app();
-        ctx.advance(500);
-        if app == "sudoku" {
-            ui.global::<Games>().invoke_sud_tap(30);
-        }
-        if app == "2048" {
-            for d in [0, 2, 1, 3, 0, 2, 0, 2] {
-                ui.global::<Games>().invoke_tw_swipe(d);
-            }
-        }
-        if app == "mines" {
-            ui.global::<Games>().invoke_mi_tap(40);
-            ui.global::<Games>().invoke_mi_long(0);
-        }
-        open(app);
-        ctx.advance(900);
-        ctx.shot(name);
+    // 2048: a few moves, then the frame in the middle of a slide
+    shell.invoke_close_app();
+    ctx.advance(500);
+    for d in [0, 2, 1, 3, 0, 2, 0, 2, 1, 2] {
+        ui.global::<Games>().invoke_tw_swipe(d);
+        ctx.advance(300);
     }
-
+    open("2048");
+    ctx.advance(900);
+    ctx.shot("2048");
+    ui.global::<Games>().invoke_tw_swipe(3);
+    ctx.advance(60);
+    ctx.shot("2048-move");
+    ctx.advance(600);
+    // Tower: start screen, a tower in progress, the end
+    shell.invoke_close_app();
+    ctx.advance(500);
+    open("tower");
+    ctx.advance(900);
+    ctx.shot("tower-start");
+    cheip_shell::ctl_games::preview_tower(&ui, 11);
+    ctx.advance(900);
+    ctx.shot("tower");
+    ui.global::<Games>().invoke_tower_tap();
+    ctx.advance(250);
+    ctx.shot("tower-cut");
+    ctx.advance(900);
     shell.invoke_close_app();
     ctx.advance(600);
     cheip_shell::ctl_files::index(&ui, &st, false);

@@ -4,6 +4,14 @@
 
 set -eu
 
+# Android commands without Java: "cmd" talks to the services directly, where
+# "waydroid shell -- pm/am/settings" started Python and a Java process each
+# time (a second of CPU and 30 MB, felt as lag)
+acmd() {
+	t=$1; shift
+	timeout "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
+}
+
 case "${1:-}" in
 	update)
 		# Progress for the shell: apk writes "done/total" lines to fd 3.
@@ -126,6 +134,12 @@ case "${1:-}" in
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
 				rc-service waydroid-container start
+				# Android below the shell: lower CPU priority for the container
+				# manager (lxc-start and all of Android are its children), so a
+				# start no longer freezes the screen (02/12: load 6 for 2 min)
+				for p in $(pgrep -f "waydroid.*container" 2>/dev/null) $(pidof lxc-start); do
+					renice -n 8 -p "$p" >/dev/null 2>&1
+				done
 				# if memory runs out, Android goes first, never the shell
 				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
 				;;
@@ -196,22 +210,47 @@ case "${1:-}" in
 			ime)
 				# Android's own keyboard opens by itself on a text field (Waydroid
 				# reports a hardware keyboard, so Android hid it)
-				timeout 30 waydroid shell -- settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1; true ;;
+				acmd 30 settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1; true ;;
 			unfreeze)
 				waydroid container unfreeze >/dev/null 2>&1; true ;;
+			freeze)
+				# Screen off: Android sleeps instead of shutting down. Its
+				# memory can go to swap, and it is back in a second (a cold
+				# start takes two to three minutes on this phone)
+				waydroid container freeze >/dev/null 2>&1; true ;;
 			pkgs)
-				timeout 20 waydroid shell -- pm list packages --show-versioncode -3 2>/dev/null ;;
+				acmd 20 package list packages --show-versioncode -3 2>/dev/null | tr -d '\r' ;;
+			slim)
+				# Once per Android: the system apps nobody uses here are turned
+				# off (each idle one kept 20-40 MB and woke up the CPU; 02/12
+				# Android filled the 738 MB and the phone swapped for minutes)
+				F=/var/lib/waydroid/.cheip-slim-1
+				[ -e $F ] && exit 0
+				for p in org.lineageos.updater org.lineageos.recorder org.lineageos.eleven \
+					org.lineageos.etar org.lineageos.jelly org.lineageos.snap org.lineageos.aperture \
+					org.lineageos.audiofx com.android.musicfx com.android.printspooler com.android.bips \
+					com.android.bookmarkprovider com.android.calllogbackup com.android.dreams.basic \
+					com.android.dreams.phototable com.android.egg com.android.wallpaper.livepicker \
+					com.android.wallpaperbackup com.android.traceur com.android.gallery3d \
+					com.android.messaging com.android.dialer com.android.emergency com.android.nfc \
+					com.android.stk com.android.cellbroadcastreceiver com.android.cellbroadcastreceiver.module \
+					com.android.calendar com.android.deskclock com.android.camera2 \
+					com.android.quicksearchbox com.android.email com.android.exchange \
+					com.android.providers.partnerbookmarks com.android.smspush com.android.mms.service; do
+					acmd 15 package disable-user --user 0 "$p" >/dev/null 2>&1
+				done
+				touch $F ;;
 			has|uninstall|force-stop)
 				case "${3:-}" in
 					*[!A-Za-z0-9._]*|'') echo "bad package" >&2; exit 2 ;;
 				esac
 				case "$2" in
-					has) timeout 15 waydroid shell -- pm path "$3" 2>/dev/null | grep -q '^package:' ;;
-					uninstall) timeout 60 waydroid shell -- pm uninstall "$3" 2>&1 | grep -q Success ;;
-					force-stop) timeout 15 waydroid shell -- am force-stop "$3" >/dev/null 2>&1; true ;;
+					has) acmd 15 package path "$3" 2>/dev/null | grep -q '^package:' ;;
+					uninstall) acmd 60 package uninstall "$3" 2>&1 | grep -q Success ;;
+					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|pkgs|has|uninstall|force-stop" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|has|uninstall|force-stop" >&2; exit 2 ;;
 		esac
 		;;
 	browser)
@@ -236,7 +275,7 @@ case "${1:-}" in
 		# Linux apps from the Store: only the curated ones (linux_apps.rs),
 		# installed from the system's own repositories. Progress for the shell
 		case "${3:-}" in
-			amberol|foliate|tuba|dialect|gnome-text-editor|loupe|gnome-weather|gnome-sudoku|gnome-mines) ;;
+			amberol|foliate|tuba|dialect|gnome-text-editor|gnome-console|gnome-chess|loupe|gnome-weather|gnome-sudoku|gnome-mines) ;;
 			*) echo "not a Store app: ${3:-}" >&2; exit 2 ;;
 		esac
 		P=/run/cheip-linux-$3

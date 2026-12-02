@@ -102,6 +102,11 @@ start_pre() {
 		/usr/libexec/cheip/cheip-helper cpu-apply
 		# the shell is the last thing the kernel kills when memory runs out
 		for p in $(pidof cheip-shell); do echo -800 > /proc/$p/oom_score_adj 2>/dev/null; done
+		# and the first for the CPU: touch and frames stay smooth while
+		# Android starts (all its threads, not only the main one)
+		for p in $(pidof cheip-shell); do
+			for t in /proc/$p/task/*; do renice -n -6 -p "${t##*/}" >/dev/null 2>&1; done
+		done
 		sleep 10
 	done ) >/dev/null 2>&1 &
 	# Firefox from older versions goes away (Cheip Web is the browser)

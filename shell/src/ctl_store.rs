@@ -241,6 +241,8 @@ pub fn push(ui: &AppWindow) {
             "tuba" => ic.get_message_f(),
             "dialect" => ic.get_language_f(),
             "gnome-text-editor" => ic.get_edit_f(),
+            "gnome-console" => ic.get_code_f(),
+            "gnome-chess" => ic.get_star_f(),
             "loupe" => ic.get_picture_f(),
             "gnome-weather" => ic.get_sun_f(),
             "gnome-sudoku" => ic.get_keypad_f(),

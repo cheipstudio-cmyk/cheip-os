@@ -286,34 +286,14 @@ export component StoreApp inherits Rectangle {
     // Linux: light GTK apps from the system's own repositories
     if StoreG.tab == 1: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: 92px + StoreG.linux.length * 80px + 24px;
-        Rectangle {
-            x: 16px; y: 4px; width: parent.width - 32px; height: 76px; border-radius: 22px;
-            background: Theme.tertiary-container;
-            Icon { x: 16px; d: Icons.code-f; size: 24px; tint: Theme.on-tertiary-container; }
-            Text {
-                x: 54px; width: parent.width - 70px; height: parent.height;
-                text: "Real Linux apps, the same as on a PC, built for touch. They come signed from the system's own repositories";
-                color: Theme.on-tertiary-container; font-family: Theme.body; font-size: 13px; wrap: word-wrap; vertical-alignment: center;
-            }
-        }
-        for it[i] in StoreG.linux: AppRow { y: 92px + i * 80px; width: parent.width; item: it; }
+        viewport-height: 8px + StoreG.linux.length * 80px + 24px;
+        for it[i] in StoreG.linux: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }
     }
     // System apps: made for this phone, updated with Cheip OS
     if StoreG.tab == 2: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: 92px + StoreG.system.length * 80px + 24px;
-        Rectangle {
-            x: 16px; y: 4px; width: parent.width - 32px; height: 76px; border-radius: 22px;
-            background: Theme.primary-container;
-            Icon { x: 16px; d: Icons.bag-f; size: 24px; tint: Theme.on-primary-container; }
-            Text {
-                x: 54px; width: parent.width - 70px; height: parent.height;
-                text: "Made by Cheip Studio for this phone. Each app has its own version, its updates arrive with Cheip OS";
-                color: Theme.on-primary-container; font-family: Theme.body; font-size: 13px; wrap: word-wrap; vertical-alignment: center;
-            }
-        }
-        for it[i] in StoreG.system: AppRow { y: 92px + i * 80px; width: parent.width; item: it; }
+        viewport-height: 8px + StoreG.system.length * 80px + 24px;
+        for it[i] in StoreG.system: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }
     }
     UpdatesPage {
         x: StoreG.updates-open ? 0px : root.width;

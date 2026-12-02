@@ -214,9 +214,18 @@ impl Store {
         }
         // Scrittura atomica: un crash a metà non corrompe le note
         let tmp = path.with_extension("json.tmp");
+        // and on the card for real before the rename (sync): settings survive
+        // a power off or a crash right after a change
         if let Ok(s) = serde_json::to_string_pretty(&self.data) {
-            if fs::write(&tmp, s).is_ok() {
-                let _ = fs::rename(&tmp, path);
+            let ok = fs::File::create(&tmp).and_then(|mut f| {
+                use std::io::Write;
+                f.write_all(s.as_bytes())?;
+                f.sync_all()
+            });
+            if ok.is_ok() && fs::rename(&tmp, path).is_ok() {
+                if let Some(dir) = path.parent().and_then(|d| fs::File::open(d).ok()) {
+                    let _ = dir.sync_all();
+                }
             }
         }
     }

@@ -150,12 +150,20 @@ fn android_launch(socket: String, pkg: String) {
             booted = crate::system::android_booted();
         }
         if !booted {
+            WAITING.set(None);
             status("Android did not start. Try again, or restart the phone");
             crate::controller::toast_any("Android did not start");
             return;
         }
         status("Opening…");
-        for _ in 0..24 {
+        // once per Android: unused system apps off (memory)
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(40));
+            crate::system::helper(&["android", "slim"]);
+        });
+        // "waydroid app launch" is Python: retried slowly, the first one
+        // usually works once Android is up
+        for _ in 0..10 {
             let opened = WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str()));
             if opened {
                 return;
@@ -167,7 +175,7 @@ fn android_launch(socket: String, pkg: String) {
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::thread::sleep(std::time::Duration::from_secs(12));
         }
     });
 }
@@ -176,6 +184,9 @@ fn android_launch(socket: String, pkg: String) {
 struct Waiting(std::sync::Mutex<Option<String>>);
 impl Waiting {
     fn set(&self, v: Option<String>) {
+        if let Ok(mut t) = WAITING_SINCE.lock() {
+            *t = v.as_ref().map(|_| std::time::Instant::now());
+        }
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = v;
     }
     fn with_pending<T>(&self, f: impl FnOnce(&Option<String>) -> T) -> T {
@@ -480,6 +491,11 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
             send(ToWl::Show(None));
             if android {
                 WAITING.set(Some(app.to_string()));
+                // the browser in the background holds 400 MB of the 738:
+                // closed (its tabs are saved) so Android has room to start
+                if !android_session() {
+                    kill_app("browser");
+                }
                 android_launch(socket, app.to_string());
                 return;
             }
@@ -599,15 +615,25 @@ pub fn kill_app(app: &str) {
     });
 }
 
-/// Close Android apps for real; with no Android app left, Android itself
-/// stops and gives back its memory (about 300 MB)
-pub fn stop_android_apps(pkgs: Vec<String>, stop_android: bool) {
+/// An Android app is being opened (Android may still be starting)
+pub fn android_pending() -> bool {
+    // at most 5 minutes: a launch that never ends keeps nothing awake
+    WAITING.with_pending(|p| p.is_some()) && WAITING_SINCE.lock().map(|t| t.map(|t| t.elapsed().as_secs() < 300).unwrap_or(false)).unwrap_or(false)
+}
+
+static WAITING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Close Android apps for real; with no Android app left, Android sleeps
+/// (frozen: its memory can go to swap, it is back in a second). It is never
+/// shut down from here: a cold start takes two to three minutes, and 0.5.8
+/// shut it down while it was still starting
+pub fn stop_android_apps(pkgs: Vec<String>, sleep_android: bool) {
     std::thread::spawn(move || {
         for p in &pkgs {
             crate::system::helper(&["android", "force-stop", p]);
         }
-        if stop_android {
-            let _ = std::process::Command::new("waydroid").args(["session", "stop"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        if sleep_android && !android_pending() && android_session() {
+            crate::system::helper(&["android", "freeze"]);
         }
     });
 }

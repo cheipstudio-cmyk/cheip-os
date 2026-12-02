@@ -194,7 +194,7 @@ export component DetoxApp inherits Rectangle {
                     Text { text: "Night clock"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
                     Text { text: "Dim and moving on black, after a minute untouched"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; }
                 }
-                Switch { x: parent.width - 68px; on: DetoxG.night-auto; toggled(v) => { DetoxG.night-auto = v; } }
+                Switch { x: parent.width - 68px; on: DetoxG.night-auto; toggled(v) => { DetoxG.night-auto = v; Sys.pref("detox_night", v ? 1 : 0); } }
             }
         }
     }

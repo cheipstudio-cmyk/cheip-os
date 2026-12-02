@@ -6,6 +6,16 @@ use slint::ComponentHandle;
 fn main() -> Result<(), slint::PlatformError> {
     // Sul telefono il backend arriva da SLINT_BACKEND (linuxkms-femtovg o linuxkms-software),
     // impostato dal servizio di avvio in base alla presenza della GPU.
+    // The shell never goes to swap: with Android running the phone swaps
+    // hard, and a swapped-out shell answered touches after seconds (02/12:
+    // 108 MB resident down to 16 MB). Pages stay in RAM once used
+    #[cfg(all(feature = "native", target_os = "linux"))]
+    unsafe {
+        // MCL_ONFAULT = 4: lock pages as they are used, no prefault
+        if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE | 4) != 0 {
+            eprintln!("cheip-shell: mlockall failed, the shell may be swapped out");
+        }
+    }
     let ui = AppWindow::new()?;
     // Which renderer really runs: SLINT_BACKEND asks, the GPU adapter answers
     // in CHEIP_RENDERER (it falls back to the CPU when the GPU path fails)

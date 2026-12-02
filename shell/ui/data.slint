@@ -313,44 +313,36 @@ export global Msg {
     callback send(string, string);
 }
 
-export struct SudCell { v: int, given: bool, bad: bool, notes: string, same: bool, peer: bool }
-export struct TileCell { v: int, fresh: bool, merged: bool }
-export struct MineCell { open: bool, flag: bool, mine: bool, near: int, boom: bool }
-// Games: Sudoku, 2048, Mines (logic in games.rs)
+// 2048: a tile place on the board (slot), where its tile is, and how it moves
+export struct TileCell { slot: int, v: int, r: int, c: int, show: bool, pop: bool, fresh: bool }
+// Tower: a block of the tower (x and w in board units, 0..100)
+export struct TowerBlock { x: float, w: float, level: int, color: color, dark: color }
 export global Games {
-    in property <[SudCell]> sud;
-    in-out property <int> sud-sel: -1;
-    in-out property <bool> sud-notes: false;
-    in property <string> sud-level: "Medium";
-    in property <int> sud-mistakes: 0;
-    in property <bool> sud-won: false;
-    in property <bool> sud-busy: false;
-    in property <[int]> sud-done;
-    in property <string> sud-time: "";
-    callback sud-tap(int);
-    callback sud-digit(int);
-    callback sud-erase();
-    callback sud-hint();
-    callback sud-new(int);
     in property <[TileCell]> tw;
     in property <int> tw-score: 0;
     in property <int> tw-best: 0;
     in property <bool> tw-over: false;
     in property <bool> tw-won: false;
+    // points of the last move, and a counter that changes at each gain
+    in property <int> tw-gain: 0;
+    in property <int> tw-gain-gen: 0;
     callback tw-swipe(int);
     callback tw-new();
-    in property <[MineCell]> mi;
-    in property <int> mi-cols: 9;
-    in property <int> mi-rows: 9;
-    in property <int> mi-flags: 10;
-    in property <bool> mi-lost: false;
-    in property <bool> mi-won: false;
-    in property <int> mi-level: 0;
-    in-out property <bool> mi-flag-mode: false;
-    in property <string> mi-time: "";
-    callback mi-tap(int);
-    callback mi-long(int);
-    callback mi-new(int);
+    in property <[TowerBlock]> tower;
+    in property <TowerBlock> tower-cur;
+    in property <int> tower-score: 0;
+    in property <int> tower-best: 0;
+    in property <bool> tower-started: false;
+    in property <bool> tower-over: false;
+    in property <TowerBlock> tower-cut;
+    in property <bool> tower-cut-show: false;
+    in property <bool> tower-cut-fall: false;
+    in property <int> tower-perfect-gen: 0;
+    in property <int> tower-combo: 0;
+    in property <color> tower-bg1: #233;
+    in property <color> tower-bg2: #122;
+    callback tower-tap();
+    callback tower-new();
 }
 
 export struct WxHour { time: string, temp: string, glyph: string, rain: string }
