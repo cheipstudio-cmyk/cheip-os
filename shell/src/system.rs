@@ -1026,8 +1026,30 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
 
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
 pub fn volume() -> Option<f32> {
-    let out = Command::new("amixer").args(["-M", "get", "Master"]).output().ok()?;
+    let ctl = mixer_control()?;
+    let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// The volume control of the current output: Master on a sound card, the
+/// headphones' own A2DP control when the sound goes to Bluetooth (bluealsa)
+fn mixer_control() -> Option<String> {
+    let out = Command::new("amixer").arg("scontrols").output().ok()?;
+    let names: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.split_once('\'').map(|(_, r)| r.rsplit_once('\'').map(|(n, _)| n.to_string()).unwrap_or_default()))
+        .filter(|n| !n.is_empty())
+        .collect();
+    pick_control(&names)
+}
+
+pub fn pick_control(names: &[String]) -> Option<String> {
+    for want in ["Master", "A2DP", "Speaker", "PCM"] {
+        if let Some(n) = names.iter().find(|n| n.contains(want)) {
+            return Some(n.clone());
+        }
+    }
+    names.first().cloned()
 }
 
 pub fn parse_volume(s: &str) -> Option<f32> {
@@ -1037,10 +1059,115 @@ pub fn parse_volume(s: &str) -> Option<f32> {
 }
 
 pub fn set_volume(v: f32) {
-    run("amixer", &["-q", "-M", "set", "Master", &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
+    let Some(ctl) = mixer_control() else { return };
+    run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
 }
 
 // ---------- Bluetooth ----------
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BtDev {
+    pub mac: String,
+    pub name: String,
+    pub paired: bool,
+    pub connected: bool,
+}
+
+fn btctl(args: &[&str]) -> String {
+    Command::new("bluetoothctl").args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+}
+
+/// "Device AA:BB:.. Name" lines of bluetoothctl
+pub fn parse_bt_devices(s: &str) -> Vec<(String, String)> {
+    s.lines()
+        .filter_map(|l| l.trim().strip_prefix("Device "))
+        .filter_map(|r| r.split_once(' ').map(|(m, n)| (m.to_string(), n.trim().to_string())))
+        .filter(|(m, _)| m.len() == 17)
+        .collect()
+}
+
+/// Every known device: paired ones first, then the ones found by a scan.
+/// Devices with no real name (only their address) are left out
+pub fn bt_devices() -> Vec<BtDev> {
+    let paired: Vec<String> = parse_bt_devices(&btctl(&["devices", "Paired"])).into_iter().map(|d| d.0).collect();
+    let connected: Vec<String> = parse_bt_devices(&btctl(&["devices", "Connected"])).into_iter().map(|d| d.0).collect();
+    let mut v: Vec<BtDev> = parse_bt_devices(&btctl(&["devices"]))
+        .into_iter()
+        .filter(|(m, n)| paired.contains(m) || n.replace('-', ":") != *m)
+        .map(|(mac, name)| BtDev { paired: paired.contains(&mac), connected: connected.contains(&mac), mac, name })
+        .collect();
+    v.sort_by_key(|d| (!d.connected, !d.paired, d.name.to_lowercase()));
+    v
+}
+
+pub fn bt_scan(secs: u32) {
+    let _ = btctl(&["pairable", "on"]);
+    let t = secs.to_string();
+    let _ = btctl(&["--timeout", &t, "scan", "on"]);
+}
+
+/// Pair (no PIN, like headphones and speakers), trust and connect
+pub fn bt_pair(mac: &str) -> Result<(), String> {
+    let _ = btctl(&["pairable", "on"]);
+    let out = btctl(&["--agent", "NoInputNoOutput", "--timeout", "25", "pair", mac]);
+    if !out.contains("Pairing successful") && !out.contains("AlreadyExists") && !btctl(&["info", mac]).contains("Paired: yes") {
+        return Err("Pairing failed: put the device in pairing mode".into());
+    }
+    let _ = btctl(&["trust", mac]);
+    bt_connect(mac)
+}
+
+pub fn bt_connect(mac: &str) -> Result<(), String> {
+    let out = btctl(&["--timeout", "20", "connect", mac]);
+    if out.contains("Connection successful") || btctl(&["info", mac]).contains("Connected: yes") {
+        audio_route();
+        Ok(())
+    } else {
+        Err("Could not connect".into())
+    }
+}
+
+pub fn bt_disconnect(mac: &str) {
+    let _ = btctl(&["disconnect", mac]);
+    audio_route();
+}
+
+pub fn bt_forget(mac: &str) {
+    let _ = btctl(&["remove", mac]);
+    audio_route();
+}
+
+/// The connected Bluetooth device that plays audio (A2DP sink), if any
+pub fn bt_audio_sink() -> Option<String> {
+    parse_bt_devices(&btctl(&["devices", "Connected"]))
+        .into_iter()
+        .map(|d| d.0)
+        .find(|m| btctl(&["info", m]).contains("Audio Sink"))
+}
+
+pub const ASOUND_CONF: &str = "/etc/asound.conf";
+
+/// ALSA "default" for every app: the Bluetooth headphones when connected
+/// (bluealsa), otherwise the sound card
+pub fn asound_conf(bt: Option<&str>) -> String {
+    match bt {
+        Some(mac) => format!(
+            "# Cheip OS: written by the shell, sound goes to Bluetooth\n\
+             defaults.bluealsa.device \"{mac}\"\n\
+             defaults.bluealsa.profile \"a2dp\"\n\
+             pcm.!default {{\n\ttype plug\n\tslave.pcm \"bluealsa\"\n}}\n\
+             ctl.!default {{\n\ttype bluealsa\n}}\n"
+        ),
+        None => "# Cheip OS: written by the shell, sound goes to the phone\n".into(),
+    }
+}
+
+pub fn audio_route() {
+    let want = asound_conf(bt_audio_sink().as_deref());
+    if fs::read_to_string(ASOUND_CONF).ok().as_deref() != Some(want.as_str()) {
+        let _ = fs::write(ASOUND_CONF, want);
+    }
+}
 
 pub fn bt_paired() -> Vec<String> {
     Command::new("bluetoothctl")
@@ -1065,6 +1192,16 @@ pub fn timezone() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bt_parse() {
+        let v = parse_bt_devices("Device 11:22:33:44:55:66 JBL Flip 4\nDevice AA:BB:CC:DD:EE:FF AA-BB-CC-DD-EE-FF\nnoise\n");
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0], ("11:22:33:44:55:66".into(), "JBL Flip 4".into()));
+        assert!(asound_conf(Some("11:22:33:44:55:66")).contains("defaults.bluealsa.device \"11:22:33:44:55:66\""));
+        assert!(!asound_conf(None).contains("bluealsa"));
+        assert_eq!(pick_control(&["Mic".into(), "JBL A2DP".into()]).as_deref(), Some("JBL A2DP"));
+    }
 
     #[test]
     fn nokia_soc_table() {

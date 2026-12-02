@@ -42,6 +42,85 @@ thread_local! {
     static ERASE_ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static BUILD_TAPS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static WIN_ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BT: std::cell::RefCell<Vec<sys::BtDev>> = const { std::cell::RefCell::new(Vec::new()) };
+    static BT_SCANNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BT_FORGET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static BT_BUSY: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    static BT_TICK: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 20 s scan; the list refreshes every 3 s while it runs
+fn bt_scan(ui: &AppWindow) {
+    let weak = ui.as_weak();
+    let tick = slint::Timer::default();
+    tick.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(3), move || {
+        if let Some(ui) = weak.upgrade() {
+            bt_job(&ui, || None);
+        }
+    });
+    BT_TICK.with(|t| *t.borrow_mut() = Some(tick));
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        sys::bt_scan(20);
+        let _ = slint::invoke_from_event_loop(move || {
+            BT_TICK.with(|t| *t.borrow_mut() = None);
+            BT_SCANNING.with(|b| b.set(false));
+            if let Some(ui) = weak.upgrade() {
+                bt_job(&ui, || None);
+            }
+        });
+    });
+}
+
+/// Runs a Bluetooth job off the UI thread, then reloads the device list and
+/// the page; `msg` is shown as a toast when the job returns one
+fn bt_job(ui: &AppWindow, job: impl FnOnce() -> Option<String> + Send + 'static) {
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let msg = job();
+        let devs = sys::bt_devices();
+        let _ = slint::invoke_from_event_loop(move || {
+            BT.with(|b| *b.borrow_mut() = devs);
+            BT_BUSY.with(|b| *b.borrow_mut() = None);
+            let Some(ui) = weak.upgrade() else { return };
+            if let Some(m) = msg {
+                toast(&ui, &m);
+            }
+            refresh(&ui);
+        });
+    });
+}
+
+fn bt_tap(ui: &AppWindow, mac: &str) {
+    if BT_BUSY.with(|b| b.borrow().is_some()) {
+        return;
+    }
+    let Some(d) = BT.with(|b| b.borrow().iter().find(|d| d.mac == mac).cloned()) else { return };
+    let mac = mac.to_string();
+    if BT_FORGET.with(|f| f.get()) && d.paired {
+        BT_FORGET.with(|f| f.set(false));
+        let name = d.name.clone();
+        bt_job(ui, move || {
+            sys::bt_forget(&mac);
+            Some(format!("{name} forgotten"))
+        });
+        return;
+    }
+    BT_BUSY.with(|b| *b.borrow_mut() = Some(mac.clone()));
+    refresh(ui);
+    let name = d.name.clone();
+    bt_job(ui, move || {
+        if d.connected {
+            sys::bt_disconnect(&mac);
+            Some(format!("{name} disconnected"))
+        } else {
+            let r = if d.paired { sys::bt_connect(&mac) } else { sys::bt_pair(&mac) };
+            Some(match r {
+                Ok(()) => format!("Connected to {name}"),
+                Err(e) => e,
+            })
+        }
+    });
 }
 
 /// Pagine disegnate a mano nello .slint
@@ -117,17 +196,37 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             val("", "Signal", &ui.global::<Settings>().get_modem_signal()),
         ]),
         "devices" => {
-            let mut v = vec![
-                sw("t:bt", "Bluetooth", "Pair headphones, speakers and cars", t("bt")),
-                h("Paired devices"),
-            ];
-            let paired = ui.global::<Settings>().get_bt_devices();
-            use slint::Model;
-            if paired.row_count() == 0 {
-                v.push(note("No paired devices"));
-            }
-            for d in paired.iter() {
-                v.push(nav("", &d, "Paired", i.get_bluetooth_f()));
+            let mut v = vec![sw("t:bt", "Bluetooth", "Headphones, speakers and cars", t("bt"))];
+            if t("bt") {
+                let devs = BT.with(|b| b.borrow().clone());
+                let forget = BT_FORGET.with(|f| f.get());
+                let paired: Vec<&sys::BtDev> = devs.iter().filter(|d| d.paired).collect();
+                v.push(h("Paired devices"));
+                if paired.is_empty() {
+                    v.push(note("No paired devices"));
+                }
+                for d in &paired {
+                    let sub = if forget {
+                        "Tap to forget"
+                    } else if BT_BUSY.with(|b| b.borrow().as_deref() == Some(d.mac.as_str())) {
+                        "Connecting…"
+                    } else if d.connected {
+                        "Connected · tap to disconnect"
+                    } else {
+                        "Tap to connect"
+                    };
+                    v.push(nav(&format!("bt:{}", d.mac), &d.name, sub, i.get_bluetooth_f()));
+                }
+                if !paired.is_empty() {
+                    v.push(act("act:btforget", if forget { "Done" } else { "Forget a device" }, "", i.get_bluetooth_f()));
+                }
+                v.push(h("Available devices"));
+                let scanning = BT_SCANNING.with(|b| b.get());
+                for d in devs.iter().filter(|d| !d.paired) {
+                    let sub = if BT_BUSY.with(|b| b.borrow().as_deref() == Some(d.mac.as_str())) { "Pairing…" } else { "Tap to pair" };
+                    v.push(nav(&format!("bt:{}", d.mac), &d.name, sub, i.get_bluetooth_f()));
+                }
+                v.push(act("act:btscan", if scanning { "Searching…" } else { "Pair new device" }, "Put the device in pairing mode first", i.get_search()));
             }
             v.push(h("USB"));
             v.push(sw("usb:files", "File transfer", "Your folders on the computer, over the cable", pb(st, "usb_files", false)));
@@ -271,8 +370,8 @@ fn show(ui: &AppWindow, st: &State) {
             }
         }
         Some(p) => {
-            if st.live && p == "devices" {
-                g.set_bt_devices(model(sys::bt_paired().into_iter().map(Into::into).collect()));
+            if st.live && p == "devices" && BT.with(|b| b.borrow().is_empty()) && st.toggle_on("bt") {
+                bt_job(ui, || None);
             }
             let (title, rows) = build(ui, st, &p);
             g.set_title(title.into());
@@ -433,6 +532,20 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
             }
             show(&ui, &s);
+        } else if let Some(mac) = key.strip_prefix("bt:") {
+            if s.live {
+                drop(s);
+                bt_tap(&ui, mac);
+            }
+        } else if key == "act:btforget" {
+            BT_FORGET.with(|f| f.set(!f.get()));
+            show(&ui, &s);
+        } else if key == "act:btscan" {
+            if s.live && !BT_SCANNING.with(|b| b.replace(true)) {
+                show(&ui, &s);
+                drop(s);
+                bt_scan(&ui);
+            }
         } else if key == "act:resetnet" {
             toast(&ui, "Network settings reset");
         } else if key == "act:resetprefs" {
@@ -547,4 +660,15 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             });
         });
     }));
+}
+
+/// Fake Bluetooth devices for screenshots and tests (Bluetooth switched on)
+pub fn demo_bt(ui: &AppWindow, devs: Vec<sys::BtDev>) {
+    if let Some(st) = shared() {
+        if let Some(t) = st.borrow_mut().toggles.iter_mut().find(|t| t.id == "bt") {
+            t.on = true;
+        }
+    }
+    BT.with(|b| *b.borrow_mut() = devs);
+    refresh(ui);
 }

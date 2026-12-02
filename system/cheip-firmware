@@ -63,6 +63,34 @@ if [ ! -s "$FW/wcnss.mbn" ] || [ ! -s "$NV" ]; then
 	echo "candidates found: $(wc -l < /tmp/cheip-fw.txt)"
 fi
 
+# Audio DSP firmware (qcadsp8626.mbn) and Windows' audio calibration files
+# (*_cal_8626.acdb), also from MainOS, read only
+ACDB=/usr/share/cheip/acdb
+if [ ! -s "$FW/adsp.mbn" ]; then
+	modprobe ntfs3 2>/dev/null
+	mkdir -p /mnt/wp "$FW" "$ACDB"
+	DEV=$(partdev MainOS)
+	if [ -n "$DEV" ] && { mount -o ro "$DEV" /mnt/wp 2>/dev/null || mount -t ntfs3 -o ro "$DEV" /mnt/wp; }; then
+		adsp=$(find /mnt/wp/Windows -maxdepth 2 -iname 'qcadsp*.mbn' 2>/dev/null | head -n 1)
+		[ -n "$adsp" ] && cp "$adsp" "$FW/adsp.mbn" && echo "copied $adsp ($(stat -c %s "$FW/adsp.mbn") bytes)"
+		find /mnt/wp/Windows -maxdepth 2 -iname '*_cal_*.acdb' 2>/dev/null | while read -r f; do cp "$f" "$ACDB/"; done
+		echo "acdb: $(ls "$ACDB" | tr '\n' ' ')"
+		umount /mnt/wp
+	else
+		echo "MainOS: no audio DSP firmware (mount failed)"
+	fi
+fi
+# The DSP may have probed before its firmware existed: start it now
+for r in /sys/class/remoteproc/remoteproc*; do
+	grep -q fe200000 "$r/name" 2>/dev/null || continue
+	# First audio builds: a crashing DSP must not restart forever and eat battery
+	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+	d=/sys/kernel/debug/remoteproc/$(basename "$r")/recovery
+	[ -e "$d" ] && echo disabled > "$d"
+	[ -s "$FW/adsp.mbn" ] && [ "$(cat "$r/state")" = offline ] && echo start > "$r/state"
+	echo "audio DSP: $(cat "$r/state")"
+done
+
 modprobe qcom_wcnss_pil 2>/dev/null
 modprobe wcn36xx 2>/dev/null
 for r in /sys/class/remoteproc/remoteproc*; do
@@ -139,3 +167,11 @@ if [ -s "$FW/wcnss.mbn" ]; then
 	done
 	echo "$out"
 fi
+# Audio: DSP state, APR and ALSA, for the Log app and Cheip Link
+( sleep 40
+  echo "== audio"
+  for r in /sys/class/remoteproc/remoteproc*; do echo "remoteproc $(cat "$r/name"): $(cat "$r/state")"; done
+  ls /sys/bus/rpmsg/devices 2>/dev/null | grep -iE "apr|lpass" | tr '\n' ' '; echo
+  ls /sys/bus/apr/devices 2>/dev/null | tr '\n' ' '; echo
+  dmesg | grep -iE "fe200000|adsp|q6core|apr|slim|asoc|snd" | tail -n 25
+  cat /proc/asound/cards ) >> "$LOG" 2>&1 &

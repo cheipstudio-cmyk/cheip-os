@@ -1457,14 +1457,8 @@ pub fn catalog() -> Vec<(String, String, bool, Option<PathBuf>)> {
         .filter(|(id, _, _)| !removed(id))
         .map(|(id, n, _)| (id.to_string(), n.to_string(), false, None))
         .collect();
-    DEMO_ANDROID.with(|d| {
-        for (id, n) in d.borrow().iter() {
-            v.push((id.clone(), n.clone(), true, None));
-        }
-    });
-    for (pkg, name, icon) in sys::android_apps() {
-        v.push((pkg, name, true, icon));
-    }
+    // 0.6.0: Android is gone (Waydroid was too heavy for 1 GB); its apps
+    // no longer show up, the system removes it in the background
     for (id, name, icon) in crate::linux_apps::installed_apps() {
         v.push((id, name, false, icon));
     }
@@ -2736,8 +2730,13 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     _ => {}
                 }
             }
+            // Sound output follows the Bluetooth headphones: they reconnect on
+            // their own once trusted, so check every 15 s (bluetoothctl is cheap)
+            std::thread::spawn(|| loop {
+                sys::audio_route();
+                std::thread::sleep(std::time::Duration::from_secs(15));
+            });
         }
-        let s = st.borrow();
         let _ = size; // display size option removed: the default scale stays
     }
     st

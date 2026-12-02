@@ -189,12 +189,18 @@ jobs:
           # Patch made against msm8226-mainline/linux v6.16.12-msm8226-u2 (the tree this
           # APKBUILD builds): appends the parking protocol code to platsmp.c
           # 0001: SMP parking protocol. 0002: Adreno GPU as a render-only device
-          cp kernel/0*.patch "$KDIR/"
-          python3 - "$KAPK" "$KDIR"/0*.patch <<'PY'
+          cp kernel/0*.patch kernel/cheip-audio.config "$KDIR/"
+          python3 - "$KAPK" "$KDIR"/0*.patch "$KDIR"/cheip-audio.config <<'PY'
           import re, sys, hashlib, os
           p, srcs = sys.argv[1], sys.argv[2:]
           s = open(p).read()
           names = [os.path.basename(x) for x in srcs]
+          # Audio options on top of the pmaports config (ADSP, APR, QDSP6, SLIMbus)
+          s, n = re.subn(r'(\n(\s*)cp "\$srcdir/config-\$_flavor\.\$arch" \.config\n)',
+                         lambda m: m.group(1) + m.group(2) + 'cat "$srcdir"/cheip-audio.config >> .config\n' + m.group(2) + 'make ARCH="$_carch" LLVM=1 olddefconfig\n', s, count=1)
+          if n == 0:
+              raise SystemExit("no config copy in the kernel prepare()")
+          names_patch = [x for x in names if x.endswith('.patch')]
           s = re.sub(r'^source="', 'source="\n' + ''.join('\t' + n + '\n' for n in names) + '\t', s, count=1, flags=re.M)
           # A new pkgrel for every Cheip OS release (0.4.86 -> 4086 + upstream): the
           # same version string twice and apk never installs the newer kernel over the air
@@ -203,7 +209,7 @@ jobs:
           s = re.sub(r'^pkgrel=(\d+)', lambda m: 'pkgrel=%d' % (int(m.group(1)) + bump), s, count=1, flags=re.M)
           # Apply them explicitly too, and stop the build if the SMP code is not there:
           # a kernel without it must never be called "the SMP kernel" again
-          hook = ''.join('\tpatch -N -p1 -i "$srcdir"/' + n + ' || true\n' for n in names) + (
+          hook = ''.join('\tpatch -N -p1 -i "$srcdir"/' + n + ' || true\n' for n in names_patch) + (
                   '\tgrep -q park_boot_secondary arch/arm/mach-qcom/platsmp.c || { echo "SMP patch missing"; return 1; }\n'
                   '\tgrep -q adreno_display_enabled drivers/gpu/drm/msm/adreno/adreno_device.c || { echo "GPU patch missing"; return 1; }\n'
                   '\tgrep -q "VRAM carveout buffers" drivers/gpu/drm/msm/msm_gem_shrinker.c || { echo "GPU shrinker patch missing"; return 1; }\n'
@@ -243,7 +249,7 @@ jobs:
             # The real error, readable without a login
             grep -vE "^\s*$" "$WORK/log.txt" | grep -v "^(.*) \[" | tail -n 25 | while IFS= read -r l; do echo "::error::kernel: ${l:0:300}"; done
             # Back to the stock kernel package, or pmbootstrap install would try to rebuild it
-            git -C "$KDIR" checkout -- . && rm -f "$KDIR"/0*.patch
+            git -C "$KDIR" checkout -- . && rm -f "$KDIR"/0*.patch "$KDIR"/cheip-audio.config
             exit 3
           fi
           # Proof that the SMP code is really inside the kernel that goes in the image

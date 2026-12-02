@@ -450,6 +450,17 @@ fn main() {
         ui.global::<Settings>().invoke_open_page("devices".into());
         ctx.advance(700);
         ctx.shot("settings-usb");
+        let d = |m: &str, n: &str, p: bool, c: bool| cheip_shell::system::BtDev { mac: m.into(), name: n.into(), paired: p, connected: c };
+        cheip_shell::ctl_settings::demo_bt(
+            &ui,
+            vec![
+                d("11:22:33:44:55:66", "JBL Flip 4", true, true),
+                d("22:33:44:55:66:77", "Car audio", true, false),
+                d("33:44:55:66:77:88", "Sony WH-1000XM3", false, false),
+            ],
+        );
+        ctx.advance(700);
+        ctx.shot("settings-bluetooth");
         return;
     }
 

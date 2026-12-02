@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 FIRMWARE = "qcom/msm8926/microsoft/superman/wcnss.mbn"
+ADSP_FIRMWARE = "qcom/msm8926/microsoft/superman/adsp.mbn"
 
 
 def block(dts, start):
@@ -179,10 +180,42 @@ def main():
     # 0002 registers the GPU as a headless msm device
     dts, _ = edit_node(dts, r"^\t\tgpu@fdb00000 \{", lambda b: set_prop(b, "status", '"okay"'))
 
+    # --- 5. Audio DSP (LPASS / ADSP) and its APR services ---------------------
+    # The msm8226 dtsi describes the ADSP but leaves it disabled. Windows keeps
+    # its firmware (qcadsp8626.mbn) in MainOS: cheip-firmware copies it. The
+    # codec (WCD9306) sits behind it on SLIMbus (DSDT \_SB.ADSP.SLM1 at
+    # 0xfe12f000, IRQ 163), so the DSP and APR have to run first.
+    try:
+        def adsp(body):
+            body = set_prop(body, "status", '"okay"')
+            body = set_prop(body, "firmware-name", f'"{ADSP_FIRMWARE}"')
+            i = body.index("smd-edge {")
+            e = block(body, i)
+            edge = body[i:e]
+            if "apr {" not in edge:
+                apr = ("\n\t\t\t\tapr {\n"
+                       "\t\t\t\t\tcompatible = \"qcom,apr-v2\";\n"
+                       "\t\t\t\t\tqcom,smd-channels = \"apr_audio_svc\";\n"
+                       "\t\t\t\t\tqcom,domain = <0x04>;\n"
+                       "\t\t\t\t\t#address-cells = <0x01>;\n"
+                       "\t\t\t\t\t#size-cells = <0x00>;\n"
+                       "\t\t\t\t\tservice@3 {\n"
+                       "\t\t\t\t\t\treg = <0x03>;\n"
+                       "\t\t\t\t\t\tcompatible = \"qcom,q6core\";\n"
+                       "\t\t\t\t\t};\n"
+                       "\t\t\t\t};\n")
+                edge = edge[:-3] + apr + edge[-3:]
+            return body[:i] + edge + body[e:]
+        dts, _ = edit_node(dts, r"^\t\tremoteproc@fe200000 \{", adsp)
+        audio = "ADSP + APR"
+    except (Exception, SystemExit) as e:
+        audio = f"no ADSP ({e})"
+        print(f"ADSP not enabled: {e}", file=sys.stderr)
+
     out = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", dst, "-"], input=dts, text=True, capture_output=True)
     if out.returncode:
         raise SystemExit(out.stderr)
-    print(f"DTB patched: SMP parking protocol, GPU, Wi-Fi pronto enabled (supplies {ph})")
+    print(f"DTB patched: SMP parking protocol, GPU, Wi-Fi pronto enabled (supplies {ph}), {audio}")
 
 
 if __name__ == "__main__":
