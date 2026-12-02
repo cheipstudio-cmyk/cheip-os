@@ -44,5 +44,18 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [x] Linux apps: keyboard closes with the check key and with the screen off
 - [ ] Browser: GPU drawing back on, measured with Cheip Link (Chrome on a Nokia 2 is smoother today)
 
+## From the 0.5.9 test (02/12 evening)
+- [ ] Android removed entirely (Waydroid, Store tab, Settings page, helper): decided by Eugenio
+- [ ] Browser crashes at start, then unusable: must open at once, no "Opening", as fluid as the system apps
+- [ ] RAM boost: choose the swap size; the widget shows swap too
+- [ ] Radio & Podcasts (and every app): content by the country of the Clock time zone, never Italy by default
+- [ ] Detox: more clock styles and colors, nicer start animation (neon particles), no fixed white bar at the bottom (burn-in), landscape bedside-clock mode, screensaver shows next alarm and date, everything slowly moving against burn-in
+
+## Native apps plan (not started)
+- No automatic APK conversion: port app by app (logic from the FOSS source or a Rust library, UI in Slint with shared Cheip components)
+- Libraries: rustypipe (YouTube), TDLib (Telegram), Mastodon/Matrix Rust SDKs, IMAP for mail
+- Each app its own package in the OTA repository, updated one by one from the Store; separate process, crash never takes the shell
+- Leave out services that ban unofficial clients (Discord ToS, WhatsApp, Instagram)
+
 ## Next decision
 - Android after the 0.5.9 test: keep, or remove and build the Rust/Slint app store (Telegram with TDLib, YouTube via Invidious/Piped, Discord risky: unofficial clients break its terms)
