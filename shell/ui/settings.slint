@@ -345,7 +345,8 @@ export component SettingsApp inherits Rectangle {
         SwitchItem { first: true; label: "Vibrate when ringing"; detail: "Also vibrate for calls"; on: Sys.vibrate-on-ring; toggled(v) => { Sys.vibrate-on-ring = v; Sys.pref("vibrate_ring", v ? 1 : 0); } }
         SwitchItem { label: "Charging sound"; detail: "When you plug in the charger"; on: Sys.snd-charge; toggled(v) => { Sys.pref("snd_charge", v ? 1 : 0); } }
         SwitchItem { label: "Low battery alert"; detail: "Sound and notification at 15%"; on: Sys.snd-lowbat; toggled(v) => { Sys.pref("snd_lowbat", v ? 1 : 0); } }
-        SwitchItem { last: true; label: "Screen lock sound"; detail: "Power key on and off"; on: Sys.snd-lock; toggled(v) => { Sys.pref("snd_lock", v ? 1 : 0); } }
+        SwitchItem { label: "Screen lock sound"; detail: "Power key on and off"; on: Sys.snd-lock; toggled(v) => { Sys.pref("snd_lock", v ? 1 : 0); } }
+        SwitchItem { last: true; label: "Touch vibration"; detail: "A light buzz on buttons and switches"; on: Sys.touch-vib; toggled(v) => { Sys.touch-vib = v; Sys.pref("touchvib", v ? 1 : 0); } }
     }
 
     Page {

@@ -274,7 +274,10 @@ export component RoundButton inherits Rectangle {
     animate border-radius { duration: 300ms; easing: spring(0.3); }
     animate background { duration: Theme.fast; }
     Icon { d: root.icon; tint: root.tint; size: root.icon-size; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.clicked(); }
+    }
 }
 
 // Pulsante M3: pieno (solid), tonale (active) o a contorno
@@ -307,7 +310,10 @@ export component PillButton inherits Rectangle {
         height: parent.height;
     }
     if ta.pressed: Rectangle { border-radius: parent.border-radius; background: Theme.state-pressed; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.clicked(); }
+    }
 }
 
 export component Card inherits Rectangle {
@@ -422,7 +428,10 @@ export component ListRow inherits Rectangle {
         if root.detail != "": Text { text: root.detail; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
     }
     if root.chevron: Icon { x: parent.width - 30px; d: Icons.chevron; size: 22px; tint: Theme.on-surface-variant; }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.clicked(); }
+    }
 }
 
 // Interruttore M3 Expressive: pollice che cresce, icona spunta quando acceso
@@ -449,6 +458,7 @@ export component Switch inherits Rectangle {
     }
     ta := TouchArea {
         enabled: root.enabled;
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
         clicked => { root.on = !root.on; root.toggled(root.on); }
     }
 }
@@ -516,7 +526,10 @@ export component Segmented inherits Rectangle {
                 text: it; color: sel ? Theme.on-secondary : Theme.on-surface;
                 font-family: Theme.body; font-size: 14px; font-weight: 600;
             }
-            sa := TouchArea { clicked => { root.selected = i; root.picked(i); } }
+            sa := TouchArea {
+                pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+                clicked => { root.selected = i; root.picked(i); }
+            }
         }
     }
 }
@@ -540,7 +553,10 @@ export component Chip inherits Rectangle {
         font-family: Theme.body; font-size: 14px; font-weight: 600; height: parent.height; vertical-alignment: center;
         animate x { duration: 300ms; easing: spring(0.3); }
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.clicked(); }
+    }
 }
 
 // Pulsante d'azione flottante, forma che si stringe alla pressione
@@ -567,7 +583,10 @@ export component Fab inherits Rectangle {
         text: root.label; color: Theme.on-primary-container;
         font-family: Theme.body; font-size: 16px; font-weight: 600; height: parent.height; vertical-alignment: center;
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.clicked(); }
+    }
 }
 
 // Barra superiore: indietro, titolo grande, azioni a destra

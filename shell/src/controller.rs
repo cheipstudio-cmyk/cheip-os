@@ -541,7 +541,7 @@ pub fn on_key(k: crate::keys::Key) {
             thread_local! { static LAST_POWER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
             let now_ms = crate::keys::mono_ms();
             let quick = LAST_POWER.with(|l| now_ms.saturating_sub(l.replace(now_ms)) < 450);
-            if quick && s.store.data.prefs.get("p_powercam").map(|v| v != "0").unwrap_or(true) && s.call.is_none() {
+            if quick && s.store.data.prefs.get("powercam").map(|v| v != "0").unwrap_or(true) && s.call.is_none() {
                 LAST_POWER.with(|l| l.set(0));
                 s.screen_off = false;
                 crate::keys::touch_activity();
@@ -1790,7 +1790,7 @@ pub fn update_night(ui: &AppWindow) {
     let Some(st) = shared() else { return };
     let Ok(st) = st.try_borrow() else { return };
     let p = &st.store.data.prefs;
-    let manual = p.get("p_nightlight").map(|v| v == "1").unwrap_or(false);
+    let manual = p.get("nightlight").map(|v| v == "1").unwrap_or(false);
     let sched = p.get("nightsched").cloned().unwrap_or_else(|| "Off".into());
     let level: f32 = p.get("nightlevel").and_then(|v| v.parse().ok()).unwrap_or(0.5);
     let now = Local::now();
@@ -1947,6 +1947,7 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "snd_lowbat" => s.set_snd_lowbat(v != 0),
         "snd_lock" => s.set_snd_lock(v != 0),
         "kbd_vibrate" => s.set_kbd_vibrate(v != 0),
+        "touchvib" => s.set_touch_vib(v != 0),
         "vibrate_ring" => s.set_vibrate_on_ring(v != 0),
         "kbd_preview" => ui.global::<Kbd>().set_preview(v != 0),
         "boost" => s.set_boost(v != 0),
@@ -2143,7 +2144,13 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             }
         });
         ui.global::<Sys>().on_preview_tone(|i| crate::feedback::play(crate::feedback::Sound::Tone(i), 0.7));
-        ui.global::<Shell>().on_haptic(|| crate::feedback::vibrate(12));
+        // a short buzz on every tap, unless turned off in Sound & vibration
+        ui.global::<Shell>().on_haptic(|| {
+            let on = shared().and_then(|st| st.try_borrow().ok().map(|s| s.store.data.prefs.get("p_touchvib").map(|v| v != "0").unwrap_or(true))).unwrap_or(true);
+            if on {
+                crate::feedback::vibrate(12);
+            }
+        });
         let w = ui.as_weak();
         ui.global::<Kbd>().on_click(move || {
             if let Some(ui) = w.upgrade() {

@@ -43,7 +43,12 @@ pub fn battery() -> Option<(i32, bool)> {
     };
     // While current flows into the battery its terminals read higher than the
     // resting voltage: about 1 A through ~0.1 ohm (Nokia RBAT at 23 C)
-    let ocv = if charging { mv - 90 } else { mv };
+    // On battery the terminals sag under load (screen, processor): about
+    // 0.14 ohm inside the cell. Without a current sensor (no BMS driver on
+    // pm8226) the load is estimated, and the best reading of the last two
+    // minutes counts: a busy moment must not show as 20% gone for good
+    // (0.5.9: the level fell fast with the screen on and never came back)
+    let ocv = if charging { mv - 90 } else { rested_mv(mv + (est_load_ma() * 0.14) as i32) };
     // Constant voltage phase: the terminals sit at 4.30 V, so the voltage says
     // ~90% for the whole last part of the charge (the old cap at 90%). Time in
     // that phase counts instead: 90% on entering, 100% after ~30 minutes
@@ -54,6 +59,46 @@ pub fn battery() -> Option<(i32, bool)> {
         return Some((pct, plugged));
     }
     Some((smooth_soc(target, charging, plugged), plugged))
+}
+
+/// Estimated battery current in mA: screen off ~60 mA, on ~230 mA plus the
+/// processor's share
+fn est_load_ma() -> f64 {
+    if Path::new("/run/cheip-screen-off").exists() {
+        return 60.0;
+    }
+    230.0 + 420.0 * cpu_busy()
+}
+
+/// Share of the processor in use since the last call (0..1)
+fn cpu_busy() -> f64 {
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<(u64, u64)>> = Mutex::new(None);
+    let Some(line) = fs::read_to_string("/proc/stat").ok().and_then(|t| t.lines().next().map(String::from)) else { return 0.3 };
+    let v: Vec<u64> = line.split_whitespace().skip(1).filter_map(|x| x.parse().ok()).collect();
+    if v.len() < 5 {
+        return 0.3;
+    }
+    let idle = v[3] + v[4];
+    let total: u64 = v.iter().sum();
+    let mut g = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let r = match *g {
+        Some((pi, pt)) if total > pt => 1.0 - (idle.saturating_sub(pi)) as f64 / (total - pt) as f64,
+        _ => 0.3,
+    };
+    *g = Some((idle, total));
+    r.clamp(0.0, 1.0)
+}
+
+/// The highest compensated reading of the last two minutes
+fn rested_mv(mv: i32) -> i32 {
+    use std::sync::Mutex;
+    static WIN: Mutex<Vec<(web_time::Instant, i32)>> = Mutex::new(Vec::new());
+    let now = web_time::Instant::now();
+    let mut w = WIN.lock().unwrap_or_else(|e| e.into_inner());
+    w.retain(|(t, _)| now.duration_since(*t).as_secs() < 120);
+    w.push((now, mv));
+    w.iter().map(|(_, v)| *v).max().unwrap_or(mv)
 }
 
 fn cv_floor(plugged: bool, mv: i32) -> i32 {

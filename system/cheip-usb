@@ -83,7 +83,9 @@ mtp_stop() {
 # unbound, MTP added or taken away, and bound again (the PC sees the phone
 # leave and come back); the serial port and the network stay
 if [ "${1:-}" = files ]; then
-	exec >>"$LOG" 2>&1
+	# its own log: the boot log is rewritten at every start
+	exec >>/var/log/cheip-usb-files.txt 2>&1
+	echo "== $(date) files $( [ -e /var/lib/cheip/mtp ] && echo on || echo off )"
 	G=/sys/kernel/config/usb_gadget
 	[ -d "$G/cheip" ] || { echo "files: no gadget"; exit 1; }
 	UDC=$(cat "$G/cheip/UDC" 2>/dev/null); [ -n "$UDC" ] || UDC=$(ls /sys/class/udc | head -n 1)
@@ -92,6 +94,12 @@ if [ "${1:-}" = files ]; then
 	[ -e /var/lib/cheip/mtp ] && mtp_start
 	echo "$UDC" > "$G/cheip/UDC" || { echo "files: bind failed with MTP, without it"; mtp_stop; echo "$UDC" > "$G/cheip/UDC"; exit 1; }
 	echo "files: $( [ -e "$G/cheip/configs/c.1/ffs.mtp" ] && echo on || echo off )"
+	# asked for file transfer but MTP did not come up: say so (the switch
+	# in Settings goes back off instead of lying)
+	if [ -e /var/lib/cheip/mtp ] && [ ! -e "$G/cheip/configs/c.1/ffs.mtp" ]; then
+		rm -f /var/lib/cheip/mtp
+		exit 1
+	fi
 	exit 0
 fi
 exec >"$LOG" 2>&1

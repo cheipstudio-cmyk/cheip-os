@@ -79,40 +79,38 @@ export component NotifCard inherits Rectangle {
 // Now playing: music, radio or a podcast. On the lock screen and in the
 // notification shade until the app is closed
 export component MediaCard inherits Rectangle {
-    height: 84px; border-radius: 28px;
+    height: 104px; border-radius: 30px;
     background: Theme.container-high.with-alpha(0.96);
     Rectangle {
-        x: 12px; width: 60px; height: 60px; border-radius: 18px; clip: true; background: Theme.primary-container;
+        x: 14px; y: 14px; width: 76px; height: 76px; border-radius: 22px; clip: true; background: Theme.primary-container;
         if Audio.has-art: Image { width: parent.width; height: parent.height; source: Audio.art; image-fit: cover; }
-        if !Audio.has-art: Icon { d: Audio.live ? Icons.radio-f : Icons.music-f; size: 28px; tint: Theme.on-primary-container; }
+        if !Audio.has-art: Icon { d: Audio.live ? Icons.radio-f : Icons.music-f; size: 34px; tint: Theme.on-primary-container; }
     }
-    VerticalLayout {
-        x: 84px; width: parent.width - 84px - (Audio.live ? 72px : 150px); alignment: center; spacing: 2px;
-        Text { text: Audio.title; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
-        Text { text: Audio.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
-        if !Audio.live: Rectangle {
-            height: 4px; border-radius: 2px; background: Theme.container-highest;
-            Rectangle { x: 0; width: parent.width * Audio.progress; border-radius: 2px; background: Theme.primary; }
-        }
+    // title and artist across the whole width: never cut short by the buttons
+    Text { x: 104px; y: 14px; width: parent.width - 118px; text: Audio.title; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
+    Text { x: 104px; y: 34px; width: parent.width - 118px; text: Audio.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+    if !Audio.live: Rectangle {
+        x: 104px; y: 76px; width: parent.width - 104px - 150px; height: 4px; border-radius: 2px; background: Theme.container-highest;
+        Rectangle { x: 0; width: parent.width * Audio.progress; border-radius: 2px; background: Theme.primary; }
     }
     HorizontalLayout {
-        x: parent.width - (Audio.live ? 68px : 146px); width: Audio.live ? 60px : 138px; alignment: end; spacing: 4px;
+        x: parent.width - 146px; y: 54px; width: 134px; height: 44px; alignment: end; spacing: 2px;
         if !Audio.live: Rectangle {
-            width: 40px; height: 40px; y: 22px; border-radius: 20px; background: pv.pressed ? Theme.state-pressed : transparent;
+            width: 40px; height: 40px; y: 2px; border-radius: 20px; background: pv.pressed ? Theme.state-pressed : transparent;
             Icon { d: Icons.prev-f; size: 22px; tint: Theme.on-surface; }
             pv := TouchArea { clicked => { Audio.prev(); } }
         }
         Rectangle {
-            width: 52px; height: 52px; y: 16px; border-radius: pp.pressed ? 16px : 26px; background: Theme.primary;
+            width: 48px; height: 44px; border-radius: pp.pressed ? 14px : 22px; background: Theme.primary;
             animate border-radius { duration: 200ms; easing: spring(0.4); }
-            Icon { d: Audio.playing ? Icons.pause-f : Icons.play-f; size: 26px; tint: Theme.on-primary; }
+            Icon { d: Audio.playing ? Icons.pause-f : Icons.play-f; size: 24px; tint: Theme.on-primary; }
             pp := TouchArea {
                 pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
                 clicked => { Audio.toggle(); }
             }
         }
         if !Audio.live: Rectangle {
-            width: 40px; height: 40px; y: 22px; border-radius: 20px; background: nx.pressed ? Theme.state-pressed : transparent;
+            width: 40px; height: 40px; y: 2px; border-radius: 20px; background: nx.pressed ? Theme.state-pressed : transparent;
             Icon { d: Icons.next-f; size: 22px; tint: Theme.on-surface; }
             nx := TouchArea { clicked => { Audio.next(); } }
         }
@@ -123,10 +121,9 @@ export component MediaCard inherits Rectangle {
 component LockKey inherits Rectangle {
     in property <string> id;
     callback activated();
-    property <string> g: root.id == "torcia" ? (Sys.torch-on ? Icons.torch-f : Icons.torch) : root.id == "camera" ? Icons.camera-f
+    out property <string> g: root.id == "torcia" ? (Sys.torch-on ? Icons.torch-f : Icons.torch) : root.id == "camera" ? Icons.camera-f
         : root.id == "calculator" ? Icons.keypad-f : root.id == "notes" ? Icons.notes-f : "";
     width: 56px; height: 56px;
-    visible: root.g != "";
     Rectangle {
         width: kt.pressed ? 64px : 56px; height: self.width; border-radius: self.width / 2;
         background: root.id == "torcia" && Sys.torch-on ? Theme.primary : #00000055;
@@ -176,7 +173,8 @@ export component LockAuth inherits Rectangle {
             || (root.path.length > 6 && root.path[6] == d) || (root.path.length > 7 && root.path[7] == d) || (root.path.length > 8 && root.path[8] == d);
     }
     changed shown => { root.reset(); }
-    background: root.set-mode ? Theme.surface : #000000c8;
+    // solid: nothing of the lock screen shows through the keypad
+    background: root.set-mode ? Theme.surface : #0b0e0d;
     visible: root.shown;
     TouchArea { }
     property <color> ink: root.set-mode ? Theme.on-surface : #ffffff;
@@ -298,6 +296,7 @@ export component LockScreen inherits Rectangle {
     Rectangle {
         y: root.drag * 0.6;
         opacity: max(0, 1 - root.p * 1.3);
+        visible: !root.asking;
         animate y { duration: Theme.slow; easing: Theme.ease; }
 
         StatusBar { system: true; y: 0; width: parent.width; show-time: false; notifs: false; fg: Style.wp-ink; }
@@ -332,11 +331,11 @@ export component LockScreen inherits Rectangle {
         }
 
         // the media player while music, radio or a podcast is on
-        if Audio.active: MediaCard { x: 16px; y: 372px; width: parent.width - 32px; }
+        if Audio.active && root.peek < 0: MediaCard { x: 16px; y: 358px; width: parent.width - 32px; }
 
         // the notification of the icon tapped: a preview only
         if root.peek >= 0 && root.peek < Sys.notif-apps.length: pv-card := Rectangle {
-            x: 16px; y: root.height - 300px; width: parent.width - 32px; height: 92px; border-radius: 28px;
+            x: 16px; y: 358px; width: parent.width - 32px; height: 96px; border-radius: 28px;
             background: Theme.container-high.with-alpha(0.96);
             property <NotifItem> it: Sys.notif-latest[root.peek];
             Rectangle {
@@ -354,7 +353,7 @@ export component LockScreen inherits Rectangle {
 
         // one round icon per app with notifications
         HorizontalLayout {
-            y: root.height - 194px; height: 44px; alignment: center; spacing: 12px;
+            y: root.height - 176px; height: 44px; alignment: center; spacing: 12px;
             for g[i] in Sys.notif-icons: Rectangle {
                 width: i < 5 ? 44px : 0px; visible: i < 5;
                 border-radius: 22px;
@@ -372,7 +371,7 @@ export component LockScreen inherits Rectangle {
 
         // the lock: tap it to unlock (PIN or pattern when set)
         Rectangle {
-            x: (parent.width - 56px) / 2; y: root.height - 124px; width: 56px; height: 56px; border-radius: 28px;
+            x: (parent.width - 56px) / 2; y: root.height - 120px; width: 56px; height: 56px; border-radius: 28px;
             background: lk.pressed ? #ffffff26 : transparent;
             Icon { d: Sys.lock-type == 0 ? Icons.lockopen : Icons.lock; size: 28px; tint: #ffffff; }
             lk := TouchArea { clicked => { root.unlock(); } }
@@ -387,10 +386,12 @@ export component LockScreen inherits Rectangle {
 
     // the two shortcuts, chosen in Settings > Lock screen
     LockKey {
+        visible: !root.asking && self.g != "";
         x: 28px; y: root.height - 108px; id: Sys.lock-left;
         activated => { root.shortcut(Sys.lock-left, self.absolute-position.x, self.absolute-position.y); }
     }
     LockKey {
+        visible: !root.asking && self.g != "";
         x: root.width - 28px - self.width; y: root.height - 108px; id: Sys.lock-right;
         activated => { root.shortcut(Sys.lock-right, self.absolute-position.x, self.absolute-position.y); }
     }
@@ -465,13 +466,15 @@ component WidgetTile inherits Rectangle {
     Icon { x: 14px; y: 13px; d: root.glyph; size: 16px; tint: root.warn ? Theme.error : Theme.primary; }
     Text { x: 36px; y: 12px; width: parent.width - 50px; text: root.label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
     Text {
-        x: 14px; y: 32px; width: parent.width - (root.kind == "music" && Audio.active ? 58px : 28px);
+        // music and events: the title on two lines, the rest under it
+        property <bool> two: root.kind == "music" || root.kind == "calendar" || root.kind == "notes";
+        x: 14px; y: 32px; width: parent.width - 28px;
         text: root.value; color: root.warn ? Theme.error : Theme.on-surface; font-family: Theme.display;
-        font-size: root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : 17px; font-weight: 500;
-        wrap: root.frac >= 0 || root.sub != "" ? no-wrap : word-wrap; overflow: elide;
-        height: root.frac >= 0 || root.sub != "" ? 26px : parent.height - 42px;
+        font-size: root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : self.two ? 15px : 17px; font-weight: 500;
+        wrap: self.two || (root.frac < 0 && root.sub == "") ? word-wrap : no-wrap; overflow: elide;
+        height: self.two ? (root.sub != "" ? 38px : parent.height - 42px) : root.frac >= 0 || root.sub != "" ? 26px : parent.height - 42px;
     }
-    if root.sub != "": Text { x: 14px; y: 62px; width: parent.width - 28px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+    if root.sub != "": Text { x: 14px; y: root.kind == "music" || root.kind == "calendar" ? 72px : 62px; width: parent.width - 28px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
     if root.frac >= 0: Rectangle {
         x: 14px; y: parent.height - (root.sub != "" ? 12px : 24px); width: parent.width - 28px; height: root.sub != "" ? 5px : 10px; border-radius: self.height / 2;
         background: Theme.secondary-container; clip: true;

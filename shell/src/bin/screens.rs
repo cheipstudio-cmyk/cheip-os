@@ -224,17 +224,27 @@ fn main() {
         shell.invoke_close_app();
         ctx.advance(900);
         d.set_active(true);
-        for i in 0..8 {
+        d.set_intro(true);
+        ctx.advance(450);
+        ctx.shot("detox-intro");
+        ctx.advance(2000);
+        for i in 0..12 {
             d.set_style(i);
+            d.set_color(if i >= 8 { (i - 6) as i32 } else { 0 });
             ctx.advance(500);
             ctx.shot(&format!("detox-home-{i}"));
         }
-        d.set_style(5);
+        d.set_style(8);
+        d.set_color(5);
         d.set_night(true);
         d.set_drift_x(0.2);
         d.set_drift_y(0.65);
         ctx.advance(5000);
         ctx.shot("detox-night");
+        d.set_landscape(true);
+        d.set_style(0);
+        ctx.advance(5000);
+        ctx.shot("detox-bedside");
         return;
     }
     // CHEIP_PREVIEW: the screens added lately (Store, new contact with country
@@ -274,6 +284,8 @@ fn main() {
         ctx.advance(400);
         ctx.shot("lock-pattern");
         ui.global::<Sys>().set_lock_type(0);
+        tap(180.0, 640.0 - 110.0 + 24.0); // Cancel closes the pad
+        ctx.advance(400);
         shell.set_controls_open(true);
         ctx.advance(700);
         ctx.shot("shade-player");

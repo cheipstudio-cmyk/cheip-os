@@ -72,6 +72,16 @@ Status: [x] done in code (not yet on the phone), [ ] to do
 - [ ] Every text and every screenshot updated, on the site and in the GitHub README: no Android, the new features, the real look of 0.6.0
 - [ ] Detox as the highlight: its own section with the new clock styles, the neon start, the bedside mode
 
+## Apps as real packages (asked 02/12 23:11)
+- [ ] Every system app except Phone, Clock and Messages can be uninstalled for real: its data deleted, the space back
+- [ ] Install from the Store downloads the app's package (progress, like any app), updates come one app at a time from the OTA repository
+- [ ] Needs each app as its own package and process (today they are inside the shell binary): split app by app, the shell keeps a launcher entry
+- [ ] Store: the new Rust/Slint apps listed as they are made
+
+## Mesh chat (asked 02/12 23:11)
+- [ ] An app to chat between Cheip OS phones with no SIM, no Wi-Fi network, no internet: phones talk directly over Bluetooth (and Wi-Fi when the chip allows it), messages hop from phone to phone to reach farther, kept and passed on later when someone comes in range (store and forward)
+- [ ] Encrypted end to end, no accounts: each phone a key, contacts added by QR or nearby discovery
+
 ## Native apps plan (not started)
 - No automatic APK conversion: port app by app (logic from the FOSS source or a Rust library, UI in Slint with shared Cheip components)
 - Libraries: rustypipe (YouTube), TDLib (Telegram), Mastodon/Matrix Rust SDKs, IMAP for mail
