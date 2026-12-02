@@ -90,7 +90,11 @@ component NavKey inherits Rectangle {
         Rectangle { x: 5px; y: 0px; width: 11px; height: 11px; border-radius: 3px; border-width: 2px; border-color: root.tint.with-alpha(0.55); }
         Rectangle { x: 1px; y: 4px; width: 11px; height: 11px; border-radius: 3px; border-width: 2.2px; border-color: root.tint; background: transparent; }
     }
-    nta := TouchArea { clicked => { Shell.haptic(); root.tap(); } }
+    // the buzz on touch down, before any animation; the action on release
+    nta := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.tap(); }
+    }
 }
 
 export component AppWindow inherits Window {
@@ -290,10 +294,10 @@ export component AppWindow inherits Window {
     // The open app shrinks into the first switcher card (the most recent app)
     function into-switcher() {
         if (Shell.app-open) {
-            Shell.from-x = switcher.margin;
-            Shell.from-y = switcher.grid-y + 36px;
-            Shell.from-size = switcher.tile-w;
-            Shell.from-h = switcher.tile-h - 36px;
+            Shell.from-x = switcher.card-x;
+            Shell.from-y = switcher.card-y + 32px;
+            Shell.from-size = switcher.card-w;
+            Shell.from-h = switcher.card-h - 32px;
             Shell.close-app();
         }
         Shell.screen = ScreenId.switcher;

@@ -649,10 +649,7 @@ export component SettingsApp inherits Rectangle {
         }
         Header { text: "   Home screen"; }
         SwitchItem { first: true; label: "App names"; detail: "Show the name under each app"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
-        SwitchItem { last: !Sys.w-show; label: "Home widget"; detail: "A card above the apps"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
-        if Sys.w-show: SwitchItem { label: "Memory"; detail: "RAM used, Android share in a second color"; on: Sys.w-ram; toggled(v) => { Sys.pref("w_ram", v ? 1 : 0); } }
-        if Sys.w-show: SwitchItem { label: "Battery"; detail: "Level and charging"; on: Sys.w-bat; toggled(v) => { Sys.pref("w_bat", v ? 1 : 0); } }
-        if Sys.w-show: SwitchItem { last: true; label: "Storage"; detail: "Space used on the phone"; on: Sys.w-disk; toggled(v) => { Sys.pref("w_disk", v ? 1 : 0); } }
+        SwitchItem { last: true; label: "Home widgets"; detail: "Hold an empty spot on the home to add or move them"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
         Header { text: "   Wallpaper"; }
         Flickable {
             height: 132px; content-width: Style.wallpapers.length * 92px + 8px;

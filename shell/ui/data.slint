@@ -1,7 +1,7 @@
 // Strutture e global riempiti dal codice Rust
 
 export struct DetoxItem { id: string, name: string, glyph: string, on: bool }
-export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color, removable: bool }
+export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color, removable: bool, running: bool }
 export struct NotifItem { id: int, app: string, app-id: string, glyph: string, time: string, text: string, android: bool, progress: float }
 export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
 export struct RecentItem { id: string, name: string, glyph: string, mem: int, state: string, android: bool, shot: image, has-shot: bool }
@@ -228,6 +228,13 @@ export global Shell {
     in-out property <length> controls-drag: 0px;
     in property <bool> dock-full: false;
     callback move-app(int, int);
+    // Home widgets, in order: ram, bat, disk, weather, music, calendar, alarm, notes
+    in property <[string]> widgets;
+    in-out property <bool> widget-picker: false;
+    callback widget-add(string);
+    callback widget-remove(string);
+    callback widget-move(int, int);
+    callback widget-open(string);
     callback pin(string);
     callback unpin(string);
     callback app-info(string);

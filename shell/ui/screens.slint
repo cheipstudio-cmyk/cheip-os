@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Sys, Shell, Settings, AppEntry, RecentItem, ScreenId, NotifItem, Style, Clock } from "data.slint";
+import { Sys, Shell, Settings, AppEntry, RecentItem, ScreenId, NotifItem, Style, Clock, Weather, Audio, Cal, Notes } from "data.slint";
 import { Icon, Icons, StatusBar, Badge, AppIcon, Dot, RoundButton, PillButton, Card, Title, Slider } from "components.slint";
 
 // Sfondo con velo leggero per la leggibilita
@@ -178,40 +178,89 @@ component MenuRow inherits Rectangle {
     ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
-// Widget tile: label, big value, Expressive progress bar (frac < 0 hides it)
-component WTile inherits Rectangle {
-    in property <string> label;
-    in property <string> value;
-    in property <string> sub: "";
-    in property <float> frac: 0;
-    in property <float> frac2: 0;
-    in property <bool> warn: false;
-    horizontal-stretch: 1;
+component WidgetGlyph inherits Rectangle {
+    in property <string> kind;
+    width: 40px; height: 40px; border-radius: 20px; background: Theme.secondary-container;
+    Icon {
+        d: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? Icons.battery-f : root.kind == "disk" ? Icons.storage-f
+            : root.kind == "weather" ? Icons.sun-f : root.kind == "music" ? Icons.music-f : root.kind == "calendar" ? Icons.calendar-f
+            : root.kind == "alarm" ? Icons.alarm-f : Icons.edit-f;
+        size: 22px; tint: Theme.on-secondary-container;
+    }
+}
+
+// One home widget, the same size for every kind: a glance at an app's
+// latest state. Tapping it opens the app (the shell decides which)
+component WidgetTile inherits Rectangle {
+    in property <string> kind;
+    property <bool> has-event: Cal.upcoming.length > 0;
+    property <bool> has-note: Notes.notes.length > 0;
     border-radius: 24px;
     background: Theme.surface.with-alpha(0.86);
-    Text { x: 14px; y: 12px; width: parent.width - 28px; text: root.label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
-    Text { x: 14px; y: 30px; width: parent.width - 28px; text: root.value; color: root.warn ? Theme.error : Theme.on-surface; font-family: Theme.display; font-size: 19px; font-weight: 500; overflow: elide; }
-    if root.sub != "": Text { x: 14px; y: 60px; width: parent.width - 28px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+    clip: true;
+    property <string> glyph: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging ? Icons.bolt-f : Icons.battery-f)
+        : root.kind == "disk" ? Icons.storage-f : root.kind == "weather" ? (Weather.glyph != "" ? Weather.glyph : Icons.sun-f)
+        : root.kind == "music" ? Icons.music-f : root.kind == "calendar" ? Icons.calendar-f : root.kind == "alarm" ? Icons.alarm-f : Icons.edit-f;
+    property <string> label: root.kind == "ram" ? "Memory" : root.kind == "bat" ? (Sys.charging ? "Charging" : "Battery")
+        : root.kind == "disk" ? "Storage" : root.kind == "weather" ? (Weather.place != "" ? Weather.place : "Weather")
+        : root.kind == "music" ? (Audio.active ? (Audio.playing ? "Playing" : "Paused") : "Music")
+        : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].day : "Calendar")
+        : root.kind == "alarm" ? "Alarm" : "Notes";
+    property <string> value: root.kind == "ram" ? Sys.mem-used + " / " + Sys.mem-total + " MB"
+        : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
+        : root.kind == "disk" ? Sys.disk-used
+        : root.kind == "weather" ? (Weather.temp != "" ? Weather.temp : "--")
+        : root.kind == "music" ? (Audio.active ? Audio.title : "Nothing playing")
+        : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].title : "No events")
+        : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : "None set")
+        : (root.has-note ? (Notes.notes[0].title != "" ? Notes.notes[0].title : Notes.notes[0].body) : "No notes");
+    property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "music" ? (Audio.active ? Audio.sub : "")
+        : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
+    property <float> frac: root.kind == "ram" ? Sys.mem-used / max(1, Sys.mem-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
+        : root.kind == "disk" ? Sys.disk-frac : -1;
+    property <bool> warn: root.kind == "bat" && Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
+    Icon { x: 14px; y: 13px; d: root.glyph; size: 16px; tint: root.warn ? Theme.error : Theme.primary; }
+    Text { x: 36px; y: 12px; width: parent.width - 50px; text: root.label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+    Text {
+        x: 14px; y: 32px; width: parent.width - (root.kind == "music" && Audio.active ? 58px : 28px);
+        text: root.value; color: root.warn ? Theme.error : Theme.on-surface; font-family: Theme.display;
+        font-size: root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : 17px; font-weight: 500;
+        wrap: root.frac >= 0 || root.sub != "" ? no-wrap : word-wrap; overflow: elide;
+        height: root.frac >= 0 || root.sub != "" ? 26px : parent.height - 42px;
+    }
+    if root.sub != "": Text { x: 14px; y: 62px; width: parent.width - 28px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
     if root.frac >= 0: Rectangle {
         x: 14px; y: parent.height - 24px; width: parent.width - 28px; height: 10px; border-radius: 5px;
         background: Theme.secondary-container; clip: true;
-        Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac - root.frac2)); border-radius: 5px; background: root.warn ? Theme.error : Theme.primary; }
-        if root.frac2 > 0: Rectangle { x: parent.width * max(0, root.frac - root.frac2) + 2px; width: parent.width * root.frac2; border-radius: 5px; background: Theme.tertiary; }
+        Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
     }
 }
 
 export component HomeScreen inherits Rectangle {
     in property <bool> shown: true;
     property <length> col-w: (root.width - 24px) / 4;
-    property <length> row-h: 92px;
-    property <length> icon: 60px;
+    property <length> row-h: 96px;
+    property <length> icon: 56px;
     // Space taken at the bottom by the navigation buttons or the keyboard:
     // the wallpaper still runs behind them, only the content moves up
     in property <length> inset: 0px;
-    property <length> dock-y: root.height - root.inset - 100px;
-    // stays in edit mode too: the grid doesn't jump up under the finger
-    property <bool> widget: Sys.w-show && (Sys.w-ram || Sys.w-bat || Sys.w-disk) && !Shell.searching;
-    property <length> grid-y: self.widget ? 226px : 150px;
+    property <length> dock-y: root.height - root.inset - 108px;
+    // Widgets: two per row, plus an "Add" tile in edit mode
+    property <int> wn: Shell.widgets.length;
+    property <bool> widget: Sys.w-show && root.wn > 0 && !Shell.searching;
+    // widget rows sit in the grid on the first page, like Android: they take
+    // the place of app rows, never the whole page
+    property <int> wrows: root.widget ? min(ceil(root.wn / 2), root.rows - 1) : 0;
+    property <length> wtile-w: (root.width - 24px - 8px) / 2;
+    property <length> grid-y: 128px;
+    property <int> wdrag: -1;
+    property <int> wtarget: -1;
+    pure function wslot(i: int) -> int {
+        if (root.wdrag < 0 || root.wtarget < 0) { return i; }
+        if (root.wdrag < root.wtarget && i > root.wdrag && i <= root.wtarget) { return i - 1; }
+        if (root.wdrag > root.wtarget && i >= root.wtarget && i < root.wdrag) { return i + 1; }
+        return i;
+    }
     property <int> n: Shell.apps.length;
     property <int> press-index: -1;
     property <int> drag-index: -1;
@@ -227,24 +276,34 @@ export component HomeScreen inherits Rectangle {
     property <length> menu-h: 44px + (root.menu-dock ? 2 : (root.menu-app.android ? 4 : 3)) * 48px;
 
     // Pages of apps, swiped sideways like Android
-    property <int> rows: max(1, floor((root.dock-y - root.grid-y - 8px) / root.row-h));
+    // at most four rows: a calm home, more apps go on the next page
+    property <int> rows: max(1, min(4, floor((root.dock-y - root.grid-y - 8px) / root.row-h)));
     // The rows share the whole height down to the dock: no empty band above it
     property <length> row-step: (root.dock-y - root.grid-y - 8px) / root.rows;
     property <int> per-page: root.rows * 4;
-    property <int> pages: max(1, ceil(root.n / root.per-page));
+    // apps on the first page (below the widgets)
+    property <int> first: (root.rows - root.wrows) * 4;
+    property <int> pages: root.n <= root.first ? 1 : 1 + ceil((root.n - root.first) / root.per-page);
     property <int> page: 0;
+    pure function page-of(s: int) -> int {
+        return s < root.first ? 0 : 1 + floor((s - root.first) / root.per-page);
+    }
+    pure function local-of(s: int) -> int {
+        return s < root.first ? s + root.wrows * 4 : mod(s - root.first, root.per-page);
+    }
     pure function index-at(x: length, y: length) -> int {
         if (x < 0 || y < 0) { return -1; }
         let col = min(3, floor(x / root.col-w));
         let row = min(root.rows - 1, floor(y / root.row-step));
-        let i = root.page * root.per-page + row * 4 + col;
+        if (root.page == 0 && row < root.wrows) { return -1; }
+        let i = root.page == 0 ? (row - root.wrows) * 4 + col : root.first + (root.page - 1) * root.per-page + row * 4 + col;
         return i < root.n ? i : -1;
     }
     pure function slot-x(s: int) -> length {
-        return (floor(s / root.per-page) - root.page) * (root.width - 24px) + mod(mod(s, root.per-page), 4) * root.col-w + (root.col-w - root.icon) / 2;
+        return (root.page-of(s) - root.page) * (root.width - 24px) + mod(root.local-of(s), 4) * root.col-w + (root.col-w - root.icon) / 2;
     }
     pure function slot-y(s: int) -> length {
-        return floor(mod(s, root.per-page) / 4) * root.row-step + (root.row-step - root.row-h) / 2 + 12px;
+        return floor(root.local-of(s) / 4) * root.row-step + (root.row-step - root.row-h) / 2 + 12px;
     }
     pure function slot-of(i: int) -> int {
         if (root.drag-index < 0 || root.target-index < 0) { return i; }
@@ -286,33 +345,42 @@ export component HomeScreen inherits Rectangle {
         }
     }
 
-    // Customisable widget: memory, battery, storage, weather
-    if root.widget: HorizontalLayout {
-        x: 16px; y: 122px; width: root.width - 32px; height: 96px;
-        spacing: 8px;
-        if Sys.w-ram: WTile {
-            label: "Memory"; value: Sys.mem-used + " / " + Sys.mem-total + " MB";
-            frac: Sys.mem-used / max(1, Sys.mem-total); frac2: Sys.mem-android / max(1, Sys.mem-total);
-        }
-        if Sys.w-bat: WTile {
-            label: Sys.charging ? "Charging" : "Battery";
-            value: Sys.has-battery ? Sys.battery + "%" : "--";
-            frac: Sys.has-battery ? Sys.battery / 100 : 0;
-            warn: Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
-        }
-        if Sys.w-disk: WTile { label: "Storage"; value: Sys.disk-used; frac: Sys.disk-frac; }
+    // Long press anywhere empty: edit the home (apps, widgets, dock)
+    bg-touch := TouchArea {
+        y: 40px; height: root.dock-y - 40px;
+        clicked => { if (Shell.edit-mode) { Shell.edit-mode = false; } }
+    }
+    Timer {
+        interval: 450ms;
+        running: bg-touch.pressed && !Shell.edit-mode
+            && abs(bg-touch.mouse-x - bg-touch.pressed-x) < 10px && abs(bg-touch.mouse-y - bg-touch.pressed-y) < 10px;
+        triggered => { Shell.haptic(); Shell.edit-mode = true; }
     }
 
-
     // Modalita modifica
-    Rectangle {
-        x: (root.width - 110px) / 2; y: Shell.edit-mode ? 52px : 20px; width: 110px; height: 48px;
-        border-radius: 24px; background: Theme.primary;
+    // Edit bar: add a widget, done
+    HorizontalLayout {
+        y: Shell.edit-mode ? 52px : 20px; height: 48px;
+        alignment: center; spacing: 10px;
         opacity: Shell.edit-mode ? 1 : 0;
         visible: self.opacity > 0.01;
         animate opacity, y { duration: 420ms; easing: spring(0.35); }
-        Text { text: "Done"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
-        TouchArea { clicked => { Shell.edit-mode = false; } }
+        if Shell.widgets.length < 4: Rectangle {
+            width: 150px; border-radius: 24px;
+            background: wa.pressed ? Theme.secondary-container.darker(0.1) : Theme.secondary-container;
+            HorizontalLayout {
+                alignment: center; spacing: 6px;
+                Icon { d: Icons.plus; size: 20px; tint: Theme.on-secondary-container; y: (parent.height - self.height) / 2; }
+                Text { text: "Widget"; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 16px; font-weight: 600; vertical-alignment: center; }
+            }
+            wa := TouchArea { clicked => { Shell.widget-picker = true; } }
+        }
+        Rectangle {
+            width: 110px; border-radius: 24px;
+            background: dn.pressed ? Theme.primary.darker(0.1) : Theme.primary;
+            Text { text: "Done"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
+            dn := TouchArea { clicked => { Shell.edit-mode = false; } }
+        }
     }
     Text {
         y: 102px; width: root.width;
@@ -352,6 +420,9 @@ export component HomeScreen inherits Rectangle {
                 horizontal-alignment: center; overflow: elide;
             }
             Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
+            if a.running && !Style.labels: Rectangle {
+                x: (root.icon - 16px) / 2; y: root.icon + 5px; width: 16px; height: 3px; border-radius: 1.5px; background: Style.wp-ink;
+            }
             if Shell.edit-mode && a.removable: Rectangle {
                 x: -6px; y: -6px; width: 26px; height: 26px; border-radius: 13px; background: Theme.error;
                 Icon { d: Icons.close; size: 16px; tint: Theme.on-error; }
@@ -414,16 +485,72 @@ export component HomeScreen inherits Rectangle {
 
         Timer {
             interval: 400ms;
-            running: grid-touch.pressed && root.press-index >= 0 && !root.long-fired && !root.moved-far;
+            running: grid-touch.pressed && !root.long-fired && !root.moved-far && (root.press-index >= 0 || !Shell.edit-mode);
             triggered => {
                 root.long-fired = true;
-                if (Shell.edit-mode) {
+                Shell.haptic();
+                if (root.press-index < 0) {
+                    // an empty spot: edit the home
+                    Shell.edit-mode = true;
+                } else if (Shell.edit-mode) {
                     root.drag-index = root.press-index;
                     root.target-index = root.press-index;
                 } else {
                     root.open-menu(root.press-index, false, Shell.apps[root.press-index],
                         grid.absolute-position.x + root.slot-x(root.press-index),
                         grid.absolute-position.y + root.slot-y(root.press-index));
+                }
+            }
+        }
+
+        // Widgets: same size each, two per row; in edit mode they wiggle, move
+        // with a long press and drag, close with the x, and an Add tile appears
+            if root.widget && root.wrows > 0: Rectangle {
+                x: -root.page * (root.width - 24px); y: 0; width: root.width - 24px; height: root.wrows * root.row-step;
+                animate x { duration: 380ms; easing: spring(0.3); }
+            for w[i] in Shell.widgets: Rectangle {
+                visible: i < root.wrows * 2;
+                property <int> slot: root.wslot(i);
+                x: mod(slot, 2) * (root.wtile-w + 8px);
+                y: floor(slot / 2) * root.row-step + (root.row-step - 96px) / 2;
+                width: root.wtile-w; height: 96px;
+                animate x, y { duration: 380ms; easing: spring(0.3); }
+                opacity: i == root.wdrag ? 0.35 : 1;
+                transform-rotation: Shell.edit-mode && root.wdrag < 0 ? sin((animation-tick() / 1ms + i * 131) * 0.012rad) * 1.2deg : 0deg;
+                transform-scale: wt.pressed && !Shell.edit-mode ? 0.96 : 1;
+                animate transform-scale { duration: 140ms; easing: Theme.ease; }
+                WidgetTile { width: parent.width; height: parent.height; kind: w; }
+                wt := TouchArea {
+                    property <bool> long: false;
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down) { self.long = false; }
+                        if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                            if (root.wdrag >= 0 && root.wtarget >= 0 && root.wtarget != root.wdrag) { Shell.widget-move(root.wdrag, root.wtarget); }
+                            root.wdrag = -1; root.wtarget = -1;
+                        }
+                    }
+                    moved => {
+                        if (root.wdrag >= 0) {
+                            let gx = parent.x + self.mouse-x; let gy = parent.y + self.mouse-y;
+                            let col = gx > root.wtile-w ? 1 : 0;
+                            let row = max(0, min(root.wrows - 1, floor(gy / root.row-step)));
+                            root.wtarget = min(min(Shell.widgets.length, root.wrows * 2) - 1, row * 2 + col);
+                        }
+                    }
+                    clicked => { if (!self.long && !Shell.edit-mode) { Shell.widget-open(w); } }
+                }
+                Timer {
+                    interval: 400ms; running: wt.pressed && !wt.long;
+                    triggered => {
+                        wt.long = true; Shell.haptic();
+                        if (!Shell.edit-mode) { Shell.edit-mode = true; }
+                        root.wdrag = i; root.wtarget = i;
+                    }
+                }
+                if Shell.edit-mode && root.wdrag < 0: Rectangle {
+                    x: parent.width - 32px; y: 6px; width: 26px; height: 26px; border-radius: 13px; background: Theme.error;
+                    Icon { d: Icons.close; size: 16px; tint: Theme.on-error; }
+                    TouchArea { clicked => { Shell.widget-remove(w); } }
                 }
             }
         }
@@ -438,7 +565,7 @@ export component HomeScreen inherits Rectangle {
 
     // Page dots
     if root.pages > 1: HorizontalLayout {
-        y: root.dock-y - 14px; height: 8px;
+        y: root.dock-y - 12px; height: 8px;
         alignment: center; spacing: 8px;
         for p in root.pages: Rectangle {
             width: p == root.page ? 22px : 8px; height: 8px; border-radius: 4px;
@@ -448,15 +575,27 @@ export component HomeScreen inherits Rectangle {
     }
 
     // Dock: icone fisse come sui Pixel
+    // a frosted pill like the Pixel dock; a short line under the apps
+    // that are open (as on Chrome OS)
     dock := Rectangle {
-        x: 12px; width: root.width - 24px;
-        y: root.dock-y; height: 76px;
+        x: 16px; width: root.width - 32px;
+        y: root.dock-y; height: 84px;
+        border-radius: 42px;
+        background: Theme.dark ? Theme.surface.with-alpha(0.55) : Theme.surface-bright.with-alpha(0.6);
+        border-width: 1px; border-color: Style.wp-ink.with-alpha(0.08);
+        drop-shadow-blur: 18px; drop-shadow-color: #00000030; drop-shadow-offset-y: 4px;
         for a[i] in Shell.dock: Rectangle {
             x: i * (dock.width / 4) + (dock.width / 4 - root.icon) / 2;
-            y: 8px;
+            y: 12px;
             width: root.icon; height: root.icon;
             AppIcon { app: a; size: root.icon; interactive: false; pressed: dt.pressed && !dt.long; }
             Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
+            Rectangle {
+                x: (root.icon - self.width) / 2; y: root.icon + 5px; height: 3px; border-radius: 1.5px;
+                width: a.running ? 16px : 0px; opacity: a.running ? 1 : 0;
+                background: Theme.primary;
+                animate width, opacity { duration: 300ms; easing: Theme.ease; }
+            }
             dt := TouchArea {
                 property <bool> long: false;
                 pointer-event(ev) => {
@@ -473,6 +612,46 @@ export component HomeScreen inherits Rectangle {
                     dt.long = true;
                     root.open-menu(i, true, a, dt.absolute-position.x, dt.absolute-position.y);
                 }
+            }
+        }
+    }
+
+    // Widget picker: the kinds not on the home yet
+    if Shell.widget-picker: Rectangle {
+        background: #00000070;
+        TouchArea { clicked => { Shell.widget-picker = false; } }
+    }
+    property <[{id: string, name: string, desc: string}]> wkinds: [
+        { id: "weather", name: "Weather", desc: "Temperature and sky where you are" },
+        { id: "music", name: "Now playing", desc: "Music, radio and podcasts" },
+        { id: "calendar", name: "Next event", desc: "Your next appointment" },
+        { id: "alarm", name: "Alarm", desc: "When the next alarm rings" },
+        { id: "notes", name: "Notes", desc: "Your latest note" },
+        { id: "bat", name: "Battery", desc: "Level and charging" },
+        { id: "ram", name: "Memory", desc: "RAM in use" },
+        { id: "disk", name: "Storage", desc: "Space used on the phone" },
+    ];
+    Rectangle {
+        y: Shell.widget-picker ? root.height - self.height : root.height + 10px;
+        height: 112px + root.wkinds.length * 64px;
+        animate y { duration: 460ms; easing: spring(0.28); }
+        border-top-left-radius: 28px; border-top-right-radius: 28px;
+        background: Theme.container-low;
+        TouchArea { }
+        Rectangle { y: 12px; width: 32px; height: 4px; border-radius: 2px; background: Theme.on-surface-variant.with-alpha(0.4); }
+        Text { x: 24px; y: 32px; text: "Add a widget"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
+        for k[i] in root.wkinds: kr := Rectangle {
+            property <bool> added: k.id == Shell.widgets[0] || k.id == Shell.widgets[1] || k.id == Shell.widgets[2] || k.id == Shell.widgets[3];
+            x: 12px; y: 80px + i * 64px; width: parent.width - 24px; height: 60px; border-radius: 20px;
+            background: kt.pressed && !self.added ? Theme.state-pressed : transparent;
+            opacity: self.added ? 0.4 : 1;
+            WidgetGlyph { x: 12px; kind: k.id; }
+            Text { x: 64px; y: 9px; text: k.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; }
+            Text { x: 64px; y: 31px; width: parent.width - 120px; text: kr.added ? "On your home" : k.desc; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+            if !kr.added: Icon { x: parent.width - 40px; d: Icons.plus; size: 22px; tint: Theme.primary; }
+            kt := TouchArea {
+                enabled: !kr.added;
+                clicked => { Shell.widget-add(k.id); Shell.widget-picker = false; }
             }
         }
     }
@@ -726,63 +905,58 @@ export component ControlsPanel inherits Rectangle {
     }
 }
 
-// ---------- App recenti: schede orizzontali, su per chiudere ----------
-// One gesture handler for the whole strip: it decides the direction on the
-// first 12 px. Sideways moves the strip, up on a card throws that card away,
-// a tap opens it. (Before, each card had its own touch area inside a
-// Flickable, which took the vertical swipes for itself.)
+// ---------- Recent apps: a vertical carousel, swipe a card right to close ----------
+// One gesture handler for the whole screen decides the direction on the first
+// 10 px: up and down scroll the cards (they follow the finger and keep their
+// speed when let go), right on a card throws it away, a tap opens it.
 component RecentCard inherits Rectangle {
     in property <RecentItem> item;
-    in property <length> lift;      // finger drag upwards (<= 0)
+    in property <length> swipe;      // finger drag to the right (>= 0)
     in property <bool> gone;
-    in property <bool> lifting;
+    in property <bool> swiping;
     in property <bool> pressed;
     in property <bool> hide-card;   // the app window is still shrinking into it
+    in property <float> label-alpha: 1;
     Rectangle {
-        y: root.gone ? -root.height * 1.3 : root.lift;
-        animate y { duration: root.lifting ? 0ms : 340ms; easing: Theme.ease; }
+        x: root.gone ? root.width * 1.5 : root.swipe;
+        animate x { duration: root.swiping ? 0ms : 300ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
         width: root.width; height: root.height;
-        opacity: root.gone ? 0 : 1 - min(1, abs(self.y) / (root.height * 1.2));
-        animate opacity { duration: 300ms; }
-        transform-scale: root.pressed && !root.lifting ? 0.96 : 1;
-        animate transform-scale { duration: 160ms; easing: Theme.ease; }
-        // label above the card: icon, name, close
+        opacity: root.gone ? 0 : 1 - min(0.8, max(0, self.x) / (root.width * 1.1));
+        animate opacity { duration: 260ms; }
+        transform-rotation: max(0px, self.x) / root.width * 6deg;
+        transform-scale: root.pressed && !root.swiping ? 0.97 : 1;
+        animate transform-scale { duration: 140ms; easing: Theme.ease; }
+        // label above the card: icon and name
         HorizontalLayout {
-            y: 0; height: 36px; padding-left: 4px; padding-right: 2px; spacing: 8px;
+            y: 0; height: 32px; padding-left: 4px; spacing: 8px;
+            opacity: root.label-alpha;
             Rectangle {
-                width: 24px; height: 24px; y: 6px; border-radius: 8px; background: Theme.primary-container;
+                width: 24px; height: 24px; y: 4px; border-radius: 8px; background: Theme.primary-container;
                 Icon { d: root.item.glyph; size: 15px; tint: Theme.on-primary-container; }
             }
             Text {
                 text: root.item.name; color: #ffffff; overflow: elide;
-                font-family: Theme.body; font-weight: 500; font-size: 14px; vertical-alignment: center;
-            }
-            Rectangle {
-                width: 28px; height: 28px; y: 4px; border-radius: 14px; background: #ffffff26;
-                Icon { d: Icons.close; size: 15px; tint: #ffffff; }
+                font-family: Theme.body; font-weight: 600; font-size: 14px; vertical-alignment: center;
             }
         }
         // the card: the app as it was on screen
         Rectangle {
-            y: 36px; width: parent.width; height: parent.height - 36px;
+            y: 32px; width: parent.width; height: parent.height - 32px;
             opacity: root.hide-card ? 0 : 1;
-            border-radius: 20px;
+            border-radius: 24px;
             clip: true;
             background: Theme.surface;
+            drop-shadow-blur: 24px; drop-shadow-color: #00000066; drop-shadow-offset-y: 6px;
             cache-rendering-hint: true;
+            // the shot is the whole screen: its status bar stays out of view
             if root.item.has-shot: Image {
-                width: parent.width; height: parent.height;
+                y: -parent.width * 28 / 360; width: parent.width; height: parent.width * 640 / 360;
                 source: root.item.shot;
-                image-fit: cover;
-                vertical-alignment: top;
+                image-fit: fill;
             }
-            if !root.item.has-shot: VerticalLayout {
-                padding: 14px; spacing: 6px;
-                Text {
-                    text: root.item.state; wrap: word-wrap; overflow: elide; vertical-stretch: 1;
-                    color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
-                }
-                if root.item.android: Badge { }
+            if !root.item.has-shot: Rectangle {
+                Icon { d: root.item.glyph; size: 48px; tint: Theme.on-surface-variant.with-alpha(0.5); }
+                if root.item.android: Badge { x: parent.width - 26px; y: 12px; }
             }
         }
     }
@@ -790,95 +964,105 @@ component RecentCard inherits Rectangle {
 
 export component SwitcherScreen inherits Rectangle {
     in property <length> bottom-pad: 0px;
-    // a grid of 2 x 2 apps per page, pages side by side
-    out property <length> grid-y: 96px;
-    out property <length> margin: 18px;
-    property <length> gap: 14px;
-    property <length> grid-h: root.height - root.bottom-pad - root.grid-y - 116px;
-    out property <length> tile-w: (root.width - 2 * root.margin - root.gap) / 2;
-    out property <length> tile-h: (root.grid-h - root.gap) / 2;
+    // the centre card (the window shrinks into it)
+    // a small card with the screen's own shape (no status bar), so the apps
+    // above and below show around it
+    out property <length> card-w: root.width * 0.5;
+    out property <length> card-h: 32px + root.card-w * (root.height - 28px) / root.width;
+    out property <length> card-x: (root.width - root.card-w) / 2;
+    out property <length> card-y: (root.height - root.bottom-pad - 72px - root.card-h) / 2 + 20px;
+    // distance between two cards and finger travel for one card
+    property <length> step: root.card-h * 0.8;
     property <int> n: Shell.recents.length;
-    property <int> pages: max(1, ceil(root.n / 4));
     property <bool> open: Shell.screen == ScreenId.switcher;
-    // page position (0 = first page)
+    // the card in the centre, as a float while scrolling (0 = latest app)
     property <float> pos: 0;
     property <bool> dragging: false;
-    animate pos { duration: root.dragging ? 0ms : 380ms; easing: Theme.ease; }
-    property <int> axis: 0;          // 0 undecided, 1 sideways, 2 up
-    property <int> hit: -1;          // tile under the finger
-    property <length> lift: 0px;
+    animate pos { duration: root.dragging ? 0ms : 520ms; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+    property <int> axis: 0;          // 0 undecided, 1 scroll, 2 swipe right
+    property <int> hit: -1;          // card under the finger
+    property <length> swipe: 0px;
     property <int> gone-i: -1;
     property <bool> clearing: false;
     property <float> start-pos: 0;
-    // the app window shrinks into the first card: keep that card empty until it lands
+    // finger speed (cards per second) when let go
+    property <float> vel: 0;
+    property <length> last-y;
+    property <duration> last-t;
     property <bool> arriving: false;
     changed open => {
-        if (root.open) { root.pos = 0; root.gone-i = -1; root.clearing = false; root.lift = 0px; root.arriving = Shell.from-h >= 0px; }
+        if (root.open) { root.pos = 0; root.gone-i = -1; root.clearing = false; root.swipe = 0px; root.arriving = Shell.from-h >= 0px; }
     }
     Timer { interval: 400ms; running: root.arriving; triggered => { root.arriving = false; } }
-    changed n => { root.pos = max(0, min(root.pages - 1, round(root.pos))); }
-
-    Wallpaper { dim: 0.72; }
-    // tap on the empty background: back to the home screen
-    TouchArea { clicked => { Shell.screen = ScreenId.home; } }
-    StatusBar { system: true; y: 0; width: parent.width; fg: #ffffff; }
-    Text {
-        x: root.margin; y: 52px; height: 36px;
-        text: root.n == 1 ? "1 app open" : root.n + " apps open";
-        color: #ffffffcc; font-family: Theme.body; font-size: 14px; font-weight: 600; vertical-alignment: center;
+    changed n => { root.pos = max(0, min(root.n - 1, round(root.pos))); }
+    // older apps above, newer below, the one in the middle in front
+    pure function card-y-of(i: int) -> length {
+        return root.card-y - (i - root.pos) * root.step;
+    }
+    pure function card-at(y: length) -> int {
+        let c = round(root.pos);
+        if (c < 0 || c >= root.n) { return -1; }
+        if (y >= root.card-y-of(c) && y <= root.card-y-of(c) + root.card-h) { return c; }
+        if (y < root.card-y-of(c)) { return c + 1 < root.n ? c + 1 : -1; }
+        return c - 1 >= 0 ? c - 1 : -1;
     }
 
+    Wallpaper { dim: 0.74; }
+    StatusBar { system: true; y: 0; width: parent.width; fg: #ffffff; }
+
+    // cards back to front: the one in the centre is drawn last (on top)
     for r[i] in Shell.recents: RecentCard {
-        x: root.margin + mod(i, 2) * (root.tile-w + root.gap) + (floor(i / 4) - root.pos) * root.width;
-        y: root.grid-y + mod(floor(i / 2), 2) * (root.tile-h + root.gap);
-        width: root.tile-w; height: root.tile-h;
+        property <float> d: i - root.pos;
+        x: root.card-x;
+        y: root.card-y-of(i);
+        z: 100 - abs(self.d) * 10;
+        width: root.card-w; height: root.card-h;
+        transform-scale: 1 - min(2, abs(self.d)) * 0.12;
+        label-alpha: max(0, 1 - abs(self.d) * 1.4);
+        opacity: abs(self.d) > 2.2 ? 0 : 1 - max(0, abs(self.d) - 1.2);
+        visible: abs(self.d) < 2.3;
         item: r;
-        lift: i == root.hit && root.axis == 2 ? root.lift : 0px;
-        lifting: i == root.hit && root.axis == 2 && strip.pressed;
+        swipe: i == root.hit && root.axis == 2 ? root.swipe : 0px;
+        swiping: i == root.hit && root.axis == 2 && strip.pressed;
         pressed: i == root.hit && strip.pressed && root.axis == 0;
         gone: root.clearing || i == root.gone-i;
         hide-card: i == 0 && root.arriving;
     }
 
     strip := TouchArea {
-        y: root.grid-y; height: root.grid-h;
-        enabled: root.n > 0;
+        z: 200;
+        y: 40px; height: root.height - root.bottom-pad - 120px;
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.down) {
                 root.axis = 0;
-                root.lift = 0px;
+                root.swipe = 0px;
                 root.start-pos = root.pos;
-                root.hit = -1;
-                if (self.mouse-x > root.margin && self.mouse-x < root.width - root.margin) {
-                    // which tile: column, row, current page
-                    root.hit = round(root.pos) * 4
-                        + (self.mouse-y > root.tile-h + root.gap / 2 ? 2 : 0)
-                        + (self.mouse-x > root.width / 2 ? 1 : 0);
-                    if (root.hit >= root.n) { root.hit = -1; }
-                }
+                root.vel = 0;
+                root.last-y = self.mouse-y; root.last-t = animation-tick();
+                root.hit = self.mouse-x > root.card-x && self.mouse-x < root.card-x + root.card-w ? root.card-at(self.mouse-y + self.y) : -1;
             }
             if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
                 if (root.axis == 1) {
                     root.dragging = false;
-                    // a short fling is enough to turn the page
-                    root.pos = max(0, min(root.pages - 1,
-                        root.pos > root.start-pos + 0.12 ? ceil(root.pos) : root.pos < root.start-pos - 0.12 ? floor(root.pos) : round(root.pos)));
+                    // keeps going with the finger's speed, lands on a card
+                    root.pos = max(0, min(root.n - 1, round(root.pos + root.vel * 0.28)));
                 } else if (root.axis == 2) {
-                    if (root.lift < -70px && root.hit >= 0) {
+                    if (root.swipe > root.card-w * 0.32 && root.hit >= 0) {
                         root.gone-i = root.hit;
                     } else {
-                        root.lift = 0px;
+                        root.swipe = 0px;
                     }
-                } else if (ev.kind == PointerEventKind.up && root.hit >= 0) {
-                    // close button: top right corner of the tile
-                    if ((mod(root.hit, 2) == 1 ? self.mouse-x > root.width - root.margin - 52px : self.mouse-x > root.margin + root.tile-w - 52px)
-                        && (self.mouse-y > root.tile-h + root.gap / 2 ? self.mouse-y - root.tile-h - root.gap : self.mouse-y) < 40px) {
-                        root.gone-i = root.hit;
+                } else if (ev.kind == PointerEventKind.up) {
+                    if (root.hit >= 0) {
+                        if (root.hit != round(root.pos)) {
+                            // a card behind: bring it to the centre first
+                            root.pos = root.hit;
+                        } else {
+                            Shell.screen = ScreenId.home;
+                            Shell.open-app(Shell.recents[root.hit].id, root.card-x, root.card-y-of(root.hit) + 32px, root.card-w);
+                        }
                     } else {
                         Shell.screen = ScreenId.home;
-                        Shell.open-app(Shell.recents[root.hit].id,
-                            root.margin + mod(root.hit, 2) * (root.tile-w + root.gap),
-                            root.grid-y + mod(floor(root.hit / 2), 2) * (root.tile-h + root.gap), root.tile-w);
                     }
                 }
                 root.axis = 0;
@@ -887,25 +1071,33 @@ export component SwitcherScreen inherits Rectangle {
         }
         moved => {
             if (root.axis == 0) {
-                if (abs(self.mouse-x - self.pressed-x) > 12px && abs(self.mouse-x - self.pressed-x) > abs(self.mouse-y - self.pressed-y)) {
+                if (abs(self.mouse-y - self.pressed-y) > 10px && abs(self.mouse-y - self.pressed-y) > abs(self.mouse-x - self.pressed-x)) {
                     root.axis = 1;
                     root.dragging = true;
-                } else if (self.pressed-y - self.mouse-y > 12px && root.hit >= 0) {
+                } else if (self.mouse-x - self.pressed-x > 10px && root.hit >= 0) {
                     root.axis = 2;
                 }
             }
             if (root.axis == 1) {
-                root.pos = max(-0.25, min(root.pages - 0.75, root.start-pos - (self.mouse-x - self.pressed-x) / root.width));
+                // follows the finger 1:1, a little resistance past the ends
+                let p = root.start-pos + (self.mouse-y - self.pressed-y) / root.step;
+                root.pos = p < 0 ? p * 0.35 : p > root.n - 1 ? root.n - 1 + (p - root.n + 1) * 0.35 : p;
+                let dt = (animation-tick() - root.last-t) / 1ms;
+                if (dt > 0) {
+                    root.vel = root.vel * 0.4 + ((self.mouse-y - root.last-y) / root.step) / (dt / 1000) * 0.6;
+                }
+                root.last-y = self.mouse-y; root.last-t = animation-tick();
             }
             if (root.axis == 2) {
-                root.lift = min(0px, self.mouse-y - self.pressed-y);
+                let dx = self.mouse-x - self.pressed-x;
+                root.swipe = dx > 0px ? dx : dx * 0.2;
             }
         }
     }
 
-    // the tile thrown away leaves after its animation
+    // the card thrown away leaves after its animation
     Timer {
-        interval: 300ms;
+        interval: 280ms;
         running: root.gone-i >= 0;
         triggered => {
             if (root.gone-i >= 0 && root.gone-i < root.n) {
@@ -913,8 +1105,7 @@ export component SwitcherScreen inherits Rectangle {
             }
             root.gone-i = -1;
             root.hit = -1;
-            root.lift = 0px;
-            // the last app is gone: back to the home screen
+            root.swipe = 0px;
             if (Shell.recents.length == 0) { Shell.screen = ScreenId.home; }
         }
     }
@@ -924,22 +1115,13 @@ export component SwitcherScreen inherits Rectangle {
         triggered => { root.clearing = false; Shell.close-all(); Shell.screen = ScreenId.home; }
     }
 
-    // page dots
-    if root.pages > 1: HorizontalLayout {
-        x: (root.width - self.width) / 2; y: root.grid-y + root.grid-h + 14px; height: 8px;
-        width: root.pages * 22px; spacing: 8px;
-        for p in root.pages: Rectangle {
-            width: abs(p - root.pos) < 0.5 ? 22px : 8px; height: 8px; border-radius: 4px;
-            background: abs(p - root.pos) < 0.5 ? #ffffff : #ffffff66;
-            animate width { duration: 200ms; }
-        }
-    }
     if root.n == 0: Text {
         y: root.height * 0.42; width: root.width;
         text: "No recent apps"; color: #ffffffcc; font-family: Theme.body; font-size: 16px; horizontal-alignment: center;
     }
     if root.n > 0: PillButton {
-        x: (root.width - self.width) / 2; y: root.height - root.bottom-pad - 76px; height: 52px;
+        z: 300;
+        x: (root.width - self.width) / 2; y: root.height - root.bottom-pad - 72px; height: 52px;
         label: "Clear all"; icon: Icons.close; active: true;
         clicked => { root.clearing = true; }
     }

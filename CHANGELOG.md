@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.5.12 (test build for 0.6.0)
+- Recent apps redone: a vertical carousel. Scroll up and down, the cards follow the finger and keep their speed; swipe a card right to close it; the apps above and below stay in view
+- Back, Home and Recents vibrate the moment you touch them, not after the animation
+- Home: the dock is a frosted pill, a short line marks the apps that are open, at most four rows of apps, more go on the next page
+- Widgets: weather, now playing, next event, alarm, latest note, battery, memory and storage. Hold an empty spot (or a widget) to edit the home: add a widget, move widgets like apps, remove them. Tap a widget to open its app
+- Opening an app shows the Cheip star turning instead of "Opening"
+- Six new wallpapers (Aurora, Ember, Ocean, Moss, Dusk, Midnight, pure black) and six new colours
+
 ## 0.5.11 (test build for 0.6.0)
 - Bluetooth: find, pair, connect and forget headphones, speakers and cars in Settings, Connected devices. Music, radio, videos and every sound play on them, with their own volume
 - Android stays: a new Android switch in the quick settings starts it or suspends it in one tap (suspended, the phone is smooth again)

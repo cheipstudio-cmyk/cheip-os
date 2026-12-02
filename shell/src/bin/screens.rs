@@ -250,13 +250,30 @@ fn main() {
         ui.global::<Sys>().set_w_show(true);
         ui.global::<Sys>().set_w_ram(true);
         ui.global::<Sys>().set_w_bat(true);
-        ui.global::<Style>().set_labels(true);
+        shell.invoke_widget_add("weather".into());
+        shell.invoke_widget_add("music".into());
+        ui.global::<Weather>().set_temp("8°".into());
+        ui.global::<Weather>().set_place("Sesto Calende".into());
+        ui.global::<Weather>().set_desc("Mostly sunny".into());
+        ui.global::<Style>().set_labels(false);
         shell.invoke_unlock();
         ctx.advance(1500);
+        ctx.shot("home-widgets");
+        open("messages");
+        ctx.advance(900);
+        shell.invoke_close_app();
+        ctx.advance(1500);
+        ctx.shot("home-running");
+        ui.global::<Style>().set_labels(true);
+        ctx.advance(600);
         ctx.shot("home-labels");
         shell.set_edit_mode(true);
         ctx.advance(900);
         ctx.shot("home-edit");
+        shell.set_widget_picker(true);
+        ctx.advance(900);
+        ctx.shot("home-widget-picker");
+        shell.set_widget_picker(false);
         shell.set_edit_mode(false);
         ctx.advance(600);
         open("settings");
@@ -1055,6 +1072,31 @@ fn main() {
     shell.set_screen(ScreenId::Switcher);
     ctx.advance(700);
     ctx.shot("app-aperte");
+    {
+        use slint::platform::PointerEventButton as B;
+        let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+        // a card half thrown to the right
+        window.dispatch_event(WindowEvent::PointerPressed { position: at(180.0, 330.0), button: B::Left });
+        for dx in [12.0, 40.0, 80.0, 110.0] {
+            window.dispatch_event(WindowEvent::PointerMoved { position: at(180.0 + dx, 332.0) });
+            ctx.advance(16);
+        }
+        ctx.advance(100);
+        ctx.shot("app-swipe");
+        window.dispatch_event(WindowEvent::PointerReleased { position: at(290.0, 332.0), button: B::Left });
+        ctx.advance(600);
+        // scrolling back through the stack
+        window.dispatch_event(WindowEvent::PointerPressed { position: at(180.0, 300.0), button: B::Left });
+        for dy in [12.0, 50.0, 100.0, 150.0] {
+            window.dispatch_event(WindowEvent::PointerMoved { position: at(181.0, 300.0 + dy) });
+            ctx.advance(16);
+        }
+        ctx.advance(100);
+        ctx.shot("app-scroll");
+        window.dispatch_event(WindowEvent::PointerReleased { position: at(181.0, 450.0), button: B::Left });
+        ctx.advance(800);
+        ctx.shot("app-scrolled");
+    }
 
     // Tavola riassuntiva
     let (tw, th) = (w_px() / 2, h_px() / 2);

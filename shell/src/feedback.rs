@@ -158,14 +158,40 @@ mod imp {
     }
 
     /// Motore di vibrazione del telefono: il primo dispositivo con FF_RUMBLE
+    /// One worker keeps the vibration motor open: a tap vibrates at once,
+    /// with no scan of /dev/input and no new thread each time (0.5.x felt
+    /// the haptic after the animation)
     pub fn vibrate(ms: u16) {
-        std::thread::spawn(move || {
-            for mut dev in crate::evdev_lite::enumerate() {
-                if dev.has_rumble() && dev.rumble(ms) {
-                    return;
-                }
-            }
+        use std::sync::mpsc::{channel, Sender};
+        use std::sync::{Mutex, OnceLock};
+        static TX: OnceLock<Mutex<Sender<u16>>> = OnceLock::new();
+        let tx = TX.get_or_init(|| {
+            let (tx, rx) = channel::<u16>();
+            std::thread::Builder::new()
+                .name("haptic".into())
+                .spawn(move || {
+                    let mut motor: Option<crate::evdev_lite::Device> = None;
+                    while let Ok(mut ms) = rx.recv() {
+                        // taps in a burst: one buzz for the newest
+                        while let Ok(m) = rx.try_recv() {
+                            ms = m;
+                        }
+                        if motor.is_none() {
+                            motor = crate::evdev_lite::enumerate().into_iter().find(|d| d.has_rumble());
+                        }
+                        if let Some(d) = motor.as_mut() {
+                            if !d.rumble(ms) {
+                                motor = None;
+                            }
+                        }
+                    }
+                })
+                .ok();
+            Mutex::new(tx)
         });
+        if let Ok(tx) = tx.lock() {
+            let _ = tx.send(ms);
+        }
     }
 }
 

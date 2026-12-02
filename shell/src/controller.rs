@@ -1442,6 +1442,7 @@ fn entry(ui: &AppWindow, st: &State, id: &str, name: &str, android: bool, icon: 
         tone: crate::style::app_tone(id).0,
         tone_on: crate::style::app_tone(id).1,
         removable: android || id.starts_with("linux.") || (SYSTEM_APPS.iter().any(|(a, _, _)| *a == id) && !FIXED_APPS.contains(&id)),
+        running: st.recents.iter().any(|r| r.id == id),
     }
 }
 
@@ -1707,7 +1708,40 @@ fn push_notes(ui: &AppWindow, st: &State) {
     g.set_filter(st.note_filter);
 }
 
+/// Home widgets in order. Before 0.6.0 there were three switches (memory,
+/// battery, storage): the ones that were on become the first list
+pub const WIDGET_KINDS: [&str; 8] = ["ram", "bat", "disk", "weather", "music", "calendar", "alarm", "notes"];
+
+pub fn widgets_of(st: &State) -> Vec<String> {
+    if let Some(v) = st.store.data.prefs.get("widgets") {
+        return v.split(',').filter(|k| WIDGET_KINDS.contains(k)).map(String::from).take(4).collect();
+    }
+    let on = |k: &str, def: bool| st.store.data.prefs.get(&format!("p_w_{k}")).map(|v| v != "0").unwrap_or(def);
+    let mut v: Vec<String> = Vec::new();
+    for (k, def) in [("ram", true), ("bat", true), ("disk", false)] {
+        if on(k, def) {
+            v.push(k.to_string());
+        }
+    }
+    if on("weather", false) {
+        v.insert(0, "weather".into());
+    }
+    v.truncate(4);
+    v
+}
+
+pub fn push_widgets(ui: &AppWindow, st: &State) {
+    let v: Vec<SharedString> = widgets_of(st).into_iter().map(Into::into).collect();
+    ui.global::<Shell>().set_widgets(model(v));
+}
+
+fn save_widgets(st: &mut State, v: &[String]) {
+    st.store.data.prefs.insert("widgets".into(), v.join(","));
+    st.store.save();
+}
+
 pub fn push_all(ui: &AppWindow, st: &State) {
+    push_widgets(ui, st);
     push_toggles(ui, st);
     push_apps(ui, st);
     push_recents(ui, st);
@@ -2330,6 +2364,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         g.set_screen(ScreenId::Home);
         g.set_app_open(true);
         push_recents(&ui, &s);
+        // the open-app line on the home, after the opening animation
+        slint::Timer::single_shot(std::time::Duration::from_millis(700), || {
+            if let (Some(ui), Some(st)) = (ui_handle(), shared()) {
+                if let Ok(s) = st.try_borrow() {
+                    push_apps(&ui, &s);
+                }
+            }
+        });
     }));
     shell.on_close_app(with!(ui, st, |ui, s| {
         // Buttons and back: the app is still full screen, take its picture now
@@ -2421,6 +2463,67 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         _s.store.data.prefs.insert("ringtone".into(), t.to_string());
         _s.store.save();
         crate::feedback::play(crate::feedback::Sound::Ring(t), sys.get_volume());
+    }));
+    shell.on_widget_add(with!(ui, st, |ui, s, kind| {
+        let mut v = widgets_of(&s);
+        if v.len() < 4 && !v.iter().any(|k| k == kind.as_str()) && WIDGET_KINDS.contains(&kind.as_str()) {
+            v.push(kind.to_string());
+            save_widgets(&mut s, &v);
+            ui.global::<Sys>().set_w_show(true);
+            s.store.data.prefs.insert("p_w_show".into(), "1".into());
+            s.store.save();
+            push_widgets(&ui, &s);
+            if kind.as_str() == "weather" {
+                // fresh numbers, once this callback let go of the state
+                slint::Timer::single_shot(std::time::Duration::from_millis(0), || {
+                    if let Some(ui) = ui_handle() {
+                        crate::ctl_weather::opened(&ui);
+                    }
+                });
+            }
+        }
+    }));
+    shell.on_widget_remove(with!(ui, st, |ui, s, kind| {
+        let mut v = widgets_of(&s);
+        v.retain(|k| k != kind.as_str());
+        save_widgets(&mut s, &v);
+        push_widgets(&ui, &s);
+    }));
+    shell.on_widget_move(with!(ui, st, |ui, s, from, to| {
+        let mut v = widgets_of(&s);
+        if (from as usize) < v.len() && (to as usize) < v.len() {
+            crate::store::move_item(&mut v, from as usize, to as usize);
+            save_widgets(&mut s, &v);
+            push_widgets(&ui, &s);
+        }
+    }));
+    shell.on_widget_open(with!(ui, st, |ui, s, kind| {
+        let (app, page) = match kind.as_str() {
+            "ram" | "disk" => ("settings", "storage"),
+            "bat" => ("settings", "battery"),
+            "weather" => ("weather", ""),
+            "music" => ("music", ""),
+            "calendar" => ("calendar", ""),
+            "alarm" => ("clock", ""),
+            _ => ("notes", ""),
+        };
+        if !catalog().iter().any(|(id, _, _, _)| id == app) {
+            toast(&ui, "Add the app from the Store first");
+            return;
+        }
+        drop(s);
+        let w = ui.window().size().to_logical(ui.window().scale_factor());
+        if app == "clock" {
+            ui.global::<Clock>().set_tab(0);
+        }
+        ui.global::<Shell>().invoke_open_app(app.into(), w.width / 2.0 - 28.0, 200.0, 56.0);
+        if !page.is_empty() {
+            if let Some(st) = shared() {
+                if let Ok(st) = st.try_borrow() {
+                    crate::ctl_settings::push_page(&ui, &st, page);
+                }
+            }
+        }
     }));
     shell.on_move_app(with!(ui, st, |ui, s, from, to| {
         if !s.search.is_empty() {
@@ -2525,6 +2628,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         s.recents.retain(|r| r.id != id.as_str());
         SHOTS.with(|m| m.borrow_mut().remove(id.as_str()));
         push_recents(&ui, &s);
+        push_apps(&ui, &s);
     }));
     shell.on_close_all(with!(ui, st, |ui, s| {
         #[cfg(feature = "native")]
@@ -2540,6 +2644,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         s.recents.clear();
         SHOTS.with(|m| m.borrow_mut().clear());
         push_recents(&ui, &s);
+        push_apps(&ui, &s);
         ui.global::<Shell>().set_screen(ScreenId::Home);
     }));
 
