@@ -389,7 +389,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             set.set_info_id(id.into());
             set.set_info_name(name.into());
             set.set_info_android(android);
-            set.set_info_kind((if android { "Android app" } else { "System app" }).into());
+            set.set_info_kind((if android { "Android app" } else if id.starts_with("linux.") { "Linux app" } else { "System app" }).into());
             set.set_info_glyph(glyph(&ui, id));
             push_page(&ui, &s, "appinfo");
         } else if let Some(k) = key.strip_prefix("opt:") {

@@ -551,7 +551,9 @@ export component AppWindow inherits Window {
     changed screen-now => { kb-sink.focus(); }
     changed off-now => { kb-sink.focus(); }
     kb := Keyboard {
-        done => { kb-sink.focus(); }
+        // the check key closes it for outside apps too (GTK keeps its field
+        // focused and never says so)
+        done => { kb-sink.focus(); Shell.wl-kb = false; }
         width: root.width;
         y: root.kb-open ? root.height - self.height : root.height;
         animate y { duration: Theme.fast; easing: Theme.ease; }

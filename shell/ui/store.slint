@@ -209,7 +209,7 @@ export component StoreApp inherits Rectangle {
     property <length> tabs-y: StoreG.tab == 0 ? 152px : 92px;
     if !root.searching: Segmented {
         x: 16px; y: root.tabs-y; width: root.width - 32px;
-        items: ["Apps", "Linux", "System"];
+        items: ["Android", "Linux", "System"];
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }

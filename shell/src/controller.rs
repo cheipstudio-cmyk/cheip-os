@@ -1185,6 +1185,7 @@ fn plug_changed(ui: &AppWindow, ch: bool) {
                     shell.set_charge_anim(false);
                     if was_off {
                         shell.set_screen_off(true);
+                        shell.set_wl_kb(false);
                     }
                 }
             });
@@ -2425,7 +2426,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         set.set_info_id(id.clone());
         set.set_info_name(name.into());
         set.set_info_android(android);
-        set.set_info_kind((if android { "Android app" } else { "System app" }).into());
+        set.set_info_kind((if android { "Android app" } else if id.as_str().starts_with("linux.") { "Linux app" } else { "System app" }).into());
         set.set_info_glyph(glyph(&ui, &id));
         drop(s);
         let w = ui.window().size().to_logical(ui.window().scale_factor());

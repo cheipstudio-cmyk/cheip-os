@@ -611,11 +611,11 @@ export component SettingsApp inherits Rectangle {
         HorizontalLayout {
             alignment: center; spacing: 10px; height: 64px; padding-bottom: 14px;
             PillButton { label: "Open"; icon: Icons.play-f; solid: true; clicked => { Shell.open-app(Settings.info-id, root.width / 2 - 28px, 300px, 56px); } }
-            if Settings.info-android: PillButton { label: "Uninstall"; icon: Icons.trash; active: true; clicked => { Shell.uninstall(Settings.info-id); } }
+            if Settings.info-android || Settings.info-kind == "Linux app": PillButton { label: "Uninstall"; icon: Icons.trash; active: true; clicked => { Shell.uninstall(Settings.info-id); } }
         }
-        InfoItem { first: true; label: "Storage"; value: Settings.info-android ? "Managed by Android" : "Part of Cheip OS"; }
+        InfoItem { first: true; label: "Storage"; value: Settings.info-android ? "Managed by Android" : Settings.info-kind == "Linux app" ? "Installed from the Linux repositories" : "Part of Cheip OS"; }
         InfoItem { label: "Notifications"; value: "Allowed"; }
-        InfoItem { last: true; label: "Version"; value: Settings.info-android ? "From Waydroid" : Sys.version; }
+        InfoItem { last: true; label: "Version"; value: Settings.info-android ? "From Android" : Settings.info-kind == "Linux app" ? "Updated with the system" : Sys.version; }
     }
 
     // Sfondo e stile, come sui Pixel
