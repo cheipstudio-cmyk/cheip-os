@@ -1,6 +1,6 @@
 //! Music, Radio & Podcasts on one GStreamer player. Music: the audio files
 //! on the phone with their tags and covers. Radio: radio-browser.info (free,
-//! community list of stations, top voted in Italy first, search). Podcasts:
+//! community list of stations, top voted in your country first (from the time zone), search). Podcasts:
 //! the iTunes directory to find them, their RSS feed for the episodes
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -351,7 +351,7 @@ fn load_stations(query: Option<String>) {
     std::thread::spawn(move || {
         let url = match &query {
             Some(q) => format!("https://de1.api.radio-browser.info/json/stations/search?name={}&limit=40&hidebroken=true&order=votes&reverse=true", enc(q)),
-            None => "https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/IT?limit=40&hidebroken=true&order=votes&reverse=true".to_string(),
+            None => format!("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/{}?limit=40&hidebroken=true&order=votes&reverse=true", crate::system::country_code()),
         };
         let list: Vec<Station> = get_json(&url)
             .and_then(|v| v.as_array().cloned())
@@ -414,7 +414,7 @@ fn load_pods(query: Option<String>) {
     std::thread::spawn(move || {
         let url = match &query {
             Some(q) => format!("https://itunes.apple.com/search?media=podcast&limit=30&term={}", enc(q)),
-            None => "https://itunes.apple.com/search?media=podcast&limit=30&country=IT&term=podcast".to_string(),
+            None => format!("https://itunes.apple.com/search?media=podcast&limit=30&country={}&term=podcast", crate::system::country_code()),
         };
         let list: Vec<Station> = get_json(&url)
             .and_then(|v| v["results"].as_array().cloned())
@@ -615,7 +615,7 @@ pub fn preview(ui: &AppWindow) {
     TRACKS.with(|x| *x.borrow_mut() = vec![t("Blue Hour", "Lena Moro", 214), t("Lago Maggiore", "Ticino Sound", 187), t("Nightstand", "Cheip Trio", 241), t("Seven Thirty-Five", "Lumia Beats", 198), t("Old Phones, New Tricks", "Second Dream", 222)]);
     ORDER.with(|o| *o.borrow_mut() = (0..5).collect());
     let s = |n: &str, d: &str| Station { name: n.into(), sub: d.into(), url: String::new(), icon: String::new() };
-    STATIONS.with(|x| *x.borrow_mut() = vec![s("Radio Deejay", "pop, hits"), s("RTL 102.5", "pop, news"), s("Radio Italia", "italian music"), s("Virgin Radio Italia", "rock"), s("Rai Radio 3", "culture, classical")]);
+    STATIONS.with(|x| *x.borrow_mut() = vec![s("BBC World Service", "news, talk"), s("Radio Paradise", "eclectic, rock"), s("FIP", "jazz, groove"), s("KEXP", "indie, alternative"), s("SomaFM Groove Salad", "ambient, chill")]);
     NOW.with(|n| *n.borrow_mut() = Some(Now::Track(2)));
     let a = ui.global::<Audio>();
     a.set_active(true);

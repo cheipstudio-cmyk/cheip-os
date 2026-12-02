@@ -2,7 +2,7 @@
 // while something plays, a full screen with the big cover on a tap
 import { Theme } from "theme.slint";
 import { Audio, Music, Radio, MediaRow } from "data.slint";
-import { Icon, Icons, StatusBar, Field, AppGear } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, Field, AppGear, CheipLoader } from "components.slint";
 
 component Art inherits Rectangle {
     in property <MediaRow> item;
@@ -118,14 +118,38 @@ export component MusicApp inherits Rectangle {
         }
         sh := TouchArea { clicked => { Music.shuffle(); } }
     }
-    if Music.tracks.length == 0 && !Music.scanning: VerticalLayout {
-        y: 200px; x: 32px; width: parent.width - 64px; spacing: 12px;
-        Icon { d: Icons.music-f; size: 64px; tint: Theme.primary; }
-        Text { text: "No songs yet"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; horizontal-alignment: center; }
-        Text { text: "Copy MP3, M4A, FLAC or OGG files into the Music folder (from a PC over USB, or downloaded), then pull to look again."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }
-        Rectangle { height: 48px; border-radius: 24px; background: Theme.secondary-container;
-            Text { text: "Look again"; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 15px; font-weight: 600; }
-            TouchArea { clicked => { Music.rescan(); } } }
+    // No songs: a calm illustration (a record in the wavy shape, notes
+    // floating out), one line on how to add music, one button
+    if Music.tracks.length == 0 && Music.scanning: CheipLoader { x: (parent.width - 56px) / 2; y: 280px; size: 56px; }
+    if Music.tracks.length == 0 && !Music.scanning: empty := Rectangle {
+        y: 130px; height: parent.height - 130px;
+        property <float> bob: mod(animation-tick() / 1ms, 4000) / 4000;
+        Rectangle {
+            x: (parent.width - 200px) / 2; y: 40px; width: 200px; height: 200px;
+            Path {
+                width: 200px; height: 200px; commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100;
+                fill: @linear-gradient(150deg, Theme.primary-container 0%, Theme.tertiary-container 100%);
+                transform-rotation: empty.bob * 360deg;
+            }
+            Rectangle { width: 118px; height: 118px; border-radius: 59px; background: Theme.surface.with-alpha(0.35); }
+            Rectangle { width: 64px; height: 64px; border-radius: 32px; background: Theme.primary;
+                Icon { d: Icons.music-f; size: 32px; tint: Theme.on-primary; } }
+            for k in 3: Icon {
+                x: 150px + k * 18px; y: 30px - k * 22px + sin((empty.bob + k / 3) * 360deg) * 6px;
+                d: Icons.music-f; size: 18px + k * 2px; tint: Theme.tertiary.with-alpha(0.8 - k * 0.2);
+            }
+        }
+        Text { y: 268px; width: parent.width; text: "Your music lives here"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; horizontal-alignment: center; }
+        Text { x: 40px; y: 304px; width: parent.width - 80px; text: "Put songs in the Music folder: from a computer over the cable, or download them."; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; horizontal-alignment: center; wrap: word-wrap; }
+        Rectangle {
+            x: (parent.width - 170px) / 2; y: 372px; width: 170px; height: 52px; border-radius: lg.pressed ? 18px : 26px;
+            background: lg.pressed ? Theme.primary.darker(0.1) : Theme.primary;
+            animate border-radius { duration: 200ms; easing: spring(0.4); }
+            HorizontalLayout { alignment: center; spacing: 8px;
+                Icon { d: Icons.refresh; size: 20px; tint: Theme.on-primary; y: 16px; }
+                Text { text: "Look again"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; vertical-alignment: center; } }
+            lg := TouchArea { clicked => { Music.rescan(); } }
+        }
     }
     Flickable {
         y: 112px; height: parent.height - 112px - (Audio.active ? 76px : 0px);
@@ -163,7 +187,7 @@ export component RadioApp inherits Rectangle {
         accepted(t) => { Radio.search(t); }
     }
     if Radio.error != "": Text { x: 24px; y: 210px; width: parent.width - 48px; text: Radio.error; color: Theme.error; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
-    if Radio.loading: Text { x: 24px; y: 210px; text: "Loading…"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+    if Radio.loading: CheipLoader { x: (parent.width - 48px) / 2; y: 260px; size: 48px; }
     property <[MediaRow]> list: Radio.tab == 0 ? Radio.stations : Radio.pods;
     Flickable {
         y: 200px; height: parent.height - 200px - (Audio.active ? 76px : 0px);
@@ -187,7 +211,7 @@ export component RadioApp inherits Rectangle {
         Rectangle { x: 20px; y: 92px; width: 96px; height: 96px; border-radius: 22px; clip: true; background: Theme.tertiary-container;
             Image { width: parent.width; height: parent.height; source: Radio.pod-art; image-fit: cover; } }
         Text { x: 132px; y: 100px; width: parent.width - 152px; height: 80px; text: Radio.pod-title; color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 600; wrap: word-wrap; overflow: elide; }
-        if Radio.loading: Text { x: 24px; y: 204px; text: "Loading episodes…"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+        if Radio.loading: CheipLoader { x: (parent.width - 48px) / 2; y: 260px; size: 48px; }
         Flickable {
             y: 204px; height: parent.height - 204px - (Audio.active ? 76px : 0px);
             viewport-height: Radio.episodes.length * 72px + 12px;

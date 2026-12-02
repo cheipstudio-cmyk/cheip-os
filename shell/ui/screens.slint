@@ -51,7 +51,7 @@ export component NotifCard inherits Rectangle {
                 Text { text: "· " + root.item.time; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; vertical-alignment: center; }
                 Rectangle { }
             }
-            Text { text: root.item.text; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+            Text { text: root.item.text; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; overflow: elide; max-height: 38px; }
             // work in progress (an install, a download): a bar under the text
             if root.item.progress >= 0: Rectangle {
                 height: 4px; border-radius: 2px; background: Theme.container-highest;
@@ -76,16 +76,221 @@ export component NotifCard inherits Rectangle {
 }
 
 // ---------- Blocco: orologio grande stile Pixel sullo sfondo ----------
+// Now playing: music, radio or a podcast. On the lock screen and in the
+// notification shade until the app is closed
+export component MediaCard inherits Rectangle {
+    height: 84px; border-radius: 28px;
+    background: Theme.container-high.with-alpha(0.96);
+    Rectangle {
+        x: 12px; width: 60px; height: 60px; border-radius: 18px; clip: true; background: Theme.primary-container;
+        if Audio.has-art: Image { width: parent.width; height: parent.height; source: Audio.art; image-fit: cover; }
+        if !Audio.has-art: Icon { d: Audio.live ? Icons.radio-f : Icons.music-f; size: 28px; tint: Theme.on-primary-container; }
+    }
+    VerticalLayout {
+        x: 84px; width: parent.width - 84px - (Audio.live ? 72px : 150px); alignment: center; spacing: 2px;
+        Text { text: Audio.title; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
+        Text { text: Audio.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+        if !Audio.live: Rectangle {
+            height: 4px; border-radius: 2px; background: Theme.container-highest;
+            Rectangle { x: 0; width: parent.width * Audio.progress; border-radius: 2px; background: Theme.primary; }
+        }
+    }
+    HorizontalLayout {
+        x: parent.width - (Audio.live ? 68px : 146px); width: Audio.live ? 60px : 138px; alignment: end; spacing: 4px;
+        if !Audio.live: Rectangle {
+            width: 40px; height: 40px; y: 22px; border-radius: 20px; background: pv.pressed ? Theme.state-pressed : transparent;
+            Icon { d: Icons.prev-f; size: 22px; tint: Theme.on-surface; }
+            pv := TouchArea { clicked => { Audio.prev(); } }
+        }
+        Rectangle {
+            width: 52px; height: 52px; y: 16px; border-radius: pp.pressed ? 16px : 26px; background: Theme.primary;
+            animate border-radius { duration: 200ms; easing: spring(0.4); }
+            Icon { d: Audio.playing ? Icons.pause-f : Icons.play-f; size: 26px; tint: Theme.on-primary; }
+            pp := TouchArea {
+                pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+                clicked => { Audio.toggle(); }
+            }
+        }
+        if !Audio.live: Rectangle {
+            width: 40px; height: 40px; y: 22px; border-radius: 20px; background: nx.pressed ? Theme.state-pressed : transparent;
+            Icon { d: Icons.next-f; size: 22px; tint: Theme.on-surface; }
+            nx := TouchArea { clicked => { Audio.next(); } }
+        }
+    }
+}
+
+// A lock screen shortcut by id
+component LockKey inherits Rectangle {
+    in property <string> id;
+    callback activated();
+    property <string> g: root.id == "torcia" ? (Sys.torch-on ? Icons.torch-f : Icons.torch) : root.id == "camera" ? Icons.camera-f
+        : root.id == "calculator" ? Icons.keypad-f : root.id == "notes" ? Icons.notes-f : "";
+    width: 56px; height: 56px;
+    visible: root.g != "";
+    Rectangle {
+        width: kt.pressed ? 64px : 56px; height: self.width; border-radius: self.width / 2;
+        background: root.id == "torcia" && Sys.torch-on ? Theme.primary : #00000055;
+        animate width { duration: 300ms; easing: spring(0.35); }
+        Icon { d: root.g; size: 24px; tint: root.id == "torcia" && Sys.torch-on ? Theme.on-primary : #ffffff; }
+    }
+    kt := TouchArea {
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+        clicked => { root.activated(); }
+    }
+}
+
+// PIN pad and pattern grid: to unlock (check) or to choose a new one (set:
+// typed twice). kind 1 PIN, 2 pattern
+export component LockAuth inherits Rectangle {
+    in-out property <bool> shown;
+    in property <int> kind: Sys.lock-type;
+    in property <bool> set-mode: false;
+    callback done(string);
+    property <string> entry;
+    property <string> first;          // set mode: the first time it was typed
+    property <bool> wrong;
+    property <[int]> path;            // pattern: dots touched, in order
+    property <length> dot-gap: 84px;
+    function code-of-path() -> string {
+        return (root.path.length > 0 ? root.path[0] + "" : "") + (root.path.length > 1 ? root.path[1] + "" : "") + (root.path.length > 2 ? root.path[2] + "" : "")
+            + (root.path.length > 3 ? root.path[3] + "" : "") + (root.path.length > 4 ? root.path[4] + "" : "") + (root.path.length > 5 ? root.path[5] + "" : "")
+            + (root.path.length > 6 ? root.path[6] + "" : "") + (root.path.length > 7 ? root.path[7] + "" : "") + (root.path.length > 8 ? root.path[8] + "" : "");
+    }
+    function submit(code: string) {
+        if (code.character-count < 4) { root.wrong = true; return; }
+        if (!root.set-mode) {
+            if (Sys.lock-check(code)) { root.reset(); root.done(code); } else { root.wrong = true; }
+        } else if (root.first == "") {
+            root.first = code; root.entry = ""; root.path = [];
+        } else if (root.first == code) {
+            root.reset(); root.done(code);
+        } else {
+            root.first = ""; root.wrong = true;
+        }
+    }
+    function reset() { root.entry = ""; root.path = []; root.first = ""; root.wrong = false; }
+    // out of range reads give 0: check the length first
+    pure function has(d: int) -> bool {
+        return (root.path.length > 0 && root.path[0] == d) || (root.path.length > 1 && root.path[1] == d) || (root.path.length > 2 && root.path[2] == d)
+            || (root.path.length > 3 && root.path[3] == d) || (root.path.length > 4 && root.path[4] == d) || (root.path.length > 5 && root.path[5] == d)
+            || (root.path.length > 6 && root.path[6] == d) || (root.path.length > 7 && root.path[7] == d) || (root.path.length > 8 && root.path[8] == d);
+    }
+    changed shown => { root.reset(); }
+    background: root.set-mode ? Theme.surface : #000000c8;
+    visible: root.shown;
+    TouchArea { }
+    property <color> ink: root.set-mode ? Theme.on-surface : #ffffff;
+    Text {
+        y: 96px; width: root.width;
+        text: root.wrong ? (root.set-mode ? "They don't match, try again" : root.kind == 1 ? "Wrong PIN" : "Wrong pattern")
+            : root.set-mode ? (root.first == "" ? (root.kind == 1 ? "Choose a PIN (4 to 8 digits)" : "Draw a pattern (4 dots or more)") : (root.kind == 1 ? "Type it again" : "Draw it again"))
+            : (root.kind == 1 ? "Enter your PIN" : "Draw your pattern");
+        color: root.wrong ? Theme.error : root.ink; font-family: Theme.body; font-size: 18px; font-weight: 500; horizontal-alignment: center;
+    }
+    if root.kind == 1: HorizontalLayout {
+        y: 140px; height: 16px; alignment: center; spacing: 12px;
+        for c in root.entry.character-count: Rectangle { width: 12px; height: 12px; y: 2px; border-radius: 6px; background: root.ink; }
+    }
+    if root.kind == 1: Rectangle {
+        y: 180px; width: 3 * 84px; height: 4 * 76px; x: (root.width - self.width) / 2;
+        for k[i] in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK"]: Rectangle {
+            x: mod(i, 3) * 84px + 6px; y: floor(i / 3) * 76px + 4px; width: 72px; height: 68px; border-radius: kk.pressed ? 22px : 34px;
+            background: kk.pressed ? root.ink.with-alpha(0.25) : k == "OK" ? Theme.primary : root.ink.with-alpha(0.1);
+            animate background, border-radius { duration: 140ms; }
+            if k != "<" && k != "OK": Text { text: k; color: root.ink; font-family: Theme.display; font-size: 28px; }
+            if k == "OK": Icon { d: Icons.check; size: 26px; tint: Theme.on-primary; }
+            if k == "<": Icon { d: Icons.backspace; size: 24px; tint: root.ink; }
+            kk := TouchArea {
+                pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+                clicked => {
+                    root.wrong = false;
+                    if (k == "<") {
+                        root.entry = "";
+                    } else if (k == "OK") {
+                        root.submit(root.entry);
+                    } else if (root.entry.character-count < 8) {
+                        root.entry = root.entry + k;
+                        // unlocking: no need to press OK once it is right
+                        if (!root.set-mode && root.entry.character-count >= 4 && Sys.lock-check(root.entry)) { root.submit(root.entry); }
+                    }
+                }
+            }
+        }
+    }
+    if root.kind == 2: Rectangle {
+        y: 190px; width: 3 * root.dot-gap; height: self.width; x: (root.width - self.width) / 2;
+        for d in 9: Rectangle {
+            property <bool> on: root.has(d);
+            x: mod(d, 3) * root.dot-gap + root.dot-gap / 2 - self.width / 2;
+            y: floor(d / 3) * root.dot-gap + root.dot-gap / 2 - self.height / 2;
+            width: self.on ? 24px : 14px; height: self.width; border-radius: self.width / 2;
+            background: root.wrong ? Theme.error : self.on ? Theme.primary : root.ink.with-alpha(0.6);
+            animate width { duration: 180ms; easing: spring(0.4); }
+        }
+        TouchArea {
+            pointer-event(ev) => {
+                if (ev.kind == PointerEventKind.down) { root.path = []; root.wrong = false; }
+                if (ev.kind == PointerEventKind.up && root.path.length > 0) { root.submit(root.code-of-path()); root.path = []; }
+            }
+            moved => {
+                let c = floor(self.mouse-x / root.dot-gap); let r = floor(self.mouse-y / root.dot-gap);
+                let cx = c * root.dot-gap + root.dot-gap / 2; let cy = r * root.dot-gap + root.dot-gap / 2;
+                if (c >= 0 && c < 3 && r >= 0 && r < 3 && abs(self.mouse-x - cx) < 30px && abs(self.mouse-y - cy) < 30px) {
+                    let d = r * 3 + c;
+                    let used = root.has(d);
+                    if (!used && root.path.length < 9) {
+                        if (root.path.length == 0) { root.path = [d]; }
+                        else if (root.path.length == 1) { root.path = [root.path[0], d]; }
+                        else if (root.path.length == 2) { root.path = [root.path[0], root.path[1], d]; }
+                        else if (root.path.length == 3) { root.path = [root.path[0], root.path[1], root.path[2], d]; }
+                        else if (root.path.length == 4) { root.path = [root.path[0], root.path[1], root.path[2], root.path[3], d]; }
+                        else if (root.path.length == 5) { root.path = [root.path[0], root.path[1], root.path[2], root.path[3], root.path[4], d]; }
+                        else if (root.path.length == 6) { root.path = [root.path[0], root.path[1], root.path[2], root.path[3], root.path[4], root.path[5], d]; }
+                        else if (root.path.length == 7) { root.path = [root.path[0], root.path[1], root.path[2], root.path[3], root.path[4], root.path[5], root.path[6], d]; }
+                        else { root.path = [root.path[0], root.path[1], root.path[2], root.path[3], root.path[4], root.path[5], root.path[6], root.path[7], d]; }
+                        Shell.haptic();
+                    }
+                }
+            }
+        }
+    }
+    PillButton {
+        x: (root.width - self.width) / 2; y: root.height - 110px; height: 48px;
+        label: "Cancel"; active: true;
+        clicked => { root.shown = false; }
+    }
+}
+
+// Lock screen as on Motorola: the big clock, date and weather, the media
+// player, then one icon per app with notifications. Tap an icon: its latest
+// notification shows above; tapping that does nothing until you unlock
 export component LockScreen inherits Rectangle {
     property <length> drag: ta.pressed ? min(0px, ta.mouse-y - ta.pressed-y) : 0px;
     property <float> p: min(1, -root.drag / 300px);
+    property <int> peek: -1;          // index in Sys.notif-apps of the opened icon
+    property <bool> hint: false;
+    property <bool> asking: false;
+    // an app to open once unlocked (a shortcut tapped with a PIN set)
+    property <string> pending: "";
+    function unlock() {
+        root.peek = -1;
+        if (Sys.lock-type == 0) { Shell.unlock(); } else { root.asking = true; }
+    }
+    function shortcut(id: string, x: length, y: length) {
+        if (id == "torcia") { Sys.toggle("torcia"); return; }
+        // the camera opens at once, like on Android; other apps need the PIN
+        if (Sys.lock-type == 0 || id == "camera") { Shell.unlock(); Shell.open-app(id, x, y, 56px); return; }
+        root.pending = id; root.asking = true;
+    }
+    changed asking => { if (!root.asking) { root.peek = -1; } }
 
     Wallpaper { dim: (Style.wp-light ? 0 : 0.18) + 0.4 * root.p; }
 
     ta := TouchArea {
+        clicked => { root.peek = -1; }
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.up && self.pressed-y - self.mouse-y > 100px) {
-                Shell.unlock();
+                root.unlock();
             }
         }
     }
@@ -93,72 +298,109 @@ export component LockScreen inherits Rectangle {
     Rectangle {
         y: root.drag * 0.6;
         opacity: max(0, 1 - root.p * 1.3);
-        // no scale while unlocking: the big clock was rasterized again each frame
         animate y { duration: Theme.slow; easing: Theme.ease; }
 
-        StatusBar { system: true; y: 0; width: parent.width; show-time: false; fg: Style.wp-ink; }
+        StatusBar { system: true; y: 0; width: parent.width; show-time: false; notifs: false; fg: Style.wp-ink; }
 
-        // Orologio impilato, cifre larghe e arrotondate
+        // big stacked clock
         Text {
-            y: 70px; width: parent.width; height: 128px;
+            y: 62px; width: parent.width; height: 128px;
             text: Sys.hours;
             color: Style.wp-accent;
             font-family: Theme.display; font-weight: 500; font-size: 132px;
             horizontal-alignment: center; vertical-alignment: center;
         }
         Text {
-            y: 182px; width: parent.width; height: 128px;
+            y: 172px; width: parent.width; height: 128px;
             text: Sys.minutes;
             color: Style.wp-accent;
             font-family: Theme.display; font-weight: 500; font-size: 132px;
             horizontal-alignment: center; vertical-alignment: center;
         }
+        // date, then weather and the next alarm
+        Text {
+            y: 304px; width: parent.width;
+            text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 17px; font-weight: 500; horizontal-alignment: center;
+        }
         HorizontalLayout {
-            y: 318px; height: 24px;
-            alignment: center; spacing: 8px;
-            Text { text: Sys.date; color: Style.wp-ink; font-family: Theme.body; font-size: 16px; font-weight: 500; vertical-alignment: center; }
+            y: 330px; height: 24px; alignment: center; spacing: 6px;
+            if Weather.temp != "": Icon { d: Weather.glyph != "" ? Weather.glyph : Icons.sun-f; size: 18px; tint: Style.wp-ink; y: 3px; }
+            if Weather.temp != "": Text { text: Weather.temp; color: Style.wp-ink; font-family: Theme.body; font-size: 16px; vertical-alignment: center; }
+            if Weather.temp != "" && Clock.next-alarm != "": Rectangle { width: 6px; }
             if Clock.next-alarm != "": Icon { d: Icons.alarm-f; size: 16px; tint: Style.wp-ink; y: 4px; }
             if Clock.next-alarm != "": Text { text: Clock.next-alarm; color: Style.wp-ink; font-family: Theme.body; font-size: 16px; vertical-alignment: center; }
         }
 
-        VerticalLayout {
-            y: 362px;
-            x: 12px;
-            width: parent.width - 24px;
-            height: 160px;
-            spacing: 2px;
-            alignment: start;
-            for n[i] in Sys.notifications: NotifCard {
-                height: 72px;
-                item: n;
-                first: i == 0; last: i == Sys.notifications.length - 1;
-                open => { Shell.open-notification(n.id); }
-                dismiss => { Shell.dismiss-notification(n.id); }
+        // the media player while music, radio or a podcast is on
+        if Audio.active: MediaCard { x: 16px; y: 372px; width: parent.width - 32px; }
+
+        // the notification of the icon tapped: a preview only
+        if root.peek >= 0 && root.peek < Sys.notif-apps.length: pv-card := Rectangle {
+            x: 16px; y: root.height - 300px; width: parent.width - 32px; height: 92px; border-radius: 28px;
+            background: Theme.container-high.with-alpha(0.96);
+            property <NotifItem> it: Sys.notif-latest[root.peek];
+            Rectangle {
+                x: 16px; width: 44px; height: 44px; border-radius: 22px; background: Theme.primary-container;
+                Icon { d: pv-card.it.glyph; size: 22px; tint: Theme.on-primary-container; }
+            }
+            VerticalLayout {
+                x: 74px; width: parent.width - 90px; alignment: center; spacing: 3px;
+                Text { text: pv-card.it.app + "  ·  " + pv-card.it.time; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
+                Text { text: Sys.lock-notifs ? pv-card.it.text : "Unlock to see it"; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; wrap: word-wrap; overflow: elide; max-height: 40px; }
+            }
+            TouchArea { clicked => { root.hint = true; } }
+        }
+        Timer { interval: 1600ms; running: root.hint; triggered => { root.hint = false; } }
+
+        // one round icon per app with notifications
+        HorizontalLayout {
+            y: root.height - 194px; height: 44px; alignment: center; spacing: 12px;
+            for g[i] in Sys.notif-icons: Rectangle {
+                width: i < 5 ? 44px : 0px; visible: i < 5;
+                border-radius: 22px;
+                background: root.peek == i ? Theme.primary : #00000055;
+                animate background { duration: 160ms; }
+                transform-scale: ni.pressed ? 0.9 : 1;
+                animate transform-scale { duration: 120ms; }
+                Icon { d: g; size: 22px; tint: root.peek == i ? Theme.on-primary : #ffffff; }
+                ni := TouchArea {
+                    pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+                    clicked => { root.peek = root.peek == i ? -1 : i; }
+                }
             }
         }
 
+        // the lock: tap it to unlock (PIN or pattern when set)
+        Rectangle {
+            x: (parent.width - 56px) / 2; y: root.height - 124px; width: 56px; height: 56px; border-radius: 28px;
+            background: lk.pressed ? #ffffff26 : transparent;
+            Icon { d: Sys.lock-type == 0 ? Icons.lockopen : Icons.lock; size: 28px; tint: #ffffff; }
+            lk := TouchArea { clicked => { root.unlock(); } }
+        }
         Text {
             y: parent.height - 44px; width: parent.width;
-            text: "Swipe up to unlock";
-            color: Style.wp-ink.with-alpha(0.8); font-family: Theme.body; font-size: 13px;
+            text: root.hint ? "Unlock to open it" : "Swipe up to unlock";
+            color: Style.wp-ink.with-alpha(0.85); font-family: Theme.body; font-size: 13px;
             horizontal-alignment: center;
         }
     }
 
-    // Scorciatoie in basso, pulsanti tonali che si allargano alla pressione
-    for s[i] in [{ g: Icons.torch-f, id: "torcia" }, { g: Icons.camera-f, id: "camera" }]: Rectangle {
-        x: i == 0 ? 28px : root.width - 28px - self.width;
-        y: root.height - 104px;
-        width: sta.pressed ? 76px : 60px; height: 60px;
-        border-radius: 30px;
-        background: Theme.container-high.with-alpha(0.9);
-        animate width { duration: 380ms; easing: spring(0.35); }
-        Icon { d: s.g; size: 24px; tint: Theme.on-surface; }
-        sta := TouchArea {
-            clicked => {
-                if (s.id == "torcia") { Sys.toggle("torcia"); }
-                else { Shell.unlock(); Shell.open-app("camera", self.absolute-position.x, self.absolute-position.y, 60px); }
-            }
+    // the two shortcuts, chosen in Settings > Lock screen
+    LockKey {
+        x: 28px; y: root.height - 108px; id: Sys.lock-left;
+        activated => { root.shortcut(Sys.lock-left, self.absolute-position.x, self.absolute-position.y); }
+    }
+    LockKey {
+        x: root.width - 28px - self.width; y: root.height - 108px; id: Sys.lock-right;
+        activated => { root.shortcut(Sys.lock-right, self.absolute-position.x, self.absolute-position.y); }
+    }
+
+    LockAuth {
+        width: root.width; height: root.height;
+        shown <=> root.asking;
+        done(code) => {
+            root.asking = false; Shell.unlock();
+            if (root.pending != "") { Shell.open-app(root.pending, root.width / 2 - 28px, root.height - 100px, 56px); root.pending = ""; }
         }
     }
 }
@@ -215,6 +457,7 @@ component WidgetTile inherits Rectangle {
         : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : "None set")
         : (root.has-note ? (Notes.notes[0].title != "" ? Notes.notes[0].title : Notes.notes[0].body) : "No notes");
     property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "music" ? (Audio.active ? Audio.sub : "")
+        : root.kind == "ram" && Sys.swap-total > 0 ? "+ " + Sys.swap-used + " / " + Sys.swap-total + " MB extra"
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
     property <float> frac: root.kind == "ram" ? Sys.mem-used / max(1, Sys.mem-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
@@ -230,7 +473,7 @@ component WidgetTile inherits Rectangle {
     }
     if root.sub != "": Text { x: 14px; y: 62px; width: parent.width - 28px; text: root.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
     if root.frac >= 0: Rectangle {
-        x: 14px; y: parent.height - 24px; width: parent.width - 28px; height: 10px; border-radius: 5px;
+        x: 14px; y: parent.height - (root.sub != "" ? 12px : 24px); width: parent.width - 28px; height: root.sub != "" ? 5px : 10px; border-radius: self.height / 2;
         background: Theme.secondary-container; clip: true;
         Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
     }
@@ -322,8 +565,7 @@ export component HomeScreen inherits Rectangle {
     function close-menu() { root.menu-index = -1; }
 
     Wallpaper { dim: Shell.edit-mode || root.menu-index >= 0 ? 0.35 : (Theme.dark ? 0.12 : 0); }
-
-    StatusBar { system: true; y: 0; width: parent.width; fg: Style.wp-ink; }
+    // (the status bar is the shell's fixed one, drawn over the home and apps)
 
     // Colpo d'occhio: data e prossima sveglia
     Rectangle {
@@ -855,6 +1097,8 @@ export component ControlsPanel inherits Rectangle {
                 Text { x: 56px; height: parent.height; vertical-alignment: center; text: "Next alarm  " + Clock.next-alarm; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; }
                 TouchArea { clicked => { Shell.controls-open = false; Clock.tab = 0; Shell.open-app("clock", 40px, 300px, 56px); } }
             }
+            if Audio.active: MediaCard { }
+            if Audio.active: Rectangle { height: 8px; }
             for n[i] in Sys.notifications: NotifCard {
                 item: n;
                 first: i == 0; last: i == Sys.notifications.length - 1;
@@ -972,7 +1216,8 @@ export component SwitcherScreen inherits Rectangle {
     out property <length> card-x: (root.width - root.card-w) / 2;
     out property <length> card-y: (root.height - root.bottom-pad - 72px - root.card-h) / 2 + 20px;
     // distance between two cards and finger travel for one card
-    property <length> step: root.card-h * 0.8;
+    // cards one under the other with a gap: never on top of each other
+    property <length> step: root.card-h * 0.94 + 14px;
     property <int> n: Shell.recents.length;
     property <bool> open: Shell.screen == ScreenId.switcher;
     // the card in the centre, as a float while scrolling (0 = latest app)
@@ -1017,7 +1262,7 @@ export component SwitcherScreen inherits Rectangle {
         y: root.card-y-of(i);
         z: 100 - abs(self.d) * 10;
         width: root.card-w; height: root.card-h;
-        transform-scale: 1 - min(2, abs(self.d)) * 0.12;
+        transform-scale: 1 - min(1, abs(self.d)) * 0.08;
         label-alpha: max(0, 1 - abs(self.d) * 1.4);
         opacity: abs(self.d) > 2.2 ? 0 : 1 - max(0, abs(self.d) - 1.2);
         visible: abs(self.d) < 2.3;

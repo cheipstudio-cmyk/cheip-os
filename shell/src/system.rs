@@ -514,6 +514,26 @@ pub fn has_audio() -> bool {
     fs::read_to_string("/proc/asound/cards").map(|c| c.lines().any(|l| l.contains('[') && !l.contains("Dummy"))).unwrap_or(false)
 }
 
+/// Industrial I/O sensors by what they measure (in_illuminance, in_accel...)
+fn iio_has(prefix: &str) -> bool {
+    fs::read_dir("/sys/bus/iio/devices")
+        .map(|d| d.flatten().any(|e| fs::read_dir(e.path()).map(|f| f.flatten().any(|x| x.file_name().to_string_lossy().starts_with(prefix))).unwrap_or(false)))
+        .unwrap_or(false)
+}
+
+pub fn has_light_sensor() -> bool {
+    iio_has("in_illuminance")
+}
+
+pub fn has_accelerometer() -> bool {
+    iio_has("in_accel")
+}
+
+/// A GNSS receiver the kernel exposes
+pub fn has_gps() -> bool {
+    fs::read_dir("/dev").map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("gnss"))).unwrap_or(false)
+}
+
 pub fn has_backlight() -> bool {
     backlight_dir().is_some()
 }
@@ -1182,6 +1202,30 @@ pub fn bt_paired() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The country of the clock's time zone (ISO 3166 code, like IT or US):
+/// radio and podcasts from there. zone1970.tab can list several countries per
+/// zone, zone.tab one: read zone.tab first
+pub fn country_code() -> String {
+    let tz = timezone();
+    for f in ["/usr/share/zoneinfo/zone.tab", "/usr/share/zoneinfo/zone1970.tab"] {
+        if let Ok(t) = fs::read_to_string(f) {
+            if let Some(code) = country_of(&t, &tz) {
+                return code;
+            }
+        }
+    }
+    "US".into()
+}
+
+pub fn country_of(table: &str, tz: &str) -> Option<String> {
+    table
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.split('\t').collect::<Vec<_>>())
+        .find(|c| c.len() >= 3 && c[2] == tz)
+        .map(|c| c[0].split(',').next().unwrap_or("US").to_string())
+}
+
 pub fn timezone() -> String {
     fs::read_link("/etc/localtime")
         .ok()
@@ -1192,6 +1236,14 @@ pub fn timezone() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tz_country() {
+        let t = "# comment\nIT\t+4154+01229\tEurope/Rome\nGB\t+513030-0000731\tEurope/London\n";
+        assert_eq!(country_of(t, "Europe/Rome").as_deref(), Some("IT"));
+        assert_eq!(country_of(t, "Europe/London").as_deref(), Some("GB"));
+        assert_eq!(country_of(t, "Asia/Tokyo"), None);
+    }
 
     #[test]
     fn bt_parse() {

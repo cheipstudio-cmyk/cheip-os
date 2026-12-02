@@ -93,6 +93,26 @@ case "${1:-}" in
 		/usr/libexec/cheip/cheip-bootfix >> "$L" 2>&1 || true
 		echo "1/1" >> "$P"
 		;;
+	zram)
+		# Extra RAM: compressed swap in memory, its size in MB (0 = off)
+		mb=$(echo "${2:-}" | tr -cd 0-9); [ -n "$mb" ] || { echo "uso: zram MB" >&2; exit 2; }
+		[ "$mb" -le 1024 ] || mb=1024
+		mkdir -p /var/lib/cheip; echo "$mb" > /var/lib/cheip/zram
+		modprobe zram num_devices=1 2>/dev/null
+		grep -q zram0 /proc/swaps && swapoff /dev/zram0
+		echo 1 > /sys/block/zram0/reset 2>/dev/null
+		if [ "$mb" -gt 0 ]; then
+			echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
+			echo "${mb}M" > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
+		fi
+		;;
+	netreset)
+		# Settings > Reset: every saved Wi-Fi network forgotten (Bluetooth
+		# devices are removed by the shell with bluetoothctl)
+		nmcli -t -f UUID,TYPE connection show 2>/dev/null | while IFS=: read -r uuid type; do
+			case "$type" in *wireless*|*wifi*) nmcli connection delete uuid "$uuid" >/dev/null 2>&1 ;; esac
+		done
+		;;
 	channel)
 		# Update channel: stable (everyone) or test (new builds first). The apk
 		# repository line and the manifest follow it

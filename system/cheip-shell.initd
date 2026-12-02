@@ -165,8 +165,11 @@ start_pre() {
 		( modprobe zram num_devices=1
 		  if [ -e /sys/block/zram0 ] && ! grep -q zram0 /proc/swaps; then
 			echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
-			echo 512M > /sys/block/zram0/disksize
-			mkswap /dev/zram0 && swapon -p 100 /dev/zram0
+			# size chosen in Settings > System > Extra RAM (MB, 0 = off)
+			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-512}
+			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0
+			[ "$ZMB" -gt 0 ] && echo "${ZMB}M" > /sys/block/zram0/disksize
+			[ "$ZMB" -gt 0 ] && mkswap /dev/zram0 && swapon -p 100 /dev/zram0
 			echo 100 > /proc/sys/vm/swappiness
 			echo "zram: $(cat /sys/block/zram0/comp_algorithm)"
 		  fi

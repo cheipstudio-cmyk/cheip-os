@@ -172,6 +172,18 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
     let d = ui.global::<DetoxG>();
     d.set_style(pref("detox_style").and_then(|v| v.parse().ok()).unwrap_or(0));
     d.set_night_auto(pref("detox_night").map(|v| v != "0").unwrap_or(true));
+    d.set_color(pref("detox_color").and_then(|v| v.parse().ok()).unwrap_or(0));
+    d.set_landscape(pref("detox_landscape").map(|v| v == "1").unwrap_or(false));
+    d.on_set_color(|i| {
+        let Some(ui) = controller::ui_handle() else { return };
+        ui.global::<DetoxG>().set_color(i);
+        save("detox_color", i.to_string());
+    });
+    d.on_set_landscape(|v| {
+        let Some(ui) = controller::ui_handle() else { return };
+        ui.global::<DetoxG>().set_landscape(v);
+        save("detox_landscape", if v { "1".into() } else { "0".into() });
+    });
     d.set_active(pref("detox_on").map(|v| v == "1").unwrap_or(false));
     push(ui);
     tick(ui);
@@ -207,6 +219,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         save("detox_since", Local::now().timestamp().to_string());
         push(&ui);
         d.set_night(false);
+        d.set_intro(true);
         d.set_active(true);
         tick(&ui);
         ui.global::<Shell>().invoke_close_app();

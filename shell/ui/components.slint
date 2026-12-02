@@ -134,6 +134,7 @@ export component StatusBar inherits Rectangle {
     in property <color> fg: Theme.on-surface;
     // the shell's own bars (home, lock, switcher, the fixed one over apps)
     in property <bool> system: false;
+    in property <bool> notifs: true;
     height: 28px;
     if root.system || !Shell.app-open: HorizontalLayout {
         width: root.width; height: root.height;
@@ -147,6 +148,12 @@ export component StatusBar inherits Rectangle {
             font-size: 13px;
             font-weight: 600;
             vertical-alignment: center;
+        }
+        // apps with notifications, as on Android (at most four, then a dot)
+        if root.notifs: HorizontalLayout {
+            padding-left: 4px; spacing: 5px;
+            for g[i] in Sys.notif-icons: Icon { visible: i < 4; width: i < 4 ? 14px : 0px; d: g; size: 14px; tint: root.fg; y: 7px; }
+            if Sys.notif-icons.length > 4: Rectangle { width: 4px; height: 4px; border-radius: 2px; background: root.fg; y: 12px; }
         }
         Rectangle { }
         if Sys.ringer == 1: Icon { d: Icons.vibrate-f; size: 15px; tint: root.fg; y: 6.5px; }

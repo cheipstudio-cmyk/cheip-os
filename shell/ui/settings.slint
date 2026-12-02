@@ -1,7 +1,8 @@
 import { Theme } from "theme.slint";
 import { Kbd } from "keyboard.slint";
 import { Sys, Settings, Phone, Shell, Style, SRow, Swatch, Setup } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, RoundButton, PillButton, Card, Title, ListRow, Field, Switch, Slider, Segmented, AppIcon } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, RoundButton, PillButton, Card, Title, ListRow, Field, Switch, Slider, Segmented, AppIcon, CheipLoader } from "components.slint";
+import { LockAuth } from "screens.slint";
 
 // Gruppo espressivo: elementi staccati, angoli grandi in cima e in fondo
 component GroupItem inherits Rectangle {
@@ -49,7 +50,8 @@ component GenRow inherits GroupItem {
     in property <SRow> item;
     callback picked();
     property <bool> has-sub: root.item.subtitle != "";
-    height: root.item.kind == 8 ? nt.preferred-height + 24px : root.item.kind == 4 ? 96px : (root.has-sub ? 76px : 60px);
+    // long subtitles wrap and the row grows: no text cut with "..."
+    height: root.item.kind == 8 ? nt.preferred-height + 24px : root.item.kind == 4 ? 96px : (root.has-sub ? max(76px, gl.preferred-height + 22px) : 60px);
     pressed: ta.pressed && root.item.kind != 4;
     // notes: plain explanatory text under a group, no card
     background: root.item.kind == 8 ? transparent : root.pressed ? Theme.container-highest : Theme.container-high;
@@ -61,17 +63,20 @@ component GenRow inherits GroupItem {
     }
     if root.item.glyph != "": Icon { x: 18px; d: root.item.glyph; size: 24px; tint: root.item.kind == 7 ? Theme.error : Theme.on-surface-variant; y: root.item.kind == 4 ? 16px : (parent.height - 24px) / 2; }
     property <length> tx: root.item.glyph != "" ? 58px : 20px;
-    if root.item.kind != 8: VerticalLayout {
+    gl := VerticalLayout {
+        visible: root.item.kind != 8;
         x: root.tx; y: root.item.kind == 4 ? 12px : 0px; height: root.item.kind == 4 ? 32px : parent.height;
-        width: parent.width - root.tx - (root.item.kind == 2 || root.item.kind == 5 ? 76px : 16px);
+        width: parent.width - root.tx - (root.item.kind == 2 || root.item.kind == 5 || root.item.kind == 9 ? 76px : 16px);
         alignment: center; spacing: 2px;
-        Text { text: root.item.title; color: root.item.kind == 7 ? Theme.error : Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; wrap: root.item.kind == 8 ? word-wrap : no-wrap; }
-        if root.has-sub && root.item.kind != 4: Text { text: root.item.subtitle; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+        Text { text: root.item.title; color: root.item.kind == 7 ? Theme.error : root.item.kind == 9 ? Theme.on-surface.with-alpha(0.45) : Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; wrap: root.item.kind == 8 ? word-wrap : no-wrap; }
+        // kind 9: a feature this device can't do yet, the reason under it
+        if root.has-sub && root.item.kind != 4: Text { text: root.item.subtitle; color: root.item.kind == 9 ? Theme.on-surface-variant.with-alpha(0.7) : Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
     if root.item.kind == 2: Switch {
         x: parent.width - 68px; on: root.item.on;
         toggled(v) => { Settings.row-toggled(root.item.key, v); }
     }
+    if root.item.kind == 9: Switch { x: parent.width - 68px; on: false; enabled: false; opacity: 0.38; }
     if root.item.kind == 5: Rectangle {
         x: parent.width - 48px; width: 24px; height: 24px; border-radius: 12px;
         border-width: 2px; border-color: root.item.on ? Theme.primary : Theme.on-surface-variant;
@@ -83,7 +88,7 @@ component GenRow inherits GroupItem {
         changed(v) => { Settings.row-slid(root.item.key, v); }
     }
     ta := TouchArea {
-        enabled: root.item.kind != 4 && root.item.kind != 8;
+        enabled: root.item.kind != 4 && root.item.kind != 8 && root.item.kind != 9;
         clicked => { root.picked(); }
     }
 }
@@ -263,11 +268,10 @@ export component SettingsApp inherits Rectangle {
         }
         HorizontalLayout {
             height: 48px; spacing: 8px; padding-left: 8px;
-            // Busy: the message (Connecting to …) or Scanning, with dots that move
+            // Busy: the Cheip star turning, and the message (Connecting to …)
+            if Sys.wifi-on && Settings.wifi-busy: CheipLoader { size: 22px; y: 13px; }
             Text {
-                property <int> dots: Math.mod(animation-tick() / 380ms, 4);
-                property <string> tail: self.dots == 0 ? "" : self.dots == 1 ? "." : self.dots == 2 ? ".." : "...";
-                text: !Sys.wifi-on ? "Wi-Fi is off" : Settings.wifi-busy ? ((Settings.wifi-msg != "" ? Settings.wifi-msg : "Scanning") + self.tail)
+                text: !Sys.wifi-on ? "Wi-Fi is off" : Settings.wifi-busy ? (Settings.wifi-msg != "" ? Settings.wifi-msg : "Looking for networks")
                     : (Settings.wifi-msg != "" ? Settings.wifi-msg : "Available networks");
                 color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; vertical-alignment: center;
             }
@@ -709,5 +713,18 @@ export component SettingsApp inherits Rectangle {
             label: p.l; on: Style.icon-pack == i;
             clicked => { Style.set-icon-pack(i); }
         }
+    }
+    // Lock screen: the current PIN or pattern first, then the new one twice
+    LockAuth {
+        width: root.width; height: root.height;
+        kind: Sys.lock-type; set-mode: false;
+        shown <=> Settings.lock-verify;
+        done(code) => { Settings.lock-verify = false; Settings.lock-verified(); }
+    }
+    LockAuth {
+        width: root.width; height: root.height;
+        kind: Settings.lock-setup; set-mode: true;
+        shown <=> Settings.lock-setup-open;
+        done(code) => { Settings.lock-set(self.kind, code); Settings.lock-setup-open = false; }
     }
 }

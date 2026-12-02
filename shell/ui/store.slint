@@ -3,7 +3,7 @@
 // follows the window width (any screen)
 import { Theme } from "theme.slint";
 import { StoreG, StoreItem, Shell } from "data.slint";
-import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState, Field, AppGear } from "components.slint";
+import { Icon, Icons, StatusBar, Title, PillButton, Segmented, EmptyState, Field, AppGear, CheipLoader } from "components.slint";
 
 // The app's picture: its icon, or the system glyph on a tinted tile
 component AppTile inherits Rectangle {
@@ -57,7 +57,7 @@ component ActionButton inherits Rectangle {
 // One app in a list: tap the row for its page, the button acts at once
 component AppRow inherits Rectangle {
     in property <StoreItem> item;
-    height: 80px;
+    height: 96px;
     background: rt.pressed ? Theme.on-surface.with-alpha(0.08) : transparent;
     rt := TouchArea { clicked => { StoreG.open-detail(root.item.id); } }
     property <length> text-w: root.width - 86px - 120px;
@@ -67,19 +67,20 @@ component AppRow inherits Rectangle {
         text: root.item.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600;
         overflow: elide;
     }
+    // the summary on up to two lines: never cut short
     Text {
-        x: 86px; y: 38px; width: root.text-w;
+        x: 86px; y: 37px; width: root.text-w; height: 34px;
         text: root.item.busy ? root.item.action : root.item.summary;
         color: root.item.busy ? Theme.primary : Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
-        overflow: elide;
+        wrap: word-wrap; overflow: elide; vertical-alignment: top;
     }
     Text {
-        x: 86px; y: 57px; width: root.text-w;
+        x: 86px; y: 72px; width: root.text-w;
         text: root.item.category + (root.item.size != "" ? "  ·  " + root.item.size : "");
         color: Theme.on-surface-variant.with-alpha(0.75); font-family: Theme.body; font-size: 12px;
         overflow: elide;
     }
-    ActionButton { x: root.width - self.width - 20px; y: 22px; item: root.item; }
+    ActionButton { x: root.width - self.width - 20px; y: 30px; item: root.item; }
 }
 
 // The page of one app: icon, facts, install, screenshots, description
@@ -164,8 +165,8 @@ component UpdatesPage inherits Rectangle {
     }
     if StoreG.updates.length > 0: Flickable {
         y: 160px; height: root.height - 160px;
-        viewport-height: StoreG.updates.length * 80px + 24px;
-        for it[i] in StoreG.updates: AppRow { y: i * 80px; width: parent.width; item: it; }
+        viewport-height: StoreG.updates.length * 96px + 24px;
+        for it[i] in StoreG.updates: AppRow { y: i * 96px; width: parent.width; item: it; }
     }
 }
 
@@ -226,11 +227,14 @@ export component StoreApp inherits Rectangle {
     }
     property <length> top: root.bar-y + (StoreG.state != "" ? 48px : 0px);
 
-    if StoreG.tab == 0 && !root.searching && StoreG.apps.length == 0: EmptyState {
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length == 0 && StoreG.loading: CheipLoader {
+        x: (root.width - 64px) / 2; y: root.top + 120px; size: 64px;
+    }
+    if StoreG.tab == 0 && !root.searching && StoreG.apps.length == 0 && !StoreG.loading: EmptyState {
         y: root.top; height: root.height - root.top;
         icon: Icons.apps-f;
-        title: StoreG.loading ? "Loading the Store" : "No apps yet";
-        hint: StoreG.loading ? "" : "Connect to Wi-Fi and open the Store again";
+        title: "No apps yet";
+        hint: "Connect to Wi-Fi and open the Store again";
     }
     // search results: one flat list
     if root.searching && StoreG.results.length == 0: EmptyState {
@@ -241,11 +245,15 @@ export component StoreApp inherits Rectangle {
     }
     if root.searching && StoreG.results.length > 0: Flickable {
         y: root.top; height: root.height - root.top;
-        viewport-height: StoreG.results.length * 80px + 24px;
-        for it[i] in StoreG.results: AppRow { y: i * 80px; width: parent.width; item: it; }
+        viewport-height: StoreG.results.length * 96px + 24px;
+        for it[i] in StoreG.results: AppRow { y: i * 96px; width: parent.width; item: it; }
     }
     // Apps: every app, with a heading per category
-    if StoreG.tab == 0 && !root.searching && StoreG.apps.length > 0: Flickable {
+    // the three lists side by side: switching tab slides them
+    if !root.searching && StoreG.apps.length > 0: Flickable {
+        x: (0 - StoreG.tab) * root.width; width: root.width;
+        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+        visible: StoreG.tab <= 1;
         y: root.top; height: root.height - root.top;
         viewport-height: lay.preferred-height + 24px;
         lay := VerticalLayout {
@@ -284,16 +292,21 @@ export component StoreApp inherits Rectangle {
         }
     }
     // Linux: light GTK apps from the system's own repositories
-    if StoreG.tab == 1 && !root.searching: Flickable {
+    if !root.searching: Flickable {
+        x: (1 - StoreG.tab) * root.width; width: root.width;
+        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
         y: root.top; height: root.height - root.top;
-        viewport-height: 8px + StoreG.linux.length * 80px + 24px;
-        for it[i] in StoreG.linux: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }
+        viewport-height: 8px + StoreG.linux.length * 96px + 24px;
+        for it[i] in StoreG.linux: AppRow { y: 8px + i * 96px; width: parent.width; item: it; }
     }
     // System apps: made for this phone, updated with Cheip OS
-    if StoreG.tab == 2 && !root.searching: Flickable {
+    if !root.searching: Flickable {
+        x: (2 - StoreG.tab) * root.width; width: root.width;
+        animate x { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
+        visible: StoreG.tab >= 1;
         y: root.top; height: root.height - root.top;
-        viewport-height: 8px + StoreG.system.length * 80px + 24px;
-        for it[i] in StoreG.system: AppRow { y: 8px + i * 80px; width: parent.width; item: it; }
+        viewport-height: 8px + StoreG.system.length * 96px + 24px;
+        for it[i] in StoreG.system: AppRow { y: 8px + i * 96px; width: parent.width; item: it; }
     }
     UpdatesPage {
         x: StoreG.updates-open ? 0px : root.width;

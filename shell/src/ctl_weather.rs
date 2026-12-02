@@ -49,6 +49,13 @@ fn places() -> Vec<Place> {
         .unwrap_or_default()
 }
 
+/// Latitude and longitude of the place shown in Weather (Night Light's
+/// sunset and sunrise)
+pub fn current_latlon() -> Option<(f64, f64)> {
+    let list = places();
+    list.get(cur()).or(list.first()).map(|p| (p.lat, p.lon))
+}
+
 fn save_places(v: &[Place]) {
     save("wx_places", v.iter().map(|p| format!("{}|{}|{}|{}", p.name.replace(['|', ';'], " "), p.sub.replace(['|', ';'], " "), p.lat, p.lon)).collect::<Vec<_>>().join(";"));
 }

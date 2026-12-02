@@ -159,17 +159,24 @@ fn act(k: &str, t: &str, sub: &str, g: SharedString) -> SRow {
 fn danger(k: &str, t: &str, sub: &str) -> SRow {
     row(7, k, t, sub, "".into(), false, 0.0)
 }
+/// A feature this device can't do yet: shown, switched off, the reason under it
+fn off(t: &str, reason: &str) -> SRow {
+    row(9, "", t, reason, "".into(), false, 0.0)
+}
 fn note(t: &str) -> SRow {
     row(8, "", t, "", "".into(), false, 0.0)
 }
 
 /// Valori a scelta: la riga mostra il valore e un tocco passa al successivo
-const OPTIONS: [(&str, &[&str]); 7] = [
+const OPTIONS: [(&str, &[&str]); 10] = [
+    ("zram", &["512 MB", "768 MB", "1 GB", "Off", "256 MB"]),
+    ("nightsched", &crate::night::SCHEDULES),
     ("perf", &["High", "Medium", "Low"]),
     ("timeout", &["30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "15 seconds"]),
     ("lockscreen", &["Show all notifications", "Hide silent notifications", "Don't show notifications"]),
     ("usb", &["Charging only", "File transfer", "USB tethering"]),
-    ("screenlock", &["Swipe", "None"]),
+    ("lock_left", &["Flashlight", "Camera", "Calculator", "Notes", "None"]),
+    ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
     ("anim", &["1x", "0.5x", "Off", "1.5x"]),
     ("dns", &["Automatic", "Off"]),
 ];
@@ -177,6 +184,98 @@ const OPTIONS: [(&str, &[&str]); 7] = [
 fn opt(st: &State, k: &str) -> String {
     let list = OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| *v).unwrap_or(&[""]);
     st.store.data.prefs.get(k).cloned().unwrap_or_else(|| list[0].to_string())
+}
+
+// ---------- Hardware the settings depend on ----------
+
+#[derive(Clone, Copy, Default)]
+struct Hw {
+    light: bool,
+    accel: bool,
+    gps: bool,
+}
+
+/// What this device has, read once (sensors don't come and go)
+fn hw() -> Hw {
+    static HW: std::sync::OnceLock<Hw> = std::sync::OnceLock::new();
+    *HW.get_or_init(|| Hw { light: sys::has_light_sensor(), accel: sys::has_accelerometer(), gps: sys::has_gps() })
+}
+
+fn night_label(st: &State) -> String {
+    let on = pb(st, "nightlight", false);
+    let sched = opt(st, "nightsched");
+    match (on, sched.as_str()) {
+        (true, _) => "On".into(),
+        (false, "Off") => "Off".into(),
+        (false, s) => format!("Off, on {}", s.to_lowercase()),
+    }
+}
+
+// ---------- Lock screen ----------
+
+pub fn lock_type(st: &State) -> i32 {
+    st.store.data.prefs.get("lock_type").and_then(|v| v.parse().ok()).filter(|t| (0..=2).contains(t)).unwrap_or(0)
+}
+
+fn lock_label(st: &State) -> &'static str {
+    ["Swipe", "PIN", "Pattern"][lock_type(st) as usize]
+}
+
+/// The PIN or pattern is never kept as typed: a salted hash of it
+pub fn lock_hash(code: &str) -> String {
+    let salted = format!("cheip-os-lock:{code}");
+    #[cfg(feature = "native")]
+    {
+        use sha2::Digest;
+        let mut h = sha2::Sha256::new();
+        h.update(salted.as_bytes());
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+    }
+    #[cfg(not(feature = "native"))]
+    {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        salted.hash(&mut h);
+        format!("{:016x}", h.finish())
+    }
+}
+
+fn shortcut_id(label: &str) -> &'static str {
+    match label {
+        "Flashlight" => "torcia",
+        "Camera" => "camera",
+        "Calculator" => "calculator",
+        "Notes" => "notes",
+        _ => "",
+    }
+}
+
+/// Lock screen choices to the UI (at start and after every change)
+pub fn apply_lock(ui: &AppWindow, st: &State) {
+    let s = ui.global::<Sys>();
+    s.set_lock_type(lock_type(st));
+    s.set_lock_left(shortcut_id(&opt(st, "lock_left")).into());
+    s.set_lock_right(shortcut_id(&opt(st, "lock_right")).into());
+    s.set_lock_notifs(opt(st, "lockscreen") != "Don't show notifications");
+}
+
+thread_local! {
+    /// the screen lock chosen while the current PIN is being checked
+    static LOCK_NEXT: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+}
+
+fn lock_choose(ui: &AppWindow, st: &mut State, kind: i32) {
+    if kind == 0 {
+        st.store.data.prefs.insert("lock_type".into(), "0".into());
+        st.store.data.prefs.remove("lock_hash");
+        st.store.save();
+        apply_lock(ui, st);
+        toast(ui, "Screen lock: swipe");
+    } else {
+        let g = ui.global::<Settings>();
+        g.set_lock_setup(kind);
+        g.set_lock_setup_open(true);
+    }
 }
 
 fn pb(st: &State, k: &str, def: bool) -> bool {
@@ -191,6 +290,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             nav("nav:wifi", "Internet", if t("wifi") { "Wi-Fi on" } else { "Wi-Fi off" }, i.get_wifi_f()),
             sw("t:dati", "Mobile data", if st.modem_ok { "Use data over the mobile network" } else { "Modem not available" }, t("dati")),
             sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
+            off("Hotspot", if st.modem_ok { "Needs mobile data working on this phone" } else { "Needs mobile data" }),
             h("SIM"),
             val("", "Carrier", &ui.global::<Settings>().get_modem_operator()),
             val("", "Signal", &ui.global::<Settings>().get_modem_signal()),
@@ -260,36 +360,51 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "display" => ("Display & touch".into(), vec![
             sl("sl:brightness", "Brightness", ui.global::<Sys>().get_brightness()),
-            sw("p:adaptive", "Adaptive brightness", "Adjusts to your surroundings", pb(st, "adaptive", false)),
+            off("Adaptive brightness", if hw().light { "Coming in a next update" } else { "Needs a light sensor driver" }),
             h("Appearance"),
             sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
             nav("nav:style", "Wallpaper & home", "Style, app names, widget, icons", i.get_palette_f()),
-            sw("p:nightlight", "Night Light", "Tints the screen amber", pb(st, "nightlight", false)),
+            nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
             h("Screen"),
             val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
-            sw("t:rot", "Auto-rotate screen", "", t("rot")),
-            sw("p:taptowake", "Tap to wake", "Double tap the screen to wake it", pb(st, "taptowake", true)),
+            off("Auto-rotate screen", if hw().accel { "Not supported by this interface yet" } else { "Needs an accelerometer driver" }),
+            off("Tap to wake", "Needs touchscreen wake support in the driver"),
         ]),
+        "nightlight" => {
+            let mut v = vec![
+                sw("p:nightlight", "Use Night Light", "Tints the screen amber, easier on the eyes at night", pb(st, "nightlight", false)),
+                sl("sl:nightlevel", "Intensity", st.store.data.prefs.get("nightlevel").and_then(|v| v.parse().ok()).unwrap_or(0.5)),
+                h("Schedule"),
+                val("opt:nightsched", "Turn on by itself", &opt(st, "nightsched")),
+            ];
+            if opt(st, "nightsched") == "Sunset to sunrise" {
+                v.push(note("Sunset and sunrise where the Weather app shows you"));
+            }
+            ("Night Light".into(), v)
+        }
         "a11y" => ("Accessibility".into(), vec![
             sw("p:noanim", "Remove animations", "Instant transitions, smoother on this phone", pb(st, "noanim", false)),
         ]),
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
-            val("opt:screenlock", "Screen lock", &opt(st, "screenlock")),
-            sw("p:pinning", "App pinning", "Keep one app on screen", pb(st, "pinning", false)),
-            h("Privacy"),
-            sw("p:camaccess", "Camera access", "For all apps and services", pb(st, "camaccess", true)),
-            sw("p:micaccess", "Microphone access", "For all apps and services", pb(st, "micaccess", true)),
-            sw("p:clipboard", "Show clipboard access", "Message when apps read it", pb(st, "clipboard", true)),
-            sw("p:passwords", "Show passwords", "Briefly show characters as you type", pb(st, "passwords", true)),
+            nav("nav:lockscreen", "Lock screen", lock_label(st), i.get_lock_f()),
             h("Updates"),
             nav("nav:update", "System update", &format!("Cheip OS {}", crate::controller::VERSION), i.get_update_f()),
         ]),
+        "lockscreen" => ("Lock screen".into(), vec![
+            h("Screen lock"),
+            radio("lock:0", "Swipe", lock_type(st) == 0),
+            radio("lock:1", "PIN", lock_type(st) == 1),
+            radio("lock:2", "Pattern", lock_type(st) == 2),
+            h("Shortcuts"),
+            val("opt:lock_left", "Left shortcut", &opt(st, "lock_left")),
+            val("opt:lock_right", "Right shortcut", &opt(st, "lock_right")),
+            h("Notifications"),
+            val("opt:lockscreen", "On the lock screen", &opt(st, "lockscreen")),
+        ]),
         "location" => ("Location".into(), vec![
-            sw("p:location", "Use location", "Apps with permission can find this phone", pb(st, "location", true)),
-            h("Location services"),
-            sw("p:wifiscan", "Wi-Fi scanning", "Improves location accuracy", pb(st, "wifiscan", true)),
-            sw("p:btscan", "Bluetooth scanning", "Find nearby devices", pb(st, "btscan", false)),
+            if hw().gps { sw("p:location", "Use location", "Apps with permission can find this phone", pb(st, "location", true)) } else { off("Use location", "Needs a GPS driver") },
+            note("Weather finds places by name, without location"),
         ]),
         "system" => {
             let sysg = ui.global::<Sys>();
@@ -300,6 +415,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 nav("nav:update", "System update", "", i.get_update_f()),
                 h("Performance"),
                 sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0),
+                val("opt:zram", "Extra RAM", &format!("{}, compressed in memory: more apps stay open", opt(st, "zram"))),
                 h("Hardware, live"),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
@@ -317,7 +433,6 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             radio("", "Gesture navigation", true),
             h("Quick actions"),
             sw("p:powercam", "Quickly open camera", "Press power button twice", pb(st, "powercam", true)),
-            sw("p:lift", "Lift to check phone", "", pb(st, "lift", false)),
         ]),
         "datetime" => ("Date & time".into(), vec![
             val("", "Time zone", &ui.global::<Settings>().get_timezone()),
@@ -394,7 +509,7 @@ pub fn push_page(ui: &AppWindow, st: &State, page: &str) {
 }
 
 /// Pages made of generated rows: their rows are searched one by one
-const GEN_PAGES: [&str; 13] = ["network", "devices", "apps", "notifications", "display", "security", "location", "system", "gestures", "datetime", "reset", "developer", "about"];
+const GEN_PAGES: [&str; 15] = ["network", "devices", "apps", "notifications", "display", "nightlight", "security", "lockscreen", "location", "system", "gestures", "datetime", "reset", "developer", "about"];
 /// Hand-made pages: searched by title and these words
 const CUSTOM_INDEX: [(&str, &str, &str); 10] = [
     ("wifi", "Wi-Fi", "internet wireless network password connect"),
@@ -455,6 +570,25 @@ pub fn go(ui: &AppWindow, page: &str) {
 
 pub fn wire(ui: &AppWindow, st: &Shared) {
     let s = ui.global::<Settings>();
+    apply_lock(ui, &st.borrow());
+    ui.global::<Sys>().on_lock_check(|code| {
+        let Some(st) = shared() else { return false };
+        let Ok(st) = st.try_borrow() else { return false };
+        st.store.data.prefs.get("lock_hash").map(|h| *h == lock_hash(code.as_str())).unwrap_or(false)
+    });
+    s.on_lock_verified(with!(ui, st, |ui, s| {
+        let kind = LOCK_NEXT.with(|n| n.get());
+        lock_choose(&ui, &mut s, kind);
+        show(&ui, &s);
+    }));
+    s.on_lock_set(with!(ui, st, |ui, s, kind, code| {
+        s.store.data.prefs.insert("lock_type".into(), kind.to_string());
+        s.store.data.prefs.insert("lock_hash".into(), lock_hash(code.as_str()));
+        s.store.save();
+        apply_lock(&ui, &s);
+        toast(&ui, if kind == 1 { "PIN set" } else { "Pattern set" });
+        show(&ui, &s);
+    }));
     s.on_search(with!(ui, st, |ui, s, q| {
         let hits = search(&ui, &s, &q);
         ui.global::<Settings>().set_hits(model(hits));
@@ -498,6 +632,23 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let i = list.iter().position(|x| *x == cur).unwrap_or(0);
                 s.store.data.prefs.insert(k.to_string(), list[(i + 1) % list.len()].to_string());
                 s.store.save();
+                if matches!(k, "lock_left" | "lock_right" | "lockscreen") {
+                    apply_lock(&ui, &s);
+                }
+                if k == "zram" && s.live {
+                    let mb = match list[(i + 1) % list.len()] { "Off" => 0, "256 MB" => 256, "768 MB" => 768, "1 GB" => 1024, _ => 512 };
+                    std::thread::spawn(move || {
+                        sys::helper(&["zram", &mb.to_string()]);
+                    });
+                }
+                if k == "nightsched" {
+                    let w = ui.as_weak();
+                    slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+                        if let Some(ui) = w.upgrade() {
+                            crate::controller::update_night(&ui);
+                        }
+                    });
+                }
                 if k == "perf" && s.live {
                     // read at boot by cheip-shell.initd (CPU top speed)
                     let _ = std::fs::create_dir_all("/var/lib/cheip");
@@ -532,6 +683,18 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
             }
             show(&ui, &s);
+        } else if let Some(k) = key.strip_prefix("lock:") {
+            let kind: i32 = k.parse().unwrap_or(0);
+            if kind != lock_type(&s) {
+                if lock_type(&s) != 0 {
+                    // changing it asks for the current PIN or pattern first
+                    LOCK_NEXT.with(|n| n.set(kind));
+                    ui.global::<Settings>().set_lock_verify(true);
+                } else {
+                    lock_choose(&ui, &mut s, kind);
+                }
+            }
+            show(&ui, &s);
         } else if let Some(mac) = key.strip_prefix("bt:") {
             if s.live {
                 drop(s);
@@ -547,7 +710,16 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 bt_scan(&ui);
             }
         } else if key == "act:resetnet" {
-            toast(&ui, "Network settings reset");
+            if s.live {
+                std::thread::spawn(|| {
+                    sys::helper(&["netreset"]);
+                    for d in sys::bt_devices().into_iter().filter(|d| d.paired) {
+                        sys::bt_forget(&d.mac);
+                    }
+                });
+            }
+            BT.with(|b| b.borrow_mut().clear());
+            toast(&ui, "Saved Wi-Fi networks and paired devices forgotten");
         } else if key == "act:resetprefs" {
             let dev = s.store.data.prefs.get("dev").cloned();
             s.store.data.prefs.clear();
@@ -605,6 +777,10 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 if k == "labels" {
                     ui.global::<Style>().set_labels(on);
                 }
+                if k == "nightlight" {
+                    drop(s);
+                    crate::controller::update_night(&ui);
+                }
             }
         }
         refresh(&ui);
@@ -627,6 +803,16 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     refresh(&ui);
                 }
             }
+            return;
+        }
+        if key.as_str() == "sl:nightlevel" {
+            if let Some(st) = crate::controller::shared() {
+                if let Ok(mut st) = st.try_borrow_mut() {
+                    st.store.data.prefs.insert("nightlevel".into(), format!("{v:.2}"));
+                    st.store.save();
+                }
+            }
+            crate::controller::update_night(&ui);
             return;
         }
         if key.as_str() == "sl:brightness" {

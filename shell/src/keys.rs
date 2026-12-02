@@ -19,6 +19,12 @@ pub fn mono_secs() -> u64 {
     START.get_or_init(web_time::Instant::now).elapsed().as_secs() + 1
 }
 
+/// Milliseconds on the same clock (double presses)
+pub fn mono_ms() -> u64 {
+    static START: std::sync::OnceLock<web_time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(web_time::Instant::now).elapsed().as_millis() as u64 + 1
+}
+
 pub fn touch_activity() {
     LAST_ACTIVITY.store(mono_secs(), std::sync::atomic::Ordering::Relaxed);
 }

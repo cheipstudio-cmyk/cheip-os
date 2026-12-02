@@ -121,6 +121,21 @@ export global Sys {
     in property <bool> data-on: false;
     in property <bool> bt-on: false;
     in property <[NotifItem]> notifications;
+    // Lock screen: 0 swipe, 1 PIN, 2 pattern; its two shortcuts (torcia,
+    // camera, calculator, notes, none) and how much of the notifications shows
+    in property <int> lock-type: 0;
+    in property <string> lock-left: "torcia";
+    in property <string> lock-right: "camera";
+    in property <bool> lock-notifs: true;
+    // the PIN or pattern typed on the lock screen: true when it is right
+    pure callback lock-check(string) -> bool;
+    // one icon per app with notifications, for the status bar and lock screen
+    in property <[string]> notif-icons;
+    in property <[string]> notif-apps;
+    in property <[NotifItem]> notif-latest;
+    in property <bool> torch-on: false;
+    // Night Light: strength of the amber layer over everything (0 = off)
+    in property <float> night-alpha: 0;
     // Suoni: 0 squillo, 1 vibrazione, 2 silenzioso
     in-out property <int> ringer: 0;
     in-out property <int> ringtone: 0;
@@ -544,6 +559,12 @@ export global Files {
 
 export global Settings {
     in-out property <string> page: "";
+    // Lock screen setup: 1 choose a PIN, 2 a pattern; verify the current one first
+    in-out property <int> lock-setup: 0;
+    in-out property <bool> lock-setup-open: false;
+    in-out property <bool> lock-verify: false;
+    callback lock-set(int, string);
+    callback lock-verified();
     in property <bool> wifi-on: true;
     in property <[WifiRow]> networks;
     in property <bool> wifi-busy: false;
@@ -697,7 +718,16 @@ export global DetoxG {
     in property <float> drift-x: 0.5;
     in property <float> drift-y: 0.4;
     in property <string> since: "";
-    out property <[string]> styles: ["Stack", "Bold", "Slim", "Outline", "Shapes", "Analog", "Orbit", "Words"];
+    out property <[string]> styles: ["Stack", "Bold", "Slim", "Outline", "Shapes", "Analog", "Orbit", "Words", "Neon", "Split", "Ring", "Mono"];
+    // clock colour: 0 follows the theme, then fixed colours
+    in-out property <int> color: 0;
+    out property <[color]> colors: [#000000, #ffffff, #ff5c8a, #ffb347, #7cf29c, #4fd8ff, #a78bff, #ff6b5c];
+    // night clock lying sideways (on a charger, on the bedside table)
+    in-out property <bool> landscape: false;
+    // the neon start, shown once when Detox begins
+    in-out property <bool> intro: false;
+    callback set-color(int);
+    callback set-landscape(bool);
     callback toggle-app(string);
     callback start();
     callback stop();

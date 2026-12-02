@@ -2,6 +2,7 @@ slint::include_modules!();
 
 pub mod apk;
 pub mod appinfo;
+pub mod night;
 pub mod ctl_appopts;
 pub mod calc;
 pub mod calendar;

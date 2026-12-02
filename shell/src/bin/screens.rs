@@ -256,6 +256,29 @@ fn main() {
         ui.global::<Weather>().set_place("Sesto Calende".into());
         ui.global::<Weather>().set_desc("Mostly sunny".into());
         ui.global::<Style>().set_labels(false);
+        // lock screen: notification icons, one opened, the player
+        {
+            let au = ui.global::<cheip_shell::Audio>();
+            au.set_active(true); au.set_playing(true); au.set_title("Midnight Synthwave".into()); au.set_sub("Kiasmos · Aether Sessions".into()); au.set_progress(0.62);
+        }
+        ctx.advance(600);
+        ctx.shot("lock-icons");
+        tap(156.0, 640.0 - 172.0);
+        ctx.advance(500);
+        ctx.shot("lock-peek");
+        ui.global::<Sys>().set_lock_type(1);
+        tap(180.0, 640.0 - 96.0);
+        ctx.advance(500);
+        ctx.shot("lock-pin");
+        ui.global::<Sys>().set_lock_type(2);
+        ctx.advance(400);
+        ctx.shot("lock-pattern");
+        ui.global::<Sys>().set_lock_type(0);
+        shell.set_controls_open(true);
+        ctx.advance(700);
+        ctx.shot("shade-player");
+        shell.set_controls_open(false);
+        ctx.advance(500);
         shell.invoke_unlock();
         ctx.advance(1500);
         ctx.shot("home-widgets");
@@ -278,6 +301,15 @@ fn main() {
         ctx.advance(600);
         open("settings");
         ctx.advance(900);
+        set.invoke_open_page("lockscreen".into());
+        ctx.advance(700);
+        ctx.shot("settings-lockscreen");
+        set.set_lock_setup(1);
+        set.set_lock_setup_open(true);
+        ctx.advance(600);
+        ctx.shot("settings-lock-setpin");
+        set.set_lock_setup_open(false);
+        ctx.advance(300);
         set.invoke_open_page("display".into());
         ctx.advance(700);
         ctx.shot("settings-display");

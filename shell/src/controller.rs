@@ -363,6 +363,10 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
     if crate::ctl_detox::quiet(ui, app_id) {
         return;
     }
+    // Do Not Disturb: into the shade without a sound, a buzz or a banner
+    if st.toggle_on("dnd") {
+        return;
+    }
     if !in_app {
         shell.set_headsup(item);
         shell.set_headsup_shown(true);
@@ -422,6 +426,10 @@ pub fn toast(ui: &AppWindow, text: &str) {
 /// Squillo continuo per la chiamata in arrivo
 pub fn start_ring(st: &mut State) {
     if st.ring_timer.is_some() {
+        return;
+    }
+    // Do Not Disturb: the call shows on screen, the phone stays silent
+    if st.toggle_on("dnd") {
         return;
     }
     let tick = || {
@@ -527,6 +535,28 @@ pub fn on_key(k: crate::keys::Key) {
             // Durante uno squillo il tasto accensione silenzia, come sui telefoni veri
             if s.ring_timer.is_some() {
                 stop_ring(&mut s);
+                return;
+            }
+            // Pressed twice quickly: the camera, from anywhere (Settings > Gestures)
+            thread_local! { static LAST_POWER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+            let now_ms = crate::keys::mono_ms();
+            let quick = LAST_POWER.with(|l| now_ms.saturating_sub(l.replace(now_ms)) < 450);
+            if quick && s.store.data.prefs.get("p_powercam").map(|v| v != "0").unwrap_or(true) && s.call.is_none() {
+                LAST_POWER.with(|l| l.set(0));
+                s.screen_off = false;
+                crate::keys::touch_activity();
+                let g = ui.global::<Shell>();
+                g.set_screen_off(false);
+                g.set_controls_open(false);
+                if s.live {
+                    sys::set_screen(true);
+                    std::thread::spawn(|| { sys::helper(&["ui", "on"]); });
+                }
+                drop(s);
+                crate::feedback::vibrate(30);
+                g.invoke_unlock();
+                let w = ui.window().size().to_logical(ui.window().scale_factor());
+                g.invoke_open_app("camera".into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
                 return;
             }
             s.screen_off = !s.screen_off;
@@ -1418,6 +1448,7 @@ pub fn push_toggles(ui: &AppWindow, st: &State) {
     s.set_data_on(st.toggle_on("dati"));
     s.set_bt_on(st.toggle_on("bt"));
     s.set_eco_on(st.toggle_on("eco"));
+    s.set_torch_on(st.toggle_on("torcia"));
 }
 
 fn badge_for(st: &State, id: &str) -> i32 {
@@ -1578,7 +1609,21 @@ pub fn push_recents(ui: &AppWindow, st: &State) {
 }
 
 pub fn push_notifs(ui: &AppWindow, st: &State) {
-    ui.global::<Sys>().set_notifications(model(st.notifs.clone()));
+    let s = ui.global::<Sys>();
+    s.set_notifications(model(st.notifs.clone()));
+    // one icon per app, newest first; work in progress (downloads) left out
+    let mut apps: Vec<(String, SharedString)> = Vec::new();
+    let mut latest: Vec<NotifItem> = Vec::new();
+    for n in &st.notifs {
+        if n.progress >= 0.0 || apps.iter().any(|(a, _)| a == n.app_id.as_str()) {
+            continue;
+        }
+        apps.push((n.app_id.to_string(), n.glyph.clone()));
+        latest.push(n.clone());
+    }
+    s.set_notif_latest(model(latest));
+    s.set_notif_apps(model(apps.iter().map(|(a, _)| SharedString::from(a.as_str())).collect()));
+    s.set_notif_icons(model(apps.into_iter().map(|(_, g)| g).collect()));
 }
 
 fn push_calendar(ui: &AppWindow, st: &State) {
@@ -1738,6 +1783,22 @@ pub fn push_widgets(ui: &AppWindow, st: &State) {
 fn save_widgets(st: &mut State, v: &[String]) {
     st.store.data.prefs.insert("widgets".into(), v.join(","));
     st.store.save();
+}
+
+/// Night Light now: on by hand or on its schedule, with its strength
+pub fn update_night(ui: &AppWindow) {
+    let Some(st) = shared() else { return };
+    let Ok(st) = st.try_borrow() else { return };
+    let p = &st.store.data.prefs;
+    let manual = p.get("p_nightlight").map(|v| v == "1").unwrap_or(false);
+    let sched = p.get("nightsched").cloned().unwrap_or_else(|| "Off".into());
+    let level: f32 = p.get("nightlevel").and_then(|v| v.parse().ok()).unwrap_or(0.5);
+    let now = Local::now();
+    let mins = now.hour() as i32 * 60 + now.minute() as i32;
+    let sun = crate::ctl_weather::current_latlon()
+        .and_then(|(la, lo)| crate::night::sun_times(la, lo, now.ordinal(), now.offset().local_minus_utc() / 60));
+    let on = crate::night::active(manual, &sched, mins, sun);
+    ui.global::<Sys>().set_night_alpha(if on { 0.08 + 0.27 * level.clamp(0.0, 1.0) } else { 0.0 });
 }
 
 pub fn push_all(ui: &AppWindow, st: &State) {
@@ -2615,6 +2676,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_apps(&ui, &s);
     }));
     shell.on_close_recent(with!(ui, st, |ui, s, id| {
+        // closing the player app stops the sound and takes it out of the shade
+        if matches!(id.as_str(), "music" | "radio") && !s.recents.iter().any(|r| r.id != id.as_str() && matches!(r.id.as_str(), "music" | "radio")) {
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+                if let Some(ui) = w.upgrade() {
+                    ui.global::<crate::Audio>().invoke_stop();
+                }
+            });
+        }
         // Closing from the recent apps ends the app and frees its memory
         #[cfg(feature = "native")]
         if s.live {
@@ -2631,6 +2701,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_apps(&ui, &s);
     }));
     shell.on_close_all(with!(ui, st, |ui, s| {
+        if s.recents.iter().any(|r| matches!(r.id.as_str(), "music" | "radio")) {
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+                if let Some(ui) = w.upgrade() {
+                    ui.global::<crate::Audio>().invoke_stop();
+                }
+            });
+        }
         #[cfg(feature = "native")]
         if s.live {
             let android: Vec<String> = s.recents.iter().filter(|r| r.android).map(|r| r.id.clone()).collect();
@@ -2889,6 +2967,11 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
                 }
             }
             push_clock(&ui, Local::now().naive_local());
+            // Night Light on its schedule: checked every 30 s
+            thread_local! { static NL: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+            if NL.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 30 == 1 }) {
+                update_night(&ui);
+            }
             // frame rate overlay: the renderer's own measure (every 120 frames)
             let on = shared().map(|st| st.borrow().store.data.prefs.get("fps").map(|v| v == "1").unwrap_or(false)).unwrap_or(false);
             let sys = ui.global::<Sys>();
