@@ -114,7 +114,9 @@ fn main() {
                     };
                     eprintln!("scene {frames} win {id}: layer {} at {},{} {}x{} {kind}", l.key, l.x, l.y, l.w, l.h);
                 }
-                if frames == 3 {
+                // a scene comes only when something changed on screen (two
+                // at start for a terminal), so typing waits for the second
+                if frames == 2 {
                     h.tx.send(ToWl::Text("ls /".into())).ok();
                     h.tx.send(ToWl::Key(28)).ok();
                 }
