@@ -11,7 +11,9 @@ export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
 export struct RecentItem { id: string, name: string, glyph: string, mem: int, state: string, android: bool, shot: image, has-shot: bool }
 export struct DayCell { n: int, col: int, row: int, in-month: bool, today: bool, selected: bool, has-events: bool }
 export struct EventItem { id: int, h: int, m: int, time: string, title: string, remind: int, remind-label: string, day: string, past: bool }
-export struct NoteItem { id: int, title: string, body: string, pinned: bool, col: int, row: int }
+// one line of a checklist: idx is its place in the note (for edits)
+export struct CheckRow { idx: int, text: string, done: bool }
+export struct NoteItem { id: int, title: string, body: string, pinned: bool, col: int, row: int, checklist: bool, preview: [CheckRow], more: int }
 export struct CallRow { name: string, number: string, when: string, dir: string, initial: string }
 export struct ContactRow { name: string, number: string, initial: string }
 export struct ThreadRow { number: string, name: string, last: string, when: string, unread: int, initial: string }
@@ -333,6 +335,21 @@ export global Notes {
     callback save(int, string, string);
     callback toggle-pin(int);
     callback remove(int);
+    // Checklists. The open note: its title, items to do and items done
+    in property <bool> cur-checklist;
+    in property <string> cur-title;
+    in property <[CheckRow]> cur-todo;
+    in property <[CheckRow]> cur-done;
+    callback open(int);
+    // a new empty checklist, its id
+    callback new-list() -> int;
+    callback set-title(int, string);
+    callback add-item(int, string);
+    callback toggle-item(int, int);
+    callback edit-item(int, int, string);
+    callback delete-item(int, int);
+    // leaving a checklist: an empty one (no title, no items) is dropped
+    callback close-list(int);
 }
 
 export global Cam {

@@ -13,7 +13,7 @@ fn ts(d: u32, h: u32, m: u32) -> i64 {
 }
 
 pub fn store() -> Store {
-    let n = |id, t: &str, b: &str, p, u| Note { id, title: t.into(), body: b.into(), pinned: p, updated: u };
+    let n = |id, t: &str, b: &str, p, u| Note { id, title: t.into(), body: b.into(), pinned: p, updated: u, checklist: false, items: vec![] };
     let e = |d: &str, t: &str, x: &str| Event::new(d, t, x);
     let c = |n: &str, num: &str| Contact { name: n.into(), number: num.into() };
     let call = |num: &str, t, dir: &str, secs| CallLog { number: num.into(), ts: t, dir: dir.into(), secs };
@@ -22,7 +22,13 @@ pub fn store() -> Store {
         app_order: vec![],
         dock: crate::store::default_dock(),
         notes: vec![
-            n(1, "Groceries", "Milk, bread, cat food", true, 10),
+            {
+                let ci = |t: &str, d| crate::store::CheckItem { text: t.into(), done: d };
+                let mut g = n(1, "Groceries", "", true, 10);
+                g.checklist = true;
+                g.items = vec![ci("Milk", false), ci("Bread", true), ci("Cat food", false), ci("Coffee", false), ci("Apples", true)];
+                g
+            },
             n(2, "OS ideas", "Edge gestures, weather widget on home", true, 9),
             n(3, "To do", "Boot shim, touch test, Waydroid", false, 8),
             n(4, "Wi-Fi code", "Ask at home", false, 7),

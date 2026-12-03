@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Sys, Shell, Cal, Notes, Cam, EventItem } from "data.slint";
+import { Sys, Shell, Cal, Notes, Cam, EventItem, NoteItem, CheckRow } from "data.slint";
 import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader } from "components.slint";
 import { TimePicker } from "clock.slint";
 
@@ -226,17 +226,96 @@ export component CalendarApp inherits Rectangle {
 
 
 // ---------- Note ----------
+// A checkbox glyph: an outlined square, filled with a tick when done
+component CheckBox inherits Rectangle {
+    in property <bool> on;
+    in property <length> size: 22px;
+    in property <color> tint: Theme.primary;
+    width: root.size; height: root.size;
+    border-radius: root.size * 0.22;
+    border-width: root.on ? 0px : max(1.5px, root.size / 11);
+    border-color: Theme.on-surface-variant;
+    background: root.on ? root.tint : transparent;
+    animate background { duration: Theme.fast; }
+    if root.on: Icon { d: Icons.check; size: root.size * 0.86; tint: Theme.on-primary; }
+}
+
+// One checklist line in the editor: box, text (tap to edit), remove
+component CheckLine inherits Rectangle {
+    in property <CheckRow> item;
+    in property <bool> editing;
+    callback toggle();
+    callback start-edit();
+    callback commit(string);
+    callback remove();
+    height: max(48px, (root.editing ? 24px : label.preferred-height) + 24px);
+    background: transparent;
+    Rectangle {
+        x: 0; y: 0; width: 48px; height: 48px;
+        CheckBox { on: root.item.done; }
+        cb := TouchArea { clicked => { root.toggle(); } }
+    }
+    label := Text {
+        x: 52px; y: 12px; width: root.width - 52px - 48px;
+        visible: !root.editing;
+        text: root.item.text; wrap: word-wrap;
+        color: root.item.done ? Theme.on-surface-variant : Theme.on-surface;
+        font-family: Theme.body; font-size: 16px;
+    }
+    // strike-through on the first line of a done item
+    if root.item.done && !root.editing: Rectangle {
+        x: 52px; y: 12px + 11px; height: 1.5px;
+        width: min(label.width, strike.preferred-width);
+        background: Theme.on-surface-variant;
+    }
+    strike := Text { visible: false; text: root.item.text; font-family: Theme.body; font-size: 16px; }
+    if !root.editing: TouchArea { x: 52px; width: root.width - 100px; clicked => { root.start-edit(); } }
+    if root.editing: inp := TextInput {
+        x: 52px; y: 12px; width: root.width - 52px - 48px; height: 24px;
+        text: root.item.text; single-line: true;
+        color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
+        init => { self.focus(); self.select-all(); }
+        accepted => { root.commit(self.text); }
+        changed has-focus => { if (!self.has-focus) { root.commit(self.text); } }
+    }
+    RoundButton {
+        x: root.width - 44px; y: 2px; size: 44px; icon-size: 20px; icon: Icons.close;
+        clicked => { root.remove(); }
+    }
+}
+
 export component NotesApp inherits Rectangle {
     background: Theme.surface;
     property <int> editing: -2;
-    property <string> draft-title;
-    property <string> draft-body;
+    property <bool> menu: false;
+    // the checklist line being typed in (its index in the note), -1 none
+    property <int> edit-idx: -1;
     property <length> card-w: (root.width - 40px) / 2;
+    property <bool> list-open: root.editing >= 0 && Notes.cur-checklist;
+
+    function open-note(n: NoteItem) {
+        Notes.open(n.id);
+        root.edit-idx = -1;
+        t.text = n.title;
+        b.text = n.body;
+        lt.text = Notes.cur-title;
+        root.editing = n.id;
+    }
+    function close-editor() {
+        if (root.list-open) {
+            Notes.set-title(root.editing, lt.text);
+            Notes.close-list(root.editing);
+        } else if (t.text != "" || b.text != "") {
+            Notes.save(root.editing, t.text, b.text);
+        }
+        root.edit-idx = -1;
+        root.editing = -2;
+    }
 
     StatusBar { y: 0; width: parent.width; }
     Text {
-        x: 24px; y: 40px;
-        text: "Notes";
+        x: 24px; y: 40px; width: root.width - 90px;
+        text: "Notes"; overflow: elide;
         color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
     }
     AppGear { x: root.width - 60px; y: 38px; app: "notes"; }
@@ -258,6 +337,7 @@ export component NotesApp inherits Rectangle {
             border-radius: nta.pressed ? 18px : 28px;
             background: n.pinned ? Theme.primary-container.mix(Theme.container-high, 0.4) : Theme.container-high;
             animate border-radius { duration: 300ms; easing: spring(0.35); }
+            clip: true;
             VerticalLayout {
                 padding: 16px; spacing: 6px; alignment: start;
                 HorizontalLayout {
@@ -265,26 +345,64 @@ export component NotesApp inherits Rectangle {
                     Text { text: n.title; color: n.pinned ? Theme.on-primary-container : Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 17px; overflow: elide; }
                     if n.pinned: Icon { d: Icons.pin-f; size: 16px; tint: Theme.on-primary-container; }
                 }
-                Text { text: n.body; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; overflow: elide; height: 72px; }
-            }
-            nta := TouchArea {
-                clicked => {
-                    root.draft-title = n.title;
-                    root.draft-body = n.body;
-                    root.editing = n.id;
+                if !n.checklist: Text { text: n.body; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; wrap: word-wrap; overflow: elide; height: 72px; }
+                if n.checklist: VerticalLayout {
+                    spacing: 4px; height: 72px; alignment: start;
+                    for c in n.preview: HorizontalLayout {
+                        spacing: 8px; height: 18px;
+                        VerticalLayout { alignment: center; CheckBox { on: c.done; size: 14px; tint: Theme.on-surface-variant; } }
+                        Text {
+                            text: c.text; overflow: elide; vertical-alignment: center;
+                            color: c.done ? Theme.on-surface-variant.with-alpha(0.7) : Theme.on-surface-variant;
+                            font-family: Theme.body; font-size: 13px;
+                        }
+                    }
+                    if n.more > 0: Text { text: "+" + n.more + " more"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+                    if n.preview.length == 0: Text { text: "Empty list"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
                 }
             }
+            nta := TouchArea { clicked => { root.open-note(n); } }
         }
     }
     if Notes.notes.length == 0: EmptyState {
         y: 140px; height: root.height - 140px - 96px;
-        icon: Icons.notes; title: "No notes yet"; hint: "Tap Note to write one";
+        icon: Icons.notes; title: "No notes yet"; hint: "Tap New to write a note or a checklist";
     }
 
+    // the create menu: a text note or a checklist
+    if root.menu: Rectangle {
+        background: Theme.scrim.with-alpha(0.32);
+        TouchArea { clicked => { root.menu = false; } }
+    }
+    for opt[i] in [{ label: "Checklist", icon: Icons.check }, { label: "Text", icon: Icons.notes }]: Rectangle {
+        x: root.width - self.width - 20px;
+        y: root.menu ? root.height - 24px - 56px - 12px - (i + 1) * 56px : root.height;
+        width: ol.preferred-width + 72px; height: 48px; border-radius: 24px;
+        opacity: root.menu ? 1 : 0;
+        visible: self.opacity > 0;
+        animate y, opacity { duration: 260ms; easing: Theme.ease; }
+        background: ota.pressed ? Theme.secondary-container.darker(0.08) : Theme.secondary-container;
+        Icon { x: 18px; d: opt.icon; size: 22px; tint: Theme.on-secondary-container; }
+        ol := Text { x: 52px; text: opt.label; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; height: parent.height; }
+        ota := TouchArea {
+            clicked => {
+                root.menu = false;
+                root.edit-idx = -1;
+                if (i == 0) {
+                    root.editing = Notes.new-list();
+                    lt.text = "";
+                } else {
+                    Notes.open(-1);
+                    t.text = ""; b.text = "";
+                    root.editing = -1;
+                }
+            }
+        }
+    }
     Fab {
         x: root.width - self.width - 20px; y: root.height - self.height - 24px;
-        icon: Icons.edit; label: "Note";
-        clicked => { root.draft-title = ""; root.draft-body = ""; root.editing = -1; }
+        icon: root.menu ? Icons.close : Icons.edit; label: root.menu ? "" : "New";
+        clicked => { root.menu = !root.menu; }
     }
 
     // Editor a schermo intero
@@ -294,26 +412,92 @@ export component NotesApp inherits Rectangle {
         background: Theme.surface;
         animate y { duration: Theme.slow; easing: Theme.ease; }
         StatusBar { y: 0; width: parent.width; }
-        RoundButton {
-            x: 16px; y: 32px; icon: Icons.back;
-            clicked => {
-                if (t.text != "" || b.text != "") { Notes.save(root.editing, t.text, b.text); }
-                root.editing = -2;
-            }
-        }
+        RoundButton { x: 16px; y: 32px; icon: Icons.back; clicked => { root.close-editor(); } }
         if root.editing >= 0: RoundButton { x: root.width - 116px; y: 32px; icon: Icons.pin; clicked => { Notes.toggle-pin(root.editing); } }
-        if root.editing >= 0: RoundButton { x: root.width - 60px; y: 32px; icon: Icons.trash; clicked => { Notes.remove(root.editing); root.editing = -2; } }
+        if root.editing >= 0: RoundButton { x: root.width - 60px; y: 32px; icon: Icons.trash; clicked => { Notes.remove(root.editing); root.edit-idx = -1; root.editing = -2; } }
+
+        // text note
         t := TextInput {
             x: 20px; y: 92px; width: parent.width - 40px; height: 40px;
-            text: root.draft-title;
+            visible: !root.list-open;
             color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 28px;
             single-line: true;
         }
+        if !root.list-open && t.text == "": Text {
+            x: 20px; y: 92px; height: 40px; vertical-alignment: center; text: "Title";
+            color: Theme.on-surface-variant; font-family: Theme.display; font-size: 28px;
+        }
         b := TextInput {
             x: 20px; y: 140px; width: parent.width - 40px; height: parent.height - 160px;
-            text: root.draft-body;
+            visible: !root.list-open;
             color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
             single-line: false; wrap: word-wrap;
+        }
+        if !root.list-open && b.text == "": Text {
+            x: 20px; y: 140px; text: "Note"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
+        }
+
+        // checklist
+        lt := TextInput {
+            x: 20px; y: 92px; width: parent.width - 40px; height: 40px;
+            visible: root.list-open;
+            color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 28px;
+            single-line: true;
+            accepted => { Notes.set-title(root.editing, self.text); add.focus(); }
+        }
+        if root.list-open && lt.text == "": Text {
+            x: 20px; y: 92px; height: 40px; vertical-alignment: center; text: "Title";
+            color: Theme.on-surface-variant; font-family: Theme.display; font-size: 28px;
+        }
+        Flickable {
+            x: 8px; y: 140px; width: parent.width - 16px; height: parent.height - 140px;
+            visible: root.list-open;
+            content-height: cl.preferred-height + 120px;
+            cl := VerticalLayout {
+                alignment: start; spacing: 0px;
+                for r in Notes.cur-todo: CheckLine {
+                    item: r; editing: root.edit-idx == r.idx;
+                    toggle => { root.edit-idx = -1; Notes.toggle-item(root.editing, r.idx); }
+                    start-edit => { root.edit-idx = r.idx; }
+                    commit(text) => { if (root.edit-idx == r.idx) { root.edit-idx = -1; Notes.edit-item(root.editing, r.idx, text); } }
+                    remove => { root.edit-idx = -1; Notes.delete-item(root.editing, r.idx); }
+                }
+                // add an item: Enter keeps the field open for the next one
+                Rectangle {
+                    height: 48px;
+                    Icon { x: 13px; d: Icons.plus; size: 22px; tint: Theme.on-surface-variant; }
+                    if add.text == "": Text {
+                        x: 52px; height: parent.height; vertical-alignment: center;
+                        text: "Add item"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
+                    }
+                    add := TextInput {
+                        x: 52px; width: parent.width - 100px; height: parent.height;
+                        vertical-alignment: center; single-line: true;
+                        color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
+                        accepted => { if (self.text != "") { Notes.add-item(root.editing, self.text); self.text = ""; } }
+                    }
+                    if add.text != "": RoundButton {
+                        x: parent.width - 44px; y: 2px; size: 44px; icon-size: 22px; icon: Icons.check; tint: Theme.primary;
+                        clicked => { Notes.add-item(root.editing, add.text); add.text = ""; add.focus(); }
+                    }
+                }
+                if Notes.cur-done.length > 0: Rectangle {
+                    height: 52px;
+                    Rectangle { x: 12px; y: 8px; width: parent.width - 24px; height: 1px; background: Theme.outline-variant; }
+                    Text {
+                        x: 16px; y: 18px; width: parent.width - 32px; overflow: elide;
+                        text: Notes.cur-done.length == 1 ? "1 ticked item" : Notes.cur-done.length + " ticked items";
+                        color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; font-weight: 600;
+                    }
+                }
+                for r in Notes.cur-done: CheckLine {
+                    item: r; editing: root.edit-idx == r.idx;
+                    toggle => { root.edit-idx = -1; Notes.toggle-item(root.editing, r.idx); }
+                    start-edit => { root.edit-idx = r.idx; }
+                    commit(text) => { if (root.edit-idx == r.idx) { root.edit-idx = -1; Notes.edit-item(root.editing, r.idx, text); } }
+                    remove => { root.edit-idx = -1; Notes.delete-item(root.editing, r.idx); }
+                }
+            }
         }
     }
 }
