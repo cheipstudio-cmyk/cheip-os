@@ -24,7 +24,10 @@ mtp_start() {
 	mountpoint -q /dev/ffs-mtp || { echo "mtp: functionfs not mounted"; return 1; }
 	mkdir -p /etc/umtprd
 	H=$(awk -F: '$3 == 10000 {print $6}' /etc/passwd); H=${H:-/home/cheip}
-	STORES=""
+	# the whole microSD home first (what Windows shows as the phone), then
+	# the usual folders; inotify stays off (0.4.86 froze with it on)
+	STORES="storage \"$H\" \"microSD\" \"rw\"
+"
 	for d in Documents Downloads Pictures Music Movies; do
 		[ -d "$H/$d" ] || { mkdir -p "$H/$d" && chown 10000:10000 "$H/$d"; }
 		STORES="${STORES}storage \"$H/$d\" \"$d\" \"rw\"
