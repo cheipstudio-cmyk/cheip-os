@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.20
+- Overclock for real: with it on, a busy phone now goes to 1.4 or 1.6 GHz (the system never asked for more than 1.19 GHz)
+
 ## 0.6.19
 - Audio chip: the driver no longer talks to it. On the Lumia 735 that first contact crashed the system about a minute after start; sound stays off until it is fixed properly
 - Wi-Fi icon back in the status bar: Wi-Fi comes up after the home screen and was read as off
