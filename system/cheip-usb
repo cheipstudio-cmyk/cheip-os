@@ -104,6 +104,14 @@ if [ "${1:-}" = files ]; then
 	[ -e /var/lib/cheip/mtp ] && mtp_start
 	echo "$UDC" > "$G/cheip/UDC" || { echo "files: bind failed with MTP, without it"; mtp_stop; echo "$UDC" > "$G/cheip/UDC"; exit 1; }
 	echo "files: $( [ -e "$G/cheip/configs/c.1/ffs.mtp" ] && echo on || echo off )"
+	# the rebind takes the network card down: its address back on, so the
+	# PC keeps reaching the phone over the cable (SSH, logs) with files on
+	IF=$(cat "$G/cheip/functions/ncm.cheip/ifname" 2>/dev/null)
+	if [ -n "$IF" ]; then
+		ip addr add 172.16.42.1/24 dev "$IF" 2>/dev/null
+		ip link set "$IF" up 2>/dev/null
+		pgrep -f cheip-udhcpd.conf >/dev/null || udhcpd -f /run/cheip-udhcpd.conf >/dev/null 2>&1 &
+	fi
 	# asked for file transfer but MTP did not come up: say so (the switch
 	# in Settings goes back off instead of lying)
 	if [ -e /var/lib/cheip/mtp ] && [ ! -e "$G/cheip/configs/c.1/ffs.mtp" ]; then
