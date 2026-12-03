@@ -33,9 +33,12 @@ component FileListRow inherits Rectangle {
     callback long-pressed();
     property <bool> long: false;
     height: 64px;
-    border-radius: 16px;
-    background: root.item.selected ? Theme.secondary-container : (ta.pressed ? Theme.raised : transparent);
-    animate background { duration: Theme.fast; }
+    // the tint sits 2px in, so two selected rows stay apart
+    Rectangle {
+        x: 0; y: 2px; width: root.width; height: root.height - 4px; border-radius: 16px;
+        background: root.item.selected ? Theme.secondary-container : (ta.pressed ? Theme.raised : transparent);
+        animate background { duration: Theme.fast; }
+    }
     if root.item.selected: Rectangle {
         x: 0; y: 10px; width: 44px; height: 44px; border-radius: 22px; background: Theme.primary;
         Icon { d: Icons.check; tint: Theme.on-primary; size: 22px; }
@@ -346,7 +349,7 @@ export component FilesApp inherits Rectangle {
         }
         Text {
             x: 18px; y: 34px; width: parent.width - 36px - paste.width - cancel.width;
-            text: Files.view == "folder" ? "Open the folder, then paste" : "Open Internal storage to choose a folder";
+            text: Files.view == "folder" ? "Pick a folder" : "Open a folder first";
             color: Theme.inverse-on-surface.with-alpha(0.7); font-family: Theme.body; font-size: 12px; overflow: elide;
         }
         cancel := Rectangle {

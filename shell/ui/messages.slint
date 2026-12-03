@@ -107,7 +107,7 @@ export component MessagesApp inherits Rectangle {
             for t[i] in Msg.threads: ThreadItem {
                 y: i * 78px; width: tf.width;
                 t: t; hue: i; first: i == 0; last: i == Msg.threads.length - 1;
-                open => { root.searching = false; Msg.open-thread(t.number); }
+                open => { Msg.open-thread(t.number); if (root.searching) { root.searching = false; Msg.search(""); } }
                 long-pressed => { root.confirm-number = t.number; root.confirm-name = t.name; }
             }
         }

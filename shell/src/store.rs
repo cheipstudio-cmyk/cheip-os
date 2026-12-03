@@ -274,6 +274,8 @@ impl Store {
 
     /// A new, empty checklist note; its id
     pub fn new_checklist(&mut self, now: i64) -> i32 {
+        // a list left empty earlier (the app closed while it was open) goes
+        self.data.notes.retain(|n| !(n.checklist && n.title.trim().is_empty() && n.items.is_empty()));
         let new_id = self.data.notes.iter().map(|n| n.id).max().unwrap_or(0) + 1;
         self.data.notes.push(Note { id: new_id, title: String::new(), body: String::new(), pinned: false, updated: now, checklist: true, items: vec![] });
         new_id

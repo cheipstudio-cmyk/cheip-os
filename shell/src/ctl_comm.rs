@@ -133,7 +133,11 @@ pub fn push_phone(ui: &AppWindow, st: &State) {
                     initial: crate::controller::initial(&name),
                     name: name.into(),
                     number: c.number.clone().into(),
-                    when: when(c.ts, now).into(),
+                    // the day is the group header: the row shows the time
+                    when: chrono::DateTime::from_timestamp(c.ts, 0)
+                        .map(|d| d.with_timezone(&Local).format("%H:%M").to_string())
+                        .unwrap_or_default()
+                        .into(),
                     dir: c.dir.clone().into(),
                     day: "".into(),
                     detail: call_detail(&c.dir, c.secs).into(),
