@@ -244,6 +244,48 @@ def main():
             return body[:i] + edge + body[e:]
         dts, _ = edit_node(dts, r"^\t\tremoteproc@fe200000 \{", adsp)
         audio = "ADSP + APR"
+        # SLIMbus to the WCD9306 codec: the ADSP frames the bus, Linux joins
+        # as a satellite through the NGD controller, its messages over BAM.
+        # Addresses and interrupts from the downstream msm8226 tree. No
+        # codec node yet (the driver is being written): this brings up the
+        # bus so the codec shows in /sys/bus/slimbus/devices
+        if "qcom,slim-ngd-v1.5.0" not in dts:
+            bam_ph = max(used | {0x100}) + 0x40
+            used.add(bam_ph)
+            def soc(body):
+                nodes = (
+                    f"\n\t\tdma-controller@fe104000 {{\n"
+                    f"\t\t\tcompatible = \"qcom,bam-v1.4.0\";\n"
+                    f"\t\t\treg = <0xfe104000 0x20000>;\n"
+                    f"\t\t\tinterrupts = <0x00 0xa4 0x04>;\n"
+                    f"\t\t\t#dma-cells = <0x01>;\n"
+                    f"\t\t\tqcom,ee = <0x01>;\n"
+                    f"\t\t\tqcom,num-ees = <0x02>;\n"
+                    f"\t\t\tnum-channels = <0x1f>;\n"
+                    f"\t\t\tqcom,controlled-remotely;\n"
+                    f"\t\t\tphandle = <{bam_ph:#x}>;\n"
+                    f"\t\t}};\n"
+                    f"\n\t\tslim-ngd@fe12f000 {{\n"
+                    f"\t\t\tcompatible = \"qcom,slim-ngd-v1.5.0\";\n"
+                    f"\t\t\treg = <0xfe12f000 0x35000>;\n"
+                    f"\t\t\tinterrupts = <0x00 0xa3 0x04>;\n"
+                    f"\t\t\tdmas = <{bam_ph:#x} 0x03 {bam_ph:#x} 0x04>;\n"
+                    f"\t\t\tdma-names = \"rx\", \"tx\";\n"
+                    f"\t\t\t#address-cells = <0x01>;\n"
+                    f"\t\t\t#size-cells = <0x00>;\n"
+                    f"\t\t\tngd@1 {{\n"
+                    f"\t\t\t\treg = <0x01>;\n"
+                    f"\t\t\t\t#address-cells = <0x02>;\n"
+                    f"\t\t\t\t#size-cells = <0x00>;\n"
+                    f"\t\t\t}};\n"
+                    f"\t\t}};\n"
+                )
+                return body[:-3] + nodes + body[-3:]
+            try:
+                dts, _ = edit_node(dts, r"^\tsoc \{", soc)
+                audio += " + SLIMbus"
+            except (Exception, SystemExit) as e:
+                print(f"SLIMbus not added: {e}", file=sys.stderr)
     except (Exception, SystemExit) as e:
         audio = f"no ADSP ({e})"
         print(f"ADSP not enabled: {e}", file=sys.stderr)
