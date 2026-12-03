@@ -1121,6 +1121,11 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
 pub fn volume() -> Option<f32> {
     let ctl = mixer_control()?;
+    if ctl.starts_with("RX4 Digital") {
+        // Codec digital gain (WCD9306): read in dB, the slider maps -40..0 dB
+        let out = Command::new("amixer").args(["get", &ctl]).output().ok()?;
+        return parse_db(&String::from_utf8_lossy(&out.stdout)).map(db_to_level);
+    }
     let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
 }
@@ -1138,7 +1143,8 @@ fn mixer_control() -> Option<String> {
 }
 
 pub fn pick_control(names: &[String]) -> Option<String> {
-    for want in ["Master", "A2DP", "Speaker", "PCM"] {
+    // The Lumia codec card has no Master: its speaker path ends in RX4
+    for want in ["Master", "A2DP", "RX4 Digital", "Speaker", "PCM"] {
         if let Some(n) = names.iter().find(|n| n.contains(want)) {
             return Some(n.clone());
         }
@@ -1152,8 +1158,35 @@ pub fn parse_volume(s: &str) -> Option<f32> {
     s[start + 1..end].parse::<f32>().ok().map(|v| v / 100.0)
 }
 
+/// "[-20.00dB]" in amixer output
+pub fn parse_db(s: &str) -> Option<f32> {
+    let end = s.find("dB]")?;
+    let start = s[..end].rfind('[')?;
+    s[start + 1..end].parse::<f32>().ok()
+}
+
+/// Slider 0..1 to codec gain: 0 is muted, then -40..0 dB, never above 0 dB so
+/// the digital path cannot clip
+pub fn level_to_db(v: f32) -> i32 {
+    let v = v.clamp(0.0, 1.0);
+    if v <= 0.001 { -84 } else { (-40.0 + v * 40.0).round() as i32 }
+}
+
+pub fn db_to_level(db: f32) -> f32 {
+    if db <= -80.0 { 0.0 } else { ((db + 40.0) / 40.0).clamp(0.0, 1.0) }
+}
+
 pub fn set_volume(v: f32) {
     let Some(ctl) = mixer_control() else { return };
+    if ctl.starts_with("RX4 Digital") {
+        // Speaker (RX4) and headphones (RX1, RX2) together, so the level does
+        // not jump when a headset is plugged in
+        let db = format!("{}dB", level_to_db(v));
+        for c in ["RX4 Digital", "RX1 Digital", "RX2 Digital"] {
+            run("amixer", &["-q", "set", c, &db]);
+        }
+        return;
+    }
     run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);
 }
 
@@ -1327,6 +1360,11 @@ mod tests {
         assert!(asound_conf(Some("11:22:33:44:55:66")).contains("defaults.bluealsa.device \"11:22:33:44:55:66\""));
         assert!(!asound_conf(None).contains("bluealsa"));
         assert_eq!(pick_control(&["Mic".into(), "JBL A2DP".into()]).as_deref(), Some("JBL A2DP"));
+        assert_eq!(pick_control(&["ADC1".into(), "RX1 Digital".into(), "RX4 Digital".into()]).as_deref(), Some("RX4 Digital"));
+        assert_eq!(parse_db("Mono: 104 [-20.00dB]"), Some(-20.0));
+        assert_eq!(level_to_db(0.0), -84);
+        assert_eq!(level_to_db(1.0), 0);
+        assert!((db_to_level(-20.0) - 0.5).abs() < 0.01);
     }
 
     #[test]

@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.14
+- Audio: driver for the phone's sound chip (WCD9306), the sound card "Lumia 735" with speaker, earpiece, headphones and the three mics, turned on at start. First version: if you hear nothing, the logs tell us what to fix
+- Volume buttons move the real speaker and headphone gain, never above 0 dB so it does not distort
+- Deep sleep for the CPU (Settings > System), tested on the first start and off by itself after a crash
+- Graphics overclock guarded the same way
+- The two extra I2C buses are on and scanned at start, to find the light sensor
+- Pin icon visible again in notes and menus
+
 ## 0.6.13
 - Notes: checklist notes next to text notes, ticked items at the bottom
 - Files: new folder, select many, copy, move, rename and delete, with a busy wheel
