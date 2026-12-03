@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Sys, Shell, Settings, AppEntry, RecentItem, ScreenId, NotifItem, Style, Clock, Weather, Audio, Cal, Notes } from "data.slint";
+import { Sys, Shell, Settings, AppEntry, RecentItem, ScreenId, NotifItem, Style, Clock, Weather, Audio, Cal, Notes, DetoxG } from "data.slint";
 import { Icon, Icons, StatusBar, Badge, AppIcon, Dot, RoundButton, PillButton, Card, Title, Slider } from "components.slint";
 
 // Sfondo con velo leggero per la leggibilita
@@ -353,8 +353,8 @@ export component LockScreen inherits Rectangle {
         }
         Timer { interval: 1600ms; running: root.hint; triggered => { root.hint = false; } }
 
-        // one round icon per app with notifications
-        HorizontalLayout {
+        // one round icon per app with notifications (none in Detox)
+        if !DetoxG.active: HorizontalLayout {
             y: root.height - 176px; height: 44px; alignment: center; spacing: 12px;
             for g[i] in Sys.notif-icons: Rectangle {
                 width: i < 5 ? 44px : 0px; visible: i < 5;

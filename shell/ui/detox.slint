@@ -21,12 +21,18 @@ export component DetoxClock inherits Rectangle {
     property <color> acc2: DetoxG.color == 0 ? Theme.tertiary : DetoxG.colors[DetoxG.color].mix(#ffffff, 0.6);
     property <color> c1: root.dim ? root.acc.mix(#000000, 0.45) : root.acc;
     property <color> c2: root.dim ? root.acc2.mix(#000000, 0.4) : root.acc2;
+    // containers in the chosen colour too (Shapes, Analog...): every style
+    // follows the colour picked in Detox
+    property <color> cont1: DetoxG.color == 0 ? Theme.primary-container : root.acc.mix(#000000, 0.55);
+    property <color> oncont1: DetoxG.color == 0 ? Theme.on-primary-container : root.acc.mix(#ffffff, 0.7);
+    property <color> cont2: DetoxG.color == 0 ? Theme.tertiary-container : root.acc2.mix(#000000, 0.7);
+    property <color> oncont2: DetoxG.color == 0 ? Theme.on-tertiary-container : root.acc2.mix(#ffffff, 0.6);
     property <color> c3: root.dim ? #5a5a5a : (DetoxG.color == 0 ? Theme.on-surface : #f2f2f2);
 
     // 0 Stack: hours over minutes, two tones (Pixel lock screen)
     if root.style == 0: Rectangle {
         Text { y: root.u * 8; width: root.width; text: Sys.hours; color: root.c1; font-family: Theme.display; font-weight: 500; font-size: root.u * 150; horizontal-alignment: center; }
-        Text { y: root.u * 160; width: root.width; text: Sys.minutes; color: root.dim ? root.c2 : Theme.secondary; font-family: Theme.display; font-weight: 500; font-size: root.u * 150; horizontal-alignment: center; }
+        Text { y: root.u * 160; width: root.width; text: Sys.minutes; color: root.dim ? root.c2 : root.c2; font-family: Theme.display; font-weight: 500; font-size: root.u * 150; horizontal-alignment: center; }
     }
     // 1 Bold: one heavy line, the colon in color
     if root.style == 1: HorizontalLayout {
@@ -52,10 +58,10 @@ export component DetoxClock inherits Rectangle {
     }
     // 4 Shapes: hours in a cookie, minutes in a clover (Material Expressive)
     if root.style == 4: Rectangle {
-        Path { x: root.u * 6; y: root.u * 6; width: root.u * 190; height: root.u * 190; commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100; fill: root.dim ? #1c1c1c : Theme.primary-container; }
-        Text { x: root.u * 6; y: root.u * 6; width: root.u * 190; height: root.u * 190; text: Sys.hours; color: root.dim ? root.c3 : Theme.on-primary-container; font-family: Theme.display; font-weight: 700; font-size: root.u * 96; horizontal-alignment: center; vertical-alignment: center; }
-        Path { x: root.u * 118; y: root.u * 140; width: root.u * 176; height: root.u * 176; commands: Shapes.clover; viewbox-width: 100; viewbox-height: 100; fill: root.dim ? #161616 : Theme.tertiary-container; }
-        Text { x: root.u * 118; y: root.u * 140; width: root.u * 176; height: root.u * 176; text: Sys.minutes; color: root.dim ? root.c3 : Theme.on-tertiary-container; font-family: Theme.display; font-weight: 700; font-size: root.u * 84; horizontal-alignment: center; vertical-alignment: center; }
+        Path { x: root.u * 6; y: root.u * 6; width: root.u * 190; height: root.u * 190; commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100; fill: root.dim ? #1c1c1c : root.cont1; }
+        Text { x: root.u * 6; y: root.u * 6; width: root.u * 190; height: root.u * 190; text: Sys.hours; color: root.dim ? root.c3 : root.oncont1; font-family: Theme.display; font-weight: 700; font-size: root.u * 96; horizontal-alignment: center; vertical-alignment: center; }
+        Path { x: root.u * 118; y: root.u * 140; width: root.u * 176; height: root.u * 176; commands: Shapes.clover; viewbox-width: 100; viewbox-height: 100; fill: root.dim ? #161616 : root.cont2; }
+        Text { x: root.u * 118; y: root.u * 140; width: root.u * 176; height: root.u * 176; text: Sys.minutes; color: root.dim ? root.c3 : root.oncont2; font-family: Theme.display; font-weight: 700; font-size: root.u * 84; horizontal-alignment: center; vertical-alignment: center; }
     }
     // 5 Analog: twelve dots, two rounded hands
     if root.style == 5: an := Rectangle {
@@ -84,7 +90,7 @@ export component DetoxClock inherits Rectangle {
             MoveTo { x: an.cx / 1px; y: an.cy / 1px; }
             LineTo { x: (an.cx + sin(an.ma) * an.r * 0.78) / 1px; y: (an.cy - cos(an.ma) * an.r * 0.78) / 1px; }
         }
-        Rectangle { x: parent.cx - root.u * 10; y: parent.cy - root.u * 10; width: root.u * 20; height: root.u * 20; border-radius: root.u * 10; background: root.dim ? #333 : Theme.on-primary-container; }
+        Rectangle { x: parent.cx - root.u * 10; y: parent.cy - root.u * 10; width: root.u * 20; height: root.u * 20; border-radius: root.u * 10; background: root.dim ? #333 : root.oncont1; }
     }
     // 6 Orbit: the hour inside, the minutes as an arc around it
     if root.style == 6: orb := Rectangle {

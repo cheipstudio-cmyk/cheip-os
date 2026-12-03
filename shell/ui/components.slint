@@ -1,7 +1,7 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Shapes } from "shapes.slint";
-import { Sys, AppEntry, Style, Shell, AppOpts } from "data.slint";
+import { Sys, AppEntry, Style, Shell, AppOpts, DetoxG } from "data.slint";
 
 export { Icons, Shapes }
 
@@ -150,7 +150,8 @@ export component StatusBar inherits Rectangle {
             vertical-alignment: center;
         }
         // apps with notifications, as on Android (at most four, then a dot)
-        if root.notifs: HorizontalLayout {
+        // none in Detox: nothing to look at
+        if root.notifs && !DetoxG.active: HorizontalLayout {
             padding-left: 4px; spacing: 5px;
             for g[i] in Sys.notif-icons: Icon { visible: i < 4; width: i < 4 ? 14px : 0px; d: g; size: 14px; tint: root.fg; y: 7px; }
             if Sys.notif-icons.length > 4: Rectangle { width: 4px; height: 4px; border-radius: 2px; background: root.fg; y: 12px; }

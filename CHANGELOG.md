@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.8
+- Detox: every clock style takes the colour you pick (Stack, Shapes, Analog and the others used the theme's containers)
+- Detox: the night clock starts on the charger also when the battery is full or charging is paused
+- Detox: no pull-down panel and no notification icons, in the status bar and on the lock screen
+
 ## 0.6.7
 - Calculator back to the built-in one, instant and smooth (the separate package did not open on the phone)
 - Quick settings: edit the tiles (pencil button): tap − to remove, + to add, hold and drag to move, Reset for the original set

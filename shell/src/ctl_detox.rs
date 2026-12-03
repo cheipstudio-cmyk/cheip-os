@@ -72,7 +72,10 @@ pub fn keep_awake(ui: &AppWindow, timed_out: bool) -> bool {
     restore(ui);
     // automatic: on the charger, on the Detox home, untouched for the timeout
     let home = !shell.get_app_open();
-    if timed_out && d.get_night_auto() && ui.global::<Sys>().get_charging() && home {
+    // (on the charger: plugged in counts, also when full or paused, which
+    // "charging" alone missed)
+    let plugged = ui.global::<Sys>().get_charging() || crate::system::charger_online().unwrap_or(false);
+    if timed_out && d.get_night_auto() && plugged && home {
         d.set_night(true);
         dim(ui);
         return true;
