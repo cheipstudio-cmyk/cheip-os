@@ -429,6 +429,14 @@ case "${1:-}" in
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
 		;;
+	airplane)
+		# every radio off (on) or back on (off)
+		case "${2:-}" in
+			on) rfkill block all ;;
+			off) rfkill unblock all ;;
+			*) echo "uso: airplane on|off" >&2; exit 2 ;;
+		esac
+		;;
 	overclock)
 		# Overclock on: armed for a test run; "boost ok" after ten stable
 		# minutes. Off: back to the normal top speed

@@ -718,7 +718,11 @@ pub fn radio(kind: &str, on: bool) {
             });
         }
         "all" => {
-            run("rfkill", &[if on { "unblock" } else { "block" }, "all"]);
+            // airplane mode: rfkill needs root, as for Bluetooth
+            let on = on;
+            std::thread::spawn(move || {
+                helper(&["airplane", if on { "off" } else { "on" }]);
+            });
         }
         _ => {}
     }
