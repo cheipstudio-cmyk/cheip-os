@@ -155,14 +155,32 @@ component SwitchItem inherits GroupItem {
     in property <string> label;
     in property <string> detail;
     in property <bool> on;
+    // false: a feature this phone can't do, switched off with the reason
+    in property <bool> enabled: true;
     callback toggled(bool);
-    height: root.detail != "" ? 76px : 60px;
-    VerticalLayout {
+    // long details wrap and the row grows (no text cut at 480 px)
+    height: root.detail != "" ? max(76px, sl.preferred-height + 22px) : 60px;
+    sl := VerticalLayout {
         x: 20px; width: parent.width - 100px; alignment: center; spacing: 2px;
-        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
-        if root.detail != "": Text { text: root.detail; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+        Text { text: root.label; color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.45); font-family: Theme.body; font-size: 17px; overflow: elide; }
+        if root.detail != "": Text { text: root.detail; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
-    Switch { x: parent.width - 68px; on: root.on; toggled(v) => { root.toggled(v); } }
+    Switch { x: parent.width - 68px; on: root.enabled && root.on; enabled: root.enabled; opacity: root.enabled ? 1 : 0.38; toggled(v) => { root.toggled(v); } }
+}
+
+// A setting with a value: tap to choose another (opens the choice sheet)
+component ChoiceItem inherits GroupItem {
+    in property <string> label;
+    in property <string> value;
+    callback clicked();
+    height: 76px;
+    pressed: cta.pressed;
+    VerticalLayout {
+        x: 20px; width: parent.width - 40px; alignment: center; spacing: 2px;
+        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; }
+        Text { text: root.value; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+    }
+    cta := TouchArea { clicked => { root.clicked(); } }
 }
 
 component InfoItem inherits GroupItem {
@@ -171,7 +189,7 @@ component InfoItem inherits GroupItem {
     height: 76px;
     VerticalLayout {
         x: 20px; width: parent.width - 40px; alignment: center; spacing: 2px;
-        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; }
         Text { text: root.value; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
     }
 }
@@ -279,7 +297,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { first: true; icon: Icons.wifi-f; hue: 0; label: "Network & internet"; detail: !Sys.has-wifi ? "No Wi-Fi hardware found" : (Sys.wifi-on ? "Wi-Fi, mobile data" : "Wi-Fi off"); clicked => { Settings.open-page("network"); } }
                     MainRow { last: true; icon: Icons.devices; hue: 0; label: "Connected devices"; detail: "Bluetooth, USB file transfer"; clicked => { Settings.open-page("devices"); } }
                     Rectangle { height: 14px; }
-                    MainRow { first: true; icon: Icons.apps; hue: 1; label: "Apps"; detail: "Recent apps, default apps"; clicked => { Settings.open-page("apps"); } }
+                    MainRow { first: true; icon: Icons.apps; hue: 1; label: "Apps"; detail: "Recent apps, all apps, Android"; clicked => { Settings.open-page("apps"); } }
                     MainRow { icon: Icons.bell-f; hue: 1; label: "Notifications"; detail: "Do Not Disturb"; clicked => { Settings.open-page("notifications"); } }
                     MainRow { icon: Icons.battery-f; hue: 1; label: "Battery"; detail: !Sys.has-battery ? "Level not available" : Sys.battery + "%" + (Sys.charging ? " · Charging" : ""); clicked => { Settings.open-page("battery"); } }
                     MainRow { last: true; icon: Icons.storage; hue: 1; label: "Storage"; detail: Settings.storage-used + " used of " + Settings.storage-total; clicked => { Settings.open-page("storage"); } }
@@ -438,7 +456,7 @@ export component SettingsApp inherits Rectangle {
         Rectangle { height: 14px; }
         SwitchItem { first: true; label: "Vibrate when ringing"; detail: "Also vibrate for calls"; on: Sys.vibrate-on-ring; toggled(v) => { Sys.vibrate-on-ring = v; Sys.pref("vibrate_ring", v ? 1 : 0); } }
         SwitchItem { label: "Charging sound"; detail: "When you plug in the charger"; on: Sys.snd-charge; toggled(v) => { Sys.pref("snd_charge", v ? 1 : 0); } }
-        SwitchItem { label: "Low battery alert"; detail: "Sound and notification at 15%"; on: Sys.snd-lowbat; toggled(v) => { Sys.pref("snd_lowbat", v ? 1 : 0); } }
+        SwitchItem { label: "Low battery alert"; detail: "A sound with the low battery warning"; on: Sys.snd-lowbat; toggled(v) => { Sys.pref("snd_lowbat", v ? 1 : 0); } }
         SwitchItem { label: "Screen lock sound"; detail: "Power key on and off"; on: Sys.snd-lock; toggled(v) => { Sys.pref("snd_lock", v ? 1 : 0); } }
         SwitchItem { last: true; label: "Touch vibration"; detail: "A light buzz on buttons and switches"; on: Sys.touch-vib; toggled(v) => { Sys.touch-vib = v; Sys.pref("touchvib", v ? 1 : 0); } }
     }
@@ -465,10 +483,15 @@ export component SettingsApp inherits Rectangle {
         }
         SwitchItem { last: true; label: "Adaptive brightness"; detail: Sys.has-light ? "Follows the light around you" : "Bright by day, dim at night"; on: Sys.auto-bright; toggled(v) => { Settings.row-toggled("x:autobright", v); } }
         Header { text: "   Rotation"; }
-        SwitchItem { first: true; last: true; label: "Auto-rotate screen"; detail: "Apps turn with the phone, the home stays upright"; on: Sys.auto-rotate; toggled(v) => { Settings.row-toggled("x:autorotate", v); } }
+        SwitchItem {
+            first: true; last: true; label: "Auto-rotate screen";
+            enabled: Sys.has-accel;
+            detail: Sys.has-accel ? "Apps turn with the phone, the home stays upright" : "Needs a sensor driver";
+            on: Sys.auto-rotate; toggled(v) => { Settings.row-toggled("x:autorotate", v); }
+        }
         Header { text: "   Night Light"; }
         SwitchItem { first: true; label: "Night Light"; detail: "Tints the screen amber, easier on the eyes"; on: Sys.night-alpha > 0.001; toggled(v) => { Settings.row-toggled("p:nightlight", v); } }
-        MainRow { last: true; icon: Icons.nightlight-f; hue: 1; label: "Night Light settings"; detail: "Intensity and schedule"; clicked => { Settings.open-page("nightlight"); } }
+        MainRow { last: true; icon: Icons.nightlight-f; hue: 1; label: "Night Light settings"; detail: "Intensity and schedule"; clicked => { Settings.row-clicked("nav:nightlight"); } }
         Header { text: "   System navigation"; }
         RadioRow { first: true; label: "3-button navigation"; on: Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 1); } }
         RadioRow { label: "Gesture navigation"; on: !Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 0); } }
@@ -509,7 +532,8 @@ export component SettingsApp inherits Rectangle {
             }
         }
         Rectangle { height: 14px; }
-        SwitchItem { first: true; last: true; label: "Use 24-hour format"; detail: "13:00"; on: Sys.h24-on; toggled(v) => { Sys.set-h24(v); } }
+        SwitchItem { first: true; label: "Use 24-hour format"; detail: "13:00"; on: Sys.h24-on; toggled(v) => { Sys.set-h24(v); } }
+        InfoItem { last: true; label: "Time zone"; value: Settings.timezone; }
     }
 
     Page {
@@ -772,7 +796,6 @@ export component SettingsApp inherits Rectangle {
             if Settings.info-android || Settings.info-kind == "Linux app": PillButton { label: "Uninstall"; icon: Icons.trash; active: true; clicked => { Shell.uninstall(Settings.info-id); } }
         }
         InfoItem { first: true; label: "Storage"; value: Settings.info-android ? "Managed by Android" : Settings.info-kind == "Linux app" ? "Installed from the Linux repositories" : "Part of Cheip OS"; }
-        InfoItem { label: "Notifications"; value: "Allowed"; }
         InfoItem { last: true; label: "Version"; value: Settings.info-android ? "From Android" : Settings.info-kind == "Linux app" ? "Updated with the system" : Sys.version; }
     }
 
@@ -822,7 +845,9 @@ export component SettingsApp inherits Rectangle {
         }
         Header { text: "   Home screen"; }
         SwitchItem { first: true; label: "App names"; detail: "Show the name under each app"; on: Style.labels; toggled(v) => { Settings.row-toggled("p:labels", v); } }
-        SwitchItem { last: true; label: "Home widgets"; detail: "Hold an empty spot on the home to add or move them"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
+        SwitchItem { label: "Home widgets"; detail: "Hold an empty spot on the home to add or move them"; on: Sys.w-show; toggled(v) => { Sys.pref("w_show", v ? 1 : 0); } }
+        ChoiceItem { label: "Home grid"; value: Style.grid-rows > 0 ? Style.grid-cols + " x " + Style.grid-rows + " (columns x rows)" : Style.grid-cols + " columns"; clicked => { Settings.row-clicked("opt:gridcols"); } }
+        ChoiceItem { last: true; label: "Icon size"; value: Style.icon-size == 0 ? "Small" : Style.icon-size == 2 ? "Large" : "Normal"; clicked => { Settings.row-clicked("opt:iconsize"); } }
         Header { text: "   Wallpaper"; }
         Flickable {
             height: 132px; content-width: Style.wallpapers.length * 92px + 8px;

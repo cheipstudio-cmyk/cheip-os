@@ -140,9 +140,6 @@ fn sw(k: &str, t: &str, sub: &str, on: bool) -> SRow {
 }
 /// CPU top speeds (kHz, label) for the Settings slider; read at boot from /var/lib/cheip/perf
 const CPU_STEPS: [(u32, &str); 4] = [(787200, "787 MHz"), (998400, "998 MHz"), (1094400, "1.09 GHz"), (1190400, "1.19 GHz")];
-fn cpu_step(st: &State) -> usize {
-    st.store.data.prefs.get("cpu").and_then(|v| v.parse::<usize>().ok()).unwrap_or(3).min(3)
-}
 
 fn khz_list(f: &str) -> Vec<u32> {
     std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
@@ -217,17 +214,14 @@ fn note(t: &str) -> SRow {
 }
 
 /// Valori a scelta: la riga mostra il valore e un tocco passa al successivo
-const OPTIONS: [(&str, &[&str]); 12] = [
+// (no lists without a row: Performance, USB mode, Private DNS, animation
+// scale and the old screen timeout list did nothing and are gone)
+const OPTIONS: [(&str, &[&str]); 7] = [
     ("zram", &["512 MB", "768 MB", "1 GB", "Off", "256 MB"]),
     ("nightsched", &crate::night::SCHEDULES),
-    ("perf", &["High", "Medium", "Low"]),
-    ("timeout", &["30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes", "15 seconds"]),
     ("lockscreen", &["Show all notifications", "Hide silent notifications", "Don't show notifications"]),
-    ("usb", &["Charging only", "File transfer", "USB tethering"]),
     ("lock_left", &["Flashlight", "Camera", "Calculator", "Notes", "None"]),
     ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
-    ("anim", &["1x", "0.5x", "Off", "1.5x"]),
-    ("dns", &["Automatic", "Off"]),
     ("gridcols", &["4 x 4 (columns x rows)", "4 x 3", "3 x 4", "3 x 3", "2 columns, big icons"]),
     ("iconsize", &["Small", "Normal", "Large"]),
 ];
@@ -272,12 +266,7 @@ fn opt_title(k: &str) -> &'static str {
         "lock_right" => "Right shortcut",
         "lockscreen" => "Notifications on the lock screen",
         "powerapp" => "Press power twice to open",
-        "timeout" => "Screen timeout",
         "nightsched" => "Night Light turns on",
-        "usb" => "USB",
-        "anim" => "Animation speed",
-        "dns" => "Private DNS",
-        "perf" => "Performance",
         "gridcols" => "Home grid",
         "iconsize" => "Icon size",
         _ => "Choose",
@@ -304,12 +293,6 @@ fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
                 crate::controller::update_night(&ui);
             }
         });
-    }
-    if k == "perf" && s.live {
-        // read at boot by cheip-shell.initd (CPU top speed)
-        let _ = std::fs::create_dir_all("/var/lib/cheip");
-        let _ = std::fs::write("/var/lib/cheip/perf", val.to_lowercase());
-        std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
     }
 }
 
@@ -436,13 +419,16 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             if st.live && !sys::has_wifi() {
                 v.push(act("act:wifirestart", "Restart the Wi-Fi chip", "It is not answering: no networks can be found", i.get_restart()));
             }
+            let carrier = ui.global::<Settings>().get_modem_operator().to_string();
+            let signal = ui.global::<Settings>().get_modem_signal().to_string();
             v.extend([
-                sw("t:dati", "Mobile data", if st.modem_ok { "Use data over the mobile network" } else { "Modem not available" }, t("dati")),
+                // no modem: the switch could only lie, so it is shown off with the reason
+                if st.modem_ok { sw("t:dati", "Mobile data", "Use data over the mobile network", t("dati")) } else { off("Mobile data", "Needs a modem driver") },
                 sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
-                off("Hotspot", if st.modem_ok { "Needs mobile data working on this phone" } else { "Needs mobile data" }),
+                off("Hotspot", "Needs mobile data and tethering support"),
                 h("SIM"),
-                val("", "Carrier", &ui.global::<Settings>().get_modem_operator()),
-                val("", "Signal", &ui.global::<Settings>().get_modem_signal()),
+                val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { &carrier }),
+                val("", "Signal", if signal.is_empty() { "No signal" } else { &signal }),
             ]);
             ("Network & internet".into(), v)
         }
@@ -509,19 +495,18 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "notifications" => ("Notifications".into(), vec![
             sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")),
         ]),
+        // The Display page on screen is drawn by hand in settings.slint: these
+        // rows mirror it, so that search finds its entries
         "display" => ("Display & touch".into(), vec![
             sl("sl:brightness", "Brightness", ui.global::<Sys>().get_brightness()),
-            sw("x:autobright", "Adaptive brightness", if hw().light { "Follows the light around you" } else { "Bright by day, dim at night (no light sensor on this phone)" }, pb(st, "autobright", false)),
-            h("Appearance"),
-            sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
-            nav("nav:style", "Wallpaper & home", "Style, app names, widget, icons", i.get_palette_f()),
+            sw("x:autobright", "Adaptive brightness", if hw().light { "Follows the light around you" } else { "Bright by day, dim at night" }, pb(st, "autobright", false)),
+            if hw().accel || !st.live { sw("x:autorotate", "Auto-rotate screen", "Apps turn with the phone, the home stays upright", pb(st, "autorotate", false)) } else { off("Auto-rotate screen", "Needs a sensor driver") },
+            nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
+            val("", "System navigation", "3-button or gesture navigation"),
+            nav("nav:gestures", "Gestures", "What pressing power twice opens", i.get_gesture_f()),
+            val("", "Screen timeout", "Turn the screen off after a while"),
             val("opt:gridcols", "Home grid", &opt(st, "gridcols")),
             val("opt:iconsize", "Icon size", &opt(st, "iconsize")),
-            nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
-            h("Screen"),
-            val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
-            if hw().accel { sw("x:autorotate", "Auto-rotate screen", "Apps turn with the phone, the home stays upright", pb(st, "autorotate", false)) } else { off("Auto-rotate screen", "Needs the accelerometer driver (next system update)") },
-            off("Tap to wake", "Needs touchscreen wake support in the driver"),
         ]),
         "nightlight" => {
             let mut v = vec![
@@ -556,7 +541,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             val("opt:lockscreen", "On the lock screen", &opt(st, "lockscreen")),
         ]),
         "location" => ("Location".into(), vec![
-            if hw().gps { sw("p:location", "Use location", "Apps with permission can find this phone", pb(st, "location", true)) } else { off("Use location", "Needs a GPS driver") },
+            // nothing reads a position yet: no switch that would pretend to
+            off("Use location", if hw().gps { "No app uses location yet" } else { "Needs a GPS driver" }),
             note("Weather finds places by name, without location"),
         ]),
         "system" => {
@@ -564,7 +550,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let (zu, zt, fu, ft) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
             let mut v = vec![
                 val("", "Languages", "English (United States)"),
-                nav("nav:gestures", "Gestures", &format!("Power twice opens {}", opt(st, "powerapp").to_lowercase()), i.get_gesture_f()),
+                nav("nav:gestures", "Gestures", &format!("Press power twice: {}", if opt(st, "powerapp") == "Off" { "nothing".to_string() } else { opt(st, "powerapp") }), i.get_gesture_f()),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
@@ -601,13 +587,20 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Graphics", &sysg.get_gpu_clock()),
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
+            ]);
+            // unlocked by tapping Build number seven times in About phone
+            if pb(st, "dev", false) {
+                v.push(nav("nav:developer", "Developer options", "Frame rate, test updates", i.get_tune()));
+            }
+            v.extend([
                 act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()),
             ]);
             ("System".into(), v)
         }
         "gestures" => ("Gestures".into(), vec![
             h("System navigation"),
-            radio("", "Gesture navigation", true),
+            radio("navbtn:1", "3-button navigation", ui.global::<Sys>().get_nav_buttons()),
+            radio("navbtn:0", "Gesture navigation", !ui.global::<Sys>().get_nav_buttons()),
             h("Quick actions"),
             val("opt:powerapp", "Press power twice", &format!("Opens: {}", opt(st, "powerapp"))),
         ]),
@@ -617,15 +610,12 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "reset" => ("Reset options".into(), vec![
             act("act:resetnet", "Reset Wi-Fi, mobile & Bluetooth", "Forget saved networks and paired devices", i.get_wifi_off()),
-            act("act:resetprefs", "Reset app preferences", "Settings go back to their defaults", i.get_tune()),
+            act("act:resetprefs", "Reset app preferences", "Settings go back to their defaults, some after a restart. The screen lock stays", i.get_tune()),
             danger("act:erase", "Erase all data", if ERASE_ARMED.with(|e| e.get()) { "Tap again to erase notes, messages, calls and alarms" } else { "Notes, messages, contacts, alarms" }),
         ]),
         "developer" => ("Developer options".into(), vec![
-            sw("p:showtaps", "Show taps", "", pb(st, "showtaps", false)),
-            sw("p:fps", "Show frame rate", "", pb(st, "fps", false)),
-            val("opt:anim", "Animation scale", &opt(st, "anim")),
-            sw("p:usbdebug", "SSH over USB", "Connect with ssh user@172.16.42.1", pb(st, "usbdebug", false)),
-            sw("ch:test", "Test updates", "New builds first, may have bugs", crate::update::channel() == "test"),
+            sw("p:fps", "Show frame rate", "Frames per second and renderer, in a corner", pb(st, "fps", false)),
+            sw("ch:test", "Test updates", "New builds first, may have bugs", if st.live { crate::update::channel() == "test" } else { pb(st, "ch_test", false) }),
         ]),
         "about" => {
             let sysg = ui.global::<Sys>();
@@ -843,7 +833,7 @@ const CUSTOM_INDEX: [(&str, &str, &str); 10] = [
     ("android", "Android apps", "waydroid android apk"),
     ("update", "System update", "ota version update upgrade"),
     ("style", "Wallpaper & home", "labels names widget home theme dark light colors colour icons wallpaper grid background"),
-    ("display", "Display & touch", "brightness screen timeout navigation buttons sleep"),
+    ("display", "Display & touch", "brightness adaptive screen timeout navigation buttons gestures sleep rotate rotation night"),
     ("datetime", "Date & time", "clock time zone date hour"),
     ("keyboard", "Keyboard", "typing vibration popup keys input"),
 ];
@@ -933,6 +923,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         ui.global::<Settings>().set_hits(model(hits));
     }));
     s.set_timezone(if st.borrow().live { sys::timezone() } else { "Europe/Rome".into() }.into());
+    // Auto-rotate on the Display page: only with a sensor that has a driver
+    ui.global::<Sys>().set_has_accel(!st.borrow().live || hw().accel);
 
     s.on_storage_scan(with!(ui, st, |ui, s| {
         storage_scan(&ui, &s);
@@ -1000,24 +992,33 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             } else if n >= 7 {
                 s.store.data.prefs.insert("dev".into(), "1".into());
                 s.store.save();
-                toast(&ui, "You are now a developer");
+                toast(&ui, "Developer options are on, in Settings > System");
             } else if n >= 3 {
                 toast(&ui, &format!("{} more taps to enable developer options", 7 - n));
             }
         } else if key == "act:wifirestart" {
-            if s.live {
-                toast(&ui, "Restarting Wi-Fi, about 30 seconds");
-                std::thread::spawn(|| crate::system::helper(&["wifi-restart"]));
+            if s.live && !busy_now() {
+                busy_then("act:wifirestart", || {
+                    Some(if sys::helper(&["wifi-restart"]) { "Wi-Fi restarted" } else { "Wi-Fi did not come back: restart the phone" }.to_string())
+                });
             }
+        } else if let Some(v) = key.strip_prefix("navbtn:") {
+            // the pref callback borrows the state: after this handler is done
+            let v: i32 = v.parse().unwrap_or(0);
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+                if let Some(ui) = w.upgrade() {
+                    ui.global::<Sys>().invoke_pref("nav_buttons".into(), v);
+                    refresh(&ui);
+                }
+            });
         } else if key == "act:windows" {
             if WIN_ARMED.with(|e| e.replace(true)) {
                 WIN_ARMED.with(|e| e.set(false));
-                if s.live {
-                    if sys::helper(&["windows"]) {
-                        toast(&ui, "Restarting into Windows Phone");
-                    } else {
-                        toast(&ui, "Boot menu not found: set it up again from the installer page");
-                    }
+                if s.live && !busy_now() {
+                    busy_then("act:windows", || {
+                        Some(if sys::helper(&["windows"]) { "Restarting into Windows Phone" } else { "Boot menu not found: set it up again from the installer page" }.to_string())
+                    });
                 }
             }
             show(&ui, &s);
@@ -1048,24 +1049,33 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 bt_scan(&ui);
             }
         } else if key == "act:resetnet" {
-            if s.live {
-                std::thread::spawn(|| {
-                    sys::helper(&["netreset"]);
-                    for d in sys::bt_devices().into_iter().filter(|d| d.paired) {
-                        sys::bt_forget(&d.mac);
-                    }
-                });
-            }
             BT.with(|b| b.borrow_mut().clear());
-            toast(&ui, "Saved Wi-Fi networks and paired devices forgotten");
-        } else if key == "act:resetprefs" {
-            let dev = s.store.data.prefs.get("dev").cloned();
-            s.store.data.prefs.clear();
-            if let Some(d) = dev {
-                s.store.data.prefs.insert("dev".into(), d);
+            if s.live {
+                if !busy_now() {
+                    busy_then("act:resetnet", || {
+                        sys::helper(&["netreset"]);
+                        for d in sys::bt_devices().into_iter().filter(|d| d.paired) {
+                            sys::bt_forget(&d.mac);
+                        }
+                        Some("Saved Wi-Fi networks and paired devices forgotten".into())
+                    });
+                }
+            } else {
+                toast(&ui, "Saved Wi-Fi networks and paired devices forgotten");
             }
+        } else if key == "act:resetprefs" {
+            // the screen lock and developer options are not preferences:
+            // clearing them would drop the PIN without asking for it
+            let keep: Vec<(String, String)> = ["dev", "lock_type", "lock_hash"]
+                .iter()
+                .filter_map(|k| s.store.data.prefs.get(*k).map(|v| (k.to_string(), v.clone())))
+                .collect();
+            s.store.data.prefs.clear();
+            s.store.data.prefs.extend(keep);
             s.store.save();
-            toast(&ui, "App preferences reset");
+            apply_lock(&ui, &s);
+            apply_grid(&ui, &s);
+            toast(&ui, "App preferences reset, some apply after a restart");
             show(&ui, &s);
         } else if key == "act:erase" {
             if ERASE_ARMED.with(|e| e.replace(true)) {
@@ -1091,11 +1101,24 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             ui.global::<Sys>().invoke_toggle(id.into());
         } else if key == "ch:test" {
             // the update channel lives in the system (helper): apk repository and manifest
-            let ch = if on { "test" } else { "stable" };
-            if !sys::helper(&["channel", ch]) {
-                toast(&ui, "Could not change the update channel");
-            } else {
-                toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
+            let live = shared().map(|st| st.borrow().live).unwrap_or(false);
+            if !live {
+                if let Some(st) = shared() {
+                    let mut s = st.borrow_mut();
+                    s.store.data.prefs.insert("ch_test".into(), if on { "1" } else { "0" }.into());
+                    s.store.save();
+                }
+            } else if !busy_now() {
+                busy_then("ch:test", move || {
+                    let ch = if on { "test" } else { "stable" };
+                    Some(if !sys::helper(&["channel", ch]) {
+                        "Could not change the update channel".to_string()
+                    } else if on {
+                        "Test updates on: check for updates".to_string()
+                    } else {
+                        "Back to stable updates".to_string()
+                    })
+                });
             }
         } else if key == "x:deepsleep" {
             if let Some(st) = shared() {
@@ -1118,12 +1141,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 drop(s);
                 if live {
                     let _ = std::fs::remove_file("/var/lib/cheip/oc-crashed");
-                    std::thread::spawn(move || {
+                    busy_while("x:overclock", move || {
                         crate::system::helper(&["overclock", if on { "on" } else { "off" }]);
                         if on {
                             // ten stable minutes: the overclock is kept across restarts
-                            std::thread::sleep(std::time::Duration::from_secs(600));
-                            crate::system::helper(&["overclock", "ok"]);
+                            std::thread::spawn(|| {
+                                std::thread::sleep(std::time::Duration::from_secs(600));
+                                crate::system::helper(&["overclock", "ok"]);
+                            });
                         }
                     });
                 }
@@ -1282,6 +1307,30 @@ pub fn apply_grid(ui: &AppWindow, st: &State) {
         "Small" => 0,
         "Large" => 2,
         _ => 1,
+    });
+}
+
+/// A row is applying something: a second tap waits for it
+fn busy_now() -> bool {
+    crate::controller::ui_handle().map(|ui| !ui.global::<Settings>().get_busy_key().is_empty()).unwrap_or(false)
+}
+
+/// Like busy_while, and the message `work` returns shows as a toast
+pub fn busy_then(key: &str, work: impl FnOnce() -> Option<String> + Send + 'static) {
+    if let Some(ui) = crate::controller::ui_handle() {
+        ui.global::<Settings>().set_busy_key(key.into());
+    }
+    std::thread::spawn(move || {
+        let msg = work();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = crate::controller::ui_handle() {
+                ui.global::<Settings>().set_busy_key("".into());
+                if let Some(m) = msg {
+                    toast(&ui, &m);
+                }
+                refresh(&ui);
+            }
+        });
     });
 }
 
