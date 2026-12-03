@@ -64,7 +64,9 @@ fn main() {
                 h.tx.send(ToWl::Show(Some(id))).ok();
             }
             ToUi::Title { id, title } => eprintln!("title {id}: {title}"),
-            ToUi::Frame { id, w, h: hh, rgba } => {
+            ToUi::Frame { id, buf } => {
+                let (w, hh) = (buf.width(), buf.height());
+                let rgba = buf.as_bytes();
                 frames += 1;
                 if frames == 1 || frames >= 4 {
                     let p = if browser {
@@ -84,6 +86,7 @@ fn main() {
                     h.tx.send(ToWl::Touch { id, kind: 2, slot: 0, x: 100.0, y: 100.0 }).ok();
                 }
                 h.taken.store(true, Ordering::Release);
+                h.tx.send(ToWl::Presented).ok();
             }
             ToUi::Closed { id } => eprintln!("closed {id}"),
             ToUi::Keyboard(on) => eprintln!("keyboard {on}"),
@@ -92,12 +95,17 @@ fn main() {
                 for l in &layers {
                     let kind = match &l.content {
                         cheip_shell::wl::LayerContent::Keep => "keep".to_string(),
-                        cheip_shell::wl::LayerContent::Rgba { buf } => {
-                            let (w, hh) = (buf.width(), buf.height());
+                        cheip_shell::wl::LayerContent::Shm { w, h: hh, bgra, pixels, damage } => {
                             if frames >= 4 {
-                                image::save_buffer("/tmp/wltest-scene.png", buf.as_bytes(), w, hh, image::ColorType::Rgba8).ok();
+                                let mut px = pixels.lock().unwrap().clone();
+                                if *bgra {
+                                    for p in px.chunks_exact_mut(4) {
+                                        p.swap(0, 2);
+                                    }
+                                }
+                                image::save_buffer("/tmp/wltest-scene.png", &px, *w as u32, *hh as u32, image::ColorType::Rgba8).ok();
                             }
-                            format!("rgba {w}x{hh}")
+                            format!("shm {w}x{hh} bgra {bgra} damage {damage:?}")
                         }
                         cheip_shell::wl::LayerContent::Dma { token, .. } => {
                             h.tx.send(ToWl::Release(*token)).ok();
@@ -106,15 +114,19 @@ fn main() {
                     };
                     eprintln!("scene {frames} win {id}: layer {} at {},{} {}x{} {kind}", l.key, l.x, l.y, l.w, l.h);
                 }
-                if frames == 3 {
+                // a scene comes only when something changed on screen (two
+                // at start for a terminal), so typing waits for the second
+                if frames == 2 {
                     h.tx.send(ToWl::Text("ls /".into())).ok();
                     h.tx.send(ToWl::Key(28)).ok();
                 }
                 h.taken.store(true, Ordering::Release);
+                h.tx.send(ToWl::Presented).ok();
             }
             ToUi::Dma { token, .. } => {
                 h.tx.send(ToWl::Release(token)).ok();
                 h.taken.store(true, Ordering::Release);
+                h.tx.send(ToWl::Presented).ok();
             }
         }
     }

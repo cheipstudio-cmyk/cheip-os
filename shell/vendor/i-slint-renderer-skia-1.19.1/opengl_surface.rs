@@ -210,7 +210,11 @@ impl super::Surface for OpenGLSurface {
                     ),
                 },
                 skia_safe::ColorType::RGBA8888,
-                skia_safe::AlphaType::Unpremul,
+                // Cheip OS patch: the only borrowed textures in the shell are
+                // Wayland app pictures, premultiplied by the protocol. Read as
+                // unpremultiplied, every soft edge (popup shadows, rounded
+                // corners, antialiased glyphs on a clear layer) came out dark
+                skia_safe::AlphaType::Premul,
                 crate::sampled_texture_color_space(crate::TextureEncoding::Unorm),
             )
         }
