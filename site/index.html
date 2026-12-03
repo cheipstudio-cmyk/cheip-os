@@ -61,12 +61,12 @@ a { color: var(--primary); text-decoration: none; font-weight: 600; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
 .round { font-variation-settings: "ROND" 100; }
 svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
-h2 { font-size: clamp(38px, 5.6vw, 72px); line-height: 1.02; font-weight: 600; letter-spacing: -1.8px; margin-bottom: 18px; font-variation-settings: "ROND" 100, "wdth" 105; }
+h2 { font-size: clamp(32px, 2.6vw + 22px, 68px); line-height: 1.04; font-weight: 600; letter-spacing: -.03em; margin-bottom: clamp(12px, 1.4vw, 18px); text-wrap: balance; font-variation-settings: "ROND" 100, "wdth" 105; }
 h2 em { font-style: normal; color: var(--primary); }
 .kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: var(--primary); background: var(--pc); padding: 6px 14px; border-radius: 20px; margin-bottom: 18px; }
-.lead { color: var(--on2); font-size: 20px; max-width: 720px; margin-bottom: 44px; }
+.lead { color: var(--on2); font-size: clamp(16px, .45vw + 14.4px, 20px); line-height: 1.55; max-width: 720px; margin-bottom: clamp(26px, 3.4vw, 48px); text-wrap: pretty; }
 section { position: relative; }
-section.wrap { padding-top: 160px; padding-bottom: 30px; }
+section.wrap { padding-top: clamp(80px, 9vw, 150px); padding-bottom: 20px; }
 
 header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px) saturate(1.5); }
 header .wrap { display: flex; align-items: center; gap: 12px; height: 72px; }
@@ -120,7 +120,7 @@ main { overflow-x: clip; }
 .hero h1 .w { display: inline-block; opacity: 0; transform: translateY(60%) rotate(4deg); animation: rise .9s var(--spring-soft) forwards; }
 .hero h1 em { font-style: normal; color: var(--primary); }
 @keyframes rise { to { opacity: 1; transform: none; } }
-.hero p { color: var(--on2); font-size: 21px; margin: 28px 0 38px; max-width: 480px; }
+.hero p { color: var(--on2); font-size: 21px; margin: 28px 0 38px; max-width: 500px; text-wrap: pretty; }
 .hero > div:first-child { position: relative; z-index: 2; }
 .stats { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
 .stats div { display: flex; flex-direction: column; padding: 16px 22px; border-radius: 26px; min-width: 130px; transition: border-radius .5s var(--spring), transform .5s var(--spring); }
@@ -186,14 +186,8 @@ main { overflow-x: clip; }
 .tile:hover { border-radius: 28px; }
 .tile h3 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.5px; position: relative; z-index: 1; }
 .tile p { opacity: .85; max-width: 420px; position: relative; z-index: 1; }
-.tile:has(.shot) p, .tile:has(.shot) h3 { max-width: 58%; }
-.t-sm:has(.shot) p, .t-sm:has(.shot) h3 { max-width: 100%; }
 .tile .tag { align-self: flex-start; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 12px; margin-bottom: 16px; background: #ffffff99; }
 .t-big { grid-column: span 4; } .t-sm { grid-column: span 2; } .t-md { grid-column: span 3; }
-.tile .shot { position: absolute; right: 30px; bottom: -150px; width: 210px; transition: transform .7s var(--spring); }
-.tile:hover .shot { transform: translateY(-34px) rotate(-4deg); }
-.tile.t-sm .shot { width: 170px; right: 50%; margin-right: -85px; bottom: -215px; }
-.tile.t-sm:hover .shot { transform: translateY(-44px); }
 .g1 { background: var(--violet); color: var(--on-violet); }
 .g2 { background: var(--pc); color: var(--on-pc); }
 .g3 { background: var(--pink); color: var(--on-pink); }
@@ -357,11 +351,9 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .stage .morph { width: 420px; height: 420px; margin: -210px 0 0 -210px; }
   header nav a:not(.cta) { display: none; }
   .custom { grid-template-columns: 1fr; gap: 30px; }
-  .bento { grid-template-columns: 1fr; }
-  .t-big, .t-sm, .t-md { grid-column: auto; }
   .status { grid-template-columns: 1fr; }
   .shop { grid-template-columns: 1fr; padding: 30px 22px; }
-  .why { grid-template-columns: 1fr 1fr; } .soon-grid { grid-template-columns: 1fr 1fr; }
+  .soon-grid { grid-template-columns: 1fr 1fr; }
   .roadmap { grid-template-columns: 1fr 1fr; }
   .step { grid-template-columns: 1fr; padding: 24px; }
   .art { display: none; }
@@ -369,10 +361,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
 @media (max-width: 700px) {
   body { font-size: 15px; line-height: 1.5; }
   .wrap { padding: 0 14px; }
-  section.wrap { padding-top: 60px; padding-bottom: 6px; }
-  h2 { font-size: 34px; letter-spacing: -.8px; margin-bottom: 10px; }
   .kicker { font-size: 12px; padding: 4px 11px; margin-bottom: 10px; }
-  .lead { font-size: 15.5px; margin-bottom: 22px; }
   header .wrap { height: 58px; } .logo { width: 30px; height: 30px; } .brand { font-size: 18px; }
   header nav a.cta { padding: 8px 16px; font-size: 14px; }
   header nav a[href="#shop"] { display: inline-block; font-size: 14px; padding: 8px 10px; }
@@ -392,9 +381,6 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .stage .l3 { width: 160px; margin-left: -80px; top: 24px; }
   .stage .morph { width: 330px; height: 330px; margin: -165px 0 0 -165px; }
   .stage .morph.m2 { width: 110px; height: 110px; } .stage .morph.m3 { width: 80px; height: 80px; }
-  .why { gap: 8px; } .why > div { padding: 16px; border-radius: 28px; gap: 4px; }
-  .ico { width: 48px; height: 48px; } .ico > svg.i { width: 24px; height: 24px; }
-  .why b { font-size: 16px; margin-top: 6px; } .why span { font-size: 12.5px; line-height: 1.4; }
   .shop { grid-template-columns: 128px 1fr; gap: 14px; padding: 20px 18px; border-radius: 34px; align-items: start; }
   .shop .morph { width: 300px; height: 300px; left: -90px; top: -70px; }
   .product { height: 250px; grid-row: 1 / 3; }
@@ -429,30 +415,12 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .segs { padding: 3px; border-radius: 18px; gap: 2px; display: flex; flex-wrap: nowrap; margin: 0 0 6px !important; }
   .segs button { padding: 8px 3px; font-size: 11.5px; border-radius: 14px; flex: 1; }
   .wname { margin-top: 6px; font-size: 12px; }
-  .bento { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .tile, .tile:has(.shot) { min-height: 250px; padding: 16px; border-radius: 28px; }
-  .tile h3 { font-size: 16px; margin-bottom: 4px; letter-spacing: 0; }
-  .tile p, .tile:has(.shot) p { font-size: 12.5px; line-height: 1.4; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .tile:has(.shot) h3 { max-width: 100%; }
-  .tile .tag { font-size: 10px; padding: 2px 8px; margin-bottom: 8px; }
-  .tile .shot, .tile.t-sm .shot { width: 90px; padding: 3px; right: 50%; margin-right: -45px; bottom: -104px; }
-  .tile:hover .shot, .tile.t-sm:hover .shot { transform: none; }
   .bars { height: 50px; gap: 4px; }
   .status { gap: 8px; }
-  .scol { padding: 18px; border-radius: 26px; }
-  .scol h3 { font-size: 16px; margin-bottom: 6px; }
-  .scol li { padding: 7px 0; font-size: 13.5px; }
   .updated { font-size: 12px; }
-  .devices { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
-  .dev { padding: 14px; border-radius: 22px; }
-  .dev .shape { width: 30px; height: 30px; margin-bottom: 6px; }
-  .dev h3 { font-size: 14px; } .dev .code { font-size: 11px; }
-  .chip { margin-top: 6px; font-size: 10px; padding: 2px 8px; }
   .installer { padding: 10px; border-radius: 28px; }
   .phone-status { top: 64px; padding: 12px 14px; gap: 12px; border-radius: 20px; }
   .phone-status .t { font-size: 15px; } .phone-status .h { font-size: 12.5px; }
-  .roadmap { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none; margin: 0 -10px 8px; padding: 0 10px; }
-  .roadmap li { flex: none; }
   .roadmap a { flex-direction: row; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 20px; }
   .roadmap b { width: 26px; height: 26px; font-size: 12px; }
   .roadmap span { font-size: 13px; } .roadmap em { display: none; }
@@ -469,7 +437,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .need > div > b { width: 26px; height: 26px; border-radius: 9px; font-size: 13px; }
   .need strong { font-size: 14px; } .need span { font-size: 12.5px; }
   .usb { padding: 12px; border-radius: 18px; }
-  .btn.small { height: 42px; padding: 0 14px; font-size: 13px; }
+  .btn.small { height: 44px; padding: 0 14px; font-size: 13px; }
   .check { margin-top: 10px; font-size: 14px; }
   .warn { font-size: 13px; padding: 10px 14px; }
   footer { padding: 34px 0 44px; font-size: 12.5px; border-radius: 34px 34px 0 0; margin-top: 50px; }
@@ -505,7 +473,6 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
 @media (max-width: 760px) {
   .priv { grid-template-columns: 1fr 1fr; gap: 26px 20px; } .priv b { font-size: 22px; } .priv span { font-size: 14px; }
   .pcard.main { flex-basis: 86vw; flex-direction: column; }
-  section.wrap { padding-top: 90px; }
 }
 
 /* 3D coverflow of real screens */
@@ -542,9 +509,6 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .cover { padding: 30px calc(50% - 110px) 20px; }
   .cover figure { flex-basis: 220px; }
   .cover .lumia { width: 170px; }
-  .tile p, .tile:has(.shot) p { display: block; -webkit-line-clamp: unset; overflow: visible; }
-  .bento { grid-template-columns: 1fr; }
-  .tile, .tile:has(.shot) { min-height: 0; padding-bottom: 150px; }
 }
 
 
@@ -588,7 +552,147 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .st-phone { right: calc(50% - 75px); top: 62%; }
   .story[data-phase="2"] .st-phone { right: 6%; top: 66%; }
 }
-@media (prefers-reduced-motion: reduce) { .story { height: auto; } .story-pin { position: static; height: auto; padding: 60px 28px; } .st3 { opacity: 1; transform: none; } }
+
+/* ---- Layout pass, December 2026: whole phones, no orphans, compact on phones ---- */
+.lumia .screen img { image-rendering: auto; }
+
+.bento-hint { display: none; justify-content: center; gap: 6px; margin-top: 6px; }
+.bento-hint i { width: 6px; height: 6px; border-radius: 3px; background: var(--c4); transition: width .3s var(--ease), background .3s; }
+.bento-hint i.on { width: 20px; background: var(--primary); }
+/* Bento: text and a whole phone side by side, the card as tall as the phone */
+.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tile, .tile:has(.shot) { min-height: 0; padding: clamp(26px, 3vw, 40px); border-radius: 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; overflow: hidden; }
+.tile:hover { border-radius: 30px; }
+.tile-t { align-self: start; display: flex; flex-direction: column; }
+.tile h3 { font-size: clamp(22px, 1vw + 14px, 28px); line-height: 1.15; letter-spacing: -.02em; margin-bottom: 10px; }
+.tile p { font-size: 16px; line-height: 1.5; max-width: 34ch; opacity: .85; }
+.tile .tag { margin-bottom: 14px; }
+.tile .shot { position: relative; width: clamp(170px, 15vw, 210px); padding: 5px; transform: rotate(0); transition: transform .7s var(--spring); box-shadow: inset 0 0 0 1px #ffffff40, 0 24px 40px -18px #0006; }
+.tile:hover .shot { transform: translateY(-6px) rotate(-2deg); }
+@media (max-width: 1000px) and (min-width: 641px) {
+  .bento { grid-template-columns: 1fr; }
+  .tile .shot { width: 190px; }
+}
+@media (max-width: 640px) {
+  .bento { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px; padding: 4px 14px 10px; scroll-padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .bento::-webkit-scrollbar { display: none; }
+  .tile, .tile:has(.shot) { flex: 0 0 min(84%, 330px); scroll-snap-align: start; grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 22px 22px 24px; border-radius: 32px; gap: 18px; }
+  .tile h3 { font-size: 21px; margin-bottom: 6px; }
+  .tile p { font-size: 15px; line-height: 1.45; }
+  .tile .tag { font-size: 12px; padding: 4px 10px; margin-bottom: 10px; }
+  .tile .shot { width: 64%; justify-self: center; align-self: end; padding: 4px; }
+  .tile:hover .shot { transform: none; }
+  .bento-hint { display: flex; }
+}
+
+/* Why: three equal cards; one per row on phones */
+.why { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.why > div { padding: clamp(24px, 2.4vw, 32px); border-radius: 36px; }
+.why span { font-size: 16px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .why { grid-template-columns: 1fr; gap: 10px; }
+  .why > div { display: grid; grid-template-columns: 52px 1fr; column-gap: 16px; row-gap: 2px; align-items: start; padding: 18px 20px; border-radius: 28px; }
+  .why > div .ico { grid-row: span 2; width: 52px; height: 52px; }
+  .ico > svg.i { width: 26px; height: 26px; }
+  .why b { font-size: 18px; margin-top: 2px; }
+  .why span { font-size: 14.5px; line-height: 1.45; }
+}
+
+/* The story: pinned on large screens, stacked on phones */
+.story { height: 260vh; }
+.story-list { display: none; }
+@media (max-width: 860px) {
+  .story { display: none; }
+  .story-list { display: grid; gap: 10px; padding-top: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story { display: none; }
+  .story-list { display: grid; gap: 12px; padding-top: 40px; }
+}
+.sl { display: grid; grid-template-columns: 92px 1fr; gap: 20px; align-items: center; background: var(--c1); border-radius: 30px; padding: 16px 20px 16px 16px; }
+.sl-art .lumia { width: 92px; padding: 3px; box-shadow: 0 12px 24px -10px #0006; }
+.sl-t { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.sl-t b { font-size: 21px; line-height: 1.15; letter-spacing: -.02em; font-variation-settings: "ROND" 100; }
+.sl-t span:last-child { color: var(--on2); font-size: 15px; line-height: 1.45; }
+.sl-t .st-k { font-size: 12px; }
+.sl-dead { display: grid; place-items: center; background: #0b0d0c; color: #6b7270; }
+.sl-dead svg { width: 42%; }
+.sl-inst { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; background: #0e1513; color: #a9b8b4; font-size: 8px; font-weight: 600; }
+.sl-inst i { width: 64%; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #9ff2e2 72%, #ffffff22 72%); }
+
+/* Status: four columns that fold */
+.status { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.scol.test h3 i { background: var(--sky-a); border-radius: 50% 50% 50% 4px; }
+.scol li { line-height: 1.45; }
+@media (max-width: 700px) {
+  .status { grid-template-columns: 1fr; gap: 10px; }
+  .scol { padding: 20px 22px; border-radius: 28px; }
+  .scol h3 { font-size: 18px; margin-bottom: 8px; }
+  .scol li { padding: 9px 0; font-size: 15px; }
+}
+
+/* Devices: tidy cards, one row each on phones */
+.devices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 32px; }
+@media (max-width: 1000px) { .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dev { display: grid; grid-template-columns: 44px 1fr; grid-template-areas: "shape chip" "text text"; gap: 14px 12px; align-items: center; padding: 20px 22px 22px; border-radius: 28px; }
+.dev .shape { grid-area: shape; } .dev-t { grid-area: text; } .dev .chip { grid-area: chip; justify-self: end; }
+.dev .shape { width: 44px; height: 44px; margin: 0; }
+.dev-t { min-width: 0; }
+.dev h3 { font-size: 17px; line-height: 1.25; }
+.dev .code { font-size: 13px; line-height: 1.4; }
+.dev .chip { margin: 0; align-self: center; white-space: nowrap; font-size: 12px; padding: 5px 12px; }
+@media (max-width: 700px) {
+  .devices { grid-template-columns: 1fr; gap: 8px; margin-bottom: 24px; }
+  .dev { grid-template-columns: 36px 1fr auto; grid-template-areas: "shape text chip"; gap: 12px; padding: 14px 16px; border-radius: 22px; }
+  .dev .shape { width: 36px; height: 36px; }
+  .dev h3 { font-size: 16px; } .dev .code { font-size: 12.5px; }
+  /* the installer status sits in the flow on phones (it needs a PC anyway) */
+  .phone-status { position: relative; top: auto; }
+  .installer { padding: 14px; }
+  .roadmap { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .roadmap li { flex: 0 0 auto; }
+  .roadmap a { min-height: 44px; }
+}
+
+/* Tap targets */
+@media (max-width: 520px) {
+  .site-tools .tool { height: 44px; min-width: 44px; border-radius: 22px; }
+  header nav a.cta { min-height: 44px; display: inline-flex; align-items: center; }
+}
+.segs button { min-height: 44px; }
+.sdpick button { min-height: 44px; padding: 8px 14px; }
+.cover-dots { gap: 0; }
+.cover-dots i { position: relative; width: 20px; height: 44px; background: none !important; border-radius: 0; }
+.cover-dots i::before { content: ""; position: absolute; left: 6px; right: 6px; top: 18px; height: 8px; border-radius: 4px; background: var(--on3); transition: background .3s; }
+.cover-dots i.on { width: 38px; }
+.cover-dots i.on::before { background: var(--primary); }
+@media (max-width: 760px) { .pcard.main .lumia { width: 140px; } }
+
+/* Hero phones: bigger on phones */
+@media (max-width: 700px) {
+  .stage { height: min(118vw, 470px); margin-top: 18px; }
+  .stage .l3 { width: min(52vw, 210px); margin-left: calc(min(52vw, 210px) / -2); top: 8px; }
+  .stage .l1, .stage .l2 { width: min(37vw, 150px); top: 64px; }
+  .stage .l1 { left: -2%; } .stage .l2 { right: -2%; }
+  .stage .morph { width: 360px; height: 360px; margin: -180px 0 0 -180px; }
+  .hero h1 { font-size: clamp(48px, 14.5vw, 64px); }
+  .hero p { font-size: 16px; }
+  .stage .lumia { transform: rotate(var(--r)); }
+  .stats b { font-size: 22px; } .stats span { font-size: 12px; }
+}
+
+/* Make it yours: phone on top, picker below on phones */
+@media (max-width: 700px) {
+  .custom { grid-template-columns: 1fr; gap: 20px; padding: 22px 18px; justify-items: center; }
+  .custom .lumia { width: min(56vw, 210px); padding: 4px; }
+  .picker { width: 100%; }
+  .picker h3 { font-size: 16px; margin: 0 0 8px; }
+  .walls { gap: 8px; justify-content: space-between; }
+  .walls button { width: calc((100% - 32px) / 5); max-width: 56px; border-radius: 20px; }
+  .segs { width: 100%; }
+  .segs button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
+  #themes { margin-left: 0 !important; margin-top: 6px !important; }
+}
 </style>
 </head>
 <body>
@@ -636,9 +740,9 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
       <svg class="morph m1" viewBox="0 0 100 100"><path fill="var(--pc)" d="M50.00 4.00 L51.60 4.19 L53.17 4.72 L54.67 5.57 L56.09 6.64 L57.43 7.86 L58.69 9.11 L59.90 10.31 L61.08 11.36 L62.28 12.21 L63.54 12.81 L64.89 13.16 L66.35 13.28 L67.93 13.24 L69.62 13.09 L71.40 12.94 L73.20 12.87 L74.98 12.96 L76.68 13.28 L78.22 13.88 L79.57 14.76 L80.67 15.93 L81.53 17.35 L82.14 18.96 L82.54 20.70 L82.78 22.49 L82.94 24.27 L83.09 25.96 L83.32 27.52 L83.70 28.94 L84.28 30.21 L85.09 31.34 L86.13 32.38 L87.37 33.36 L88.76 34.34 L90.21 35.36 L91.64 36.47 L92.95 37.69 L94.04 39.02 L94.84 40.47 L95.30 42.01 L95.40 43.62 L95.14 45.26 L94.57 46.88 L93.76 48.47 L92.79 50.00 L91.77 51.46 L90.80 52.85 L89.97 54.20 L89.35 55.53 L88.98 56.87 L88.87 58.26 L89.00 59.72 L89.32 61.27 L89.75 62.92 L90.21 64.64 L90.59 66.40 L90.81 68.17 L90.79 69.90 L90.48 71.52 L89.84 73.00 L88.88 74.29 L87.63 75.38 L86.14 76.26 L84.50 76.96 L82.78 77.51 L81.06 77.97 L79.42 78.41 L77.92 78.91 L76.59 79.53 L75.44 80.32 L74.47 81.31 L73.63 82.52 L72.87 83.91 L72.15 85.45 L71.40 87.06 L70.55 88.66 L69.59 90.16 L68.46 91.46 L67.17 92.50 L65.73 93.23 L64.17 93.60 L62.51 93.63 L60.81 93.35 L59.10 92.83 L57.43 92.14 L55.82 91.39 L54.28 90.68 L52.80 90.10 L51.39 89.71 L50.00 89.58 L48.61 89.71 L47.20 90.10 L45.72 90.68 L44.18 91.39 L42.57 92.14 L40.90 92.83 L39.19 93.35 L37.49 93.63 L35.83 93.60 L34.27 93.23 L32.83 92.50 L31.54 91.46 L30.41 90.16 L29.45 88.66 L28.60 87.06 L27.85 85.45 L27.13 83.91 L26.37 82.52 L25.53 81.31 L24.56 80.32 L23.41 79.53 L22.08 78.91 L20.58 78.41 L18.94 77.97 L17.22 77.51 L15.50 76.96 L13.86 76.26 L12.37 75.38 L11.12 74.29 L10.16 73.00 L9.52 71.52 L9.21 69.90 L9.19 68.17 L9.41 66.40 L9.79 64.64 L10.25 62.92 L10.68 61.27 L11.00 59.72 L11.13 58.26 L11.02 56.87 L10.65 55.53 L10.03 54.20 L9.20 52.85 L8.23 51.46 L7.21 50.00 L6.24 48.47 L5.43 46.88 L4.86 45.26 L4.60 43.62 L4.70 42.01 L5.16 40.47 L5.96 39.02 L7.05 37.69 L8.36 36.47 L9.79 35.36 L11.24 34.34 L12.63 33.36 L13.87 32.38 L14.91 31.34 L15.72 30.21 L16.30 28.94 L16.68 27.52 L16.91 25.96 L17.06 24.27 L17.22 22.49 L17.46 20.70 L17.86 18.96 L18.47 17.35 L19.33 15.93 L20.43 14.76 L21.78 13.88 L23.32 13.28 L25.02 12.96 L26.80 12.87 L28.60 12.94 L30.38 13.09 L32.07 13.24 L33.65 13.28 L35.11 13.16 L36.46 12.81 L37.72 12.21 L38.92 11.36 L40.10 10.31 L41.31 9.11 L42.57 7.86 L43.91 6.64 L45.33 5.57 L46.83 4.72 L48.40 4.19 Z" data-seq="cookie,flower,sunny,clover,puffy"/></svg>
       <svg class="morph m2" viewBox="0 0 100 100"><path fill="var(--pink)" d="M50.00 4.00 L51.60 4.11 L53.19 4.43 L54.73 4.97 L56.23 5.70 L57.65 6.61 L58.99 7.69 L60.24 8.91 L61.40 10.26 L62.44 11.70 L63.39 13.22 L64.23 14.77 L64.98 16.35 L65.65 17.91 L66.24 19.45 L66.78 20.94 L67.27 22.36 L67.75 23.69 L68.22 24.93 L68.70 26.06 L69.23 27.09 L69.80 28.01 L70.44 28.83 L71.17 29.56 L71.99 30.20 L72.91 30.77 L73.94 31.30 L75.07 31.78 L76.31 32.25 L77.64 32.73 L79.06 33.22 L80.55 33.76 L82.09 34.35 L83.65 35.02 L85.23 35.77 L86.78 36.61 L88.30 37.56 L89.74 38.60 L91.09 39.76 L92.31 41.01 L93.39 42.35 L94.30 43.77 L95.03 45.27 L95.57 46.81 L95.89 48.40 L96.00 50.00 L95.89 51.60 L95.57 53.19 L95.03 54.73 L94.30 56.23 L93.39 57.65 L92.31 58.99 L91.09 60.24 L89.74 61.40 L88.30 62.44 L86.78 63.39 L85.23 64.23 L83.65 64.98 L82.09 65.65 L80.55 66.24 L79.06 66.78 L77.64 67.27 L76.31 67.75 L75.07 68.22 L73.94 68.70 L72.91 69.23 L71.99 69.80 L71.17 70.44 L70.44 71.17 L69.80 71.99 L69.23 72.91 L68.70 73.94 L68.22 75.07 L67.75 76.31 L67.27 77.64 L66.78 79.06 L66.24 80.55 L65.65 82.09 L64.98 83.65 L64.23 85.23 L63.39 86.78 L62.44 88.30 L61.40 89.74 L60.24 91.09 L58.99 92.31 L57.65 93.39 L56.23 94.30 L54.73 95.03 L53.19 95.57 L51.60 95.89 L50.00 96.00 L48.40 95.89 L46.81 95.57 L45.27 95.03 L43.77 94.30 L42.35 93.39 L41.01 92.31 L39.76 91.09 L38.60 89.74 L37.56 88.30 L36.61 86.78 L35.77 85.23 L35.02 83.65 L34.35 82.09 L33.76 80.55 L33.22 79.06 L32.73 77.64 L32.25 76.31 L31.78 75.07 L31.30 73.94 L30.77 72.91 L30.20 71.99 L29.56 71.17 L28.83 70.44 L28.01 69.80 L27.09 69.23 L26.06 68.70 L24.93 68.22 L23.69 67.75 L22.36 67.27 L20.94 66.78 L19.45 66.24 L17.91 65.65 L16.35 64.98 L14.77 64.23 L13.22 63.39 L11.70 62.44 L10.26 61.40 L8.91 60.24 L7.69 58.99 L6.61 57.65 L5.70 56.23 L4.97 54.73 L4.43 53.19 L4.11 51.60 L4.00 50.00 L4.11 48.40 L4.43 46.81 L4.97 45.27 L5.70 43.77 L6.61 42.35 L7.69 41.01 L8.91 39.76 L10.26 38.60 L11.70 37.56 L13.22 36.61 L14.77 35.77 L16.35 35.02 L17.91 34.35 L19.45 33.76 L20.94 33.22 L22.36 32.73 L23.69 32.25 L24.93 31.78 L26.06 31.30 L27.09 30.77 L28.01 30.20 L28.83 29.56 L29.56 28.83 L30.20 28.01 L30.77 27.09 L31.30 26.06 L31.78 24.93 L32.25 23.69 L32.73 22.36 L33.22 20.94 L33.76 19.45 L34.35 17.91 L35.02 16.35 L35.77 14.77 L36.61 13.22 L37.56 11.70 L38.60 10.26 L39.76 8.91 L41.01 7.69 L42.35 6.61 L43.77 5.70 L45.27 4.97 L46.81 4.43 L48.40 4.11 Z" data-seq="clover,cookie,puffy,sunny"/></svg>
       <svg class="morph m3" viewBox="0 0 100 100"><path fill="var(--yellow)" d="M50.00 4.00 L51.60 4.20 L53.16 4.80 L54.65 5.75 L56.05 6.98 L57.33 8.41 L58.52 9.93 L59.61 11.45 L60.65 12.86 L61.67 14.09 L62.71 15.08 L63.82 15.79 L65.04 16.21 L66.40 16.37 L67.92 16.30 L69.58 16.08 L71.38 15.79 L73.26 15.51 L75.19 15.33 L77.08 15.33 L78.88 15.58 L80.52 16.11 L81.92 16.94 L83.06 18.08 L83.89 19.48 L84.42 21.12 L84.67 22.92 L84.67 24.81 L84.49 26.74 L84.21 28.62 L83.92 30.42 L83.70 32.08 L83.63 33.60 L83.79 34.96 L84.21 36.18 L84.92 37.29 L85.91 38.33 L87.14 39.35 L88.55 40.39 L90.07 41.48 L91.59 42.67 L93.02 43.95 L94.25 45.35 L95.20 46.84 L95.80 48.40 L96.00 50.00 L95.80 51.60 L95.20 53.16 L94.25 54.65 L93.02 56.05 L91.59 57.33 L90.07 58.52 L88.55 59.61 L87.14 60.65 L85.91 61.67 L84.92 62.71 L84.21 63.82 L83.79 65.04 L83.63 66.40 L83.70 67.92 L83.92 69.58 L84.21 71.38 L84.49 73.26 L84.67 75.19 L84.67 77.08 L84.42 78.88 L83.89 80.52 L83.06 81.92 L81.92 83.06 L80.52 83.89 L78.88 84.42 L77.08 84.67 L75.19 84.67 L73.26 84.49 L71.38 84.21 L69.58 83.92 L67.92 83.70 L66.40 83.63 L65.04 83.79 L63.82 84.21 L62.71 84.92 L61.67 85.91 L60.65 87.14 L59.61 88.55 L58.52 90.07 L57.33 91.59 L56.05 93.02 L54.65 94.25 L53.16 95.20 L51.60 95.80 L50.00 96.00 L48.40 95.80 L46.84 95.20 L45.35 94.25 L43.95 93.02 L42.67 91.59 L41.48 90.07 L40.39 88.55 L39.35 87.14 L38.33 85.91 L37.29 84.92 L36.18 84.21 L34.96 83.79 L33.60 83.63 L32.08 83.70 L30.42 83.92 L28.62 84.21 L26.74 84.49 L24.81 84.67 L22.92 84.67 L21.12 84.42 L19.48 83.89 L18.08 83.06 L16.94 81.92 L16.11 80.52 L15.58 78.88 L15.33 77.08 L15.33 75.19 L15.51 73.26 L15.79 71.38 L16.08 69.58 L16.30 67.92 L16.37 66.40 L16.21 65.04 L15.79 63.82 L15.08 62.71 L14.09 61.67 L12.86 60.65 L11.45 59.61 L9.93 58.52 L8.41 57.33 L6.98 56.05 L5.75 54.65 L4.80 53.16 L4.20 51.60 L4.00 50.00 L4.20 48.40 L4.80 46.84 L5.75 45.35 L6.98 43.95 L8.41 42.67 L9.93 41.48 L11.45 40.39 L12.86 39.35 L14.09 38.33 L15.08 37.29 L15.79 36.18 L16.21 34.96 L16.37 33.60 L16.30 32.08 L16.08 30.42 L15.79 28.62 L15.51 26.74 L15.33 24.81 L15.33 22.92 L15.58 21.12 L16.11 19.48 L16.94 18.08 L18.08 16.94 L19.48 16.11 L21.12 15.58 L22.92 15.33 L24.81 15.33 L26.74 15.51 L28.62 15.79 L30.42 16.08 L32.08 16.30 L33.60 16.37 L34.96 16.21 L36.18 15.79 L37.29 15.08 L38.33 14.09 L39.35 12.86 L40.39 11.45 L41.48 9.93 L42.67 8.41 L43.95 6.98 L45.35 5.75 L46.84 4.80 L48.40 4.20 Z" data-seq="sunny,clover,flower,cookie"/></svg>
-      <div class="lumia orange l1"><div class="glass"><div class="screen"><img src="img/wp3.webp" alt="Cheip OS home, Bloom wallpaper"></div></div></div>
-      <div class="lumia white l2"><div class="glass"><div class="screen"><img src="img/light-home.webp" alt="Cheip OS light theme"></div></div></div>
-      <div class="lumia grey l3"><div class="glass"><div class="screen" id="hero-screen"><img src="img/lock.webp" alt="Cheip OS lock screen"></div></div></div>
+      <div class="lumia orange l1"><div class="glass"><div class="screen"><img src="img/wp3.webp" alt="Cheip OS home, Bloom wallpaper" width="720" height="1280"></div></div></div>
+      <div class="lumia white l2"><div class="glass"><div class="screen"><img src="img/light-home.webp" alt="Cheip OS light theme" width="720" height="1280"></div></div></div>
+      <div class="lumia grey l3"><div class="glass"><div class="screen" id="hero-screen"><img src="img/lock.webp" alt="Cheip OS lock screen" width="720" height="1280"></div></div></div>
     </div>
   </div>
 
@@ -665,16 +769,32 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <div class="st-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="1"/></svg></div>
           <div class="lumia grey st-device"><div class="glass"><div class="screen">
             <div class="st-dead"><svg viewBox="0 0 24 24"><path d="M5 8h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm14 3h1v2h-1Z" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="9.5" width="2" height="5" rx=".4" fill="#ff6b5c"/></svg></div>
-            <img class="st-shot s1" src="img/new-home-hero.webp" alt="" loading="lazy">
-            <img class="st-shot s2" src="img/new-switcher.webp" alt="" loading="lazy">
-            <img class="st-shot s3" src="img/new-folder-open.webp" alt="" loading="lazy">
+            <img class="st-shot s1" src="img/new-home-hero.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
+            <img class="st-shot s2" src="img/new-switcher.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
+            <img class="st-shot s3" src="img/new-folder-open.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
           </div></div></div>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="why" class="wrap" style="padding-top:30px">
+  <!-- The same story, stacked, for phones and reduced motion -->
+  <section class="story-list wrap" aria-label="A forgotten Lumia, plugged into a PC, brought back by Cheip OS">
+    <div class="sl">
+      <div class="sl-art"><div class="lumia grey"><div class="glass"><div class="screen sl-dead"><svg viewBox="0 0 24 24"><path d="M5 8h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm14 3h1v2h-1Z" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="9.5" width="2" height="5" rx=".4" fill="#ff6b5c"/></svg></div></div></div></div>
+      <p class="sl-t"><span class="st-k">01</span><b>Forgotten in a drawer.</b><span>Slow, no apps, no updates. The hardware still works.</span></p>
+    </div>
+    <div class="sl">
+      <div class="sl-art"><div class="lumia orange"><div class="glass"><div class="screen sl-inst"><i></i><span>Installing</span></div></div></div></div>
+      <p class="sl-t"><span class="st-k">02</span><b>Plug it into a PC.</b><span>Cheip OS installs from the browser. No tools, no accounts.</span></p>
+    </div>
+    <div class="sl">
+      <div class="sl-art"><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Cheip OS home on the Lumia" width="720" height="1280" loading="lazy" decoding="async"></div></div></div></div>
+      <p class="sl-t"><span class="st-k">03</span><b>It flies again.</b><span>Smooth, private, with the apps you need.</span></p>
+    </div>
+  </section>
+
+  <section id="why" class="wrap">
     <span class="kicker">Why Cheip OS</span>
     <h2 class="round">Your old phone isn't slow. <em>Its software is.</em></h2>
     <p class="lead">Millions of phones sit in drawers, crushed by bloated updates, ads and apps they can't run anymore. The hardware is fine. Cheip OS gives it a light, private, calm system again.</p>
@@ -709,31 +829,24 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <h2 class="round">One big clock. <em>Three apps. Nothing else.</em></h2>
     <p class="lead">Turn the phone into a calm one in a tap. Calls and messages still reach you, everything else waits.</p>
     <div class="bento">
-      <div class="tile t-big g3">
-        <span class="tag ok">Detox</span>
-        <h3>Twelve clock styles</h3>
-        <p>Stack, bold, slim, outline, shapes, analog, words, neon, split, ring, mono and more, each in the colour you choose. A spark of neon light opens Detox.</p>
-        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/detox-neon.webp" alt="Detox with the neon clock"></div></div></div>
+      <div class="tile g3">
+        <div class="tile-t"><span class="tag">Detox</span><h3>Twelve clock styles</h3><p>Stack, bold, slim, outline, shapes, analog, words, neon, split, ring, mono and more, each in the colour you choose. A spark of neon light opens Detox.</p></div>
+        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/detox-shapes.webp" alt="Detox with the shapes clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-sm g1">
-        <span class="tag ok">Detox</span>
-        <h3>Your three apps</h3>
-        <p>Pick them from a list. Phone and Messages always work.</p>
-        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/detox-home.webp" alt="Detox home"></div></div></div>
+      <div class="tile g1">
+        <div class="tile-t"><span class="tag">Detox</span><h3>Your three apps</h3><p>Pick them from a list. Phone and Messages always work.</p></div>
+        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/detox-pick.webp" alt="Choosing the apps for Detox" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-md g4">
-        <span class="tag ok">Detox</span>
-        <h3>Night clock</h3>
-        <p>Dim on black with the date and your next alarm, moving a little every minute so nothing burns in. Sideways for the bedside.</p>
-        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/detox-night.webp" alt="Detox night clock"></div></div></div>
+      <div class="tile g4">
+        <div class="tile-t"><span class="tag">Detox</span><h3>Night clock</h3><p>Dim on black with the date and your next alarm, moving a little every minute so nothing burns in. Sideways for the bedside.</p></div>
+        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/detox-night.webp" alt="Detox night clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-md g2">
-        <span class="tag ok">Detox</span>
-        <h3>Hard to leave</h3>
-        <p>Hold the moon to go back to the full phone. A tap shows the night clock.</p>
-        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/detox-outline.webp" alt="Detox outline clock"></div></div></div>
+      <div class="tile g2">
+        <div class="tile-t"><span class="tag">Detox</span><h3>Hard to leave</h3><p>Hold the moon to go back to the full phone. A tap shows the night clock.</p></div>
+        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/detox-home.webp" alt="Detox home with the moon button" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
     </div>
+    <div class="bento-hint" aria-hidden="true"></div>
   </section>
 
   <section id="apps" class="wrap">
@@ -741,50 +854,42 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <h2 class="round">Native apps, fast. <em>Android and Linux too.</em></h2>
     <p class="lead">The everyday apps are written for Cheip OS in Rust: they open at once and stay smooth on 1 GB of RAM. When you need more, the Store has Android and Linux apps.</p>
     <div class="bento">
-      <div class="tile t-big g1 reveal">
-        <span class="tag ok">Built in</span>
-        <h3>Everything you use daily</h3>
-        <p>Phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Quick settings you arrange yourself.</p>
-        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/qs-edit.webp" alt="Editing quick settings" loading="lazy"></div></div></div>
+      <div class="tile g1">
+        <div class="tile-t"><span class="tag">Built in</span><h3>Everything you use daily</h3><p>Phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Quick settings you arrange yourself.</p></div>
+        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/qs-edit.webp" alt="Editing quick settings" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-sm g3 reveal">
-        <span class="tag ok">Store</span>
-        <h3>Android apps</h3>
-        <p>From the Store, in their own space. Start or pause Android from quick settings.</p>
-        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/store-android.webp" alt="Android apps in the Store" loading="lazy"></div></div></div>
+      <div class="tile g3">
+        <div class="tile-t"><span class="tag">Store</span><h3>Android apps</h3><p>From the Store, in their own space. Start or pause Android from quick settings.</p></div>
+        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/store-android.webp" alt="Android apps in the Store" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-md g4 reveal">
-        <span class="tag ok">Store</span>
-        <h3>Linux apps</h3>
-        <p>Real desktop Linux apps, scaled for the phone.</p>
-        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/store-linux.webp" alt="Linux apps in the Store" loading="lazy"></div></div></div>
+      <div class="tile g4">
+        <div class="tile-t"><span class="tag">Store</span><h3>Linux apps</h3><p>Real desktop Linux apps, scaled for the phone.</p></div>
+        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/store-linux.webp" alt="Linux apps in the Store" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
-      <div class="tile t-md g2 reveal">
-        <span class="tag ok">New</span>
-        <h3>A lock screen like a modern phone</h3>
-        <p>Notification icons with a preview, the player, your two shortcuts, PIN or pattern over a blurred wallpaper.</p>
-        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/lock-icons.webp" alt="Lock screen" loading="lazy"></div></div></div>
+      <div class="tile g2">
+        <div class="tile-t"><span class="tag">New</span><h3>A lock screen like a modern phone</h3><p>Notification icons with a preview, the player, your two shortcuts, PIN or pattern over a blurred wallpaper.</p></div>
+        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/lock-icons.webp" alt="Lock screen" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
       </div>
     </div>
+    <div class="bento-hint" aria-hidden="true"></div>
   </section>
 
   <section id="new" class="wrap">
     <span class="kicker">New in 0.6.13</span>
-    <h2 class="round" style="font-size:clamp(34px,5vw,58px);margin-bottom:14px">Small phone. <em>Big ideas.</em></h2>
+    <h2 class="round">Small phone. <em>Big ideas.</em></h2>
     <p class="lead">Real screens, drawn by the same code that runs on the Lumia. Swipe through.</p>
     <div class="cover" id="cover">
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Big clock widget" loading="lazy"></div></div></div><figcaption><b>Big clock</b><span>Time plus three things you pick</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-switcher.webp" alt="Recent apps with memory" loading="lazy"></div></div></div><figcaption><b>Memory you can see</b><span>MB per app, freed at once</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-folder-open.webp" alt="Folder" loading="lazy"></div></div></div><figcaption><b>Folders</b><span>Drop an app on another</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-volume-two.webp" alt="Two volumes" loading="lazy"></div></div></div><figcaption><b>Two volumes</b><span>Ring and media, like Android</span></figcaption></figure>
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-lock-detox.webp" alt="Detox lock screen" loading="lazy"></div></div></div><figcaption><b>Detox, everywhere</b><span>Even on the lock screen</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-battery.webp" alt="Battery" loading="lazy"></div></div></div><figcaption><b>Battery, honest</b><span>Screen time and the apps that use it</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-hero-sheet.webp" alt="Customize" loading="lazy"></div></div></div><figcaption><b>Yours</b><span>Weather, alarm, memory, battery, events</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-notes.webp" alt="Checklist notes" loading="lazy"></div></div></div><figcaption><b>Checklists</b><span>Notes that tick off</span></figcaption></figure>
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-files.webp" alt="Files" loading="lazy"></div></div></div><figcaption><b>Files, for real</b><span>Select, copy, move, rename</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-phone.webp" alt="Phone" loading="lazy"></div></div></div><figcaption><b>Phone</b><span>Keypad that finds your contacts</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-messages.webp" alt="Messages" loading="lazy"></div></div></div><figcaption><b>Messages</b><span>Clean threads, search, resend</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-storage.webp" alt="Storage" loading="lazy"></div></div></div><figcaption><b>Storage</b><span>What takes the space</span></figcaption></figure>
+      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Big clock widget" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Big clock</b><span>Time plus three things you pick</span></figcaption></figure>
+      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-switcher.webp" alt="Recent apps with memory" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Memory you can see</b><span>MB per app, freed at once</span></figcaption></figure>
+      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-folder-open.webp" alt="Folder" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Folders</b><span>Drop an app on another</span></figcaption></figure>
+      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-volume-two.webp" alt="Two volumes" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Two volumes</b><span>Ring and media, like Android</span></figcaption></figure>
+      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-lock-detox.webp" alt="Detox lock screen" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Detox, everywhere</b><span>Even on the lock screen</span></figcaption></figure>
+      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-hero-sheet.webp" alt="Customize" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Yours</b><span>Weather, alarm, memory, battery, events</span></figcaption></figure>
+      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-notes.webp" alt="Checklist notes" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Checklists</b><span>Notes that tick off</span></figcaption></figure>
+      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-files.webp" alt="Files" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Files, for real</b><span>Select, copy, move, rename</span></figcaption></figure>
+      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-phone.webp" alt="Phone" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Phone</b><span>Keypad that finds your contacts</span></figcaption></figure>
+      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-messages.webp" alt="Messages" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Messages</b><span>Clean threads, search, resend</span></figcaption></figure>
+      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-storage.webp" alt="Storage" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Storage</b><span>What takes the space</span></figcaption></figure>
     </div>
     <div class="cover-dots" id="cover-dots"></div>
   </section>
@@ -794,7 +899,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <h2 class="round">Twelve wallpapers. <em>Four icon styles.</em></h2>
     <p class="lead">Colors follow your wallpaper, Material You style. Pick a look below: these are real screens rendered by the same code that runs on the phone.</p>
     <div class="custom reveal">
-      <div class="lumia grey"><div class="glass"><div class="screen" id="look-screen"><img src="img/wp1.webp" alt="Cheip OS home"></div></div></div>
+      <div class="lumia grey"><div class="glass"><div class="screen" id="look-screen"><img src="img/wp1.webp" alt="Cheip OS home" width="720" height="1280"></div></div></div>
       <div class="picker">
         <h3>Wallpaper</h3>
         <p>Petal, Lagoon, Dune, Bloom and Graphite.</p>
@@ -840,27 +945,33 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <li><b>Android apps</b>: Android takes a while to start</li>
           <li><b>Browser</b>: fine for reading, heavy pages lag</li>
           <li><b>Bluetooth audio</b></li>
-          <li><b>Battery life</b>: deep sleep of the processor next</li>
+          <li><b>Battery life</b>: deep sleep is now an opt-in switch in Settings</li>
+          <li><b>Overclock</b> to 1.6 GHz: opt-in, off by itself after a crash</li>
+        </ul>
+      </div>
+      <div class="scol test">
+        <h3><i></i>In testing</h3>
+        <ul>
+          <li><b>Audio</b>: speaker, earpiece, headphones and microphones. First driver in 0.6.14, being tested on the phone</li>
         </ul>
       </div>
       <div class="scol no">
         <h3><i></i>Not yet</h3>
         <ul>
-          <li><b>Speaker</b>, wired headphones, microphone</li>
           <li><b>Calls</b>, SMS, mobile data</li>
           <li><b>Camera</b></li>
           <li><b>GPS</b></li>
         </ul>
       </div>
     </div>
-    <p class="updated">Updated for Cheip OS 0.6.11, December 3, 2026.</p>
+    <p class="updated">Updated for Cheip OS 0.6.14, December 3, 2026.</p>
   </section>
 
 
   <section id="install" class="wrap">
     <span class="kicker">Devices and installer</span>
-    <h2 class="round" style="font-size:clamp(34px,5vw,58px);margin-bottom:14px">One system, <em>many devices.</em></h2>
-    <p class="lead" style="display:block">Today the installer runs on the Lumia 735 only, with Windows Phone kept alongside. The Lumia 830 and 640 come next, then the 650. It runs in Chrome or Edge on a Windows PC: about 20 minutes the first time.</p>
+    <h2 class="round">One system, <em>many devices.</em></h2>
+    <p class="lead">Today the installer runs on the Lumia 735 only, with Windows Phone kept alongside. The Lumia 830 and 640 come next, then the 650. It runs in Chrome or Edge on a Windows PC: about 20 minutes the first time.</p>
     <div class="devices" id="devlist"></div>
     <div class="installer">
       <div class="phone-status" id="phone-status" data-kind="idle">
@@ -1000,18 +1111,18 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <p>To use Windows Phone again, repeat step 3 and press <b>Start Windows Phone by default</b>.</p>
           <label class="check"><input type="checkbox"> Cheip OS is running</label>
         </div>
-        <div class="art"><div class="lumia mini green"><div class="glass"><div class="screen"><img src="img/lock.webp" alt="Cheip OS lock screen"></div></div></div></div>
+        <div class="art"><div class="lumia mini green"><div class="glass"><div class="screen"><img src="img/lock.webp" alt="Cheip OS lock screen" width="720" height="1280"></div></div></div></div>
       </div>
     </div>
       </div>
   </section>
   <section id="shop" class="wrap">
     <span class="kicker">Shop</span>
-    <h2 class="round" style="font-size:clamp(32px,4.4vw,52px)">Get one <em>ready to go.</em></h2>
+    <h2 class="round">Get one <em>ready to go.</em></h2>
     <p class="lead">Cheip OS already installed, free updates forever. Swipe for the devices.</p>
     <div class="shoprow">
       <div class="pcard main">
-        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Lumia 735 with Cheip OS" loading="lazy"></div></div></div>
+        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Lumia 735 with Cheip OS" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
         <div class="pinfo">
           <span class="tag-offer">Preorder</span>
           <b class="pname">Lumia 735 · Cheip Edition</b>
@@ -1023,12 +1134,12 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
           <button class="btn grad small" id="preorder-btn" type="button">Preorder</button>
         </div>
       </div>
-      <div class="pcard"><div class="lumia l640"><div class="glass"><div class="screen"><img src="img/wp0.webp" alt="" loading="lazy"></div></div></div><div class="pinfo"><b class="pname">Lumia 640</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
-      <div class="pcard"><div class="lumia l650"><div class="glass"><div class="screen"><img src="img/wp2.webp" alt="" loading="lazy"></div></div></div><div class="pinfo"><b class="pname">Lumia 650</b><span class="psub">Snapdragon 212</span><em>Coming soon</em></div></div>
-      <div class="pcard"><div class="lumia l830"><div class="glass"><div class="screen"><img src="img/wp1.webp" alt="" loading="lazy"></div></div></div><div class="pinfo"><b class="pname">Lumia 830</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
+      <div class="pcard"><div class="lumia l640"><div class="glass"><div class="screen"><img src="img/wp0.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 640</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
+      <div class="pcard"><div class="lumia l650"><div class="glass"><div class="screen"><img src="img/wp2.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 650</b><span class="psub">Snapdragon 212</span><em>Coming soon</em></div></div>
+      <div class="pcard"><div class="lumia l830"><div class="glass"><div class="screen"><img src="img/wp1.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 830</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
       <a class="pcard ask" href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request"><b class="pname">Another device?</b><span class="psub">Tell us which one, we write when it is ready.</span></a>
     </div>
-    <p class="fine shopfine">Cheip OS is young: Wi-Fi, Bluetooth and charging work; speaker, calls and camera don't yet (see the status). Limited units. After the preorder we email you the payment details; the phone ships about 15 days after payment.</p>
+    <p class="fine shopfine">Cheip OS is young: Wi-Fi, Bluetooth and charging work; audio is in testing, calls and camera don't work yet (see the status). Limited units. After the preorder we email you the payment details; the phone ships about 15 days after payment.</p>
   </section>
 
 </main>
@@ -1081,7 +1192,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   const walls = document.getElementById("walls");
   W.forEach((n, i) => {
     const b = document.createElement("button");
-    b.innerHTML = `<img src="img/wall-${n.toLowerCase()}.webp" alt="${n} wallpaper">`;
+    b.innerHTML = `<img src="img/wall-${n.toLowerCase()}.webp" alt="${n} wallpaper" width="720" height="1280">`;
     b.title = n;
     b.onclick = () => { wp = i; theme = "dark"; if (pack && PACK_SHOT[pack][0] !== i) pack = 0; render(); };
     walls.appendChild(b);
@@ -1114,7 +1225,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   const shots = ["wp0", "controls", "pack1-wp4", "settings", "gallery", "wp3", "calendar", "notes", "pack2-wp2", "calculator", "light-settings", "clock", "pack3-wp0", "wp4"];
   const colors = ["green", "orange", "white", "grey"];
   const row = document.getElementById("marquee");
-  const html = shots.map((s, i) => `<div class="lumia ${colors[i % 4]}"><div class="glass"><div class="screen"><img src="img/${s}.webp" alt=""></div></div></div>`).join("");
+  const html = shots.map((s, i) => `<div class="lumia ${colors[i % 4]}"><div class="glass"><div class="screen"><img src="img/${s}.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>`).join("");
   row.innerHTML = html + html;
 
 
@@ -1172,6 +1283,20 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   const ph = [...document.querySelectorAll(".stage .lumia")];
   const sp = [0.18, 0.1, -0.06];
   addEventListener("scroll", () => { const y = scrollY; ph.forEach((el, i) => el.style.setProperty("--py", (y * sp[i]).toFixed(1) + "px")); }, { passive: true });
+
+
+  // Bento cards swipe on phones: dots follow the scroll
+  document.querySelectorAll(".bento").forEach((b) => {
+    const hint = b.nextElementSibling; if (!hint || !hint.classList.contains("bento-hint")) return;
+    const tiles = [...b.children];
+    hint.innerHTML = tiles.map(() => "<i></i>").join("");
+    const mark = () => {
+      const i = Math.round(b.scrollLeft / Math.max(1, (b.scrollWidth - b.clientWidth)) * (tiles.length - 1));
+      [...hint.children].forEach((d, k) => d.classList.toggle("on", k === (isFinite(i) ? i : 0)));
+    };
+    b.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
+    mark();
+  });
 
   // Staggered reveal inside grids
   document.querySelectorAll(".why > div, .bento > .tile, .status > .scol, .soon-grid > *").forEach((el) => {

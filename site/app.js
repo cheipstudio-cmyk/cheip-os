@@ -28,9 +28,9 @@ function renderDevices() {
     const el = document.createElement("div");
     el.className = "dev" + (d.status === "ok" ? (d.id === "735" ? " sel" : "") : " soon");
     el.innerHTML = `
-      <svg class="shape" viewBox="0 0 100 100"><use href="#cookie" fill="${d.fill}"/></svg>
-      <h3>${d.name}</h3>
-      <div class="code"><span>${d.code}</span> · <span>${d.soc}</span></div>
+      <svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="${d.fill}"/></svg>
+      <div class="dev-t"><h3>${d.name}</h3>
+      <div class="code"><span>${d.code}</span></div><div class="code"><span>${d.soc}</span></div></div>
       <span class="chip ${d.status === "ok" ? "ok" : "soon"}">${d.label}</span>`;
     if (d.status === "ok") el.addEventListener("click", () => location.hash = "#install");
     list.appendChild(el);

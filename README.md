@@ -1,94 +1,135 @@
 <p align="center">
-  <img src="docs/banner.jpg" alt="Cheip OS" width="100%">
+  <img src="docs/banner.jpg" alt="Cheip OS on three Lumia phones" width="100%">
 </p>
 
 <p align="center">
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/"><b>Install from your browser</b></a> ·
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/demo/">Live demo</a> ·
   <a href="https://github.com/cheipstudio-cmyk/cheip-os/releases/latest">Latest release</a> ·
-  <a href="https://cheipstudio-cmyk.github.io/cheip-os/#shop">Buy one ready to go</a>
+  <a href="https://cheipstudio-cmyk.github.io/cheip-os/#shop">Shop</a>
 </p>
 
----
+**Cheip OS** is a free, private and calm system for older phones. Mainline Linux with a native interface written in Rust, smooth on 1 GB of RAM, installed from a web page. No account, no ads, no trackers. It runs today on the **Lumia 735**, with more devices to follow.
 
-**Cheip OS** is a free, private and calm system that brings old phones and tablets back to life. No account, no ads, no trackers, no endless feeds: a light, stable system that runs smooth on 1 GB of RAM, installed from a web page in a few clicks. Think ChromeOS Flex, for your pocket.
+<p align="center">
+  <img src="site/img/new-home-hero.webp" width="19%" alt="Home with the big clock widget">
+  <img src="site/img/lock-icons.webp" width="19%" alt="Lock screen with notifications and the player">
+  <img src="site/img/new-switcher.webp" width="19%" alt="Recent apps with memory per app">
+  <img src="site/img/qs-edit.webp" width="19%" alt="Quick settings you arrange">
+  <img src="site/img/new-folder-open.webp" width="19%" alt="A folder on the home">
+</p>
 
-<p align="center"><img src="docs/gallery.jpg" alt="Cheip OS screens" width="100%"></p>
+## Why
 
-## Private, for real
+Millions of phones sit in drawers because their software got too heavy, not because the hardware failed. Cheip OS gives them a light system again:
 
-No account, no analytics, no ads, no tracking. Cheip OS does not phone home: notes, calendar, photos and settings stay on the phone. The browser blocks ads and trackers by default, every line is on GitHub and updates are signed.
+- **Private.** No account, no analytics, no ads. Nothing is sent anywhere: notes, calendar, photos and settings stay on the phone. The browser blocks ads and trackers by default.
+- **Calm.** Detox turns the phone into one big clock, calls, messages and the three apps you pick.
+- **Fast on old hardware.** The GPU draws the interface; the everyday apps are native and open at once.
+- **Open.** Every line is on GitHub, updates are signed and arrive over the air.
 
 ## Detox
 
-One big clock, the three apps you choose, calls and messages. Nothing else. Twelve clock styles in your colour, a neon start, a night clock that moves against burn-in and shows your next alarm, a sideways bedside mode. Hold the moon to leave.
+One big clock in twelve styles and your colour, the three apps you choose, calls and messages. A night clock that moves against burn-in and shows your next alarm. Hold the moon to leave.
 
-<p align="center"><img src="site/img/detox-neon.webp" width="24%"> <img src="site/img/detox-home.webp" width="24%"> <img src="site/img/detox-night.webp" width="24%"> <img src="site/img/detox-app2.webp" width="24%"></p>
+<p align="center">
+  <img src="site/img/detox-shapes.webp" width="24%" alt="Detox with the shapes clock">
+  <img src="site/img/detox-pick.webp" width="24%" alt="Choosing the apps for Detox">
+  <img src="site/img/detox-night.webp" width="24%" alt="Detox night clock">
+  <img src="site/img/new-lock-detox.webp" width="24%" alt="Detox on the lock screen">
+</p>
 
-## Native apps, Android and Linux too
+## Apps
 
-The everyday apps are native, written in Rust: phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Folders on the home, a big clock widget with what you pick, quick settings you arrange, recent apps that show how much memory each app takes and free it at once. When you need more, the Store has Android apps (in their own space, on the GPU) and real Linux desktop apps.
+Phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox, written for Cheip OS. When you need more, the Store has Android apps (in their own space) and desktop Linux apps scaled for the phone.
 
-<p align="center"><img src="site/img/new-home-hero.webp" width="24%"> <img src="site/img/new-switcher.webp" width="24%"> <img src="site/img/new-folder-open.webp" width="24%"> <img src="site/img/new-volume-two.webp" width="24%"></p>
-<p align="center"><img src="site/img/new-notes.webp" width="24%"> <img src="site/img/new-files.webp" width="24%"> <img src="site/img/new-phone.webp" width="24%"> <img src="site/img/new-messages.webp" width="24%"></p>
-<p align="center"><img src="site/img/new-lock-detox.webp" width="24%"> <img src="site/img/new-battery.webp" width="24%"> <img src="site/img/new-storage.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"></p>
+<p align="center">
+  <img src="site/img/new-phone.webp" width="24%" alt="Phone, in a call">
+  <img src="site/img/new-messages.webp" width="24%" alt="A conversation in Messages">
+  <img src="site/img/new-notes.webp" width="24%" alt="A checklist note">
+  <img src="site/img/new-files.webp" width="24%" alt="Files with two folders selected">
+</p>
+<p align="center">
+  <img src="site/img/store-android.webp" width="24%" alt="Android apps in the Store">
+  <img src="site/img/store-linux.webp" width="24%" alt="Linux apps in the Store">
+  <img src="site/img/new-storage.webp" width="24%" alt="Storage, app by app">
+  <img src="site/img/new-volume-two.webp" width="24%" alt="Ring and media volume">
+</p>
+
+## Make it yours
+
+Twelve wallpapers, dark and light themes, colours that follow the wallpaper and four icon styles: themed, colorful, monochrome and outline.
+
+<p align="center">
+  <img src="site/img/wp1.webp" width="19%" alt="Lagoon wallpaper, themed icons">
+  <img src="site/img/wp3.webp" width="19%" alt="Bloom wallpaper, themed icons">
+  <img src="site/img/pack1-wp4.webp" width="19%" alt="Graphite wallpaper, colorful icons">
+  <img src="site/img/pack2-wp2.webp" width="19%" alt="Dune wallpaper, monochrome icons">
+  <img src="site/img/light-home.webp" width="19%" alt="Light theme">
+</p>
+
+## What works today
+
+Tested on the Lumia 735 with Cheip OS 0.6.14 (December 3, 2026). Only what works on real hardware is listed as working.
+
+| Working | Working, still slow | In testing | Not yet |
+|---|---|---|---|
+| Screen, touch, keyboard, vibration, GPU interface | Android apps: Android takes a while to start | Audio: speaker, earpiece, headphones and microphones. First driver in 0.6.14, being tested on the phone | Calls, SMS, mobile data |
+| Charging and a real battery level | Browser: fine for reading, heavy pages lag | | Camera |
+| Wi-Fi and Bluetooth | Bluetooth audio | | GPS |
+| Built-in apps, widgets, quick settings you arrange | Battery life: deep sleep is now an opt-in switch in Settings | | |
+| Lock screen with PIN or pattern | Overclock to 1.6 GHz: opt-in, off by itself after a crash | | |
+| Detox and the night clock | | | |
+| Store, uninstall any app but Phone, Messages and Clock | | | |
+| Updates over the air, keeping your data | | | |
+| Dual boot with Windows Phone | | | |
 
 ## Devices
 
 | Device | Chip | Status |
 |---|---|---|
-| Lumia 735 | Snapdragon 400 | **Available**, dual boot with Windows Phone |
+| Lumia 735 | Snapdragon 400 | **Supported**, dual boot with Windows Phone |
 | Lumia 830, 640 / 640 XL | Snapdragon 400 | Next |
-| Lumia 650, 550 | Snapdragon 212 / 210 | Coming |
-| Android phones and tablets | Snapdragon 400 / 410 / 210 / 212 | Later, with a tablet interface |
+| Lumia 650, 550 | Snapdragon 212 / 210 | Later |
+| Android phones and tablets | Snapdragon 400 / 410 / 210 / 212 | Later |
 
-Want one ready to go? The Lumia 735 Cheip Edition comes with Cheip OS installed and a microSD of your choice: 16 GB €89, 32 GB €99, 64 GB €109, shipping included. Lumia 640, 650 and 830 coming soon. See the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop).
+Only the Lumia 735 is supported for now. The installer refuses other models, because the boot files for the 735 can stop another Lumia from starting.
 
 ## Install
 
-Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. **Lumia 735 only for now**: the installer refuses other models, because the boot files for the 735 can stop another Lumia from starting. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone; Settings > System can restart into Windows Phone.
+Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone.
 
-After that, updates arrive over the air: Cheip OS checks for a new version when it is online and offers to install it.
+1. **Get ready:** phone charged above 50%, a microSD of 8 GB or more inside, a USB data cable.
+2. **Unlock the bootloader** once with [WPInternals](https://github.com/ReneLergner/WPinternals). You need your phone's own FFU, the emergency programmer for your model and a donor FFU (a Lumia 550 FFU works for the 735), all on [LumiaDB](https://lumiadb.com/?model=RM-1038).
+3. **Add Cheip OS to the boot menu** from the site, with the phone in Mass Storage mode.
+4. **Install:** the site writes Cheip OS to the microSD over USB.
 
-For the one-time bootloader unlock with [WPInternals](https://github.com/ReneLergner/WPinternals) you need your phone's own FFU firmware, the emergency programmer for your model and a donor FFU. For the Lumia 735: its own FFU plus a Lumia 550 donor, all on [LumiaDB](https://lumiadb.com/?model=RM-1038). Mass Storage mode works only from a running Windows Phone, not from flash mode.
+After that, updates arrive over the air and keep your data.
 
-## Status
+A Lumia 735 with Cheip OS already installed is available for preorder in the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop).
 
-| Working | Working, still slow | Not yet |
-|---|---|---|
-| Screen, touch, keyboard, vibration, GPU interface | Android apps: Android takes a while to start | Speaker, wired headphones, microphone |
-| Charging and a real battery level | Browser: fine for reading, heavy pages lag | Calls, SMS, mobile data |
-| Wi-Fi and Bluetooth | Bluetooth audio | Camera |
-| Built-in apps, widgets, quick settings you arrange | Battery life: processor deep sleep is next | GPS |
-| Lock screen with PIN or pattern | | |
-| Detox and the night clock | | |
-| Store, uninstall any app but Phone, Messages and Clock | | |
-| Over-the-air updates keeping your data | | |
-| Dual boot with Windows Phone | | |
+## Build from source
 
-Tested on the Lumia 735, Cheip OS 0.6.13. Only what works on real hardware is listed as working.
+The interface is in `shell/` (Rust and [Slint](https://slint.dev)). On a Linux PC:
 
-## Make it yours
+```sh
+cd shell
+cargo run                                                    # the shell in a 360x640 window
+cargo test --no-default-features --features screens --lib    # tests
+cargo run --release --no-default-features --features screens --bin cheip-screens -- ../screens
+```
 
-<p align="center"><img src="docs/looks.jpg" alt="Wallpapers and icon styles" width="100%"></p>
+The last command renders every screen to PNG at 720x1280 without a display; these are the screenshots on this page and on the site. The phone image, the armv7 packages and the signed update repository are built in GitHub Actions with pmbootstrap when a `vX.Y.Z` tag is pushed. More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Twelve wallpapers, twelve colours, Material You and four icon styles: themed, colorful, monochrome and outline.
+## Credits
 
-## Goals
-
-- **Simple:** plug in the cable, open a web page, follow the steps.
-- **Wide support:** one system across as many older devices as possible.
-- **Private:** no account, no ads, no trackers, nothing sent anywhere.
-- **Calm:** a digital detox phone, only what you need.
-- **Smooth and stable** on old hardware.
-- **Free and open:** GPL, free forever.
-
-## Under the hood
-
-postmarketOS and mainline Linux · interface in Rust with [Slint](https://slint.dev) · Adreno 305 through freedreno · boot chain [BootShim](https://github.com/imbushuo/boot-shim) and [lk2nd](https://github.com/msm8916-mainline/lk2nd) · USB install with [fastboot.js](https://github.com/kdrag0n/fastboot.js).
-
-Building and contributing: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- [postmarketOS](https://postmarketos.org) and mainline Linux
+- [BootShim](https://github.com/imbushuo/boot-shim) and [lk2nd](https://github.com/msm8916-mainline/lk2nd) for the boot chain
+- [WPInternals](https://github.com/ReneLergner/WPinternals) for the bootloader unlock
+- [fastboot.js](https://github.com/kdrag0n/fastboot.js) (MIT) for the install over USB
+- [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT) for the app icons
+- [Slint](https://slint.dev) for the interface toolkit
 
 ## License
 
-GPL-3.0-or-later. App icons from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT). Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with Microsoft or Nokia. Experimental software, use it at your own risk.
+GPL-3.0-or-later. Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with Microsoft or Nokia; Lumia is a trademark of its owner. Experimental software, use it at your own risk.
