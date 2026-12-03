@@ -40,6 +40,39 @@ struct Scene {
     cur: HashMap<u64, (Image, Option<gpu::Tex>)>,
     retire: Vec<Option<gpu::Tex>>,
     old: Vec<Option<gpu::Tex>>,
+    /// shared memory surfaces: one texture each, kept and updated in place
+    shm: HashMap<u64, gpu::ShmTex>,
+    /// what the layer model shows now: (surface, texture, x, y, w, h). The
+    /// same list again with no new pixels is not drawn again at all
+    shown: Vec<(u64, u32, f32, f32, f32, f32)>,
+}
+
+/// A frame was handed to the renderer: once it is drawn, the compositor is
+/// told (frame callbacks, next frame). False while no notifier is installed
+static PACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+thread_local! {
+    static PRESENT_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The UI took a frame from the compositor: with the rendering notifier,
+/// "taken" is given back once the frame is really drawn (the app then draws
+/// its next frame in step with the display); without it, at once
+fn frame_taken(drawn_later: bool) {
+    if drawn_later && PACED.load(Ordering::Relaxed) {
+        PRESENT_PENDING.with(|p| p.set(true));
+        return;
+    }
+    presented();
+}
+
+fn presented() {
+    WL.with(|x| {
+        if let Some(h) = &x.borrow().handle {
+            h.taken.store(true, Ordering::Release);
+            // wakes the compositor thread now instead of at its next tick
+            let _ = h.tx.send(ToWl::Presented);
+        }
+    });
 }
 
 fn program(app: &str) -> Option<&'static str> {
@@ -96,6 +129,10 @@ pub fn ensure_android() {
 
 static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// The shell shows app GPU buffers as textures: told to the browser
+/// (CHEIP_WL_GPU=1), which may then draw with the GPU
+static GPU_IMPORT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Android ready before you need it: when it is set up and has apps, it
 /// starts two minutes after boot at low priority, then sleeps (frozen, its
 /// memory can go to swap). Opening an Android app then takes a second
@@ -141,6 +178,7 @@ pub fn open_url(ui: &AppWindow, url: &str) {
         .env("WAYLAND_DISPLAY", &socket)
         .env("MOZ_ENABLE_WAYLAND", "1")
         .env("GDK_BACKEND", "wayland")
+        .env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" })
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -241,11 +279,27 @@ pub fn start(ui: &AppWindow) {
         Some(h) => eprintln!("wayland: apps connect to {}", h.socket),
         None => eprintln!("wayland: compositor not started"),
     }
+    // GPU import of app pictures (dmabuf zero copy, kept textures for shared
+    // memory) whenever the shell draws with GL; a failed import turns it off
+    // again (ToWl::Gpu(false)) and the CPU path takes over
     if h.is_some() && std::env::var("CHEIP_RENDERER").map(|r| r == "gpu").unwrap_or(false) && gpu::available() {
         if let Some(h) = &h {
             let _ = h.tx.send(ToWl::Gpu(true));
+            GPU_IMPORT.store(true, Ordering::Relaxed);
         }
     }
+    // Frame pacing: the compositor hears that a frame was drawn right after
+    // the renderer drew it. Renderers without notifiers (software) answer at
+    // once as before
+    let installed = ui
+        .window()
+        .set_rendering_notifier(|state, _| {
+            if matches!(state, slint::RenderingState::AfterRendering) && PRESENT_PENDING.with(|p| p.replace(false)) {
+                presented();
+            }
+        })
+        .is_ok();
+    PACED.store(installed, Ordering::Relaxed);
     if let (Some(h), Ok(mut s)) = (&h, SOCKET.lock()) {
         *s = Some(h.socket.clone());
     }
@@ -328,18 +382,60 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             let visible = shown == Some(id) && g.get_app_open();
             let mut out: Vec<WlLayer> = Vec::new();
             let mut failed = false;
+            let mut uploaded = false;
+            let mut same = false;
             SCENE.with(|sc| {
                 let mut guard = sc.borrow_mut();
                 let sc = &mut *guard;
                 let mut next: HashMap<u64, (Image, Option<gpu::Tex>)> = HashMap::new();
+                let mut next_shm: HashMap<u64, gpu::ShmTex> = HashMap::new();
+                let mut list = Vec::with_capacity(layers.len());
                 for l in layers {
                     let entry = match l.content {
                         LayerContent::Keep => sc.cur.remove(&l.key),
-                        LayerContent::Rgba { buf } => {
+                        LayerContent::Shm { w, h, bgra, pixels, damage } => {
                             if let Some(old) = sc.cur.remove(&l.key) {
                                 sc.retire.push(old.1);
                             }
-                            Some((Image::from_rgba8_premultiplied(buf), None))
+                            let old = sc.shm.remove(&l.key);
+                            if !visible {
+                                // nothing uploaded: the texture would miss these
+                                // rows, so it goes and comes back whole later
+                                if let Some(t) = old {
+                                    gpu::free_shm(t);
+                                }
+                                None
+                            } else {
+                                let had = old.as_ref().map(|t| t.tex.get());
+                                let px = pixels.lock().unwrap_or_else(|e| e.into_inner());
+                                match gpu::upload_shm(old, w, h, bgra, &px, &damage) {
+                                    Some(t) => {
+                                        uploaded |= had != Some(t.tex.get()) || !damage.is_empty();
+                                        let img = unsafe {
+                                            slint::BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(t.tex, (w as u32, h as u32).into()).build()
+                                        };
+                                        next_shm.insert(l.key, t);
+                                        Some((img, None))
+                                    }
+                                    None => {
+                                        // no GL context: a copy the renderer
+                                        // uploads itself (the old way)
+                                        let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(w as u32, h as u32);
+                                        let n = (w * h * 4) as usize;
+                                        let dst = buf.make_mut_bytes();
+                                        if px.len() >= n {
+                                            dst.copy_from_slice(&px[..n]);
+                                            if bgra {
+                                                for p in dst.chunks_exact_mut(4) {
+                                                    p.swap(0, 2);
+                                                }
+                                            }
+                                        }
+                                        uploaded = true;
+                                        Some((Image::from_rgba8_premultiplied(buf), None))
+                                    }
+                                }
+                            }
                         }
                         LayerContent::Dma { w, h, fourcc, modifier, fd, offset, stride, token } => {
                             if let Some(old) = sc.cur.remove(&l.key) {
@@ -368,6 +464,8 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                         }
                     };
                     if let Some((img, tex)) = entry {
+                        let tid = tex.as_ref().map(|t| t.tex.get()).or_else(|| next_shm.get(&l.key).map(|t| t.tex.get())).unwrap_or(0);
+                        list.push((l.key, tid, l.x, l.y, l.w, l.h));
                         out.push(WlLayer { x: l.x, y: l.y, w: l.w, h: l.h, img: img.clone() });
                         next.insert(l.key, (img, tex));
                     }
@@ -376,6 +474,16 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                 let gone: Vec<_> = sc.cur.drain().map(|(_, v)| v.1).collect();
                 sc.retire.extend(gone);
                 sc.cur = next;
+                for (_, t) in sc.shm.drain() {
+                    gpu::free_shm(t);
+                }
+                sc.shm = next_shm;
+                // the same textures at the same places and no new pixels:
+                // nothing to draw (texture 0 is a CPU copy, always new). A new
+                // model otherwise, also when only rows of a kept texture
+                // changed: that redraws with any renderer, partial ones too
+                same = !uploaded && list == sc.shown && list.iter().all(|l| l.1 != 0);
+                sc.shown = list;
                 // textures replaced two scenes ago are off screen now
                 let old: Vec<_> = std::mem::take(&mut sc.old);
                 for t in old.into_iter().flatten() {
@@ -386,16 +494,14 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             if failed {
                 send(ToWl::Gpu(false));
             }
-            if visible {
+            if visible && !same {
                 g.set_wl_layers(slint::ModelRc::new(slint::VecModel::from(out)));
+            }
+            if visible {
                 g.set_wl_scene(true);
                 g.set_wl_has_frame(true);
             }
-            WL.with(|x| {
-                if let Some(h) = &x.borrow().handle {
-                    h.taken.store(true, Ordering::Release);
-                }
-            });
+            frame_taken(visible && !same);
         }
         ToUi::Title { .. } => {}
         // a text field in the app got focus: the keyboard opens by itself
@@ -404,19 +510,15 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                 g.set_wl_kb(on);
             }
         }
-        ToUi::Frame { id, w, h, rgba } => {
+        ToUi::Frame { id, buf } => {
             let shown = WL.with(|x| x.borrow().shown);
-            if shown == Some(id) && g.get_app_open() {
-                let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&rgba, w, h);
+            let visible = shown == Some(id) && g.get_app_open();
+            if visible {
                 g.set_wl_frame(Image::from_rgba8_premultiplied(buf));
                 g.set_wl_scene(false);
                 g.set_wl_has_frame(true);
             }
-            WL.with(|x| {
-                if let Some(h) = &x.borrow().handle {
-                    h.taken.store(true, Ordering::Release);
-                }
-            });
+            frame_taken(visible);
         }
         ToUi::Dma { id, w, h, fourcc, modifier, fd, offset, stride, token } => {
             let shown = WL.with(|x| x.borrow().shown);
@@ -442,11 +544,7 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             } else {
                 send(ToWl::Release(token));
             }
-            WL.with(|x| {
-                if let Some(h) = &x.borrow().handle {
-                    h.taken.store(true, Ordering::Release);
-                }
-            });
+            frame_taken(shown == Some(id) && g.get_app_open());
         }
         ToUi::Closed { id } => {
             let mut was_shown = false;
@@ -568,17 +666,24 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         // 153 segfaults at start on the phone (tested 01/12); without
         // them it runs and draws into shm buffers
         .env_remove("DISPLAY")
-        // GTK apps (Cheip Web, Linux apps): CPU drawing into shared memory
-        // (GL buffers cost graphics memory and a slow read-back), the shell
+        // GTK apps (Linux apps): CPU drawing into shared memory (GL buffers
+        // cost graphics memory, 64 MB in all on the Adreno), the shell
         // keyboard as input method, no accessibility bus, phone look
-        .env("GSK_RENDERER", "cairo")
-        .env("GDK_DISABLE", "gl,vulkan")
         .env("GTK_IM_MODULE", "wayland")
         .env("GTK_A11Y", "none")
         .env("NO_AT_BRIDGE", "1")
         .env("ADW_DISABLE_PORTAL", "1")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null());
+    // Cheip Web picks its renderer itself (CPU by default, the GPU when its
+    // "Faster scrolling (GPU)" option is on and the shell imports GPU
+    // buffers): forcing cairo here made that option do nothing but a slow
+    // read-back of every page tile
+    if app == "browser" {
+        c.env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" });
+    } else {
+        c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
+    }
     // stderr in /run, to see why an app closed
     match std::fs::File::create(format!("/run/cheip-app-{app}.log")) {
         Ok(f) => { c.stderr(f); }
@@ -734,7 +839,15 @@ pub fn hide(ui: &AppWindow) {
         for t in all.into_iter().flatten() {
             send(ToWl::Release(gpu::drop_tex(t)));
         }
+        for (_, t) in sc.shm.drain() {
+            gpu::free_shm(t);
+        }
+        sc.shown.clear();
     });
+    // a frame given but never drawn must not hold the app back
+    if PRESENT_PENDING.with(|p| p.replace(false)) {
+        presented();
+    }
 }
 
 /// Keyboard keys for the outside app; true if taken
@@ -790,6 +903,12 @@ mod gpu {
         param: unsafe extern "C" fn(u32, u32, i32),
         get: unsafe extern "C" fn(u32, *mut i32),
         active: unsafe extern "C" fn(u32),
+        tex_image: unsafe extern "C" fn(u32, i32, i32, i32, i32, i32, u32, u32, *const std::ffi::c_void),
+        tex_sub_image: unsafe extern "C" fn(u32, i32, i32, i32, i32, i32, u32, u32, *const std::ffi::c_void),
+        pixel_store: unsafe extern "C" fn(u32, i32),
+        get_string: unsafe extern "C" fn(u32) -> *const std::ffi::c_char,
+        bind_buffer: unsafe extern "C" fn(u32, u32),
+        get_error: unsafe extern "C" fn() -> u32,
     }
 
     fn sym(lib: &std::ffi::CStr, name: &std::ffi::CStr) -> usize {
@@ -830,6 +949,12 @@ mod gpu {
                 gl(c"glTexParameteri"),
                 gl(c"glGetIntegerv"),
                 gl(c"glActiveTexture"),
+                gl(c"glTexImage2D"),
+                gl(c"glTexSubImage2D"),
+                gl(c"glPixelStorei"),
+                gl(c"glGetString"),
+                gl(c"glBindBuffer"),
+                gl(c"glGetError"),
             ];
             if v.iter().any(|p| *p == 0) {
                 return None;
@@ -847,6 +972,12 @@ mod gpu {
                     param: std::mem::transmute(v[8]),
                     get: std::mem::transmute(v[9]),
                     active: std::mem::transmute(v[10]),
+                    tex_image: std::mem::transmute(v[11]),
+                    tex_sub_image: std::mem::transmute(v[12]),
+                    pixel_store: std::mem::transmute(v[13]),
+                    get_string: std::mem::transmute(v[14]),
+                    bind_buffer: std::mem::transmute(v[15]),
+                    get_error: std::mem::transmute(v[16]),
                 })
             }
         })
@@ -903,6 +1034,134 @@ mod gpu {
                 return None;
             };
             Some(Tex { tex, image, token: 0 })
+        }
+    }
+
+    /// A texture the shell owns for a shared memory surface: created once,
+    /// then only the damaged rows are uploaded into it
+    pub struct ShmTex {
+        pub tex: NonZeroU32,
+        pub w: i32,
+        pub h: i32,
+        /// stored as BGRA (GL_EXT_texture_format_BGRA8888): the app's
+        /// ARGB8888 bytes go in as they are, no swizzle on any CPU
+        bgra: bool,
+    }
+
+    /// GL_EXT_texture_format_BGRA8888 (Mesa has it on every GLES driver,
+    /// freedreno included). Asked once, with the shell's context current
+    fn has_bgra(f: &Fns) -> bool {
+        use std::sync::OnceLock;
+        static B: OnceLock<bool> = OnceLock::new();
+        *B.get_or_init(|| unsafe {
+            let p = (f.get_string)(0x1F03); // GL_EXTENSIONS
+            !p.is_null() && std::ffi::CStr::from_ptr(p).to_string_lossy().split(' ').any(|e| e == "GL_EXT_texture_format_BGRA8888")
+        })
+    }
+
+    /// Put a shared memory picture (w x h, rows of w*4 bytes, premultiplied,
+    /// BGRA when `bgra`) into `tex`: whole when the texture is new or of
+    /// another size or format, otherwise only the rows in `rows` (y0, y1).
+    /// Whole rows go up as one block each, so no GL_UNPACK_ROW_LENGTH
+    /// (GLES 2 has none). Returns None without a GL context: the caller
+    /// shows the picture another way
+    pub fn upload_shm(tex: Option<ShmTex>, w: i32, h: i32, bgra: bool, pixels: &[u8], rows: &[(i32, i32)]) -> Option<ShmTex> {
+        let f = fns()?;
+        if w <= 0 || h <= 0 || pixels.len() < (w * h * 4) as usize {
+            return tex;
+        }
+        unsafe {
+            if (f.ctx)() == 0 {
+                return None;
+            }
+            let gl_bgra = bgra && has_bgra(f);
+            // BGRA bytes with no BGRA textures: swapped here, rows only
+            let swap = bgra && !gl_bgra;
+            let fmt: u32 = if gl_bgra { 0x80E1 } else { 0x1908 }; // GL_BGRA_EXT : GL_RGBA
+            // keep the renderer's GL state as it was (Skia caches bindings
+            // and pixel store state)
+            let (mut active, mut bound, mut align, mut row_len, mut pbo) = (0i32, 0i32, 4i32, 0i32, 0i32);
+            (f.get)(0x84E0, &mut active); // GL_ACTIVE_TEXTURE
+            (f.active)(0x84C0); // GL_TEXTURE0
+            (f.get)(0x8069, &mut bound); // GL_TEXTURE_BINDING_2D
+            (f.get)(0x0CF5, &mut align); // GL_UNPACK_ALIGNMENT
+            // GLES 3 only: on GLES 2 these fail (GL_INVALID_ENUM, cleared
+            // below) and the values stay 0, which is what we need anyway
+            (f.get)(0x0CF2, &mut row_len); // GL_UNPACK_ROW_LENGTH
+            (f.get)(0x88EF, &mut pbo); // GL_PIXEL_UNPACK_BUFFER_BINDING
+            while (f.get_error)() != 0 {}
+            if pbo != 0 {
+                (f.bind_buffer)(0x88EC, 0); // GL_PIXEL_UNPACK_BUFFER
+            }
+            if row_len != 0 {
+                (f.pixel_store)(0x0CF2, 0);
+            }
+            (f.pixel_store)(0x0CF5, 4);
+            let reuse = tex.as_ref().filter(|t| t.w == w && t.h == h && t.bgra == gl_bgra).map(|t| t.tex);
+            let fresh = reuse.is_none();
+            let id = match reuse {
+                Some(t) => t.get(),
+                None => {
+                    if let Some(old) = tex {
+                        (f.del)(1, &old.tex.get());
+                    }
+                    let mut t = 0u32;
+                    (f.gen)(1, &mut t);
+                    t
+                }
+            };
+            (f.bind)(0x0DE1, id);
+            let mut tmp: Vec<u8> = Vec::new();
+            let mut put = |y0: i32, y1: i32, whole: bool| {
+                let bytes = &pixels[(y0 * w * 4) as usize..(y1 * w * 4) as usize];
+                let data = if swap {
+                    tmp.clear();
+                    tmp.extend(bytes.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], p[3]]));
+                    tmp.as_ptr()
+                } else {
+                    bytes.as_ptr()
+                };
+                if whole {
+                    (f.tex_image)(0x0DE1, 0, fmt as i32, w, h, 0, fmt, 0x1401, data as *const _); // GL_UNSIGNED_BYTE
+                } else {
+                    (f.tex_sub_image)(0x0DE1, 0, 0, y0, w, y1 - y0, fmt, 0x1401, data as *const _);
+                }
+            };
+            if fresh {
+                (f.param)(0x0DE1, 0x2801, 0x2601); // MIN_FILTER LINEAR
+                (f.param)(0x0DE1, 0x2800, 0x2601); // MAG_FILTER LINEAR
+                (f.param)(0x0DE1, 0x2802, 0x812F); // WRAP_S CLAMP_TO_EDGE
+                (f.param)(0x0DE1, 0x2803, 0x812F); // WRAP_T
+                put(0, h, true);
+            } else {
+                for &(y0, y1) in rows {
+                    let (y0, y1) = (y0.clamp(0, h), y1.clamp(0, h));
+                    if y1 > y0 {
+                        put(y0, y1, false);
+                    }
+                }
+            }
+            (f.pixel_store)(0x0CF5, align);
+            if row_len != 0 {
+                (f.pixel_store)(0x0CF2, row_len);
+            }
+            if pbo != 0 {
+                (f.bind_buffer)(0x88EC, pbo as u32);
+            }
+            (f.bind)(0x0DE1, bound as u32);
+            (f.active)(active as u32);
+            let tex = NonZeroU32::new(id)?;
+            Some(ShmTex { tex, w, h, bgra: gl_bgra })
+        }
+    }
+
+    pub fn free_shm(t: ShmTex) {
+        if let Some(f) = fns() {
+            unsafe {
+                if (f.ctx)() != 0 {
+                    (f.del)(1, &t.tex.get());
+                }
+            }
         }
     }
 

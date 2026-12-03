@@ -6,8 +6,18 @@
 //! the shell come back here and go to the app.
 //!
 //! Buffers are shared memory (wl_shm): the apps draw on the CPU (GTK with the
-//! cairo renderer, Firefox with software WebRender). GPU buffers (dmabuf) are a
-//! later step.
+//! cairo renderer, Firefox with software WebRender). GPU buffers (dmabuf) are
+//! shown as textures without a copy when the shell draws with the GPU.
+//!
+//! Cost per frame matters on the Lumia (one screen is 720x1224x4 = 3.5 MB):
+//! - a commit copies only the rectangles the app says it damaged into a
+//!   buffer kept per surface, so a blinking caret copies a few rows, not the
+//!   whole page;
+//! - on the GPU path the pixels stay in the app's own byte order and the shell
+//!   uploads only the damaged rows into a texture it keeps (no swizzle, no
+//!   new texture per frame);
+//! - frame callbacks go out once the shell has drawn the frame, so the app
+//!   draws at the display's pace and never faster than the shell can show.
 
 use std::collections::HashMap;
 use std::os::unix::io::OwnedFd;
@@ -34,13 +44,13 @@ use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::{channel, generic::Generic, EventLoop, Interest, PostAction};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
-use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_seat, wl_shm, wl_surface::WlSurface};
+use smithay::reexports::wayland_server::protocol::{wl_buffer, wl_output, wl_seat, wl_shm, wl_surface::WlSurface};
 use smithay::reexports::wayland_server::{Client, Display, Resource};
 use smithay::utils::{Logical, Point, Serial, Transform, SERIAL_COUNTER};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::dmabuf::{get_dmabuf, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::compositor::{
-    get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState,
+    get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, Damage,
     CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction,
 };
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
@@ -76,9 +86,12 @@ pub enum LayerContent {
     Keep,
     /// a new GPU buffer: make it a texture, give `token` back once replaced
     Dma { w: i32, h: i32, fourcc: u32, modifier: u64, fd: std::os::fd::OwnedFd, offset: u32, stride: u32, token: u64 },
-    /// shared memory pixels (RGBA, premultiplied), already in the buffer
-    /// the shell's image uses: one copy per frame instead of two
-    Rgba { buf: slint::SharedPixelBuffer<slint::Rgba8Pixel> },
+    /// shared memory pixels kept by the compositor (premultiplied, `w` x `h`,
+    /// rows of w*4 bytes, BGRA when `bgra`): the shell keeps a texture per
+    /// surface and uploads only the `damage` rows (y0, y1). Sent on every
+    /// scene, with no damage when nothing changed, so a shell that lost its
+    /// texture (window hidden and shown) can upload it whole again
+    Shm { w: i32, h: i32, bgra: bool, pixels: Arc<Mutex<Vec<u8>>>, damage: Vec<(i32, i32)> },
 }
 
 /// From the compositor to the shell
@@ -89,8 +102,9 @@ pub enum ToUi {
     /// A new window (an app's main window)
     Opened { id: u32, app_id: String, title: String },
     Title { id: u32, title: String },
-    /// A new picture of the window: RGBA, premultiplied, w x h pixels
-    Frame { id: u32, w: u32, h: u32, rgba: Vec<u8> },
+    /// A new picture of the window: RGBA, premultiplied, w x h pixels, in
+    /// the buffer type the shell's image takes (no copy on the UI side)
+    Frame { id: u32, buf: slint::SharedPixelBuffer<slint::Rgba8Pixel> },
     Closed { id: u32 },
     /// The app wants text (a field got focus) or not any more
     Keyboard(bool),
@@ -119,6 +133,9 @@ pub enum ToWl {
     Gpu(bool),
     /// A GPU frame is no longer on screen: its buffer goes back to the app
     Release(u64),
+    /// The shell has drawn the last frame it was given: the compositor may
+    /// send the next one and tell the app to draw again (frame callbacks)
+    Presented,
 }
 
 pub struct Handle {
@@ -144,8 +161,93 @@ struct SurfacePixels {
     /// new content counter, and the one last sent in a scene
     version: u64,
     sent: u64,
-    /// RGBA premultiplied
-    rgba: Vec<u8>,
+    /// The surface's picture, premultiplied, rows of w*4 bytes. Kept between
+    /// commits so a commit copies only what it damaged; shared with the UI
+    /// thread, which uploads the damaged rows into its texture from here
+    pixels: Arc<Mutex<Vec<u8>>>,
+    /// byte order in `pixels`: BGRA (the app's own ARGB8888 bytes, kept as
+    /// they are on the GPU path) or RGBA (what the CPU path draws)
+    bgra: bool,
+    /// rows changed since the last scene, in buffer pixels
+    damage: Vec<(i32, i32)>,
+}
+
+/// A damaged rectangle in buffer pixels
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Rect {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+/// Rows (y0, y1) touched by a list of row ranges, sorted and merged, so the
+/// shell uploads every row once
+fn merge_rows(mut rows: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+    rows.retain(|r| r.1 > r.0);
+    rows.sort_unstable();
+    let mut out: Vec<(i32, i32)> = Vec::with_capacity(rows.len());
+    for r in rows {
+        match out.last_mut() {
+            Some(l) if r.0 <= l.1 => l.1 = l.1.max(r.1),
+            _ => out.push(r),
+        }
+    }
+    out
+}
+
+/// Copy one rectangle of a client buffer into the kept picture. `swap`
+/// exchanges R and B (ARGB8888 bytes are B G R A in memory), `opaque` sets
+/// alpha to 255 (the X formats leave that byte undefined). A whole pixel is
+/// one u32, so the compiler turns the loops into NEON on the phone; with
+/// nothing to change the row is a plain memcpy
+fn copy_rect(src: &[u8], stride: usize, dst: &mut [u8], w: usize, r: Rect, swap: bool, opaque: bool) {
+    let amask: u32 = if opaque { 0xff00_0000 } else { 0 };
+    let (x0, x1) = (r.x as usize * 4, (r.x + r.w) as usize * 4);
+    for y in r.y as usize..(r.y + r.h) as usize {
+        let s = &src[y * stride + x0..y * stride + x1];
+        let o = &mut dst[y * w * 4 + x0..y * w * 4 + x1];
+        if !swap && !opaque {
+            o.copy_from_slice(s);
+            continue;
+        }
+        for (sp, op) in s.chunks_exact(4).zip(o.chunks_exact_mut(4)) {
+            let v = u32::from_le_bytes([sp[0], sp[1], sp[2], sp[3]]);
+            let v = if swap { (v & 0xff00_ff00) | ((v >> 16) & 0xff) | ((v & 0xff) << 16) } else { v };
+            op.copy_from_slice(&(v | amask).to_le_bytes());
+        }
+    }
+}
+
+/// Damage of a commit in buffer pixels, clipped to the buffer. None means
+/// the whole buffer: no damage given, or surface damage we can't map to
+/// buffer pixels exactly (a viewport scales it, a transform turns it)
+fn buffer_damage(damage: &[Damage], scale: i32, scaled: bool, transformed: bool, w: i32, h: i32) -> Option<Vec<Rect>> {
+    if damage.is_empty() || transformed {
+        return None;
+    }
+    let mut out = Vec::with_capacity(damage.len());
+    for d in damage {
+        let (x, y, rw, rh) = match d {
+            Damage::Buffer(r) => (r.loc.x, r.loc.y, r.size.w, r.size.h),
+            Damage::Surface(_) if scaled => return None,
+            Damage::Surface(r) => (r.loc.x.saturating_mul(scale), r.loc.y.saturating_mul(scale), r.size.w.saturating_mul(scale), r.size.h.saturating_mul(scale)),
+        };
+        let (x0, y0) = (x.clamp(0, w), y.clamp(0, h));
+        let (x1, y1) = (x.saturating_add(rw).clamp(0, w), y.saturating_add(rh).clamp(0, h));
+        if x1 > x0 && y1 > y0 {
+            out.push(Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+        }
+    }
+    // many small rectangles: one bounding box is cheaper than many short rows
+    if out.len() > 32 {
+        let x0 = out.iter().map(|r| r.x).min().unwrap_or(0);
+        let y0 = out.iter().map(|r| r.y).min().unwrap_or(0);
+        let x1 = out.iter().map(|r| r.x + r.w).max().unwrap_or(w);
+        let y1 = out.iter().map(|r| r.y + r.h).max().unwrap_or(h);
+        out = vec![Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }];
+    }
+    Some(out)
 }
 
 struct Win {
@@ -185,6 +287,11 @@ struct State {
     ti_seen: usize,
     ti_focus: Option<WlSurface>,
     kb_wanted: bool,
+    /// the frame last handed to the shell: window, when, and whether the
+    /// shell got anything to draw (frame callbacks wait for it)
+    awaiting: Option<(u32, Instant, bool)>,
+    /// surfaces and places of the last scene, to see when it changed
+    last_layout: Vec<(u64, f32, f32, f32, f32)>,
 }
 
 #[derive(Default)]
@@ -211,9 +318,20 @@ impl CompositorHandler for State {
         // Copy the new buffer out of the client's memory at once and give it
         // back: the app can draw the next frame into it meanwhile
         with_states(surface, |states| {
+            // a viewport scales the surface: its surface damage can't be
+            // mapped to buffer pixels one to one
+            let scaled = {
+                let mut vp = states.cached_state.get::<ViewportCachedState>();
+                let v = vp.current();
+                v.src.is_some() || v.dst.is_some()
+            };
             let mut guard = states.cached_state.get::<SurfaceAttributes>();
             let attrs = guard.current();
             let scale = attrs.buffer_scale.max(1);
+            let transformed = attrs.buffer_transform != wl_output::Transform::Normal;
+            // damage piles up from commit to commit until it is taken: taken
+            // here every time (it grew without end before)
+            let damage: Vec<Damage> = attrs.damage.drain(..).collect();
             if let Some(BufferAssignment::NewBuffer(buf)) = attrs.buffer.take() {
                 let px = states.data_map.get_or_insert_threadsafe(|| Mutex::new(SurfacePixels::default()));
                 let mut px = px.lock().unwrap();
@@ -240,29 +358,52 @@ impl CompositorHandler for State {
                         }
                     }
                 }
+                let gpu = GPU.load(Ordering::Relaxed);
                 let _ = with_buffer_contents(&buf, |ptr, len, d| {
                     let (w, h, stride, off) = (d.width, d.height, d.stride, d.offset);
-                    if w <= 0 || h <= 0 || (off + stride * h) as usize > len {
+                    if w <= 0 || h <= 0 || stride < w * 4 || (off + stride * h) as usize > len {
                         return;
                     }
-                    let opaque = d.format == wl_shm::Format::Xrgb8888;
+                    // ARGB/XRGB8888 are B G R A in memory, ABGR/XBGR8888 are
+                    // R G B A: the GPU path keeps the app's order (the texture
+                    // upload takes either), the CPU path needs RGBA
+                    let src_bgra = matches!(d.format, wl_shm::Format::Argb8888 | wl_shm::Format::Xrgb8888);
+                    let opaque = matches!(d.format, wl_shm::Format::Xrgb8888 | wl_shm::Format::Xbgr8888);
+                    let keep_bgra = gpu && src_bgra;
                     let src = unsafe { std::slice::from_raw_parts(ptr.add(off as usize), (stride * h) as usize) };
-                    px.rgba.resize((w * h * 4) as usize, 0);
-                    // ARGB8888 little endian = B G R A in memory: swap R and B
-                    // a whole pixel at a time (one u32: the compiler turns
-                    // the loop into NEON on the phone, 4 pixels per step)
-                    let amask: u32 = if opaque { 0xff00_0000 } else { 0 };
-                    for y in 0..h as usize {
-                        let s = &src[y * stride as usize..y * stride as usize + w as usize * 4];
-                        let o = &mut px.rgba[y * w as usize * 4..(y + 1) * w as usize * 4];
-                        for (sp, op) in s.chunks_exact(4).zip(o.chunks_exact_mut(4)) {
-                            let v = u32::from_le_bytes([sp[0], sp[1], sp[2], sp[3]]);
-                            let r = (v & 0xff00_ff00) | ((v >> 16) & 0xff) | ((v & 0xff) << 16) | amask;
-                            op.copy_from_slice(&r.to_le_bytes());
+                    let full_rect = Rect { x: 0, y: 0, w, h };
+                    // the whole buffer when the kept picture can't take a part:
+                    // new size, other byte order, never filled
+                    let same = px.w == w && px.h == h && px.bgra == keep_bgra && px.version > 0;
+                    let rects = if same { buffer_damage(&damage, scale, scaled, transformed, w, h) } else { None };
+                    let rects = rects.unwrap_or_else(|| vec![full_rect]);
+                    {
+                        let mut pixels = px.pixels.lock().unwrap();
+                        let need = (w * h * 4) as usize;
+                        if pixels.len() != need {
+                            // a new size: a new buffer (the UI may still upload
+                            // from the old one, it holds its own Arc)
+                            drop(pixels);
+                            px.pixels = Arc::new(Mutex::new(vec![0u8; need]));
+                            pixels = px.pixels.lock().unwrap();
                         }
+                        for r in &rects {
+                            copy_rect(src, stride as usize, &mut pixels, w as usize, *r, src_bgra != keep_bgra, opaque);
+                        }
+                    }
+                    if !same {
+                        px.damage.clear();
+                    }
+                    px.damage.extend(rects.iter().map(|r| (r.y, r.y + r.h)));
+                    // rows from many commits: merged now and then, so a scene
+                    // never carries a long list
+                    if px.damage.len() > 64 {
+                        let d = std::mem::take(&mut px.damage);
+                        px.damage = merge_rows(d);
                     }
                     px.w = w;
                     px.h = h;
+                    px.bgra = keep_bgra;
                     px.scale = scale;
                     px.version += 1;
                 });
@@ -443,25 +584,14 @@ fn copy_dmabuf(d: &Dmabuf, px: &mut SurfacePixels, scale: i32) {
         let s = Sync { flags: 1 | 0 }; // READ | START
         libc::ioctl(raw, SYNC as _, &s);
         let src = std::slice::from_raw_parts((p as *const u8).add(off), stride * h as usize);
-        px.rgba.resize((w * h * 4) as usize, 0);
         let opaque = matches!(fmt, Fourcc::Xrgb8888 | Fourcc::Xbgr8888);
         let bgr = matches!(fmt, Fourcc::Argb8888 | Fourcc::Xrgb8888);
-        for y in 0..h as usize {
-            let srow = &src[y * stride..y * stride + w as usize * 4];
-            let orow = &mut px.rgba[y * w as usize * 4..(y + 1) * w as usize * 4];
-            for (sp, op) in srow.chunks_exact(4).zip(orow.chunks_exact_mut(4)) {
-                if bgr {
-                    op[0] = sp[2];
-                    op[1] = sp[1];
-                    op[2] = sp[0];
-                } else {
-                    op[0] = sp[0];
-                    op[1] = sp[1];
-                    op[2] = sp[2];
-                }
-                op[3] = if opaque { 255 } else { sp[3] };
-            }
+        // the CPU path: RGBA, the whole buffer (one read of uncached memory)
+        let need = (w * h * 4) as usize;
+        if px.pixels.lock().unwrap().len() != need {
+            px.pixels = Arc::new(Mutex::new(vec![0u8; need]));
         }
+        copy_rect(src, stride, &mut px.pixels.lock().unwrap(), w as usize, Rect { x: 0, y: 0, w, h }, bgr, opaque);
         let e = Sync { flags: 1 | 4 }; // READ | END
         libc::ioctl(raw, SYNC as _, &e);
         libc::munmap(p, len);
@@ -469,6 +599,9 @@ fn copy_dmabuf(d: &Dmabuf, px: &mut SurfacePixels, scale: i32) {
     px.w = w;
     px.h = h;
     px.scale = scale;
+    px.bgra = false;
+    px.damage = vec![(0, h)];
+    px.version += 1;
 }
 
 delegate_compositor!(State);
@@ -564,6 +697,27 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
             if px.w == 0 {
                 return;
             }
+            let pixels = px.pixels.lock().unwrap();
+            if pixels.len() < (px.w * px.h * 4) as usize {
+                return;
+            }
+            // a picture kept for the GPU path is BGRA: swap while drawing
+            // (only until the next commit after the GPU path was turned off)
+            let (ri, bi) = if px.bgra { (2, 0) } else { (0, 2) };
+            let over = |d: &mut [u8], s: &[u8]| {
+                let a = s[3] as u32;
+                if a == 255 && !px.bgra {
+                    d.copy_from_slice(s);
+                } else if a == 255 {
+                    d.copy_from_slice(&[s[ri], s[1], s[bi], 255]);
+                } else if a > 0 {
+                    // premultiplied "over"
+                    let sc = [s[ri], s[1], s[bi], s[3]];
+                    for c in 0..4 {
+                        d[c] = (sc[c] as u32 + d[c] as u32 * (255 - a) / 255) as u8;
+                    }
+                }
+            };
             // Buffer pixels to screen pixels: the screen is SCALE pixels per
             // point; the size in points comes from the viewport or the scale
             let (pw, ph) = surface_points(states, px.w, px.h, px.scale);
@@ -584,17 +738,10 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
                     if oy < 0 || oy >= oh {
                         continue;
                     }
-                    let src = &px.rgba[((y * px.w + x0) * 4) as usize..((y * px.w + x1) * 4) as usize];
+                    let src = &pixels[((y * px.w + x0) * 4) as usize..((y * px.w + x1) * 4) as usize];
                     let dst = &mut out[((oy * ow + dx + x0) * 4) as usize..((oy * ow + dx + x1) * 4) as usize];
                     for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-                        let a = s[3] as u32;
-                        if a == 255 {
-                            d.copy_from_slice(s);
-                        } else if a > 0 {
-                            for c in 0..4 {
-                                d[c] = (s[c] as u32 + d[c] as u32 * (255 - a) / 255) as u8;
-                            }
-                        }
+                        over(d, s);
                     }
                 }
                 return;
@@ -613,16 +760,7 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
                     let sx = ((x as f32 / kx) as i32).min(px.w - 1);
                     let si = ((sy * px.w + sx) * 4) as usize;
                     let oi = ((oy * ow + ox) * 4) as usize;
-                    let a = px.rgba[si + 3] as u32;
-                    if a == 255 {
-                        out[oi..oi + 4].copy_from_slice(&px.rgba[si..si + 4]);
-                    } else if a > 0 {
-                        // premultiplied "over"
-                        for c in 0..4 {
-                            let d = out[oi + c] as u32;
-                            out[oi + c] = (px.rgba[si + c] as u32 + d * (255 - a) / 255) as u8;
-                        }
-                    }
+                    over(&mut out[oi..oi + 4], &pixels[si..si + 4]);
                 }
             }
         },
@@ -631,33 +769,23 @@ fn paint_tree(surface: &WlSurface, at: Point<i32, Logical>, out: &mut [u8], ow: 
 }
 
 impl State {
-    fn compose(&mut self) {
-        let Some(id) = self.shown else { return };
-        if !self.taken.load(Ordering::Acquire) {
-            return;
-        }
-        let Some(w) = self.wins.iter_mut().find(|w| w.id == id && w.dirty) else { return };
-        w.dirty = false;
-        if self.gpu {
-            self.compose_scene(id);
-            return;
-        }
-        let (ow, oh) = (self.size.0 * SCALE, self.size.1 * SCALE);
-        let mut out = vec![0u8; (ow * oh * 4) as usize];
-        let off = geometry_offset(&w.top);
-        if std::env::var_os("CHEIP_WL_DEBUG").is_some() {
-            debug_tree(w.top.wl_surface(), off);
-        }
-        paint_tree(w.top.wl_surface(), Point::from((-off.x, -off.y)), &mut out, ow, oh);
-        for (p, pid) in &self.popups {
-            if *pid != id {
-                continue;
+    /// Frame callbacks for the frame last handed to the shell, once the shell
+    /// has drawn it (ToWl::Presented): the app then draws its next frame
+    /// while the display shows this one, never faster than the shell can show
+    /// them. A frame the shell never draws (screen off, window hidden) frees
+    /// the app after 100 ms; a commit that changed nothing on screen after one
+    /// display refresh
+    fn frame_done(&mut self) {
+        let Some((id, at, sent)) = self.awaiting else { return };
+        if sent {
+            if !self.taken.load(Ordering::Acquire) && at.elapsed() < Duration::from_millis(100) {
+                return;
             }
-            let g = p.with_pending_state(|s| s.geometry);
-            paint_tree(p.wl_surface(), Point::from((g.loc.x - off.x, g.loc.y - off.y)), &mut out, ow, oh);
+        } else if at.elapsed() < Duration::from_millis(16) {
+            return;
         }
-        self.taken.store(false, Ordering::Release);
-        (self.ui)(ToUi::Frame { id, w: ow as u32, h: oh as u32, rgba: out });
+        self.taken.store(true, Ordering::Release);
+        self.awaiting = None;
         let t = self.start.elapsed().as_millis() as u32;
         send_frames(w_surface(&self.wins, id).as_ref(), t);
         for (p, pid) in &self.popups {
@@ -667,9 +795,45 @@ impl State {
         }
     }
 
-    /// GPU path: every surface of the window as its own layer
-    fn compose_scene(&mut self, id: u32) {
-        let Some(w) = self.wins.iter().find(|w| w.id == id) else { return };
+    fn compose(&mut self) {
+        self.frame_done();
+        let Some(id) = self.shown else { return };
+        if self.awaiting.is_some() || !self.taken.load(Ordering::Acquire) {
+            return;
+        }
+        let Some(w) = self.wins.iter_mut().find(|w| w.id == id && w.dirty) else { return };
+        w.dirty = false;
+        if self.gpu {
+            let sent = self.compose_scene(id);
+            self.awaiting = Some((id, Instant::now(), sent));
+            return;
+        }
+        let (ow, oh) = (self.size.0 * SCALE, self.size.1 * SCALE);
+        // drawn straight into the buffer the shell's image takes: no copy on
+        // the UI side
+        let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(ow as u32, oh as u32);
+        let off = geometry_offset(&w.top);
+        if std::env::var_os("CHEIP_WL_DEBUG").is_some() {
+            debug_tree(w.top.wl_surface(), off);
+        }
+        let out = buf.make_mut_bytes();
+        paint_tree(w.top.wl_surface(), Point::from((-off.x, -off.y)), out, ow, oh);
+        for (p, pid) in &self.popups {
+            if *pid != id {
+                continue;
+            }
+            let g = p.with_pending_state(|s| s.geometry);
+            paint_tree(p.wl_surface(), Point::from((g.loc.x - off.x, g.loc.y - off.y)), out, ow, oh);
+        }
+        self.taken.store(false, Ordering::Release);
+        (self.ui)(ToUi::Frame { id, buf });
+        self.awaiting = Some((id, Instant::now(), true));
+    }
+
+    /// GPU path: every surface of the window as its own layer. Returns false
+    /// when nothing on screen changed (nothing sent to the shell)
+    fn compose_scene(&mut self, id: u32) -> bool {
+        let Some(w) = self.wins.iter().find(|w| w.id == id) else { return false };
         let off = geometry_offset(&w.top);
         let mut roots: Vec<(WlSurface, Point<i32, Logical>)> = vec![(w.top.wl_surface().clone(), Point::from((-off.x, -off.y)))];
         for (p, pid) in &self.popups {
@@ -702,6 +866,8 @@ impl State {
             );
         }
         let mut layers = Vec::new();
+        let mut layout = Vec::with_capacity(list.len());
+        let mut changed = false;
         for (surf, loc) in &list {
             let key = surf.id().protocol_id() as u64;
             let layer = with_states(surf, |st| {
@@ -740,31 +906,46 @@ impl State {
                 if px.w == 0 {
                     return None;
                 }
-                let sc = px.scale.max(1) as f32;
-                let content = if px.version != px.sent {
+                // the kept picture itself (no copy): the shell uploads the
+                // rows changed since the last scene into its texture
+                let damage = if px.version != px.sent {
                     px.sent = px.version;
-                    (LayerContent::Rgba { buf: slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&px.rgba, px.w as u32, px.h as u32) }, None)
+                    merge_rows(std::mem::take(&mut px.damage))
                 } else {
-                    (LayerContent::Keep, None)
+                    Vec::new()
                 };
-                let _ = sc;
+                let content = LayerContent::Shm { w: px.w, h: px.h, bgra: px.bgra, pixels: px.pixels.clone(), damage };
                 let (pw, ph) = surface_points(st, px.w, px.h, px.scale);
-                Some((pw, ph, content))
+                Some((pw, ph, (content, None)))
             });
             let Some((lw, lh, (mut content, buf))) = layer else { continue };
-            if let (LayerContent::Dma { token, .. }, Some(buf)) = (&mut content, buf) {
-                self.next_token += 1;
-                *token = self.next_token;
-                self.held.insert(self.next_token, buf);
+            match &mut content {
+                LayerContent::Dma { token, .. } => {
+                    changed = true;
+                    if let Some(buf) = buf {
+                        self.next_token += 1;
+                        *token = self.next_token;
+                        self.held.insert(self.next_token, buf);
+                    }
+                }
+                LayerContent::Shm { damage, .. } if !damage.is_empty() => changed = true,
+                _ => {}
             }
-            layers.push(Layer { key, x: loc.x as f32, y: loc.y as f32, w: lw, h: lh, content });
+            let layer = Layer { key, x: loc.x as f32, y: loc.y as f32, w: lw, h: lh, content };
+            layout.push((layer.key, layer.x, layer.y, layer.w, layer.h));
+            layers.push(layer);
+        }
+        // surfaces added, gone or moved also change the picture
+        if layout != self.last_layout {
+            changed = true;
+            self.last_layout = layout;
+        }
+        if !changed {
+            return false;
         }
         self.taken.store(false, Ordering::Release);
         (self.ui)(ToUi::Scene { id, layers });
-        let t = self.start.elapsed().as_millis() as u32;
-        for (root, _) in &roots {
-            send_frames(Some(root), t);
-        }
+        true
     }
 
     /// The surface under a point of window `id` (points), and where it starts
@@ -865,6 +1046,10 @@ impl State {
             ToWl::Gpu(on) => {
                 self.gpu = on;
                 GPU.store(on, Ordering::Relaxed);
+                self.last_layout.clear();
+            }
+            ToWl::Presented => {
+                self.taken.store(true, Ordering::Release);
             }
             ToWl::Release(token) => {
                 if let Some(b) = self.held.remove(&token) {
@@ -873,6 +1058,9 @@ impl State {
             }
             ToWl::Show(id) => {
                 self.shown = id;
+                // the shell dropped its textures when it hid the window: the
+                // next scene goes out even if the app changed nothing
+                self.last_layout.clear();
                 if let Some(w) = id.and_then(|id| self.wins.iter_mut().find(|w| w.id == id)) {
                     w.dirty = true;
                 }
@@ -1012,6 +1200,45 @@ pub fn keycode(c: char) -> Option<(u32, bool)> {
     })
 }
 
+/// The GPU's render node, as a device number for linux-dmabuf v4
+fn render_node() -> Option<libc::dev_t> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata("/dev/dri/renderD128").ok()?;
+    Some(m.rdev() as libc::dev_t)
+}
+
+/// The browser (Cheip Web: python3 running cheip-web) by its process
+fn client_is_browser(dh: &smithay::reexports::wayland_server::DisplayHandle, c: &Client) -> bool {
+    let Ok(cr) = c.get_credentials(dh) else { return false };
+    std::fs::read(format!("/proc/{}/cmdline", cr.pid)).map(|c| String::from_utf8_lossy(&c).contains("cheip-web")).unwrap_or(false)
+}
+
+/// linux-dmabuf for the apps. Mesa's EGL on Wayland finds the GPU through
+/// wl_drm or through linux-dmabuf v4 feedback (main device); we have
+/// neither on v3, so GL apps fell back to software GL drawing into wl_shm.
+/// The browser with "Faster scrolling (GPU)" on gets v4 with the render
+/// node, so GTK and WebKit draw with the GPU into buffers the shell shows
+/// without a copy. Every other app (Linux apps, Waydroid, Firefox) keeps v3
+/// exactly as before: the Adreno has 64 MB of graphics memory in all, and a
+/// GL app nobody tuned for that could starve the shell's own drawing.
+/// CHEIP_WL_DMABUF_V4=0 turns v4 off for the browser too
+fn dmabuf_globals(dh: &smithay::reexports::wayland_server::DisplayHandle, dmabuf: &mut DmabufState, formats: Vec<Format>) -> DmabufGlobal {
+    let v4_ok = std::env::var("CHEIP_WL_DMABUF_V4").map(|v| v != "0").unwrap_or(true);
+    let feedback = if v4_ok {
+        render_node().and_then(|dev| smithay::wayland::dmabuf::DmabufFeedbackBuilder::new(dev, formats.clone()).build().ok())
+    } else {
+        None
+    };
+    let Some(feedback) = feedback else {
+        return dmabuf.create_global::<State>(dh, formats);
+    };
+    let (dh1, dh2) = (dh.clone(), dh.clone());
+    let v4 = dmabuf.create_global_with_filter_and_default_feedback::<State, _>(dh, &feedback, move |c| client_is_browser(&dh1, c));
+    // (the handle is only an id: the global stays as long as the display)
+    let _ = dmabuf.create_global_with_filter::<State, _>(dh, formats, move |c| !client_is_browser(&dh2, c));
+    v4
+}
+
 /// Start the compositor thread. `ui` is called on that thread with every
 /// event for the shell (it should hand it over to the UI thread)
 pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
@@ -1056,13 +1283,17 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 .into_iter()
                 .map(|code| Format { code, modifier: Modifier::Linear })
                 .collect();
-            let dmabuf_global = Some(dmabuf.create_global::<State>(&dh, formats));
+            let dmabuf_global = Some(dmabuf_globals(&dh, &mut dmabuf, formats));
             let mut state = State {
                 dmabuf,
                 _dmabuf_global: dmabuf_global,
                 compositor: CompositorState::new::<State>(&dh),
                 xdg: XdgShellState::new::<State>(&dh),
-                shm: ShmState::new::<State>(&dh, vec![]),
+                // ARGB8888 and XRGB8888 are always there; the RGBA-ordered
+                // ones too, so an app that draws RGBA (Android, some GL
+                // software paths) hands its bytes over as they are: the CPU
+                // path needs no swap for them, the GPU path takes either
+                shm: ShmState::new::<State>(&dh, vec![wl_shm::Format::Abgr8888, wl_shm::Format::Xbgr8888]),
                 data_device: DataDeviceState::new::<State>(&dh),
                 _outputs: OutputManagerState::new_with_xdg_output::<State>(&dh),
                 seat_state,
@@ -1085,6 +1316,8 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 ti_seen: 0,
                 ti_focus: None,
                 kb_wanted: false,
+                awaiting: None,
+                last_layout: Vec::new(),
             };
             let source = match ListeningSocketSource::new_auto() {
                 Ok(s) => s,
@@ -1120,6 +1353,9 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                     break;
                 }
                 state.text_input_tick();
+                // (ToWl::Presented wakes the loop at once: the next frame goes
+                // out right after the shell drew the last one, not at the next
+                // 16 ms tick)
                 state.compose();
                 let _ = dh3.flush_clients();
             }
@@ -1127,4 +1363,51 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
         .ok()?;
     let socket = srx.recv().ok().flatten()?;
     Some(Handle { tx, taken, socket })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use smithay::utils::Rectangle;
+
+    #[test]
+    fn rows_merge_sorted_and_overlapping() {
+        assert_eq!(merge_rows(vec![(10, 20), (0, 5), (15, 30), (30, 31), (40, 40)]), vec![(0, 5), (10, 31)]);
+        assert!(merge_rows(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn damage_in_buffer_pixels() {
+        let d = vec![Damage::Surface(Rectangle::new((5, 10).into(), (20, 4).into()))];
+        // surface damage at scale 2 doubles
+        assert_eq!(buffer_damage(&d, 2, false, false, 720, 1224), Some(vec![Rect { x: 10, y: 20, w: 40, h: 8 }]));
+        // a viewport or a transform: the whole buffer
+        assert_eq!(buffer_damage(&d, 2, true, false, 720, 1224), None);
+        assert_eq!(buffer_damage(&d, 2, false, true, 720, 1224), None);
+        // no damage given: the whole buffer
+        assert_eq!(buffer_damage(&[], 1, false, false, 720, 1224), None);
+        // buffer damage is clipped, the huge "everything" rectangle too
+        let d = vec![Damage::Buffer(Rectangle::new((-5, 1200).into(), (i32::MAX, i32::MAX).into()))];
+        assert_eq!(buffer_damage(&d, 2, true, false, 720, 1224), Some(vec![Rect { x: 0, y: 1200, w: 720, h: 24 }]));
+    }
+
+    #[test]
+    fn copy_swaps_and_fills_alpha() {
+        // 2x2 client buffer with a stride of 3 pixels, ARGB8888 (B G R A)
+        let mut src = vec![0u8; 3 * 4 * 2];
+        src[0..4].copy_from_slice(&[1, 2, 3, 4]);
+        src[12 + 4..12 + 8].copy_from_slice(&[5, 6, 7, 0]);
+        let mut dst = vec![9u8; 2 * 2 * 4];
+        copy_rect(&src, 12, &mut dst, 2, Rect { x: 0, y: 0, w: 2, h: 2 }, true, false);
+        assert_eq!(&dst[0..4], &[3, 2, 1, 4]);
+        assert_eq!(&dst[12..16], &[7, 6, 5, 0]);
+        // XRGB kept in BGRA order: no swap, alpha 255
+        copy_rect(&src, 12, &mut dst, 2, Rect { x: 1, y: 1, w: 1, h: 1 }, false, true);
+        assert_eq!(&dst[12..16], &[5, 6, 7, 255]);
+        // only the rectangle is touched
+        let mut dst = vec![9u8; 2 * 2 * 4];
+        copy_rect(&src, 12, &mut dst, 2, Rect { x: 0, y: 0, w: 1, h: 1 }, false, false);
+        assert_eq!(&dst[0..4], &[1, 2, 3, 4]);
+        assert_eq!(&dst[4..16], &[9u8; 12]);
+    }
 }
