@@ -99,6 +99,14 @@ export global Sys {
     in-out property <bool> hero-sheet: false;
     callback hero-set(bool);
     callback hero-toggle(string);
+    // the big widget's look: background opacity (1 solid, 0 clear glass),
+    // clock size 0..2, colour 0 theme, 1 tonal, 2 tertiary, 3 neutral
+    in-out property <float> hero-alpha: 0.94;
+    in-out property <int> hero-size: 1;
+    in-out property <int> hero-tone: 0;
+    // the small widgets' background opacity, and their style sheet
+    in-out property <float> w-alpha: 0.86;
+    in-out property <bool> w-style-sheet: false;
     in-out property <bool> w-ram: true;
     in-out property <bool> w-bat: true;
     in-out property <bool> w-disk: false;
@@ -186,6 +194,7 @@ export global Sys {
     in-out property <bool> auto-rotate: false;
     in-out property <bool> auto-bright: false;
     in-out property <bool> has-light: false;
+    in-out property <bool> bat-ready: true;
     in-out property <bool> media-active: false;
     callback media-volume-changed(float);
     in property <string> model: "Nokia Lumia 735";

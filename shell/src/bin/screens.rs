@@ -154,9 +154,14 @@ fn main() {
     window.set_size(slint::PhysicalSize::new(w_px(), h_px()));
 
     let now = NaiveDate::from_ymd_opt(2026, 11, 25).unwrap().and_hms_opt(22, 51, 0).unwrap();
-    let st = controller::wire(&ui, cheip_shell::demo::store(), now, false);
+    // CHEIP_FIRST: the phone as it starts the very first time (no saved data)
+    let first = std::env::var("CHEIP_FIRST").is_ok();
+    let store = if first { cheip_shell::store::Store::memory(cheip_shell::store::Data::first_start()) } else { cheip_shell::demo::store() };
+    let st = controller::wire(&ui, store, now, false);
 
-    cheip_shell::demo::apply(&ui, &st);
+    if !first {
+        cheip_shell::demo::apply(&ui, &st);
+    }
     // CHEIP_REAL: only what works on the Lumia today (no Wi-Fi or modem icons)
     if std::env::var("CHEIP_REAL").is_ok() {
         let sys = ui.global::<cheip_shell::Sys>();
@@ -196,6 +201,94 @@ fn main() {
     let shell = ui.global::<Shell>();
     let set = ui.global::<Settings>();
     let open = |id: &str| shell.invoke_open_app(id.into(), 152.0, 300.0, 56.0);
+
+    // CHEIP_FIRST: first start home, its edit state, the big clock's
+    // Customize sheet, the widget picker, small widgets with the big one,
+    // a widget held and dragged, and the calendar's new event sheet
+    if first {
+        let press = |x: f32, y: f32| window.dispatch_event(WindowEvent::PointerPressed { position: slint::LogicalPosition::new(x, y), button: slint::platform::PointerEventButton::Left });
+        let mv = |x: f32, y: f32| window.dispatch_event(WindowEvent::PointerMoved { position: slint::LogicalPosition::new(x, y) });
+        let release = |x: f32, y: f32| window.dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(x, y), button: slint::platform::PointerEventButton::Left });
+        let sys = ui.global::<cheip_shell::Sys>();
+        ui.global::<Weather>().set_temp("8°".into());
+        ui.global::<Weather>().set_place("Sesto Calende".into());
+        ui.global::<Weather>().set_desc("Mostly sunny".into());
+        shell.invoke_unlock();
+        ctx.advance(1500);
+        ctx.shot("first-home");
+        // hold the big clock: edit mode with its remove and edit buttons
+        press(180.0, 200.0);
+        ctx.advance(600);
+        release(180.0, 200.0);
+        ctx.advance(700);
+        ctx.shot("first-hold-hero");
+        sys.set_hero_sheet(true);
+        ctx.advance(700);
+        ctx.shot("hero-customize");
+        sys.set_hero_alpha(0.15);
+        sys.set_hero_tone(2);
+        ctx.advance(500);
+        ctx.shot("hero-customize-glass");
+        sys.set_hero_alpha(0.94);
+        sys.set_hero_tone(0);
+        sys.set_hero_sheet(false);
+        ctx.advance(600);
+        shell.set_widget_picker(true);
+        ctx.advance(800);
+        ctx.shot("widget-picker");
+        press(180.0, 560.0);
+        for k in 1..=12 { ctx.advance(16); mv(180.0, 560.0 - k as f32 * 30.0); }
+        release(180.0, 200.0);
+        ctx.advance(1200);
+        ctx.shot("widget-picker-scrolled");
+        // drag the sheet down by its header: it follows the finger
+        press(180.0, 100.0);
+        for k in 1..=6 { ctx.advance(16); mv(180.0, 100.0 + k as f32 * 20.0); }
+        ctx.advance(16);
+        ctx.shot("widget-picker-dragging");
+        release(180.0, 220.0);
+        ctx.advance(800);
+        shell.set_widget_picker(false);
+        shell.invoke_widget_add("weather".into());
+        shell.invoke_widget_add("bat".into());
+        shell.set_edit_mode(false);
+        ctx.advance(900);
+        ctx.shot("home-hero-and-widgets");
+        // hold the second small widget and drag it onto the first
+        let (sw, sh) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+        let wy = 48.0 + 2.0 * ((sh - 108.0 - 48.0 - 8.0) / 4.0) + 50.0;
+        let _ = sw;
+        press(270.0 * sw / 360.0, wy);
+        ctx.advance(600);
+        for k in 1..=8 { ctx.advance(16); mv(270.0 - k as f32 * 20.0, wy + 4.0); }
+        ctx.advance(200);
+        ctx.shot("widget-drag");
+        release(110.0, wy + 4.0);
+        ctx.advance(800);
+        shell.set_edit_mode(false);
+        ctx.advance(500);
+        // edit mode with 4, 3 and 2 columns: no badge or label over another
+        sys.invoke_hero_set(false);
+        for c in [4, 3, 2] {
+            ui.global::<Style>().set_grid_cols(c);
+            shell.set_edit_mode(true);
+            ctx.advance(900);
+            ctx.shot(&format!("edit-cols-{c}"));
+        }
+        ui.global::<Style>().set_grid_cols(4);
+        sys.invoke_hero_set(true);
+        shell.set_edit_mode(false);
+        ctx.advance(600);
+        open("calendar");
+        ctx.advance(900);
+        let (w, h) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+        press(w - 56.0, h - 56.0);
+        release(w - 56.0, h - 56.0);
+        release(304.0, 584.0);
+        ctx.advance(700);
+        ctx.shot("calendar-new-event");
+        return;
+    }
 
     // CHEIP_DETOX: the Detox app, every clock style on the Detox home, night
     if std::env::var("CHEIP_DETOX").is_ok() {

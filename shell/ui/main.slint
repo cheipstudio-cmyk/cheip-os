@@ -182,13 +182,15 @@ export component AppWindow inherits Window {
         property <float> t: Shell.app-open ? 1 : 0;
         // Material emphasized curves: opening decelerates long and soft,
         // closing is quicker (the window was already moving with the finger)
-        animate t { duration: Theme.lite ? 220ms : (Shell.app-open ? 430ms : 360ms); easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+        // 330 ms in, 300 ms out: long enough to read as one movement, short
+        // enough that the Adreno 305 never drops a visible run of frames
+        animate t { duration: Theme.lite ? 220ms : (Shell.app-open ? 330ms : 300ms); easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
         // Closing gesture: follows the finger 1:1, and on release everything
         // (size and height) glides from where the finger left it: no jump
         property <float> dp: root.drag-p;
-        animate dp { duration: root.dragging ? 0ms : 380ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
+        animate dp { duration: root.dragging ? 0ms : 300ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
         property <length> lift: Shell.close-drag;
-        animate lift { duration: root.dragging ? 0ms : 380ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
+        animate lift { duration: root.dragging ? 0ms : 300ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
         property <length> card-w: root.width * (1 - 0.42 * self.dp);
         property <length> card-h: root.height * (1 - 0.42 * self.dp);
         property <length> to-x: (root.width - self.card-w) / 2;

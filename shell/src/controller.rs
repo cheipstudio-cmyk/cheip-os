@@ -1605,6 +1605,12 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_total(hw.mem.1);
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
     s.set_mem_android(hw.mem_android);
+    {
+        // swap counted with the RAM on the recent apps bar and the widgets
+        let (zu, zt, fu, ft) = crate::system::swap_parts();
+        s.set_swap_total((zt + ft) as i32);
+        s.set_swap_used((zu + fu) as i32);
+    }
     s.set_android_running(hw.android.0);
     // the Android quick setting follows Android itself
     if let Some(st) = shared() {
@@ -2339,6 +2345,11 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "low_warn" => s.set_low_warn(v),
         "nav_buttons" => s.set_nav_buttons(v != 0),
         "w_show" => s.set_w_show(v != 0),
+        // the widgets' look, saved as whole percents
+        "hero_alpha" => s.set_hero_alpha(v.clamp(0, 100) as f32 / 100.0),
+        "hero_size" => s.set_hero_size(v.clamp(0, 2)),
+        "hero_tone" => s.set_hero_tone(v.clamp(0, 3)),
+        "w_alpha" => s.set_w_alpha(v.clamp(0, 100) as f32 / 100.0),
         "w_ram" => s.set_w_ram(v != 0),
         "w_bat" => s.set_w_bat(v != 0),
         "w_disk" => s.set_w_disk(v != 0),
@@ -3586,6 +3597,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         let ab = pf("autobright").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_bright(ab);
+        sysg.set_has_light(crate::system::has_light_sensor());
         if ab && s.live {
             crate::ctl_bright::apply(ui, true);
         }

@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Sys, Shell, Cal, Notes, Cam, EventItem, NoteItem, CheckRow } from "data.slint";
-import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader } from "components.slint";
+import { Icon, Icons, StatusBar, Badge, RoundButton, PillButton, Card, Field, Fab, EmptyState, AppGear, Segmented, CheipLoader, BottomSheet } from "components.slint";
 import { TimePicker } from "clock.slint";
 
 // ---------- Calendario ----------
@@ -155,18 +155,12 @@ export component CalendarApp inherits Rectangle {
     }
 
     // New or edit event sheet
-    if root.editing > -2: Rectangle {
-        background: #00000080;
-        TouchArea { clicked => { root.editing = -2; } }
-    }
-    Rectangle {
-        x: 0; width: parent.width; height: 396px;
-        y: root.editing > -2 ? parent.height - self.height : parent.height + 10px;
-        animate y { duration: 380ms; easing: Theme.ease; }
-        border-top-left-radius: 32px; border-top-right-radius: 32px;
-        background: Theme.container-low;
-        TouchArea { }
-        Rectangle { y: 10px; width: 36px; height: 4px; border-radius: 2px; background: Theme.on-surface-variant.with-alpha(0.4); }
+    // a bottom sheet: swipe it down or tap outside to close
+    BottomSheet {
+        width: parent.width; height: parent.height;
+        open: root.editing > -2;
+        sheet-height: 396px;
+        closed => { root.editing = -2; }
         Text { x: 24px; y: 26px; text: root.editing == -1 ? "New event" : "Edit event"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
         Text { x: 24px; y: 58px; text: root.ev-day != "" ? root.ev-day : Cal.selected-label; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
         if root.editing >= 0: RoundButton {

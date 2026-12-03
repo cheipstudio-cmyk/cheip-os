@@ -493,6 +493,8 @@ export component Slider inherits Rectangle {
     in property <string> icon;
     in property <length> track: 16px;
     callback changed(float);
+    // the finger let go: the place to save the value once
+    callback released(float);
     height: max(44px, root.track + 12px);
     property <length> handle-x: (root.width - 4px) * root.value;
     property <length> gap: 6px;
@@ -503,7 +505,6 @@ export component Slider inherits Rectangle {
         height: root.track;
         border-radius: root.track / 2;
         background: Theme.primary;
-        if root.icon != "" && self.width > 34px: Icon { d: root.icon; size: root.track > 30px ? 24px : 18px; tint: Theme.on-primary; x: root.track > 30px ? 14px : 8px; }
     }
     // parte inattiva
     Rectangle {
@@ -513,6 +514,13 @@ export component Slider inherits Rectangle {
         border-radius: root.track / 2;
         background: Theme.secondary-container;
         Rectangle { x: parent.width - 10px; width: 4px; height: 4px; border-radius: 2px; background: Theme.on-secondary-container; }
+    }
+    // the icon stays at the start of the track, coloured for what is under it
+    if root.icon != "": Icon {
+        property <length> ix: root.track > 30px ? 14px : 8px;
+        x: self.ix; y: (root.height - self.height) / 2;
+        d: root.icon; size: root.track > 30px ? 24px : 18px;
+        tint: root.handle-x - root.gap > self.ix + self.width ? Theme.on-primary : Theme.on-secondary-container;
     }
     // maniglia
     Rectangle {
@@ -525,6 +533,7 @@ export component Slider inherits Rectangle {
     ta := TouchArea {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down { root.value = clamp(self.mouse-x / root.width, 0, 1); root.changed(root.value); }
+            if e.kind == PointerEventKind.up { root.released(root.value); }
         }
         moved => {
             if self.pressed { root.value = clamp(self.mouse-x / root.width, 0, 1); root.changed(root.value); }
@@ -543,11 +552,12 @@ export component Segmented inherits Rectangle {
         for it[i] in root.items: Rectangle {
             property <bool> sel: i == root.selected;
             border-radius: self.sel ? 22px : (sa.pressed ? 14px : 8px);
-            background: self.sel ? Theme.secondary : Theme.container-highest;
+            // selected: the M3 tonal pair, so the label always contrasts
+            // (a light fill with a light label was a white blob on the phone)
+            background: self.sel ? Theme.secondary-container : Theme.container-highest;
             animate border-radius { duration: 360ms; easing: spring(0.3); }
-            animate background { duration: 200ms; }
             Text {
-                text: it; color: sel ? Theme.on-secondary : Theme.on-surface;
+                text: it; color: parent.sel ? Theme.on-secondary-container : Theme.on-surface;
                 font-family: Theme.body; font-size: 14px; font-weight: 600;
             }
             sa := TouchArea {
@@ -717,5 +727,71 @@ export component CheipLoader inherits Rectangle {
         fill: root.tint;
         transform-rotation: root.t * 360deg;
         transform-scale: 0.92 + 0.08 * (1 - cos(root.t * 720deg)) / 2;
+    }
+}
+
+// A Material bottom sheet: a scrim that closes it on tap, a panel that
+// rises from the bottom, and a grab pill. Dragging any empty part of the
+// panel (the header above all) moves it with the finger 1:1; letting go
+// past a third of its height or with a downward flick closes it, otherwise
+// it springs back. Only the panel's y moves: one translate, no re-layout,
+// no shadow, so it stays smooth on the Adreno 305.
+// The parent gives it the whole screen; children go inside the panel.
+export component BottomSheet inherits Rectangle {
+    in property <bool> open;
+    // wanted panel height, kept under the status bar
+    in property <length> sheet-height: 360px;
+    in property <color> fill: Theme.container-low;
+    callback closed();
+    property <length> h: min(root.sheet-height, root.height - 40px);
+    property <length> drag: 0px;
+    property <bool> held: false;
+    property <float> vy: 0;
+    property <length> last-d: 0px;
+    property <duration> last-t: 0ms;
+    // where the finger went down, on the screen: the panel moves under the
+    // finger, so its own coordinates cannot be used
+    property <length> start-y: 0px;
+    // scrim strength follows the panel while it is dragged
+    property <float> shade: root.open ? 0.45 * (1 - min(1, root.drag / max(1px, root.h))) : 0;
+    animate shade { duration: root.held ? 0ms : 260ms; easing: Theme.ease; }
+    if root.shade > 0.005: Rectangle {
+        background: #000000.with-alpha(root.shade);
+        TouchArea { enabled: root.open; clicked => { root.closed(); } }
+    }
+    panel := Rectangle {
+        x: 0; width: root.width; height: root.h;
+        y: root.open ? root.height - root.h + root.drag : root.height + 10px;
+        // no animation while the finger holds it: it must not trail behind
+        animate y { duration: root.held ? 0ms : 320ms; easing: Theme.decel; }
+        visible: self.y < root.height;
+        border-top-left-radius: 28px; border-top-right-radius: 28px;
+        background: root.fill;
+        // under the content: catches drags on any part that is not a control
+        TouchArea {
+            pointer-event(ev) => {
+                if (ev.kind == PointerEventKind.down) {
+                    root.held = true; root.vy = 0; root.last-d = 0px; root.last-t = animation-tick();
+                    root.start-y = self.absolute-position.y + self.mouse-y;
+                } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                    let far = root.drag > root.h * 0.3;
+                    let fling = root.vy > 0.6 && root.drag > 12px;
+                    root.held = false;
+                    if (ev.kind == PointerEventKind.up && (far || fling)) { root.closed(); }
+                    root.drag = 0px;
+                }
+            }
+            moved => {
+                let d = self.absolute-position.y + self.mouse-y - root.start-y;
+                // pulled up past its full height: a little resistance, never a gap
+                let nd = d > 0px ? d : d / 4;
+                let dt = (animation-tick() - root.last-t) / 1ms;
+                if (dt > 0) { root.vy = root.vy * 0.5 + ((nd - root.last-d) / 1px) / dt * 0.5; }
+                root.last-d = nd; root.last-t = animation-tick();
+                root.drag = max(-16px, nd);
+            }
+        }
+        Rectangle { x: (parent.width - 32px) / 2; y: 10px; width: 32px; height: 4px; border-radius: 2px; background: Theme.on-surface-variant.with-alpha(0.4); }
+        @children
     }
 }
