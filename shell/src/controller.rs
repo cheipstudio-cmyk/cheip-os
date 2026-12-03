@@ -1279,7 +1279,17 @@ pub fn set_saver(ui: &AppWindow, on: bool) {
         });
     }
     push_toggles(ui, &s);
-    ui.global::<Sys>().set_eco_on(on);
+    drop(s);
+    let g = ui.global::<Sys>();
+    g.set_eco_on(on);
+    // the System page says it at once: two cores, 787 MHz
+    let total = std::fs::read_to_string("/sys/devices/system/cpu/present").ok()
+        .and_then(|p| p.trim().rsplit('-').next().and_then(|n| n.parse::<usize>().ok()).map(|n| n + 1))
+        .unwrap_or(4);
+    if on {
+        g.set_cores(format!("2 of {total} on, Battery Saver").into());
+    }
+    crate::ctl_settings::refresh(ui);
 }
 
 /// Battery page numbers, System page clocks, automatic Battery Saver
@@ -1315,7 +1325,11 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
     }.into());
     let c = &hw.clocks;
     let saver = s.get_eco_on();
-    s.set_cores(format!("{} of {} on", c.cores_online, c.cores_total).into());
+    s.set_cores(if saver {
+        format!("{} of {} on, Battery Saver", c.cores_online, c.cores_total)
+    } else {
+        format!("{} of {} on", c.cores_online, c.cores_total)
+    }.into());
     s.set_cpu_clock(if c.cpu_max_mhz > 0 { format!("{} MHz now, top {} MHz", c.cpu_mhz, c.cpu_max_mhz) } else { "Not reported".into() }.into());
     s.set_gpu_clock(match (c.gpu_mhz, c.gpu_max_mhz) {
         (Some(cur), Some(max)) => format!("{cur} MHz now, top {max} MHz"),
@@ -2263,6 +2277,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         if id.as_str() == "android" {
             drop(s);
             ui.global::<Sys>().invoke_android_toggle();
+            return;
+        }
+        // Battery Saver: one path for the tile and the Battery page, so both
+        // always show the same state
+        if id.as_str() == "eco" {
+            let on = !s.toggles.iter().find(|t| t.id == "eco").map(|t| t.on).unwrap_or(false);
+            drop(s);
+            set_saver(&ui, on);
             return;
         }
         if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {

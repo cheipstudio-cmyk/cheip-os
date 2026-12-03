@@ -428,7 +428,11 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
                 h("Performance"),
-                sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0),
+                if sysg.get_eco_on() {
+                    val("", "Battery Saver on", "2 cores, 787 MHz top speed, slower graphics, until you turn it off")
+                } else {
+                    sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0)
+                },
                 h("RAM boost"),
                 sl("sl:zram", &format!("Extra RAM: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
                 note("Compressed memory: more apps stay open, a little more work for the processor"),
@@ -514,7 +518,9 @@ fn show(ui: &AppWindow, st: &State) {
 
 pub fn refresh(ui: &AppWindow) {
     if let Some(st) = shared() {
-        show(ui, &st.borrow());
+        if let Ok(s) = st.try_borrow() {
+            show(ui, &s);
+        }
     }
 }
 
