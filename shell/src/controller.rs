@@ -1589,6 +1589,19 @@ fn push_hw(ui: &AppWindow) {
     s.set_has_wifi(hw.has_wifi);
     s.set_wifi_connected(hw.has_wifi && hw.wifi_connected);
     s.set_wifi_level(hw.wifi_level);
+    // wlan0 shows up after the shell starts (firmware loads late): the Wi-Fi
+    // toggle was read as off at start and the status icon stayed hidden
+    // even when connected. A connected radio is an enabled radio
+    if hw.has_wifi && hw.wifi_connected && !s.get_wifi_on() {
+        if let Some(st) = shared() {
+            if let Ok(mut st) = st.try_borrow_mut() {
+                if let Some(t) = st.toggles.iter_mut().find(|t| t.id == "wifi") {
+                    t.on = true;
+                }
+                push_toggles(ui, &st);
+            }
+        }
+    }
     s.set_disk_used(hw.disk.0.clone().into());
     s.set_disk_frac(hw.disk.1);
     push_power(ui, &hw);

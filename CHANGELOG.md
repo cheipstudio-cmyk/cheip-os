@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.19
+- Audio chip: the driver no longer talks to it. On the Lumia 735 that first contact crashed the system about a minute after start; sound stays off until it is fixed properly
+- Wi-Fi icon back in the status bar: Wi-Fi comes up after the home screen and was read as off
+- Cheip logo at start again on phones repaired from the installer (the boot image is rebuilt once)
+
 ## 0.6.18
 - Deep sleep and graphics overclock are off and can no longer be turned on: on the Lumia 735 they stopped the phone from starting. If one was on, this update takes it out of the boot files
 - Restart and Power off: a dark screen with the turning wheel, and they never wait on the boot files for more than 20 seconds (they could hang)

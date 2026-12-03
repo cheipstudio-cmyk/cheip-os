@@ -61,10 +61,10 @@ index 6d7aa109e..9c4c2b3dd 100644
  obj-$(CONFIG_SND_SOC_WCD937X)	+= snd-soc-wcd937x.o
 diff --git a/sound/soc/codecs/wcd9306.c b/sound/soc/codecs/wcd9306.c
 new file mode 100644
-index 000000000..b4128f12b
+index 000000000..75394d6af
 --- /dev/null
 +++ b/sound/soc/codecs/wcd9306.c
-@@ -0,0 +1,2565 @@
+@@ -0,0 +1,2579 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Qualcomm WCD9306 / WCD9302 ("Tapan") audio codec on SLIMbus.
@@ -2490,6 +2490,16 @@ index 000000000..b4128f12b
 +
 +static void wcd9306_bring_work(struct work_struct *work);
 +
++/*
++ * Off by default: on the Lumia 735 the first register write from the worker
++ * crashed the kernel inside the SLIMbus controller (Oops in
++ * slim_do_transfer, 0.6.17). Until that is understood the codec is not
++ * touched; snd_soc_wcd9306.bringup=1 on the kernel command line tries it
++ */
++static bool bringup;
++module_param(bringup, bool, 0444);
++MODULE_PARM_DESC(bringup, "talk to the codec once it reports present (crashed on the Lumia 735)");
++
 +static int wcd9306_slim_probe(struct slim_device *slim)
 +{
 +	struct device *dev = &slim->dev;
@@ -2564,6 +2574,10 @@ index 000000000..b4128f12b
 +	 * callback: the NGD controller is still finishing the enumeration
 +	 * here, and on the Lumia every read from inside it timed out
 +	 */
++	if (!bringup) {
++		dev_info(dev, "codec present, bring-up off (snd_soc_wcd9306.bringup=1 to try it)\n");
++		return 0;
++	}
 +	schedule_delayed_work(&wcd->bring_work, msecs_to_jiffies(200));
 +	return 0;
 +}

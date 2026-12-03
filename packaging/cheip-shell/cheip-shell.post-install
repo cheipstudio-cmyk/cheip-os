@@ -15,7 +15,9 @@ done
 T=/usr/share/plymouth/themes/cheip
 if [ -d "$T" ]; then
 	mkdir -p /var/lib/cheip
-	h=$(cat "$T"/* | md5sum | cut -d' ' -f1)
+	# "-r2": phones repaired from the installer boot an initramfs with the
+	# postmarketOS splash and an unchanged theme; rebuild it once on every phone
+	h=$(cat "$T"/* | md5sum | cut -d' ' -f1)-r2
 	if [ "$h" != "$(cat /var/lib/cheip/plymouth-theme 2>/dev/null)" ]; then
 		sed -i '/^Theme=cheip/d' /etc/plymouth/plymouthd.conf 2>/dev/null
 		echo "$h" > /var/lib/cheip/plymouth-theme
