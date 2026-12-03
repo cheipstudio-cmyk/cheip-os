@@ -725,12 +725,22 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   <section id="install" class="wrap">
     <span class="kicker">Devices and installer</span>
     <h2 class="round" style="font-size:clamp(34px,5vw,58px);margin-bottom:14px">One system, <em>many devices.</em></h2>
-    <p class="lead" style="display:block">The Lumia 735 is supported today, with Windows Phone kept alongside. The Lumia 830 and 640 share its Snapdragon 400 and come next, then the Lumia 650. Later, Android phones and tablets with Snapdragon 400, 410, 210 or 212. The installer below runs in Chrome or Edge on a Windows PC: about 20 minutes the first time.</p>
+    <p class="lead" style="display:block">Today the installer runs on the Lumia 735 and 730 only, with Windows Phone kept alongside. The Lumia 830 and 640 come next, then the 650. It runs in Chrome or Edge on a Windows PC: about 20 minutes the first time.</p>
     <div class="devices" id="devlist"></div>
     <div class="installer">
       <div class="phone-status" id="phone-status" data-kind="idle">
       <div class="big-dot"></div>
       <div class="ps-text"><div class="t" id="ps-title">Phone not detected</div><div class="h" id="ps-hint">This box always says what the phone is doing and what to do next.</div><div class="ps-bar" id="ps-bar"><i></i></div><div class="ps-pct" id="ps-pct"></div></div>
+    </div>
+
+    <div class="model" id="model">
+      <b>Which phone do you have?</b>
+      <div class="model-pick" id="model-pick">
+        <button data-m="735" type="button">Lumia 735<small>RM-1038 · RM-1039</small></button>
+        <button data-m="730" type="button">Lumia 730<small>RM-1040 · RM-1041</small></button>
+        <button data-m="other" type="button">Another Lumia<small>640, 830, 650…</small></button>
+      </div>
+      <p class="model-note" id="model-note" data-kind="idle">Pick your phone first: the installer only runs on the models Cheip OS supports today.</p>
     </div>
 
     <ol class="roadmap">

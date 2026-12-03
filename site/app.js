@@ -30,11 +30,39 @@ function renderDevices() {
     el.innerHTML = `
       <svg class="shape" viewBox="0 0 100 100"><use href="#cookie" fill="${d.fill}"/></svg>
       <h3>${d.name}</h3>
-      <div class="code">${d.code} · ${d.soc}</div>
+      <div class="code"><span>${d.code}</span> · <span>${d.soc}</span></div>
       <span class="chip ${d.status === "ok" ? "ok" : "soon"}">${d.label}</span>`;
     if (d.status === "ok") el.addEventListener("click", () => location.hash = "#install");
     list.appendChild(el);
   }
+}
+
+// ---------- Model gate ----------
+// The system, the bootloader and the boot menu are built for the Lumia 735
+// and 730 only. On another Lumia they can stop it from starting, so the
+// boot menu and the install refuse to run until the model is confirmed
+function modelOk() { return ["735", "730"].includes(store.get("cheip-model", "")); }
+function renderModel() {
+  document.querySelectorAll("#model-pick button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.m === store.get("cheip-model", ""));
+    b.onclick = () => { store.set("cheip-model", b.dataset.m); renderModel(); };
+  });
+  const m = store.get("cheip-model", "");
+  const note = $("#model-note");
+  if (note) {
+    note.dataset.kind = m === "" ? "idle" : modelOk() ? "ok" : "no";
+    note.textContent = m === "" ? "Pick your phone first: the installer only runs on the models Cheip OS supports today."
+      : modelOk() ? "Good: Cheip OS is made for this phone."
+      : "Not yet. Cheip OS for the 735 can stop another Lumia from starting, so the installer stays locked. Ask in the shop to hear when yours is ready.";
+  }
+  document.querySelectorAll("#esp-default, #usb-install").forEach((b) => b.classList.toggle("locked", !modelOk()));
+}
+function modelGate() {
+  if (modelOk()) return true;
+  document.getElementById("model").scrollIntoView({ behavior: "smooth", block: "center" });
+  const note = $("#model-note");
+  if (note) { note.classList.remove("shake"); void note.offsetWidth; note.classList.add("shake"); }
+  return false;
 }
 
 // ---------- Passi ----------
@@ -152,7 +180,7 @@ function espState(ok, label) {
 }
 
 $("#esp-install").addEventListener("click", () => installMenu(false));
-$("#esp-default").addEventListener("click", () => installMenu(true));
+$("#esp-default").addEventListener("click", () => { if (modelGate()) installMenu(true); });
 async function installMenu(makeDefault) {
   try {
     const esp = await pickEsp();
@@ -314,7 +342,7 @@ async function getChunk(c) {
   }
 }
 
-$("#usb-install").addEventListener("click", () => startInstall());
+$("#usb-install").addEventListener("click", () => { if (modelGate()) startInstall(); });
 // Install button: right away if the bootloader is connected, otherwise arm the
 // install and let the phone come to us (the bootloader only waits a few seconds)
 async function startInstall() {
@@ -644,5 +672,6 @@ if ("serial" in navigator) {
 
 renderDevices();
 renderSteps();
+renderModel();
 loadRelease();
 loadManifest();

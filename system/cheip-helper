@@ -169,14 +169,24 @@ case "${1:-}" in
 	android)
 		case "${2:-}" in
 			start)
-				# Android draws on the CPU (SwiftShader): on the GPU it took the
-				# graphics memory the shell needs (0.5.2: "could not get pages",
-				# broken icons, frozen screen). Set once, applied by upgrade
+				# Graphics: the GPU (Adreno 305 through Mesa) by default since
+				# 0.6.13. With SwiftShader every frame was drawn by the CPU:
+				# minutes to start, apps barely moving. 0.5.2 broke on the GPU
+				# (graphics memory taken from the shell); the kernel now gives
+				# idle buffers back (0007). If Android does not finish starting
+				# on the GPU, it goes back to the CPU by itself (android-soft)
 				C=/var/lib/waydroid/waydroid.cfg
-				if [ -f $C ] && ! grep -q "^ro.hardware.egl = swiftshader" $C; then
+				mkdir -p /var/lib/cheip
+				if [ -e /var/lib/cheip/android-soft ]; then GR=default; GL=swiftshader; else GR=gbm; GL=mesa; fi
+				if [ -f $C ] && ! grep -q "^ro.hardware.egl = $GL\$" $C; then
 					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
-					sed -i '/^ro.hardware.gralloc/d; /^ro.hardware.egl/d' $C
-					sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader' $C
+					sed -i '/^ro.hardware.gralloc/d; /^ro.hardware.egl/d; /^debug.hwui.renderer/d' $C
+					sed -i "/^\[properties\]/a ro.hardware.gralloc = $GR\nro.hardware.egl = $GL" $C
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
+				# lighter Android: no window animations, no launcher wallpaper work
+				if [ -f $C ] && ! grep -q "^persist.sys.window_animation_scale" $C; then
+					sed -i '/^\[properties\]/a persist.sys.window_animation_scale = 0\npersist.sys.transition_animation_scale = 0.5\npersist.sys.animator_duration_scale = 0.5\ndalvik.vm.dex2oat-threads = 2\ndalvik.vm.image-dex2oat-threads = 2\npm.dexopt.first-boot = verify\npm.dexopt.boot = verify\npm.dexopt.install = quicken' $C
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
 				# Android Go settings: 1 GB phone. Less memory per app, fewer
@@ -197,6 +207,20 @@ case "${1:-}" in
 				done
 				# if memory runs out, Android goes first, never the shell
 				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
+				# GPU start watched: not up in 6 minutes, back to the CPU
+				if [ ! -e /var/lib/cheip/android-soft ]; then
+					(
+						i=0
+						while [ $i -lt 72 ]; do
+							sleep 5; i=$((i+1))
+							[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] && exit 0
+						done
+						echo "$(date) android: no boot on the GPU, back to SwiftShader" >> /var/log/cheip-android.txt
+						touch /var/lib/cheip/android-soft
+						rc-service waydroid-container stop
+						"$0" android start
+					) >/dev/null 2>&1 &
+				fi
 				;;
 			stop) rc-service waydroid-container stop ;;
 			setup)
@@ -247,7 +271,7 @@ case "${1:-}" in
 						C=/var/lib/waydroid/waydroid.cfg
 						grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
 						grep -q multi_windows $C || sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true' $C
-						grep -q "^ro.hardware.egl" $C || sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader' $C
+						grep -q "^ro.hardware.egl" $C || sed -i '/^\[properties\]/a ro.hardware.gralloc = gbm\nro.hardware.egl = mesa' $C
 						waydroid upgrade --offline >> $P.log 2>&1
 					fi
 					echo "cheip-exit $rc" >> $P.log
@@ -395,15 +419,53 @@ case "${1:-}" in
 		esac
 		"$0" cpu-apply
 		;;
+	bt)
+		# Bluetooth on or off for real: the radio (rfkill) and the adapter
+		# power in BlueZ. 0.6.10 called rfkill as the user: it failed in
+		# silence and the switch went back off
+		case "${2:-}" in
+			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1 ;;
+			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
+			*) echo "uso: bt on|off" >&2; exit 2 ;;
+		esac
+		;;
+	overclock)
+		# Overclock on: armed for a test run; "boost ok" after ten stable
+		# minutes. Off: back to the normal top speed
+		mkdir -p /var/lib/cheip
+		case "${2:-}" in
+			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-testing /run/cheip-oc-session ;;
+			ok) rm -f /var/lib/cheip/oc-testing ;;
+			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
+				p=$(cat /var/lib/cheip/perf 2>/dev/null)
+				case "$p" in ''|*[!0-9]*) ;; *) [ "$p" -gt 1190400 ] && echo 1190400 > /var/lib/cheip/perf ;; esac ;;
+			*) echo "uso: overclock on|ok|off" >&2; exit 2 ;;
+		esac
+		exec "$0" cpu-apply
+		;;
 	cpu-apply)
 		# The clocks the system should have now (boot, saver, performance)
 		p=$(cat /var/lib/cheip/perf 2>/dev/null)
+		# Overclock (Settings > System): the turbo steps of the device tree
+		# (cpufreq boost). Switched on and then a crash before it was
+		# confirmed stable: it stays off and Settings says why
+		B=/sys/devices/system/cpu/cpufreq/boost
+		if [ -e /var/lib/cheip/oc-testing ] && [ ! -e /run/cheip-oc-session ]; then
+			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
+			touch /var/lib/cheip/oc-crashed
+		fi
+		if [ -w $B ]; then
+			if [ -e /var/lib/cheip/oc ]; then echo 1 > $B 2>/dev/null; else echo 0 > $B 2>/dev/null; fi
+		fi
 		case "$p" in
 			low) max=787200 ;;
 			medium) max=1094400 ;;
-			787200|998400|1094400|1190400) max=$p ;;
-			*) max=1190400 ;;
+			''|*[!0-9]*) max=1190400 ;;
+			*) max=$p ;;
 		esac
+		# never above what the hardware lists right now
+		top=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)
+		[ -n "$top" ] && [ "$max" -gt "$top" ] && max=$top
 		cores=on
 		if [ -e /var/lib/cheip/saver ]; then max=787200; cores=off; fi
 		# screen off: two cores are enough for calls, messages and alarms

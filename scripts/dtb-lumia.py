@@ -157,10 +157,16 @@ def main():
     # 787.2 MHz although the A7 PLL table goes to 1.4 GHz. The shell caps the
     # speed at 787.2 MHz again at boot until /var/lib/cheip/cpu-fast exists
     # (tested on the phone first: a wrong voltage would hang it)
+    # --- 3b'. Overclock (0.6.13): 1.3 and 1.4 GHz as "turbo" steps. The kernel
+    # only uses them while cpufreq boost is on (Settings > System > Overclock);
+    # off by default, and the shell turns it off again after a crash
     def cpu_opp(body):
         for hz in (998400000, 1094400000, 1190400000):
             if f"opp-{hz} " not in body:
                 body = body[:-3] + f"\n\t\topp-{hz} {{\n\t\t\topp-hz = <0x00 {hz:#x}>;\n\t\t}};\n\t}};\n"
+        for hz in (1305600000, 1401600000):
+            if f"opp-{hz} " not in body:
+                body = body[:-3] + f"\n\t\topp-{hz} {{\n\t\t\topp-hz = <0x00 {hz:#x}>;\n\t\t\tturbo-mode;\n\t\t}};\n\t}};\n"
         return body
     try:
         dts, _ = edit_node(dts, r"^\topp-table-cpu \{", cpu_opp)

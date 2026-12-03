@@ -190,24 +190,24 @@ pub fn removed(id: &str) -> bool {
 pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
     let i = ui.global::<Icons>();
     match id {
-        "phone" => i.get_phone_f(),
-        "messages" => i.get_message_f(),
-        "browser" => i.get_globe_f(),
-        "camera" => i.get_camera_f(),
-        "files" => i.get_folder_f(),
-        "calendar" => i.get_calendar_f(),
-        "notes" => i.get_notes_f(),
-        "clock" => i.get_alarm_f(),
-        "settings" | "system" => i.get_gear_f(),
+        "phone" => i.get_app_phone(),
+        "messages" => i.get_app_messages(),
+        "browser" => i.get_app_browser(),
+        "camera" => i.get_app_camera(),
+        "files" => i.get_app_files(),
+        "calendar" => i.get_app_calendar(),
+        "notes" => i.get_app_notes(),
+        "clock" => i.get_app_clock(),
+        "settings" | "system" => i.get_app_settings(),
         "log" => i.get_code_f(),
-        "calculator" => i.get_keypad_f(),
-        "store" => i.get_bag_f(),
-        "detox" => i.get_hourglass_f(),
-        "2048" => i.get_apps_f(),
-        "tower" => i.get_tower_f(),
-        "weather" => i.get_sun_f(),
-        "music" => i.get_music_f(),
-        "radio" => i.get_radio_f(),
+        "calculator" => i.get_app_calculator(),
+        "store" => i.get_app_store(),
+        "detox" => i.get_app_detox(),
+        "2048" => i.get_app_g2048(),
+        "tower" => i.get_app_tower(),
+        "weather" => i.get_app_weather(),
+        "music" => i.get_app_music(),
+        "radio" => i.get_app_radio(),
         "linux.amberol" => i.get_music_f(),
         "linux.foliate" => i.get_doc_f(),
         "linux.tuba" => i.get_message_f(),
@@ -542,8 +542,33 @@ pub fn remember(k: &str, v: String) {
     });
 }
 
+/// The hardware level, set in the background: amixer is a program, and
+/// running it on every slider step made the slider lag. Only the latest
+/// value is written, by one worker at a time
 fn sys_set_volume(v: f32) {
-    sys::set_volume(v);
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    static WANT: AtomicU32 = AtomicU32::new(0);
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    WANT.store(v.to_bits(), Ordering::Relaxed);
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut done = u32::MAX;
+        loop {
+            let w = WANT.load(Ordering::Relaxed);
+            if w == done {
+                BUSY.store(false, Ordering::SeqCst);
+                // a value that came in while we were finishing
+                if WANT.load(Ordering::Relaxed) != done && !BUSY.swap(true, Ordering::SeqCst) {
+                    continue;
+                }
+                return;
+            }
+            sys::set_volume(f32::from_bits(w));
+            done = w;
+        }
+    });
 }
 
 thread_local! {
@@ -1385,6 +1410,12 @@ pub fn set_saver(ui: &AppWindow, on: bool) {
         let arg = if on { "on" } else { "off" };
         std::thread::spawn(move || {
             sys::helper(&["saver", arg]);
+            let _ = slint::invoke_from_event_loop(|| {
+                if let Some(ui) = ui_handle() {
+                    refresh_hw_now(&ui);
+                    crate::ctl_settings::refresh(&ui);
+                }
+            });
         });
     }
     push_toggles(ui, &s);
@@ -1399,6 +1430,40 @@ pub fn set_saver(ui: &AppWindow, on: bool) {
         g.set_cores(format!("2 of {total} on, Battery Saver").into());
     }
     crate::ctl_settings::refresh(ui);
+}
+
+fn clock_texts(ui: &AppWindow, c: &crate::system::ClockInfo) {
+    let s = ui.global::<Sys>();
+    let saver = s.get_eco_on();
+    let mhz = |m: i32| if m >= 1000 { format!("{:.2} GHz", m as f32 / 1000.0) } else { format!("{m} MHz") };
+    s.set_cores(if saver {
+        format!("{} of {} on, Battery Saver", c.cores_online, c.cores_total)
+    } else {
+        format!("{} of {} on", c.cores_online, c.cores_total)
+    }.into());
+    s.set_cpu_clock(if c.cpu_max_mhz > 0 { format!("{} now, top {}", mhz(c.cpu_mhz), mhz(c.cpu_max_mhz)) } else { "Not reported".into() }.into());
+    s.set_gpu_clock(match (c.gpu_mhz, c.gpu_max_mhz) {
+        (Some(cur), Some(max)) => format!("{} now, top {}", mhz(cur), mhz(max)),
+        (Some(cur), None) => format!("{} now", mhz(cur)),
+        _ => "Not reported by the driver".into(),
+    }.into());
+    s.set_swap_used(c.swap_used_mb);
+    s.set_swap_total(c.swap_total_mb);
+}
+
+/// Clocks, cores and memory read again right now (after the speed, Battery
+/// Saver or RAM boost changed), and the cached readings follow: the next
+/// poll no longer puts the old numbers back
+pub fn refresh_hw_now(ui: &AppWindow) {
+    let c = sys::clock_info();
+    if let Some(h) = HW.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        h.clocks = c.clone();
+        h.mem = sys::memory();
+    }
+    clock_texts(ui, &c);
+    let (u, t) = sys::memory();
+    ui.global::<Sys>().set_mem_used(u);
+    ui.global::<Sys>().set_mem_total(t);
 }
 
 /// Battery page numbers, System page clocks, automatic Battery Saver
@@ -1432,21 +1497,8 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
         Some(c) => format!("{c:.0}"),
         None => String::new(),
     }.into());
-    let c = &hw.clocks;
+    clock_texts(ui, &hw.clocks);
     let saver = s.get_eco_on();
-    s.set_cores(if saver {
-        format!("{} of {} on, Battery Saver", c.cores_online, c.cores_total)
-    } else {
-        format!("{} of {} on", c.cores_online, c.cores_total)
-    }.into());
-    s.set_cpu_clock(if c.cpu_max_mhz > 0 { format!("{} MHz now, top {} MHz", c.cpu_mhz, c.cpu_max_mhz) } else { "Not reported".into() }.into());
-    s.set_gpu_clock(match (c.gpu_mhz, c.gpu_max_mhz) {
-        (Some(cur), Some(max)) => format!("{cur} MHz now, top {max} MHz"),
-        (Some(cur), None) => format!("{cur} MHz now"),
-        _ => "Not reported by the driver".into(),
-    }.into());
-    s.set_swap_used(c.swap_used_mb);
-    s.set_swap_total(c.swap_total_mb);
     // the System page shows the clocks live; the Battery page its app list
     match ui.global::<Settings>().get_page().as_str() {
         "system" => crate::ctl_settings::refresh(ui),
@@ -2897,6 +2949,30 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         _s.store.save();
         play_system(crate::feedback::Sound::Ring(t), sys.get_volume().max(0.3));
     }));
+    // The big widget
+    {
+        let sysg = ui.global::<Sys>();
+        sysg.on_hero_set(with!(ui, st, |ui, s, on| {
+            ui.global::<Sys>().set_w_hero(on);
+            s.store.data.prefs.insert("w_hero".into(), if on { "1" } else { "0" }.into());
+            s.store.save();
+        }));
+        sysg.on_hero_toggle(with!(ui, st, |ui, s, kind| {
+            let mut v: Vec<String> = s.store.data.prefs.get("hero_items").map(|v| v.split(',').filter(|x| !x.is_empty()).map(String::from).collect()).unwrap_or_else(|| vec!["weather".into(), "alarm".into(), "ram".into()]);
+            if let Some(p) = v.iter().position(|x| x == kind.as_str()) {
+                v.remove(p);
+            } else if v.len() < 3 {
+                v.push(kind.to_string());
+            } else {
+                drop(s);
+                toast(&ui, "Three at most: take one off first");
+                return;
+            }
+            s.store.data.prefs.insert("hero_items".into(), v.join(","));
+            s.store.save();
+            ui.global::<Sys>().set_hero_items(model(v.into_iter().map(SharedString::from).collect()));
+        }));
+    }
     shell.on_widget_add(with!(ui, st, |ui, s, kind| {
         let mut v = widgets_of(&s);
         if v.len() < 4 && !v.iter().any(|k| k == kind.as_str()) && WIDGET_KINDS.contains(&kind.as_str()) {
@@ -3384,6 +3460,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         if let Some(v) = pf("volume") {
             sysg.set_volume(v);
+        }
+        sysg.set_w_hero(pf("w_hero").map(|v| v > 0.5).unwrap_or(false));
+        if let Some(v) = s.store.data.prefs.get("hero_items") {
+            sysg.set_hero_items(model(v.split(',').filter(|x| !x.is_empty()).map(SharedString::from).collect()));
         }
         let rot = pf("autorotate").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_rotate(rot);

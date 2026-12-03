@@ -180,14 +180,19 @@ export component AppWindow inherits Window {
         // The start icon (from-x/y/size) is read every frame, so a new tap always
         // grows from the icon just touched, never from the previous app's icon
         property <float> t: Shell.app-open ? 1 : 0;
-        animate t { duration: Theme.slow; easing: Theme.ease; }
-        // Closing gesture: follows the finger, then eases back on release
+        // Material emphasized curves: opening decelerates long and soft,
+        // closing is quicker (the window was already moving with the finger)
+        animate t { duration: Theme.lite ? 220ms : (Shell.app-open ? 430ms : 360ms); easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+        // Closing gesture: follows the finger 1:1, and on release everything
+        // (size and height) glides from where the finger left it: no jump
         property <float> dp: root.drag-p;
-        animate dp { duration: root.dragging ? 0ms : Theme.slow; easing: Theme.ease; }
+        animate dp { duration: root.dragging ? 0ms : 380ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
+        property <length> lift: Shell.close-drag;
+        animate lift { duration: root.dragging ? 0ms : 380ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1.0); }
         property <length> card-w: root.width * (1 - 0.42 * self.dp);
         property <length> card-h: root.height * (1 - 0.42 * self.dp);
         property <length> to-x: (root.width - self.card-w) / 2;
-        property <length> to-y: (root.height - self.card-h) / 2 - Shell.close-drag * 0.35;
+        property <length> to-y: (root.height - self.card-h) / 2 - self.lift * 0.35;
         x: Shell.from-x + (self.to-x - Shell.from-x) * self.t;
         y: Shell.from-y + (self.to-y - Shell.from-y) * self.t;
         width: Shell.from-size + (self.card-w - Shell.from-size) * self.t;
@@ -376,6 +381,10 @@ export component AppWindow inherits Window {
     if root.unlocked && !root.kb-open && !Sys.nav-buttons: gbar := Rectangle {
         y: root.height - 28px; height: 28px;
         property <length> d: 0px;
+        // finger speed, px per ms, up is positive (smoothed)
+        property <float> vy: 0;
+        property <length> last-d: 0px;
+        property <duration> last-t: 0ms;
         Rectangle {
             // no fixed white line over Detox's black (burn-in): the gesture still works
             visible: !(DetoxG.active && !Shell.app-open);
@@ -388,16 +397,30 @@ export component AppWindow inherits Window {
                 parent.d = max(0px, self.pressed-y - self.mouse-y);
                 // a light tick where letting go opens the recent apps
                 if (was <= 170px && parent.d > 170px) { Shell.haptic(); }
+                let dt = (animation-tick() - parent.last-t) / 1ms;
+                if (dt > 0) {
+                    parent.vy = parent.vy * 0.5 + ((parent.d - parent.last-d) / 1px) / dt * 0.5;
+                }
+                parent.last-d = parent.d; parent.last-t = animation-tick();
                 if (!Theme.lite) { Shell.close-drag = parent.d; }
             }
             pointer-event(ev) => {
-                if (ev.kind == PointerEventKind.down && Shell.app-open) { Shell.capture-app(); }
+                if (ev.kind == PointerEventKind.down) {
+                    parent.vy = 0; parent.last-d = 0px; parent.last-t = animation-tick();
+                    if (Shell.app-open) { Shell.capture-app(); }
+                }
                 if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
                     let d = parent.d;
-                    if (d > 170px) {
+                    // moving back down when let go: the app stays (as on a Pixel);
+                    // a quick flick up closes it even from a short swipe
+                    let back = parent.vy < -0.12;
+                    let fling = parent.vy > 0.7 && d > 14px;
+                    if (ev.kind == PointerEventKind.cancel || back) {
+                        // nothing: the window glides back to full screen
+                    } else if (d > 170px && parent.vy < 1.2) {
                         Shell.controls-open = false;
                         rotwrap.into-switcher();
-                    } else if (d > 40px) {
+                    } else if (d > 40px || fling) {
                         Shell.controls-open = false;
                         Shell.close-app();
                         Shell.searching = false;
@@ -406,6 +429,7 @@ export component AppWindow inherits Window {
                     }
                     Shell.close-drag = 0px;
                     parent.d = 0px;
+                    parent.vy = 0;
                 }
             }
         }

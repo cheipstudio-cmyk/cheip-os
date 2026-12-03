@@ -83,6 +83,12 @@ export global Sys {
     in-out property <bool> nav-buttons: false;
     // Home widget: which tiles it shows (Settings > Wallpaper & style)
     in-out property <bool> w-show: false;
+    // the big home widget: clock and up to three things chosen
+    in-out property <bool> w-hero: false;
+    in property <[string]> hero-items: ["weather", "alarm", "ram"];
+    in-out property <bool> hero-sheet: false;
+    callback hero-set(bool);
+    callback hero-toggle(string);
     in-out property <bool> w-ram: true;
     in-out property <bool> w-bat: true;
     in-out property <bool> w-disk: false;
@@ -601,6 +607,8 @@ export global Files {
 }
 
 export global Settings {
+    // rows still applying a change (CPU speed, RAM boost...): a spinning wheel
+    in property <string> busy-key: "";
     // the choice sheet of list rows (lock screen shortcuts, timeout...)
     in-out property <bool> choice-open: false;
     in property <string> choice-key;
@@ -650,6 +658,9 @@ export global Settings {
 
 // Aspetto: tema, sfondo, colori, forme e pacchetto icone
 export global Style {
+    // home grid: 4 or 5 columns, icon size 0 small 1 normal 2 large
+    in-out property <int> grid-cols: 4;
+    in-out property <int> icon-size: 1;
     // app names under the home icons (Display settings)
     in-out property <bool> labels: false;
     // 0 scuro, 1 chiaro, 2 automatico

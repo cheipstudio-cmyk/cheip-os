@@ -722,6 +722,18 @@ fn main() {
         ctx.shot("folder-open");
         shell.set_folder_open(false);
         ctx.advance(400);
+        // the big widget
+        ui.global::<cheip_shell::Sys>().set_w_hero(true);
+        ctx.advance(700);
+        ctx.shot("home-hero");
+        shell.set_edit_mode(true);
+        ctx.advance(300);
+        ui.global::<cheip_shell::Sys>().set_hero_sheet(true);
+        ctx.advance(600);
+        ctx.shot("hero-sheet");
+        ui.global::<cheip_shell::Sys>().set_hero_sheet(false);
+        shell.set_edit_mode(false);
+        ctx.advance(400);
         // two volume bars while music plays
         ui.global::<cheip_shell::Sys>().set_media_active(true);
         ui.global::<cheip_shell::Sys>().set_media_volume(0.7);

@@ -96,6 +96,38 @@ pub fn ensure_android() {
 
 static SOCKET: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// Android ready before you need it: when it is set up and has apps, it
+/// starts two minutes after boot at low priority, then sleeps (frozen, its
+/// memory can go to swap). Opening an Android app then takes a second
+/// instead of a cold start of several minutes
+fn prewarm_android() {
+    if !std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() || std::path::Path::new("/var/lib/cheip/android-cold").exists() {
+        return;
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(120));
+        let apps = crate::system::helper_out(&["android", "pkgs"]).map(|o| o.lines().any(|l| l.starts_with("package:"))).unwrap_or(false);
+        if !apps || android_session() {
+            return;
+        }
+        eprintln!("android: starting in the background");
+        ensure_android();
+        for _ in 0..90 {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            if crate::system::helper(&["android", "booted"]) {
+                eprintln!("android: ready, sleeping until an app opens");
+                if !android_pending() && !ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
+                    crate::system::helper(&["android", "freeze"]);
+                }
+                return;
+            }
+        }
+    });
+}
+
+/// An Android window is on screen (never frozen under it)
+static ANDROID_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Open a web page in the browser: Cheip Web is one instance, a second
 /// start hands the address to the open window
 pub fn open_url(ui: &AppWindow, url: &str) {
@@ -219,6 +251,7 @@ pub fn start(ui: &AppWindow) {
     }
     let socket_now = h.as_ref().map(|h| h.socket.clone());
     WL.with(|w| w.borrow_mut().handle = h);
+    prewarm_android();
     // (no browser started in the background at boot any more: kept warm it
     // used about 370 MB and a quarter of a core all the time, the main
     // battery drain and why memory never came back)
@@ -454,6 +487,7 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     g.set_wl_has_frame(false);
     g.set_wl_status(if android && !android_session() { "Starting Android. The first time today takes a minute or two".into() } else { "Opening…".into() });
     WL.with(|w| w.borrow_mut().android_shown = android);
+    ANDROID_SHOWN.store(android, std::sync::atomic::Ordering::Relaxed);
     g.set_wl_kb(false);
     let (win, socket) = WL.with(|w| {
         let w = w.borrow();

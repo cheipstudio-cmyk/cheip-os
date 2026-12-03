@@ -144,6 +144,47 @@ fn cpu_step(st: &State) -> usize {
     st.store.data.prefs.get("cpu").and_then(|v| v.parse::<usize>().ok()).unwrap_or(3).min(3)
 }
 
+fn khz_list(f: &str) -> Vec<u32> {
+    std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
+}
+
+/// Overclock offered: the device tree has turbo steps and boost can be set
+fn oc_available() -> bool {
+    std::path::Path::new("/sys/devices/system/cpu/cpufreq/boost").exists() && !khz_list("scaling_boost_frequencies").is_empty()
+}
+
+fn oc_on(st: &State) -> bool {
+    pb(st, "overclock", false)
+}
+
+/// CPU top speeds on the slider, read from the processor of this phone
+/// (every SoC its own list); the turbo steps join when overclock is on
+fn cpu_steps(st: &State) -> Vec<u32> {
+    let mut v: Vec<u32> = khz_list("scaling_available_frequencies").into_iter().filter(|k| *k >= 600000).collect();
+    if v.is_empty() {
+        v = CPU_STEPS.iter().map(|(k, _)| *k).collect();
+    }
+    if oc_on(st) {
+        v.extend(khz_list("scaling_boost_frequencies"));
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
+fn khz_label(k: u32) -> String {
+    if k >= 1_000_000 { format!("{:.2} GHz", k as f32 / 1_000_000.0) } else { format!("{} MHz", k / 1000) }
+}
+
+/// The chosen top speed (kHz): the saved one, else the top normal step
+fn cpu_khz(st: &State, steps: &[u32]) -> u32 {
+    let saved = st.store.data.prefs.get("cpu_khz").and_then(|v| v.parse::<u32>().ok())
+        .or_else(|| st.store.data.prefs.get("cpu").and_then(|v| v.parse::<usize>().ok()).map(|i| CPU_STEPS[i.min(3)].0));
+    let normal_top = khz_list("scaling_available_frequencies").into_iter().max().unwrap_or(1190400);
+    let want = saved.unwrap_or(normal_top);
+    *steps.iter().min_by_key(|k| (**k as i64 - want as i64).abs()).unwrap_or(&want)
+}
+
 fn val(k: &str, t: &str, sub: &str) -> SRow {
     row(3, k, t, sub, "".into(), false, 0.0)
 }
@@ -176,7 +217,7 @@ fn note(t: &str) -> SRow {
 }
 
 /// Valori a scelta: la riga mostra il valore e un tocco passa al successivo
-const OPTIONS: [(&str, &[&str]); 10] = [
+const OPTIONS: [(&str, &[&str]); 12] = [
     ("zram", &["512 MB", "768 MB", "1 GB", "Off", "256 MB"]),
     ("nightsched", &crate::night::SCHEDULES),
     ("perf", &["High", "Medium", "Low"]),
@@ -187,6 +228,8 @@ const OPTIONS: [(&str, &[&str]); 10] = [
     ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
     ("anim", &["1x", "0.5x", "Off", "1.5x"]),
     ("dns", &["Automatic", "Off"]),
+    ("gridcols", &["4 columns", "3 columns", "2 columns, big icons"]),
+    ("iconsize", &["Small", "Normal", "Large"]),
 ];
 
 fn opt(st: &State, k: &str) -> String {
@@ -197,6 +240,8 @@ fn opt(st: &State, k: &str) -> String {
         // older switch: on = camera
         "powerapp" => if st.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() },
         "lock_left" => "Flashlight".into(),
+        "gridcols" => "4 columns".into(),
+        "iconsize" => "Normal".into(),
         "lock_right" => "Camera".into(),
         _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v[0].to_string()).unwrap_or_default(),
     }
@@ -233,6 +278,8 @@ fn opt_title(k: &str) -> &'static str {
         "anim" => "Animation speed",
         "dns" => "Private DNS",
         "perf" => "Performance",
+        "gridcols" => "Home grid",
+        "iconsize" => "Icon size",
         _ => "Choose",
     }
 }
@@ -246,6 +293,9 @@ fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
     s.store.save();
     if matches!(k, "lock_left" | "lock_right" | "lockscreen") {
         apply_lock(ui, s);
+    }
+    if matches!(k, "gridcols" | "iconsize") {
+        apply_grid(ui, s);
     }
     if k == "nightsched" {
         let w = ui.as_weak();
@@ -465,6 +515,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             h("Appearance"),
             sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
             nav("nav:style", "Wallpaper & home", "Style, app names, widget, icons", i.get_palette_f()),
+            val("opt:gridcols", "Home grid", &opt(st, "gridcols")),
+            val("opt:iconsize", "Icon size", &opt(st, "iconsize")),
             nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
             h("Screen"),
             val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
@@ -528,9 +580,19 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             v.extend([
                 h("Performance"),
                 if sysg.get_eco_on() {
-                    val("", "Battery Saver on", "2 cores, 787 MHz top speed, slower graphics, until you turn it off")
+                    val("", "Battery Saver on", "2 cores, a lower top speed and slower graphics, until you turn it off")
                 } else {
-                    sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0)
+                    {
+                        let steps = cpu_steps(st);
+                        let k = cpu_khz(st, &steps);
+                        let i = steps.iter().position(|x| *x == k).unwrap_or(0);
+                        sl("sl:cpu", &format!("CPU top speed: {}{}", khz_label(k), if oc_on(st) && k > 1190400 { " (overclock)" } else { "" }), i as f32 / (steps.len().max(2) - 1) as f32)
+                    }
+                },
+                if oc_available() || !st.live {
+                    sw("x:overclock", "Overclock", if std::path::Path::new("/var/lib/cheip/oc-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash" }, oc_on(st))
+                } else {
+                    off("Overclock", "Not available on this processor")
                 },
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
@@ -700,6 +762,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     });
     let s = ui.global::<Settings>();
     apply_lock(ui, &st.borrow());
+    apply_grid(ui, &st.borrow());
     ui.global::<Sys>().on_lock_check(|code| {
         let Some(st) = shared() else { return false };
         let Ok(st) = st.try_borrow() else { return false };
@@ -873,6 +936,26 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             } else {
                 toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
             }
+        } else if key == "x:overclock" {
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                s.store.data.prefs.insert("overclock".into(), if on { "1" } else { "0" }.into());
+                s.store.save();
+                let live = s.live;
+                drop(s);
+                if live {
+                    let _ = std::fs::remove_file("/var/lib/cheip/oc-crashed");
+                    std::thread::spawn(move || {
+                        crate::system::helper(&["overclock", if on { "on" } else { "off" }]);
+                        if on {
+                            // ten stable minutes: the overclock is kept across restarts
+                            std::thread::sleep(std::time::Duration::from_secs(600));
+                            crate::system::helper(&["overclock", "ok"]);
+                        }
+                    });
+                }
+                toast(&ui, if on { "Overclock on: the faster steps are on the CPU slider" } else { "Overclock off" });
+            }
         } else if key == "x:autobright" {
             crate::ctl_bright::set(&ui, on);
         } else if key == "x:autorotate" {
@@ -907,16 +990,18 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     s.on_row_slid(|key, v| {
         let Some(ui) = crate::controller::ui_handle() else { return };
         if key.as_str() == "sl:cpu" {
-            let step = ((v * 3.0).round() as usize).min(3);
             if let Some(st) = crate::controller::shared() {
                 let mut st = st.borrow_mut();
-                if cpu_step(&st) != step {
-                    st.store.data.prefs.insert("cpu".into(), step.to_string());
+                let steps = cpu_steps(&st);
+                let i = ((v * (steps.len().max(2) - 1) as f32).round() as usize).min(steps.len().saturating_sub(1));
+                let k = steps.get(i).copied().unwrap_or(1190400);
+                if cpu_khz(&st, &steps) != k {
+                    st.store.data.prefs.insert("cpu_khz".into(), k.to_string());
                     st.store.save();
                     if st.live {
                         let _ = std::fs::create_dir_all("/var/lib/cheip");
-                        let _ = std::fs::write("/var/lib/cheip/perf", CPU_STEPS[step].0.to_string());
-                        std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
+                        let _ = std::fs::write("/var/lib/cheip/perf", k.to_string());
+                        busy_while("sl:cpu", || { crate::system::helper(&["cpu-apply"]); });
                     }
                     drop(st);
                     refresh(&ui);
@@ -940,16 +1025,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                         slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
                             if ZRAM_GEN.with(|c| c.get()) == g {
                                 let mb = ZRAM_STEPS[step].0;
-                                std::thread::spawn(move || {
+                                busy_while("sl:zram", move || {
                                     sys::helper(&["zram", &mb.to_string()]);
-                                    // the new size shows at once: memory widget,
-                                    // System page
-                                    let _ = slint::invoke_from_event_loop(|| {
-                                        if let Some(ui) = crate::controller::ui_handle() {
-                                            crate::controller::refresh_hw(&ui);
-                                            refresh(&ui);
-                                        }
-                                    });
                                 });
                             }
                         });
@@ -1017,4 +1094,33 @@ pub fn page_open(page: &str) -> bool {
     crate::controller::ui_handle()
         .map(|ui| ui.global::<Shell>().get_app_open() && ui.global::<Shell>().get_app_id() == "settings" && ui.global::<crate::Settings>().get_page() == page)
         .unwrap_or(false)
+}
+
+/// Home grid columns and icon size from Settings
+pub fn apply_grid(ui: &AppWindow, st: &State) {
+    let style = ui.global::<crate::Style>();
+    style.set_grid_cols(opt(st, "gridcols").chars().next().and_then(|c| c.to_digit(10)).map(|d| d as i32).unwrap_or(4));
+    style.set_icon_size(match opt(st, "iconsize").as_str() {
+        "Small" => 0,
+        "Large" => 2,
+        _ => 1,
+    });
+}
+
+/// A row applying a change: the wheel turns until `work` is done, then the
+/// readings (clock, cores, memory) are taken again and the page redrawn
+pub fn busy_while(key: &str, work: impl FnOnce() + Send + 'static) {
+    if let Some(ui) = crate::controller::ui_handle() {
+        ui.global::<Settings>().set_busy_key(key.into());
+    }
+    std::thread::spawn(move || {
+        work();
+        let _ = slint::invoke_from_event_loop(|| {
+            if let Some(ui) = crate::controller::ui_handle() {
+                crate::controller::refresh_hw_now(&ui);
+                ui.global::<Settings>().set_busy_key("".into());
+                refresh(&ui);
+            }
+        });
+    });
 }

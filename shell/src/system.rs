@@ -711,7 +711,11 @@ pub fn radio(kind: &str, on: bool) {
             run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
         }
         "bluetooth" => {
-            run("rfkill", &[if on { "unblock" } else { "block" }, "bluetooth"]);
+            // through the helper (root): rfkill and the BlueZ adapter power
+            let on = on;
+            std::thread::spawn(move || {
+                helper(&["bt", if on { "on" } else { "off" }]);
+            });
         }
         "all" => {
             run("rfkill", &[if on { "unblock" } else { "block" }, "all"]);

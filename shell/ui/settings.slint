@@ -73,6 +73,12 @@ component GenRow inherits GroupItem {
         // kind 9: a feature this device can't do yet, the reason under it
         if root.has-sub && root.item.kind != 4: Text { text: root.item.subtitle; color: root.item.kind == 9 ? Theme.on-surface-variant.with-alpha(0.7) : Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
+    // applying: a turning wheel at the end of the row
+    if root.item.key != "" && root.item.key == Settings.busy-key: Rectangle {
+        x: parent.width - (root.item.kind == 2 ? 104px : 44px); y: root.item.kind == 4 ? 14px : (parent.height - 26px) / 2;
+        width: 26px; height: 26px;
+        Icon { d: Icons.sync-f; size: 22px; tint: Theme.primary; transform-rotation: (animation-tick() / 1ms) * 0.36deg; }
+    }
     if root.item.kind == 2: Switch {
         x: parent.width - 68px; on: root.item.on;
         toggled(v) => { Settings.row-toggled(root.item.key, v); }
@@ -325,24 +331,39 @@ export component SettingsApp inherits Rectangle {
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Sound & vibration";
-        if !Sys.has-audio: Text {
-            text: "No speaker driver yet: alerts vibrate";
-            wrap: word-wrap; color: Theme.error; font-family: Theme.body; font-size: 14px;
+        // ring mode: the same three as the volume panel, with their icons,
+        // always showing what is on (no copy of the state inside)
+        HorizontalLayout {
+            height: 76px; spacing: 8px;
+            for m[i] in [{ t: "Ring", ic: Icons.bell-f }, { t: "Vibrate", ic: Icons.vibrate-f }, { t: "Silent", ic: Icons.bell-off-f }]: Rectangle {
+                property <bool> on: Sys.ringer == i;
+                border-radius: self.on ? 24px : (rm.pressed ? 14px : 18px);
+                background: self.on ? Theme.primary : Theme.container-high;
+                animate border-radius { duration: 360ms; easing: spring(0.3); }
+                animate background { duration: 200ms; }
+                VerticalLayout {
+                    alignment: center; spacing: 4px;
+                    Icon { d: m.ic; size: 24px; tint: Sys.ringer == i ? Theme.on-primary : Theme.on-surface-variant; }
+                    Text { text: m.t; horizontal-alignment: center; color: Sys.ringer == i ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
+                }
+                rm := TouchArea {
+                    pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
+                    clicked => { Sys.set-ringer(i); }
+                }
+            }
         }
-        Segmented { items: ["Ring", "Vibrate", "Silent"]; selected: Sys.ringer; height: 52px; picked(i) => { Sys.set-ringer(i); } }
         Header { text: "   Volume"; }
         GroupItem {
-            first: true; height: 76px;
-            Slider { x: 16px; width: parent.width - 32px; icon: Icons.bell-f; value: Sys.volume; changed(v) => { Sys.volume = v; Sys.volume-changed(v); } }
+            first: true; height: 92px;
+            Text { x: 20px; y: 14px; text: "Ring and notifications"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+            Text { x: parent.width - 70px; y: 14px; width: 50px; horizontal-alignment: right; text: Sys.ringer == 0 ? round(Sys.volume * 100) + "%" : (Sys.ringer == 1 ? "Vibrate" : "Silent"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            Slider { x: 16px; y: 38px; width: parent.width - 32px; icon: Icons.bell-f; value <=> Sys.volume; changed(v) => { Sys.volume-changed(v); } }
         }
         GroupItem {
-            last: true; height: 76px;
-            Slider { x: 16px; width: parent.width - 32px; icon: Icons.music-f; value: Sys.media-volume; changed(v) => { Sys.media-volume = v; Sys.media-volume-changed(v); } }
-        }
-        Text {
-            x: 20px; width: parent.width - 40px;
-            text: "Ring and system sounds on top, music, videos and apps below. Silent and Vibrate mute only the first.";
-            wrap: word-wrap; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
+            last: true; height: 92px;
+            Text { x: 20px; y: 14px; text: "Music, videos and apps"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+            Text { x: parent.width - 70px; y: 14px; width: 50px; horizontal-alignment: right; text: round(Sys.media-volume * 100) + "%"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            Slider { x: 16px; y: 38px; width: parent.width - 32px; icon: Icons.music-f; value <=> Sys.media-volume; changed(v) => { Sys.media-volume-changed(v); } }
         }
         Header { text: "   Phone ringtone"; }
         for r[i] in ["Lakeside", "Overtake", "Lumen"]: RadioRow {
@@ -482,7 +503,7 @@ export component SettingsApp inherits Rectangle {
         Header { text: "   Battery Saver"; }
         SwitchItem {
             first: true; label: "Battery Saver";
-            detail: "787 MHz, 2 cores, slower graphics";
+            detail: "2 cores, a lower top speed, slower graphics";
             on: Sys.eco-on; toggled => { Sys.toggle("eco"); }
         }
         GroupItem {
