@@ -2872,6 +2872,16 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             }
             None => ui.global::<Shell>().set_app_has_picture(false),
         }
+        // Files shows what the computer copied over the cable since the last
+        // look (MTP writes straight to disk, nothing told the index)
+        if s.live && id.as_str() == "files" {
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(350), move || {
+                if let (Some(ui), Some(st)) = (w.upgrade(), shared()) {
+                    crate::ctl_files::index(&ui, &st, true);
+                }
+            });
+        }
         let was_recent = s.recents.iter().any(|r| r.id == id.as_str());
         s.recents.retain(|r| r.id != id.as_str());
         crate::ctl_mem::revived(id.as_str());

@@ -2,6 +2,17 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.17
+- Overclock for real: the CPU slider could not save its speed, so the phone stayed at 1.19 GHz. Graphics overclock has its own switch
+- File transfer: the PC writes into the same folders Files shows (it used another user's home), and Files reads the storage again every time it opens
+- Bluetooth search and pairing through the system (they were refused, nothing was found)
+- Small widgets get the same Customize sheet as the big clock: glass or solid, colour, text size, what they show; pencil and X on each in edit mode
+- Home: a sideways swipe over a widget turns the page; widgets move to another page held at the screen edge; phone-sized dock icons in every grid; the widget picker and Customize sheets are not cut at the bottom
+- Recent apps and memory widgets: swap in its own colour
+- Power pressed twice: off by default, no more camera on a single press
+- One turning wheel everywhere, shown long enough to see (overclock, deep sleep, Bluetooth, Wi-Fi)
+- Frame rate in Display (the panel's rate by default, Dynamic to try)
+
 ## 0.6.16
 - Everything in 0.6.15 (its build got stuck), plus:
 - Big clock never cut: the readings that fit, taking turns every few seconds with a slide; short readings on small screens, rows that fit by default
