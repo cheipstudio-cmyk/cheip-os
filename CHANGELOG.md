@@ -2,6 +2,23 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.15
+- First start: the big clock on the home with Settings, Files, Browser and Store under it, dock with Phone, Messages and Camera
+- Big clock: hold it for the X and the pencil; customize glass or solid background, colour, clock size and the three readings. Small widgets and the big clock live together; the widget picker scrolls, with previews
+- Home grid 4 x 4, 4 x 3, 3 x 4, 3 x 3 or 2 big columns, icons always fit their cell; edit mode with Done and + Widget in place of the dock
+- Back to the home: widgets and app rows come in one after the other; lighter dock hop, smoother app open and close
+- Sheets from the bottom follow the finger and close with a swipe or a tap outside; the calendar event sheet has readable chips and buttons
+- Settings: every switch works again (USB file transfer, overclock, Bluetooth, deep sleep did nothing when tapped). Gestures (what pressing power twice opens) reachable from System and Display. Developer options reachable, no fake switches, a turning wheel while things apply
+- Display: adaptive brightness and auto-rotate, the brightness slider follows at once
+- Auto-rotate works with the phone's accelerometer
+- File transfer: the PC sees the whole microSD next to the usual folders
+- Android: wakes up from sleep for real, so apps open and install again
+- Browser no longer closed while it starts or sits in the background with normal memory
+- Recent apps: RAM plus swap, split in system, Android and swap; the memory widgets do the same; no snackbar when closing an app
+- Battery: per app list with a turning wheel, icons in place
+- Sound: the three modes across the page, big sliders
+- Audio: the codec is found on the bus since 0.6.14; it is now started after the bus settles, retried with its clock on
+
 ## 0.6.14
 - Audio: driver for the phone's sound chip (WCD9306), the sound card "Lumia 735" with speaker, earpiece, headphones and the three mics, turned on at start. First version: if you hear nothing, the logs tell us what to fix
 - Volume buttons move the real speaker and headphone gain, never above 0 dB so it does not distort
