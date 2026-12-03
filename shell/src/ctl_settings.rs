@@ -238,7 +238,7 @@ fn note(t: &str) -> SRow {
 const OPTIONS: [(&str, &[&str]); 7] = [
     ("zram", &["512 MB", "768 MB", "1 GB", "Off", "256 MB"]),
     ("nightsched", &crate::night::SCHEDULES),
-    ("lockscreen", &["Show all notifications", "Hide silent notifications", "Don't show notifications"]),
+    ("lockscreen", &["Show all notifications", "Don't show notifications"]),
     ("lock_left", &["Flashlight", "Camera", "Calculator", "Notes", "None"]),
     ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
     ("gridcols", &["4 x 4 (columns x rows)", "4 x 3", "3 x 4", "3 x 3", "2 columns, big icons"]),
@@ -611,9 +611,10 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             if pb(st, "dev", false) {
                 v.push(nav("nav:developer", "Developer options", "Frame rate, test updates", i.get_tune()));
             }
-            v.extend([
-                act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()),
-            ]);
+            // dual boot: only where the other system's boot partition is
+            if !st.live || sys::has_windows_boot() {
+                v.push(act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()));
+            }
             ("System".into(), v)
         }
         "gestures" => ("Gestures".into(), vec![
@@ -1269,7 +1270,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         }
     });
     s.on_wifi_scan(with!(ui, st, |ui, s| {
-        if s.live {
+        // one search at a time: the wheel is already turning
+        if s.live && !ui.global::<Settings>().get_wifi_busy() {
             scan(&ui, None);
         }
     }));

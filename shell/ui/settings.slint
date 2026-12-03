@@ -52,7 +52,7 @@ component GenRow inherits GroupItem {
     callback picked();
     property <bool> has-sub: root.item.subtitle != "";
     // long subtitles wrap and the row grows: no text cut with "..."
-    height: root.item.kind == 8 ? nt.preferred-height + 24px : root.item.kind == 4 ? 96px : (root.has-sub ? max(76px, gl.preferred-height + 22px) : 60px);
+    height: root.item.kind == 8 ? nt.preferred-height + 24px : root.item.kind == 4 ? 96px : max(root.has-sub ? 76px : 60px, gl.preferred-height + 22px);
     pressed: ta.pressed && root.item.kind != 4;
     // notes: plain explanatory text under a group, no card
     background: root.item.kind == 8 ? transparent : root.pressed ? Theme.container-highest : Theme.container-high;
@@ -69,7 +69,7 @@ component GenRow inherits GroupItem {
         x: root.tx; y: root.item.kind == 4 ? 12px : 0px; height: root.item.kind == 4 ? 32px : parent.height;
         width: parent.width - root.tx - (root.item.kind == 2 || root.item.kind == 5 || root.item.kind == 9 ? 76px : 16px);
         alignment: center; spacing: 2px;
-        Text { text: root.item.title; color: root.item.kind == 7 ? Theme.error : root.item.kind == 9 ? Theme.on-surface.with-alpha(0.45) : Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; wrap: root.item.kind == 8 ? word-wrap : no-wrap; }
+        Text { text: root.item.title; color: root.item.kind == 7 ? Theme.error : root.item.kind == 9 ? Theme.on-surface.with-alpha(0.45) : Theme.on-surface; font-family: Theme.body; font-size: 17px; wrap: root.item.kind == 4 ? no-wrap : word-wrap; overflow: elide; }
         // kind 9: a feature this device can't do yet, the reason under it
         if root.has-sub && root.item.kind != 4: Text { text: root.item.subtitle; color: root.item.kind == 9 ? Theme.on-surface-variant.with-alpha(0.7) : Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
@@ -121,7 +121,9 @@ component Page inherits Rectangle {
     RoundButton { x: 8px; y: 30px; icon: Icons.back; tint: Theme.on-surface; clicked => { Settings.back(); } }
     Text {
         x: 20px; y: 80px;
-        text: root.title; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 34px;
+        // long titles get smaller instead of losing their end at 480 px
+        text: root.title; color: Theme.on-surface; font-family: Theme.display; font-weight: 500;
+        font-size: max(22px, min(34px, (parent.width - 40px) / max(1, root.title.character-count) / 0.62));
         width: parent.width - 40px; overflow: elide;
     }
     Flickable {
@@ -142,7 +144,7 @@ component RadioRow inherits GroupItem {
     callback clicked();
     height: 60px;
     pressed: ta.pressed;
-    Text { x: 20px; height: parent.height; text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; vertical-alignment: center; }
+    Text { x: 20px; width: parent.width - 80px; height: parent.height; text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; vertical-alignment: center; overflow: elide; }
     Rectangle {
         x: parent.width - 48px; width: 24px; height: 24px; border-radius: 12px;
         border-width: 2px; border-color: root.on ? Theme.primary : Theme.on-surface-variant;
@@ -159,10 +161,10 @@ component SwitchItem inherits GroupItem {
     in property <bool> enabled: true;
     callback toggled(bool);
     // long details wrap and the row grows (no text cut at 480 px)
-    height: root.detail != "" ? max(76px, sl.preferred-height + 22px) : 60px;
+    height: max(root.detail != "" ? 76px : 60px, sl.preferred-height + 22px);
     sl := VerticalLayout {
         x: 20px; width: parent.width - 100px; alignment: center; spacing: 2px;
-        Text { text: root.label; color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.45); font-family: Theme.body; font-size: 17px; overflow: elide; }
+        Text { text: root.label; color: root.enabled ? Theme.on-surface : Theme.on-surface.with-alpha(0.45); font-family: Theme.body; font-size: 17px; wrap: word-wrap; }
         if root.detail != "": Text { text: root.detail; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
     Switch { x: parent.width - 68px; on: root.enabled && root.on; enabled: root.enabled; opacity: root.enabled ? 1 : 0.38; toggled(v) => { root.toggled(v); } }
@@ -186,11 +188,11 @@ component ChoiceItem inherits GroupItem {
 component InfoItem inherits GroupItem {
     in property <string> label;
     in property <string> value;
-    height: 76px;
-    VerticalLayout {
+    height: max(76px, il.preferred-height + 22px);
+    il := VerticalLayout {
         x: 20px; width: parent.width - 40px; alignment: center; spacing: 2px;
-        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; }
-        Text { text: root.value; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+        Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; wrap: word-wrap; }
+        Text { text: root.value; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
     }
 }
 
@@ -361,6 +363,7 @@ export component SettingsApp inherits Rectangle {
                 text: !Sys.wifi-on ? "Wi-Fi is off" : Settings.wifi-busy ? (Settings.wifi-msg != "" ? Settings.wifi-msg : "Looking for networks")
                     : (Settings.wifi-msg != "" ? Settings.wifi-msg : "Available networks");
                 color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; vertical-alignment: center;
+                horizontal-stretch: 1; overflow: elide;
             }
             if Sys.wifi-on: RoundButton { icon: Icons.refresh; clicked => { Settings.wifi-scan(); } }
         }
@@ -377,8 +380,8 @@ export component SettingsApp inherits Rectangle {
                 Icon { d: Icons.wifi-f; size: 22px; tint: n.active ? Theme.on-primary : Theme.on-secondary-container; opacity: n.signal > 50 ? 1 : 0.6; }
             }
             VerticalLayout {
-                x: 72px; y: 0; height: 68px; alignment: center; spacing: 2px;
-                Text { text: n.ssid; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
+                x: 72px; y: 0; width: parent.width - 120px; height: 68px; alignment: center; spacing: 2px;
+                Text { text: n.ssid; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; overflow: elide; }
                 if n.active: Text { text: "Connected"; color: Theme.primary; font-family: Theme.body; font-size: 14px; }
             }
             if n.secure: Icon { x: parent.width - 40px; y: 24px; d: Icons.lock-f; size: 20px; tint: Theme.on-surface-variant; }

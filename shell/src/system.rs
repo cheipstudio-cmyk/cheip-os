@@ -636,6 +636,15 @@ pub fn helper(args: &[&str]) -> bool {
     run("doas", &full)
 }
 
+/// A Windows Phone system next to this one (its EFIESP partition): the
+/// "Restart into Windows Phone" entry is offered only then
+pub fn has_windows_boot() -> bool {
+    static WIN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WIN.get_or_init(|| std::fs::read_dir("/sys/class/block")
+        .map(|it| it.flatten().any(|d| std::fs::read_to_string(d.path().join("uevent")).map(|u| u.lines().any(|l| l == "PARTNAME=EFIESP")).unwrap_or(false)))
+        .unwrap_or(false))
+}
+
 /// The helper's output (Android queries): None when it failed
 pub fn helper_out(args: &[&str]) -> Option<String> {
     let mut full = vec!["/usr/libexec/cheip/cheip-helper"];
