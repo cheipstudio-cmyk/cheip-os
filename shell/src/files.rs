@@ -152,6 +152,92 @@ pub fn remove(p: &Path) -> bool {
     }
 }
 
+/// A free name in `dir` for `name`: "a.txt", then "a (2).txt", "a (3).txt"...
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (name.to_string(), String::new()),
+    };
+    (2..10_000).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|p| !p.exists()).unwrap_or(first)
+}
+
+fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let md = fs::symlink_metadata(src)?;
+    if md.is_dir() {
+        fs::create_dir(dst)?;
+        for e in fs::read_dir(src)? {
+            let e = e?;
+            copy_tree(&e.path(), &dst.join(e.file_name()))?;
+        }
+        Ok(())
+    } else if md.file_type().is_symlink() {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(fs::read_link(src)?, dst)
+        }
+        #[cfg(not(unix))]
+        {
+            fs::copy(src, dst).map(|_| ())
+        }
+    } else {
+        fs::copy(src, dst).map(|_| ())
+    }
+}
+
+/// Copy (or move, `cut`) `src` into the folder `dir`, under a free name.
+/// Never into itself, never outside the allowed places
+pub fn transfer(src: &Path, dir: &Path, cut: bool) -> Result<PathBuf, String> {
+    let name = src.file_name().map(|n| n.to_string_lossy().to_string()).ok_or("No name")?;
+    if !allowed(src) || !allowed(dir) {
+        return Err(format!("{name}: not allowed here"));
+    }
+    let (cs, cd) = (src.canonicalize().map_err(|e| e.to_string())?, dir.canonicalize().map_err(|e| e.to_string())?);
+    if cd.starts_with(&cs) {
+        return Err(format!("{name}: a folder can't go inside itself"));
+    }
+    if cut && cs.parent() == Some(cd.as_path()) {
+        return Ok(cs);
+    }
+    let dst = free_name(dir, &name);
+    if cut {
+        if fs::rename(src, &dst).is_ok() {
+            return Ok(dst);
+        }
+        // another disk (SD card): copy, then remove the original
+        copy_tree(src, &dst).map_err(|e| format!("{name}: {e}"))?;
+        if src.is_dir() { fs::remove_dir_all(src) } else { fs::remove_file(src) }.map_err(|e| format!("{name}: {e}"))?;
+        return Ok(dst);
+    }
+    if let Err(e) = copy_tree(src, &dst) {
+        let _ = if dst.is_dir() { fs::remove_dir_all(&dst) } else { fs::remove_file(&dst) };
+        return Err(format!("{name}: {e}"));
+    }
+    Ok(dst)
+}
+
+/// A new name in the same folder
+pub fn rename(p: &Path, new_name: &str) -> Result<PathBuf, String> {
+    if !valid_name(new_name) {
+        return Err("That name can't be used".into());
+    }
+    if !allowed(p) || p.canonicalize().ok() == home().canonicalize().ok() {
+        return Err("Not allowed here".into());
+    }
+    let dst = p.with_file_name(new_name.trim());
+    if dst == p {
+        return Ok(dst);
+    }
+    if dst.exists() {
+        return Err(format!("{} already exists", new_name.trim()));
+    }
+    fs::rename(p, &dst).map_err(|e| e.to_string())?;
+    Ok(dst)
+}
+
 /// (usato, totale) in byte del filesystem che contiene `p`
 pub fn disk_usage(p: &Path) -> Option<(u64, u64)> {
     #[cfg(target_arch = "wasm32")]
@@ -193,6 +279,32 @@ mod tests {
         assert_eq!(preview_text(&dir.join("a.txt")), "ciao");
         assert!(!valid_name("../x"));
         assert!(!valid_name("  "));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn copy_move_rename() {
+        let dir = home().join(format!(".cheip-files-ops-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src/sub")).unwrap();
+        fs::create_dir_all(dir.join("dst")).unwrap();
+        fs::write(dir.join("src/a.txt"), "uno").unwrap();
+        fs::write(dir.join("src/sub/b.txt"), "due").unwrap();
+        // copy twice: the second gets a free name
+        let c1 = transfer(&dir.join("src"), &dir.join("dst"), false).unwrap();
+        let c2 = transfer(&dir.join("src"), &dir.join("dst"), false).unwrap();
+        assert_eq!(c1.file_name().unwrap(), "src");
+        assert_eq!(c2.file_name().unwrap(), "src (2)");
+        assert_eq!(fs::read_to_string(c2.join("sub/b.txt")).unwrap(), "due");
+        // never into itself
+        assert!(transfer(&dir.join("src"), &dir.join("src/sub"), true).is_err());
+        // move a file, then rename it
+        let m = transfer(&dir.join("src/a.txt"), &dir.join("dst"), true).unwrap();
+        assert!(!dir.join("src/a.txt").exists() && m.exists());
+        assert_eq!(free_name(&dir.join("dst"), "a.txt").file_name().unwrap(), "a (2).txt");
+        let r = rename(&m, "c.txt").unwrap();
+        assert_eq!(fs::read_to_string(r).unwrap(), "uno");
+        assert!(rename(&dir.join("dst/c.txt"), "../x").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 

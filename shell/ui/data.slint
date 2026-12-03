@@ -21,7 +21,7 @@ export struct Bubble { text: string, when: string, out: bool }
 export struct WebBlock { kind: int, text: string, href: string }
 export struct LogSection { title: string, body: string }
 export struct TabRow { title: string, url: string, initial: string }
-export struct FileRow { name: string, info: string, kind: int, thumb: image, has-thumb: bool }
+export struct FileRow { name: string, info: string, kind: int, thumb: image, has-thumb: bool, selected: bool }
 export struct CatRow { id: string, label: string, glyph: string, detail: string }
 export struct WifiRow { ssid: string, signal: int, secure: bool, active: bool }
 
@@ -592,7 +592,25 @@ export global Files {
     in property <string> track-artist: "";
     in property <image> track-cover;
     in property <bool> has-cover: false;
-    in property <string> status: "";
+    // a short message at the bottom (errors, "3 items copied"), cleared by the UI
+    in-out property <string> status: "";
+    // Multi-select: how many, the name when only one (to rename it)
+    in property <int> sel-count: 0;
+    in property <string> sel-name: "";
+    // copy or move waiting for a destination: "", "copy", "move"
+    in property <string> clip-mode: "";
+    in property <int> clip-count: 0;
+    // a file job running on its own thread
+    in property <bool> busy: false;
+    in property <string> busy-label: "";
+    callback select(int);
+    callback select-all();
+    callback clear-selection();
+    callback clip(string);
+    callback cancel-clip();
+    callback paste();
+    callback rename-selected(string);
+    callback remove-selected();
     // Installatore APK
     in-out property <bool> apk-shown: false;
     in property <string> apk-label: "";
