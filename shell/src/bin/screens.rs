@@ -619,6 +619,99 @@ fn main() {
         }
         return;
     }
+    // CHEIP_APPS: the built-in apps' newer screens (notes checklists, files
+    // selection, phone, messages, storage), quickly, for a layout check
+    if std::env::var("CHEIP_APPS").is_ok() {
+        use slint::platform::PointerEventButton as B;
+        let press = |x: f32, y: f32| window.dispatch_event(WindowEvent::PointerPressed { position: slint::LogicalPosition::new(x, y), button: B::Left });
+        let release = |x: f32, y: f32| window.dispatch_event(WindowEvent::PointerReleased { position: slint::LogicalPosition::new(x, y), button: B::Left });
+        let only = std::env::var("CHEIP_APPS").unwrap_or_default();
+        let want = |a: &str| only.is_empty() || only == "1" || only.split(',').any(|x| x == a);
+        if want("notes") {
+            open("notes");
+            ctx.advance(800);
+            ctx.shot("apps-notes");
+            press(90.0, 200.0); release(90.0, 200.0);
+            ctx.advance(800);
+            ctx.shot("apps-notes-checklist");
+            shell.invoke_close_app();
+            ctx.advance(600);
+        }
+        if want("files") {
+            open("files");
+            ctx.advance(800);
+            ui.global::<cheip_shell::Files>().invoke_open_storage();
+            ctx.advance(500);
+            ctx.shot("apps-files-folder");
+            press(120.0, 125.0);
+            ctx.advance(700);
+            release(120.0, 125.0);
+            ctx.advance(300);
+            press(120.0, 189.0); release(120.0, 189.0);
+            ctx.advance(400);
+            ctx.shot("apps-files-select");
+            ui.global::<cheip_shell::Files>().set_busy(true);
+            ui.global::<cheip_shell::Files>().set_busy_label("Copying 2 items".into());
+            ctx.advance(300);
+            ctx.shot("apps-files-busy");
+            ui.global::<cheip_shell::Files>().set_busy(false);
+            ui.global::<cheip_shell::Files>().invoke_clip("move".into());
+            ui.global::<cheip_shell::Files>().set_status("2 items copied".into());
+            ctx.advance(400);
+            ctx.shot("apps-files-paste");
+            ui.global::<cheip_shell::Files>().invoke_cancel_clip();
+            shell.invoke_close_app();
+            ctx.advance(600);
+        }
+        if want("phone") {
+            use cheip_shell::Phone;
+            open("phone");
+            ctx.advance(800);
+            ui.global::<Phone>().set_tab(0);
+            ui.global::<Phone>().set_dial("442".into());
+            ui.global::<Phone>().invoke_dial_search("442".into());
+            ctx.advance(300);
+            ctx.shot("apps-phone-keypad");
+            ui.global::<Phone>().set_dial("".into());
+            ui.global::<Phone>().set_tab(1);
+            ctx.advance(300);
+            ctx.shot("apps-phone-recents");
+            press(150.0, 170.0); release(150.0, 170.0);
+            ctx.advance(600);
+            ctx.shot("apps-phone-sheet");
+            ui.global::<Phone>().set_tab(2);
+            ctx.advance(600);
+            ctx.shot("apps-phone-contacts");
+            ui.global::<Phone>().invoke_call("+393331234567".into());
+            ctx.advance(700);
+            ui.global::<Phone>().set_call_muted(true);
+            ctx.advance(300);
+            ctx.shot("apps-phone-call");
+            ui.global::<Phone>().invoke_hangup();
+            ctx.advance(600);
+            shell.invoke_close_app();
+            ctx.advance(600);
+        }
+        if want("messages") {
+            open("messages");
+            ctx.advance(800);
+            ctx.shot("apps-messages");
+            press(150.0, 136.0); release(150.0, 136.0);
+            ctx.advance(800);
+            ctx.shot("apps-messages-thread");
+            shell.invoke_close_app();
+            ctx.advance(600);
+        }
+        if want("storage") {
+            open("settings");
+            ctx.advance(800);
+            ui.global::<cheip_shell::Settings>().set_page("storage".into());
+            ui.global::<cheip_shell::Settings>().invoke_storage_scan();
+            ctx.advance(800);
+            ctx.shot("apps-storage");
+        }
+        return;
+    }
     if std::env::var("CHEIP_SETUP").is_ok() {
         let g = ui.global::<cheip_shell::Setup>();
         g.set_show(true);

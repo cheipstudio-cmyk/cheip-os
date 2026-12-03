@@ -238,6 +238,118 @@ pub fn rename(p: &Path, new_name: &str) -> Result<PathBuf, String> {
     Ok(dst)
 }
 
+/// Bytes under `p`, symlinks not followed, other disks (mounts) not crossed
+pub fn dir_size(p: &Path) -> u64 {
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    let Ok(md) = fs::symlink_metadata(p) else { return 0 };
+    if !md.is_dir() {
+        return md.len();
+    }
+    #[cfg(unix)]
+    let dev = md.dev();
+    let mut total = 0u64;
+    let mut stack = vec![p.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(it) = fs::read_dir(&d) else { continue };
+        for e in it.flatten() {
+            let Ok(m) = e.metadata() else { continue };
+            #[cfg(unix)]
+            if m.dev() != dev {
+                continue;
+            }
+            if m.is_dir() {
+                stack.push(e.path());
+            } else if !m.file_type().is_symlink() {
+                total = total.saturating_add(m.len());
+            }
+        }
+    }
+    total
+}
+
+/// What the user's files use, by kind: (photos and videos, music, documents,
+/// downloads). Hidden folders (app data, caches, Android) are left out here
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct HomeUsage {
+    pub media: u64,
+    pub music: u64,
+    pub docs: u64,
+    pub downloads: u64,
+}
+
+pub fn home_usage(home: &Path) -> HomeUsage {
+    let mut u = HomeUsage::default();
+    let Ok(top) = fs::read_dir(home) else { return u };
+    let downloads = home.join("Downloads");
+    let mut stack: Vec<PathBuf> = top.flatten().filter(|e| !e.file_name().to_string_lossy().starts_with('.')).map(|e| e.path()).collect();
+    while let Some(p) = stack.pop() {
+        let Ok(m) = fs::symlink_metadata(&p) else { continue };
+        if m.file_type().is_symlink() {
+            continue;
+        }
+        if p == downloads {
+            u.downloads = dir_size(&p);
+            continue;
+        }
+        if m.is_dir() {
+            if let Ok(it) = fs::read_dir(&p) {
+                stack.extend(it.flatten().map(|e| e.path()));
+            }
+            continue;
+        }
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        match kind_of(&name, false) {
+            Kind::Image | Kind::Video => u.media += m.len(),
+            Kind::Audio => u.music += m.len(),
+            Kind::Pdf | Kind::Doc | Kind::Text => u.docs += m.len(),
+            _ => u.docs += m.len(),
+        }
+    }
+    u
+}
+
+/// The home folder of a user id, from /etc/passwd
+pub fn home_of_uid(uid: u32) -> Option<PathBuf> {
+    let text = fs::read_to_string("/etc/passwd").ok()?;
+    text.lines().find_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        (f.len() > 5 && f[2].parse::<u32>().ok() == Some(uid)).then(|| PathBuf::from(f[5]))
+    })
+}
+
+/// Total of `apk info -s` output: "pkg-1.0 installed size:" then "123 KiB"
+pub fn parse_apk_sizes(out: &str) -> u64 {
+    out.lines()
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            let n: f64 = it.next()?.parse().ok()?;
+            let mul = match it.next()? {
+                "B" => 1.0,
+                "KiB" | "KB" | "kB" => 1024.0,
+                "MiB" | "MB" => 1024.0 * 1024.0,
+                "GiB" | "GB" => 1024.0 * 1024.0 * 1024.0,
+                _ => return None,
+            };
+            it.next().is_none().then_some((n * mul) as u64)
+        })
+        .sum()
+}
+
+/// "kilobytes package" lines (the helper's `android du`), biggest first
+pub fn parse_du_lines(out: &str) -> Vec<(String, u64)> {
+    let mut v: Vec<(String, u64)> = out
+        .lines()
+        .filter_map(|l| {
+            let (k, p) = l.trim().split_once(' ')?;
+            Some((p.trim().to_string(), k.parse::<u64>().ok()? * 1024))
+        })
+        .filter(|(p, _)| !p.is_empty())
+        .collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v
+}
+
 /// (usato, totale) in byte del filesystem che contiene `p`
 pub fn disk_usage(p: &Path) -> Option<(u64, u64)> {
     #[cfg(target_arch = "wasm32")]
@@ -305,6 +417,29 @@ mod tests {
         let r = rename(&m, "c.txt").unwrap();
         assert_eq!(fs::read_to_string(r).unwrap(), "uno");
         assert!(rename(&dir.join("dst/c.txt"), "../x").is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn usage_parsers() {
+        let apk = "musl-1.2.5-r0 installed size:\n696 KiB\n\nfoot-1.20 installed size:\n1.5 MiB\n";
+        assert_eq!(parse_apk_sizes(apk), 696 * 1024 + (1.5 * 1024.0 * 1024.0) as u64);
+        let du = "120 com.whatsapp\n4000 org.telegram.messenger\nbad line\n";
+        let v = parse_du_lines(du);
+        assert_eq!(v[0], ("org.telegram.messenger".to_string(), 4000 * 1024));
+        assert_eq!(v.len(), 2);
+        let dir = std::env::temp_dir().join(format!("cheip-usage-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Pictures")).unwrap();
+        fs::create_dir_all(dir.join("Downloads")).unwrap();
+        fs::create_dir_all(dir.join(".cache")).unwrap();
+        fs::write(dir.join("Pictures/a.jpg"), [0u8; 100]).unwrap();
+        fs::write(dir.join("song.mp3"), [0u8; 50]).unwrap();
+        fs::write(dir.join("Downloads/x.apk"), [0u8; 30]).unwrap();
+        fs::write(dir.join(".cache/big"), [0u8; 1000]).unwrap();
+        let u = home_usage(&dir);
+        assert_eq!((u.media, u.music, u.downloads, u.docs), (100, 50, 30, 0));
+        assert_eq!(dir_size(&dir), 1180);
         let _ = fs::remove_dir_all(&dir);
     }
 

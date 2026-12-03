@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Kbd } from "keyboard.slint";
-import { Sys, Settings, Phone, Shell, Style, SRow, Swatch, Setup } from "data.slint";
+import { Sys, Settings, Phone, Shell, Style, SRow, Swatch, Setup, StorageRow } from "data.slint";
 import { Icon, Icons, Shapes, StatusBar, RoundButton, PillButton, Card, Title, ListRow, Field, Switch, Slider, Segmented, AppIcon, CheipLoader } from "components.slint";
 import { LockAuth } from "screens.slint";
 
@@ -162,6 +162,52 @@ component InfoItem inherits GroupItem {
         x: 20px; width: parent.width - 40px; alignment: center; spacing: 2px;
         Text { text: root.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
         Text { text: root.value; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide; }
+    }
+}
+
+// Colors of the kinds of data in Settings > Storage
+global StoragePalette {
+    public pure function tint(h: int) -> color {
+        if (h == 0) { return Theme.primary; }
+        if (h == 1) { return Theme.tertiary; }
+        if (h == 2) { return Theme.secondary; }
+        if (h == 3) { return Theme.primary.mix(Theme.tertiary, 0.5); }
+        if (h == 4) { return Theme.tertiary.mix(Theme.secondary, 0.5); }
+        if (h == 5) { return Theme.error; }
+        if (h == 6) { return Theme.primary.darker(0.35); }
+        return Theme.outline;
+    }
+}
+
+// One kind of data: icon, name, size, a bar against the biggest, what it is
+component StorageItem inherits GroupItem {
+    in property <StorageRow> item;
+    in property <float> max-frac: 1;
+    height: max(92px, dl.preferred-height + 70px);
+    Rectangle {
+        x: 16px; y: 16px; width: 40px; height: 40px; border-radius: 20px;
+        background: StoragePalette.tint(root.item.hue).with-alpha(0.18);
+        Icon { d: root.item.icon; size: 22px; tint: StoragePalette.tint(root.item.hue); }
+    }
+    sz := Text {
+        x: root.width - self.width - 20px; y: 16px; height: 22px; vertical-alignment: center;
+        text: root.item.size; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600;
+    }
+    Text {
+        x: 72px; y: 16px; height: 22px; width: root.width - 72px - sz.width - 32px; vertical-alignment: center; overflow: elide;
+        text: root.item.label; color: Theme.on-surface; font-family: Theme.body; font-size: 17px;
+    }
+    Rectangle {
+        x: 72px; y: 46px; width: root.width - 92px; height: 8px; border-radius: 4px; background: Theme.secondary-container; clip: true;
+        Rectangle {
+            x: 0; border-radius: 4px; background: StoragePalette.tint(root.item.hue);
+            width: root.item.frac <= 0 ? 0px : max(8px, parent.width * min(1, root.item.frac / root.max-frac));
+            animate width { duration: 500ms; easing: Theme.ease; }
+        }
+    }
+    dl := Text {
+        x: 72px; y: 62px; width: root.width - 92px; wrap: word-wrap;
+        text: root.item.detail; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px;
     }
 }
 
@@ -561,16 +607,46 @@ export component SettingsApp inherits Rectangle {
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Storage";
-        GroupItem {
-            first: true; last: true; height: 140px;
-            Text { x: 24px; y: 18px; text: Settings.storage-used; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 44px; }
-            Text { x: 26px; y: 74px; text: "used of " + Settings.storage-total; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; }
+        // the used space as one bar, split by kind of data
+        sg := GroupItem {
+            first: true; last: true; height: 152px;
+            Text {
+                x: 24px; y: 18px; width: sg.width - 48px - 52px; overflow: elide;
+                text: Settings.storage-used; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 44px;
+            }
+            Text {
+                x: 26px; y: 74px; width: sg.width - 52px; overflow: elide;
+                text: "used of " + Settings.storage-total + (Settings.storage-free != "" ? "  ·  " + Settings.storage-free : "");
+                color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px;
+            }
+            if !Settings.storage-busy: RoundButton {
+                x: sg.width - 56px; y: 16px; icon: Icons.refresh;
+                clicked => { Settings.storage-scan(); }
+            }
+            if Settings.storage-busy: CheipLoader { x: sg.width - 52px; y: 20px; size: 36px; }
             Rectangle {
-                x: 24px; y: 106px; width: parent.width - 48px; height: 14px; border-radius: 7px; background: Theme.secondary-container; clip: true;
-                Rectangle { x: 0; width: parent.width * Settings.storage-ratio; border-radius: 7px; background: Theme.primary; }
+                x: 24px; y: 108px; width: sg.width - 48px; height: 16px; border-radius: 8px; background: Theme.secondary-container; clip: true;
+                if Settings.storage-rows.length == 0: Rectangle { x: 0; width: parent.width * Settings.storage-ratio; border-radius: 8px; background: Theme.primary; }
+                for r in Settings.storage-rows: Rectangle {
+                    x: (sg.width - 48px) * r.start; width: max(0px, (sg.width - 48px) * r.frac - 1px);
+                    background: StoragePalette.tint(r.hue);
+                }
             }
         }
-        Rectangle { height: 14px; }
+        Header { text: "   What uses the space"; }
+        if Settings.storage-busy && Settings.storage-rows.length == 0: GroupItem {
+            first: true; last: true; height: 120px;
+            CheipLoader { y: 18px; size: 48px; }
+            Text {
+                x: 20px; y: 80px; width: parent.width - 40px; horizontal-alignment: center; overflow: elide;
+                text: "Measuring apps and files"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
+            }
+        }
+        for r[i] in Settings.storage-rows: StorageItem {
+            item: r; first: i == 0; last: i == Settings.storage-rows.length - 1;
+            max-frac: Settings.storage-rows.length > 0 ? max(0.0001, Settings.storage-top) : 1;
+        }
+        Header { text: "   Memory"; }
         InfoItem { first: true; label: "Memory (RAM)"; value: Sys.mem-used + " of " + Sys.mem-total + " MB in use"; }
         InfoItem { last: true; label: "Android apps"; value: Sys.mem-android + " MB"; }
     }

@@ -95,6 +95,11 @@ pub fn icon(c: &Curated) -> Option<PathBuf> {
     pix.exists().then_some(pix)
 }
 
+/// Installed Linux apps: (package, name), for Settings > Storage
+pub fn installed_pkgs() -> Vec<(String, String)> {
+    CURATED.iter().filter(|c| installed(c)).map(|c| (c.pkg.to_string(), c.name.to_string())).collect()
+}
+
 /// Installed Linux apps for the home: (shell id, name, icon)
 pub fn installed_apps() -> Vec<(String, String, Option<PathBuf>)> {
     CURATED.iter().filter(|c| installed(c)).map(|c| (shell_id(c.pkg), c.name.to_string(), icon(c))).collect()

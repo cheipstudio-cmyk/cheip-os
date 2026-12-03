@@ -644,6 +644,148 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
 }
 
 /// Mostra in cima alla pila la pagina giusta (a mano o generica)
+// ---------- Settings > Storage: what uses the space ----------
+
+/// One kind of data on the disk: (kind, label, bytes, detail)
+struct UsageItem(&'static str, &'static str, u64, String);
+
+struct Usage {
+    used: u64,
+    total: u64,
+    items: Vec<UsageItem>,
+}
+
+fn plural_apps(n: usize) -> String {
+    format!("{n} {}", if n == 1 { "app" } else { "apps" })
+}
+
+/// Slow (walks the home, asks the helper and apk): only on a thread
+fn compute_usage() -> Usage {
+    use crate::files;
+    let home = files::home_of_uid(10000).unwrap_or_else(files::home);
+    let (used, total) = files::disk_usage(&home).or_else(|| files::disk_usage(std::path::Path::new("/"))).unwrap_or((0, 0));
+    let mut items = Vec::new();
+
+    // Android apps: APK, data and media per app, from the helper
+    let names: std::collections::HashMap<String, String> = sys::android_apps().into_iter().map(|(p, n, _)| (p, n)).collect();
+    let apps: Vec<(String, u64)> = sys::helper_out(&["android", "du"])
+        .map(|o| files::parse_du_lines(&o))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(p, _)| !sys::is_android_system_app(p))
+        .collect();
+    let android: u64 = apps.iter().map(|a| a.1).sum();
+    let detail = match apps.first() {
+        Some((p, b)) => format!("{}, the largest is {} ({})", plural_apps(apps.len()), names.get(p).cloned().unwrap_or_else(|| p.clone()), files::human_size(*b)),
+        None => "No Android apps installed".into(),
+    };
+    items.push(UsageItem("android", "Android apps", android, detail));
+
+    // Linux apps: their installed size as apk knows it
+    let pkgs = crate::linux_apps::installed_pkgs();
+    let linux = if pkgs.is_empty() {
+        0
+    } else {
+        std::process::Command::new("apk")
+            .args(["info", "-s"])
+            .args(pkgs.iter().map(|(p, _)| p.as_str()))
+            .output()
+            .map(|o| files::parse_apk_sizes(&String::from_utf8_lossy(&o.stdout)))
+            .unwrap_or(0)
+    };
+    let detail = if pkgs.is_empty() { "No Linux apps installed".to_string() } else { pkgs.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(", ") };
+    items.push(UsageItem("linux", "Linux apps", linux, detail));
+
+    let hu = files::home_usage(&home);
+    items.push(UsageItem("media", "Photos and videos", hu.media, "Pictures, camera and videos".into()));
+    items.push(UsageItem("music", "Music", hu.music, "Songs and recordings".into()));
+    items.push(UsageItem("docs", "Documents", hu.docs, "Documents and other files".into()));
+    items.push(UsageItem("downloads", "Downloads", hu.downloads, "The Downloads folder".into()));
+    let images = files::dir_size(std::path::Path::new("/var/lib/waydroid/images"));
+    items.push(UsageItem("images", "Android system", images, "The Android system images".into()));
+
+    // the rest of what is used: Cheip OS itself, caches, app data
+    let known: u64 = items.iter().map(|i| i.2).sum();
+    items.push(UsageItem("system", "System", used.saturating_sub(known), "Cheip OS, caches and app settings".into()));
+    Usage { used, total, items }
+}
+
+fn demo_usage() -> Usage {
+    const M: u64 = 1024 * 1024;
+    let items = vec![
+        UsageItem("android", "Android apps", 1240 * M, "6 apps, the largest is WhatsApp (412.0 MB)".into()),
+        UsageItem("linux", "Linux apps", 96 * M, "Foot, Mousepad".into()),
+        UsageItem("media", "Photos and videos", 702 * M, "Pictures, camera and videos".into()),
+        UsageItem("music", "Music", 184 * M, "Songs and recordings".into()),
+        UsageItem("docs", "Documents", 21 * M, "Documents and other files".into()),
+        UsageItem("downloads", "Downloads", 58 * M, "The Downloads folder".into()),
+        UsageItem("images", "Android system", 880 * M, "The Android system images".into()),
+        UsageItem("system", "System", 1129 * M, "Cheip OS, caches and app settings".into()),
+    ];
+    Usage { used: items.iter().map(|i| i.2).sum(), total: 6010 * M, items }
+}
+
+fn push_storage(ui: &AppWindow, mut u: Usage) {
+    use crate::files::human_size;
+    let g = ui.global::<Settings>();
+    let ic = ui.global::<Icons>();
+    let total = u.total.max(1) as f32;
+    // biggest first; System stays last, it is what is left
+    u.items.sort_by(|a, b| (a.0 == "system").cmp(&(b.0 == "system")).then(b.2.cmp(&a.2)));
+    let mut start = 0.0f32;
+    let rows: Vec<StorageRow> = u
+        .items
+        .iter()
+        .map(|i| {
+            let frac = i.2 as f32 / total;
+            let (icon, hue) = match i.0 {
+                "android" => (ic.get_android_f(), 0),
+                "linux" => (ic.get_apps_f(), 1),
+                "media" => (ic.get_picture_f(), 2),
+                "music" => (ic.get_music_f(), 3),
+                "docs" => (ic.get_doc_f(), 4),
+                "downloads" => (ic.get_download_f(), 5),
+                "images" => (ic.get_disk_f(), 6),
+                _ => (ic.get_phone_device_f(), 7),
+            };
+            let r = StorageRow { label: i.1.into(), size: human_size(i.2).into(), detail: i.3.clone().into(), frac, start, icon, hue };
+            start += frac;
+            r
+        })
+        .collect();
+    g.set_storage_top(rows.iter().map(|r| r.frac).fold(0.0, f32::max));
+    g.set_storage_rows(model(rows));
+    if u.total > 0 {
+        g.set_storage_used(human_size(u.used).into());
+        g.set_storage_total(human_size(u.total).into());
+        g.set_storage_ratio(u.used as f32 / total);
+        g.set_storage_free(format!("{} free", human_size(u.total.saturating_sub(u.used))).into());
+    }
+    g.set_storage_busy(false);
+}
+
+/// Opens with the Storage page: the wheel turns while a thread measures
+pub fn storage_scan(ui: &AppWindow, st: &State) {
+    let g = ui.global::<Settings>();
+    if g.get_storage_busy() {
+        return;
+    }
+    if !st.live {
+        push_storage(ui, demo_usage());
+        return;
+    }
+    g.set_storage_busy(true);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let u = compute_usage();
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = weak.upgrade() {
+                push_storage(&ui, u);
+            }
+        });
+    });
+}
+
 fn show(ui: &AppWindow, st: &State) {
     let top = STACK.with(|s| s.borrow().last().cloned());
     let g = ui.global::<Settings>();
@@ -651,10 +793,13 @@ fn show(ui: &AppWindow, st: &State) {
         None => g.set_page("".into()),
         Some(p) if CUSTOM.contains(&p.as_str()) => {
             g.set_page(p.clone().into());
+            if !st.live && p == "storage" {
+                storage_scan(ui, st);
+            }
             if st.live {
                 match p.as_str() {
                     "wifi" => scan(ui, None),
-                    "storage" => crate::ctl_files::push(ui, st),
+                    "storage" => storage_scan(ui, st),
                     _ => {}
                 }
             }
@@ -787,6 +932,9 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     }));
     s.set_timezone(if st.borrow().live { sys::timezone() } else { "Europe/Rome".into() }.into());
 
+    s.on_storage_scan(with!(ui, st, |ui, s| {
+        storage_scan(&ui, &s);
+    }));
     s.on_open_page(with!(ui, st, |ui, s, page| {
         STACK.with(|k| *k.borrow_mut() = if page.is_empty() { vec![] } else { vec![page.to_string()] });
         ERASE_ARMED.with(|e| e.set(false));

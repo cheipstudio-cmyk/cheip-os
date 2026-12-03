@@ -26,6 +26,9 @@ export struct Bubble { text: string, when: string, out: bool, day: string, state
 export struct WebBlock { kind: int, text: string, href: string }
 export struct LogSection { title: string, body: string }
 export struct TabRow { title: string, url: string, initial: string }
+// Settings > Storage: one kind of data, its share of the disk (frac) and
+// where its slice starts in the stacked bar (start)
+export struct StorageRow { label: string, size: string, detail: string, frac: float, start: float, icon: string, hue: int }
 export struct FileRow { name: string, info: string, kind: int, thumb: image, has-thumb: bool, selected: bool }
 export struct CatRow { id: string, label: string, glyph: string, detail: string }
 export struct WifiRow { ssid: string, signal: int, secure: bool, active: bool }
@@ -699,6 +702,12 @@ export global Settings {
     in property <string> storage-used: "";
     in property <string> storage-total: "";
     in property <float> storage-ratio: 0;
+    in property <string> storage-free: "";
+    in property <[StorageRow]> storage-rows;
+    // the biggest share, so the row bars compare with each other
+    in property <float> storage-top: 1;
+    in property <bool> storage-busy: false;
+    callback storage-scan();
     in property <string> modem-operator: "";
     in property <string> modem-signal: "";
     in property <string> modem-state: "";
