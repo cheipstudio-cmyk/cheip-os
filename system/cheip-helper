@@ -99,6 +99,10 @@ case "${1:-}" in
 		[ "$mb" -le 1024 ] || mb=1024
 		mkdir -p /var/lib/cheip; echo "$mb" > /var/lib/cheip/zram
 		modprobe zram num_devices=1 2>/dev/null
+		# only ours: postmarketOS' own compressed swap (zram-init) made the
+		# total bigger than the size chosen (1106 MB with 512 set)
+		rc-update del zram-init default >/dev/null 2>&1
+		for d in $(awk '/zram/ {print $1}' /proc/swaps); do [ "$d" = /dev/zram0 ] || swapoff "$d"; done
 		grep -q zram0 /proc/swaps && swapoff /dev/zram0
 		echo 1 > /sys/block/zram0/reset 2>/dev/null
 		if [ "$mb" -gt 0 ]; then

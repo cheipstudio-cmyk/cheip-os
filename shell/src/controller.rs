@@ -1623,6 +1623,14 @@ fn capture_app(ui: &AppWindow) {
             dst[y * tw + x] = slint::Rgba8Pixel { r: avg(|p| p.r), g: avg(|p| p.g), b: avg(|p| p.b), a: 255 };
         }
     }
+    // a black read back (the GPU gave nothing, or an outside app drawn by
+    // the compositor): no picture, the card shows the app's icon instead
+    let lit = out.as_slice().iter().step_by(7).filter(|p| p.r as u16 + p.g as u16 + p.b as u16 > 30).count();
+    if lit * 7 < tw * th / 50 {
+        SHOTS.with(|m| m.borrow_mut().remove(&id));
+        g.set_has_app_shot(false);
+        return;
+    }
     let img = slint::Image::from_rgba8(out);
     g.set_app_shot(img.clone());
     g.set_has_app_shot(true);
@@ -2188,14 +2196,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         ui.global::<Shell>().on_haptic(|| {
             let on = shared().and_then(|st| st.try_borrow().ok().map(|s| s.store.data.prefs.get("p_touchvib").map(|v| v != "0").unwrap_or(true))).unwrap_or(true);
             if on {
-                crate::feedback::vibrate(12);
+                crate::feedback::vibrate(6);
             }
         });
         let w = ui.as_weak();
         ui.global::<Kbd>().on_click(move || {
             if let Some(ui) = w.upgrade() {
                 if ui.global::<Sys>().get_kbd_vibrate() {
-                    crate::feedback::vibrate(14);
+                    crate::feedback::vibrate(7);
                 }
             }
         });
@@ -2862,7 +2870,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             g.set_expr(c.expr.clone().into());
             g.set_result(c.result.clone().into());
             if ui.global::<Sys>().get_kbd_vibrate() {
-                crate::feedback::vibrate(14);
+                crate::feedback::vibrate(7);
             }
         });
     }

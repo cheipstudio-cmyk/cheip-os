@@ -60,6 +60,7 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
         "messages" => vec![switch("notif", "Notifications", "New messages in the shade and on the lock screen", notif_on("messages"))],
         "browser" => vec![
             switch("lite", "Lite mode", "No ads or trackers, pages open faster", ui.global::<crate::WebG>().get_lite()),
+            switch("web_gpu", "Faster scrolling (GPU)", "Pages drawn by the graphics chip. Try it: if pages look wrong, turn it off", web_gpu_file().map(|f| f.exists()).unwrap_or(false)),
             action("clear_history", "Clear history", "Forget every visited page"),
         ],
         "files" => vec![switch("files_hidden", "Show hidden files", "Names that start with a dot", pref("files_hidden").as_deref() == Some("1"))],
@@ -127,6 +128,20 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 save("p_vibrate_ring", (on as i32).to_string());
             }
             "lite" => ui.global::<crate::WebG>().invoke_set_lite(on),
+            "web_gpu" => {
+                if let Some(f) = web_gpu_file() {
+                    if on {
+                        let _ = std::fs::create_dir_all(f.parent().unwrap_or(std::path::Path::new("/tmp")));
+                        let _ = std::fs::write(&f, "1");
+                    } else {
+                        let _ = std::fs::remove_file(&f);
+                    }
+                }
+                // the engine starts again with it on the next page
+                #[cfg(feature = "native")]
+                crate::ctl_wl::kill_app("browser");
+                controller::toast(&ui, "Applied the next time the browser opens");
+            }
             "files_hidden" => {
                 save("files_hidden", if on { "1".into() } else { "0".into() });
                 if let Some(st) = controller::shared() {
@@ -227,4 +242,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         controller::toast(&ui, "Updating with Cheip OS");
         ui.global::<AppOpts>().set_has_update(false);
     });
+}
+
+/// Cheip Web reads this file at start: GPU drawing on
+fn web_gpu_file() -> Option<std::path::PathBuf> {
+    let base = std::env::var("XDG_DATA_HOME").ok().map(std::path::PathBuf::from)
+        .or_else(|| std::env::var("HOME").ok().map(|h| std::path::Path::new(&h).join(".local/share")))?;
+    Some(base.join("cheip-web").join("gpu"))
 }

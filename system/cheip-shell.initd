@@ -163,7 +163,14 @@ start_pre() {
 	# otherwise freeze the whole phone. Once per boot
 	if [ ! -e /run/cheip-zram ]; then
 		touch /run/cheip-zram
-		( modprobe zram num_devices=1
+		( rc-update del zram-init default >/dev/null 2>&1
+		  for d in $(awk '/zram/ {print $1}' /proc/swaps); do [ "$d" = /dev/zram0 ] || swapoff "$d"; done
+		  modprobe zram num_devices=1
+		  # zram0 set up by someone else at another size: ours instead
+		  ZW=$(cat /var/lib/cheip/zram 2>/dev/null); ZW=${ZW:-512}
+		  if grep -q zram0 /proc/swaps && [ "$(cat /sys/block/zram0/disksize 2>/dev/null)" != "$((ZW * 1048576))" ]; then
+			swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset
+		  fi
 		  if [ -e /sys/block/zram0 ] && ! grep -q zram0 /proc/swaps; then
 			echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
 			# size chosen in Settings > System > Extra RAM (MB, 0 = off)

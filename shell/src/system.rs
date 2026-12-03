@@ -767,6 +767,27 @@ pub fn wifi_level() -> i32 {
     LEVEL.load(Ordering::Relaxed)
 }
 
+/// Swap split in MB: (compressed RAM used, its size, swap files used, their size)
+pub fn swap_parts() -> (i64, i64, i64, i64) {
+    let mut v = (0, 0, 0, 0);
+    for l in fs::read_to_string("/proc/swaps").unwrap_or_default().lines().skip(1) {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 4 {
+            continue;
+        }
+        let size = f[2].parse::<i64>().unwrap_or(0) / 1024;
+        let used = f[3].parse::<i64>().unwrap_or(0) / 1024;
+        if f[0].contains("zram") {
+            v.0 += used;
+            v.1 += size;
+        } else {
+            v.2 += used;
+            v.3 += size;
+        }
+    }
+    v
+}
+
 pub fn has_wifi() -> bool {
     class_dirs("net").iter().any(|d| d.join("wireless").exists() || d.join("phy80211").exists())
 }

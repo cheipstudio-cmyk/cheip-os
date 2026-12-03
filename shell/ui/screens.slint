@@ -451,7 +451,7 @@ component WidgetTile inherits Rectangle {
         : root.kind == "music" ? (Audio.active ? (Audio.playing ? "Playing" : "Paused") : "Music")
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].day : "Calendar")
         : root.kind == "alarm" ? "Alarm" : "Notes";
-    property <string> value: root.kind == "ram" ? Sys.mem-used + " / " + Sys.mem-total + " MB"
+    property <string> value: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) + " / " + (Sys.mem-total + Sys.swap-total) + " MB"
         : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
         : root.kind == "disk" ? Sys.disk-used
         : root.kind == "weather" ? (Weather.temp != "" ? Weather.temp : "--")
@@ -460,9 +460,8 @@ component WidgetTile inherits Rectangle {
         : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : "None set")
         : (root.has-note ? (Notes.notes[0].title != "" ? Notes.notes[0].title : Notes.notes[0].body) : "No notes");
     property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "music" ? (Audio.active ? Audio.sub : "")
-        : root.kind == "ram" && Sys.swap-total > 0 ? "+ " + Sys.swap-used + " / " + Sys.swap-total + " MB extra"
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
-    property <float> frac: root.kind == "ram" ? Sys.mem-used / max(1, Sys.mem-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
+    property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
     property <bool> warn: root.kind == "bat" && Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
     Icon { x: 14px; y: 13px; d: root.glyph; size: 16px; tint: root.warn ? Theme.error : Theme.primary; }
@@ -655,7 +654,7 @@ export component HomeScreen inherits Rectangle {
             // offscreen layer per icon and labels rasterized again at every
             // scale made open and close run at about 5 fps (0.4.93)
             opacity: i == root.drag-index ? 0 : 1;
-            transform-rotation: Shell.edit-mode ? sin((animation-tick() / 1ms + i * 97) * 0.012rad) * 2.4deg : 0deg;
+            transform-rotation: Shell.edit-mode && !Shell.widget-picker && !root.asking ? sin((animation-tick() / 1ms + i * 97) * 0.012rad) * 2.4deg : 0deg;
             AppIcon {
                 app: a; interactive: false; size: root.icon;
                 pressed: root.press-index == i && root.drag-index < 0 && !root.moved-far;
@@ -763,7 +762,7 @@ export component HomeScreen inherits Rectangle {
                 width: root.wtile-w; height: 96px;
                 animate x, y { duration: 380ms; easing: spring(0.3); }
                 opacity: i == root.wdrag ? 0.35 : 1;
-                transform-rotation: Shell.edit-mode && root.wdrag < 0 ? sin((animation-tick() / 1ms + i * 131) * 0.012rad) * 1.2deg : 0deg;
+                transform-rotation: Shell.edit-mode && !Shell.widget-picker && root.wdrag < 0 ? sin((animation-tick() / 1ms + i * 131) * 0.012rad) * 1.2deg : 0deg;
                 transform-scale: wt.pressed && !Shell.edit-mode ? 0.96 : 1;
                 animate transform-scale { duration: 140ms; easing: Theme.ease; }
                 WidgetTile { width: parent.width; height: parent.height; kind: w; }
@@ -891,7 +890,8 @@ export component HomeScreen inherits Rectangle {
     Rectangle {
         y: Shell.widget-picker ? root.height - self.height : root.height + 10px;
         height: 112px + root.wkinds.length * 64px;
-        animate y { duration: 460ms; easing: spring(0.28); }
+        visible: self.y < root.height;
+        animate y { duration: 300ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
         border-top-left-radius: 28px; border-top-right-radius: 28px;
         background: Theme.container-low;
         TouchArea { }
@@ -970,7 +970,7 @@ export component HomeScreen inherits Rectangle {
         TouchArea { clicked => { root.asking = false; } }
     }
     Rectangle {
-        x: 24px; width: root.width - 48px; height: 236px;
+        x: 24px; width: root.width - 48px; height: 290px;
         y: (root.height - self.height) / 2;
         border-radius: 32px; background: Theme.container-high;
         opacity: root.asking ? 1 : 0; visible: self.opacity > 0.01;

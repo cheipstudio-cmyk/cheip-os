@@ -2,6 +2,17 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.4
+- Settings: "Security & lock screen" (PIN, pattern, the two lock screen shortcuts) and "Location" on the main page; Night Light in Display & touch
+- Extra RAM: only the size you choose (postmarketOS' own compressed swap added to it: 1106 MB with 512 set). System shows Extra RAM and the swap file apart
+- Memory widget: RAM and swap added up on one line
+- Uninstall window taller: the red button no longer covers the text
+- Widget list: opens without freezing the phone (the icons stop wobbling under it)
+- Recent apps: a card whose picture came out black shows the app's icon instead
+- Detox: the colours scroll sideways
+- Browser: page painting on three cores; "Faster scrolling (GPU)" to try in the browser's settings
+- Touch haptics shorter and softer, like stock phones
+
 ## 0.6.3
 - Battery with the screen off: nothing is drawn under the black screen any more (0.6.0 kept redrawing the whole interface behind it), the clock, battery and hardware readings slow down to every 20 to 30 seconds, the charger and kernel log checks to once a minute
 - Night Light tile in quick settings, in sync with Settings, Display, Night Light

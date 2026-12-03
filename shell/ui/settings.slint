@@ -223,6 +223,9 @@ export component SettingsApp inherits Rectangle {
                     MainRow { icon: Icons.palette-f; hue: 2; label: "Wallpaper & home"; detail: "Style, app names, widget, icons"; clicked => { Settings.open-page("style"); } }
                     MainRow { last: true; icon: Icons.a11y; hue: 2; label: "Accessibility"; detail: "Remove animations"; clicked => { Settings.open-page("a11y"); } }
                     Rectangle { height: 14px; }
+                    MainRow { first: true; icon: Icons.lock-f; hue: 0; label: "Security & lock screen"; detail: "PIN, pattern, lock screen shortcuts"; clicked => { Settings.open-page("security"); } }
+                    MainRow { last: true; icon: Icons.location-f; hue: 0; label: "Location"; detail: "GPS"; clicked => { Settings.open-page("location"); } }
+                    Rectangle { height: 14px; }
                     MainRow { first: true; icon: Icons.android-f; hue: 1; label: "Android apps"; detail: Sys.android-phase == "download" ? "Downloading" : Sys.android-phase == "setup" ? "Setting up" : Sys.android-phase == "starting" ? "Starting" : Sys.android-running ? "Running" : Sys.android-ready ? "Suspended" : "Not set up"; clicked => { Settings.open-page("android"); } }
                     MainRow { icon: Icons.phone-device; hue: 1; label: "System"; detail: "Languages, time, reset"; clicked => { Settings.open-page("system"); } }
                     MainRow { icon: Icons.update-f; hue: 1; label: "System update"; detail: Sys.update-available ? "Update available: " + Sys.update-version : "Cheip OS " + Sys.version; clicked => { Settings.open-page("update"); } }
@@ -369,6 +372,8 @@ export component SettingsApp inherits Rectangle {
             first: true; last: true; height: 84px;
             Slider { x: 16px; width: parent.width - 32px; track: 52px; icon: Icons.brightness; value: Sys.brightness; changed(v) => { Sys.brightness = v; Sys.brightness-changed(v); } }
         }
+        Header { text: "   Night Light"; }
+        MainRow { first: true; last: true; icon: Icons.nightlight-f; hue: 1; label: "Night Light"; detail: Sys.night-alpha > 0.001 ? "On · tints the screen amber" : "Off · amber screen at night, on a schedule"; clicked => { Settings.open-page("nightlight"); } }
         Header { text: "   System navigation"; }
         RadioRow { first: true; label: "3-button navigation"; on: Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 1); } }
         RadioRow { last: true; label: "Gesture navigation"; on: !Sys.nav-buttons; clicked => { Sys.pref("nav_buttons", 0); } }

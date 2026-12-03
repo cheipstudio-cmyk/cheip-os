@@ -441,7 +441,14 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
                 val("", "Memory (RAM)", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
-                val("", "Swap", &if sysg.get_swap_total() > 0 { format!("{} of {} MB in use, compressed RAM", sysg.get_swap_used(), sysg.get_swap_total()) } else { "Off".to_string() }),
+                {
+                    let (zu, zt, _, _) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
+                    val("", "Extra RAM", &if zt > 0 { format!("{zu} of {zt} MB in use (compressed)") } else { "Off".to_string() })
+                },
+                {
+                    let (_, _, fu, ft) = if st.live { sys::swap_parts() } else { (0, 0, 0, 0) };
+                    val("", "Swap file", &if ft > 0 { format!("{fu} of {ft} MB in use (on storage, used by Android)") } else { "None".to_string() })
+                },
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
                 act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()),

@@ -210,10 +210,12 @@ export component DetoxApp inherits Rectangle {
             Rectangle { height: 14px; }
             Text { text: "Colour"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; }
             Rectangle { height: 10px; }
-            HorizontalLayout {
-                height: 44px; spacing: 10px;
+            // swipe sideways: every colour reachable on any screen width
+            Flickable {
+                height: 50px;
+                viewport-width: DetoxG.colors.length * 50px + 8px;
                 for c[i] in DetoxG.colors: Rectangle {
-                    width: 36px; height: 36px; y: 4px; border-radius: 18px;
+                    x: 4px + i * 50px; y: 5px; width: 40px; height: 40px; border-radius: 20px;
                     background: i == 0 ? @linear-gradient(135deg, Theme.primary 0%, Theme.tertiary 100%) : c;
                     border-width: DetoxG.color == i ? 3px : 0px; border-color: Theme.on-surface;
                     transform-scale: DetoxG.color == i ? 1.12 : 1;

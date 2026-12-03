@@ -18,9 +18,15 @@ os.environ.setdefault("NO_AT_BRIDGE", "1")
 # the shell's keyboard is the input method (text-input-v3): it opens by itself
 # on a text field of the page
 os.environ.setdefault("GTK_IM_MODULE", "wayland")
-# CPU drawing into shared memory (GL buffers: slow read-back, graphics memory)
-os.environ.setdefault("GSK_RENDERER", "cairo")
-os.environ.setdefault("GDK_DISABLE", "gl,vulkan")
+# CPU drawing into shared memory (GL buffers: slow read-back, graphics memory),
+# unless "Faster scrolling (GPU)" is on in the browser's settings
+GPU = os.path.exists(os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "cheip-web", "gpu"))
+if not GPU:
+    os.environ.setdefault("GSK_RENDERER", "cairo")
+    os.environ.setdefault("GDK_DISABLE", "gl,vulkan")
+# page painting on three of the four cores (WebKit's Skia CPU painter), the
+# fourth stays free for the shell and touch
+os.environ.setdefault("WEBKIT_SKIA_CPU_PAINTING_THREADS", "3")
 
 import gi
 
@@ -170,7 +176,7 @@ class Engine(Gtk.ApplicationWindow):
         s.set_enable_page_cache(False)
         s.set_enable_dns_prefetching(True)
         s.set_media_playback_requires_user_gesture(self.lite)
-        s.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.NEVER)
+        s.set_hardware_acceleration_policy(WebKit.HardwareAccelerationPolicy.ALWAYS if GPU else WebKit.HardwareAccelerationPolicy.NEVER)
         v.set_vexpand(True)
         v.set_hexpand(True)
         v.connect("notify::uri", self.changed)

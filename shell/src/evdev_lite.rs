@@ -109,8 +109,11 @@ impl Device {
         eff[0..2].copy_from_slice(&FF_RUMBLE.to_ne_bytes());
         eff[2..4].copy_from_slice(&(-1i16).to_ne_bytes());
         eff[10..12].copy_from_slice(&ms.to_ne_bytes()); // replay.length
-        eff[16..18].copy_from_slice(&0xffffu16.to_ne_bytes()); // strong
-        eff[18..20].copy_from_slice(&0xffffu16.to_ne_bytes()); // weak
+        // taps are short and soft (a light tick, like stock phones); longer
+        // buzzes (ring, alerts) at full strength
+        let mag: u16 = if ms <= 10 { 0xa000 } else { 0xffff };
+        eff[16..18].copy_from_slice(&mag.to_ne_bytes()); // strong
+        eff[18..20].copy_from_slice(&mag.to_ne_bytes()); // weak
         // EVIOCSFF
         let req = ioc(1, 0x80, FF_EFFECT_SIZE);
         if unsafe { libc::ioctl(self.file.as_raw_fd(), req as _, eff.as_mut_ptr()) } < 0 {
