@@ -45,7 +45,7 @@ Want one ready to go? The Lumia 735 Cheip Edition comes with Cheip OS installed 
 
 ## Install
 
-Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. **Lumia 735 and 730 only for now**: the installer refuses other models, because the boot files for the 735 can stop another Lumia from starting. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone; Settings > System can restart into Windows Phone.
+Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. **Lumia 735 only for now**: the installer refuses other models, because the boot files for the 735 can stop another Lumia from starting. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone; Settings > System can restart into Windows Phone.
 
 After that, updates arrive over the air: Cheip OS checks for a new version when it is online and offers to install it.
 

@@ -39,9 +39,9 @@ function renderDevices() {
 
 // ---------- Model gate ----------
 // The system, the bootloader and the boot menu are built for the Lumia 735
-// and 730 only. On another Lumia they can stop it from starting, so the
+// only (the 730 has another chip and was never tried). On another Lumia they can stop it from starting, so the
 // boot menu and the install refuse to run until the model is confirmed
-function modelOk() { return ["735", "730"].includes(store.get("cheip-model", "")); }
+function modelOk() { return store.get("cheip-model", "") === "735"; }
 function renderModel() {
   document.querySelectorAll("#model-pick button").forEach((b) => {
     b.classList.toggle("on", b.dataset.m === store.get("cheip-model", ""));

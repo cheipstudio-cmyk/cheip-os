@@ -12,6 +12,15 @@ acmd() {
 	timeout "$t" lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/cmd "$@"
 }
 
+# The graphics overclock lives in the device tree: patch the one in /boot
+# again (adds or removes the extra GPU step), used from the next start
+oc_dtb() {
+	D=/boot/qcom-msm8926-microsoft-superman-lte.dtb
+	[ -s "$D" ] || return 0
+	python3 /usr/libexec/cheip/dtb-lumia.py "$D" /tmp/cheip-oc.dtb >/dev/null 2>&1 && grep -q mppark /tmp/cheip-oc.dtb && cp /tmp/cheip-oc.dtb "$D" && cp /tmp/cheip-oc.dtb /var/lib/cheip/superman-patched.dtb
+	rm -f /tmp/cheip-oc.dtb
+}
+
 case "${1:-}" in
 	update)
 		# Progress for the shell: apk writes "done/total" lines to fd 3.
@@ -442,9 +451,12 @@ case "${1:-}" in
 		# minutes. Off: back to the normal top speed
 		mkdir -p /var/lib/cheip
 		case "${2:-}" in
-			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-testing /run/cheip-oc-session ;;
+			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-gpu /var/lib/cheip/oc-testing /run/cheip-oc-session
+				# the graphics step lives in the device tree: rebuilt now, used from the next start
+				oc_dtb ;;
 			ok) rm -f /var/lib/cheip/oc-testing ;;
-			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
+			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu
+				oc_dtb
 				p=$(cat /var/lib/cheip/perf 2>/dev/null)
 				case "$p" in ''|*[!0-9]*) ;; *) [ "$p" -gt 1190400 ] && echo 1190400 > /var/lib/cheip/perf ;; esac ;;
 			*) echo "uso: overclock on|ok|off" >&2; exit 2 ;;
@@ -459,8 +471,9 @@ case "${1:-}" in
 		# confirmed stable: it stays off and Settings says why
 		B=/sys/devices/system/cpu/cpufreq/boost
 		if [ -e /var/lib/cheip/oc-testing ] && [ ! -e /run/cheip-oc-session ]; then
-			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
+			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu
 			touch /var/lib/cheip/oc-crashed
+			oc_dtb
 		fi
 		if [ -w $B ]; then
 			if [ -e /var/lib/cheip/oc ]; then echo 1 > $B 2>/dev/null; else echo 0 > $B 2>/dev/null; fi

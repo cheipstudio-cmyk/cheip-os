@@ -11,6 +11,7 @@ Usage: dtb-lumia.py in.dtb out.dtb
    the reference design (same as other MSM8926 phones) and the firmware the
    cheip-firmware service copies from the Windows partition.
 """
+import os
 import re
 import subprocess
 import sys
@@ -185,7 +186,26 @@ def main():
     # --- 4. GPU: Adreno 305B, render only -------------------------------------
     # MDSS stays off (the screen is the UEFI framebuffer); the kernel patch
     # 0002 registers the GPU as a headless msm device
-    dts, _ = edit_node(dts, r"^\t\tgpu@fdb00000 \{", lambda b: set_prop(b, "status", '"okay"'))
+    # Graphics overclock (Settings > System > Overclock, applied at the next
+    # restart): the Adreno 305 core clock comes from the RPM; one step above
+    # the stock 450 MHz. Off again by itself after a crash (cheip-helper)
+    def gpu(b):
+        b = set_prop(b, "status", '"okay"')
+        if os.path.exists("/var/lib/cheip/oc-gpu") and "opp-533333333" not in b:
+            i = b.index("opp-table {")
+            e = block(b, i)
+            t = b[i:e]
+            t = t[:-3] + "\n\t\t\t\topp-533333333 {\n\t\t\t\t\topp-hz = <0x00 0x1fca0555>;\n\t\t\t\t};\n" + t[-3:]
+            b = b[:i] + t + b[e:]
+        elif not os.path.exists("/var/lib/cheip/oc-gpu") and "opp-533333333" in b:
+            # overclock switched off: the extra step goes away again
+            b = re.sub(r"\n\t*opp-533333333 \{[^}]*\};", "", b)
+        return b
+    try:
+        dts, _ = edit_node(dts, r"^\t\tgpu@fdb00000 \{", gpu)
+    except (Exception, SystemExit) as e:
+        print(f"GPU overclock not added: {e}", file=sys.stderr)
+        dts, _ = edit_node(dts, r"^\t\tgpu@fdb00000 \{", lambda b: set_prop(b, "status", '"okay"'))
 
     # --- 5. Audio DSP (LPASS / ADSP) and its APR services ---------------------
     # The msm8226 dtsi describes the ADSP but leaves it disabled. Windows keeps

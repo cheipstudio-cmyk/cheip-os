@@ -494,23 +494,25 @@ component HeroWidget inherits Rectangle {
         border-radius: self.width * 0.32; background: Theme.tertiary.with-alpha(0.14);
         transform-rotation: 18deg;
     }
-    property <length> clock-w: root.width * 0.5;
-    Text {
-        x: 20px; y: 6px; width: root.clock-w; height: root.height * 0.52;
-        text: Sys.hours; color: Theme.on-primary-container;
-        font-family: Theme.display; font-weight: 800; font-size: min(86px, root.height * 0.5);
-        vertical-alignment: bottom; letter-spacing: -2px;
-    }
-    Text {
-        x: 20px; y: root.height * 0.46; width: root.clock-w; height: root.height * 0.44;
-        text: Sys.minutes; color: Theme.primary;
-        font-family: Theme.display; font-weight: 800; font-size: min(86px, root.height * 0.5);
-        vertical-alignment: top; letter-spacing: -2px;
+    property <length> clock-w: root.width * 0.46;
+    // the digits fit their column in both directions, centred, never cut
+    property <length> digit: min(root.height * 0.4, root.clock-w * 0.56);
+    VerticalLayout {
+        x: 10px; y: 0; width: root.clock-w; height: root.height;
+        alignment: center; spacing: -root.digit * 0.12;
+        Text {
+            text: Sys.hours; color: Theme.on-primary-container; horizontal-alignment: center;
+            font-family: Theme.display; font-weight: 800; font-size: root.digit; letter-spacing: -1px;
+        }
+        Text {
+            text: Sys.minutes; color: Theme.primary; horizontal-alignment: center;
+            font-family: Theme.display; font-weight: 800; font-size: root.digit; letter-spacing: -1px;
+        }
     }
     VerticalLayout {
-        x: root.clock-w + 4px; y: 16px; width: root.width - root.clock-w - 20px; height: root.height - 32px;
+        x: root.clock-w + 10px; y: 14px; width: root.width - root.clock-w - 24px; height: root.height - 28px;
         spacing: 6px; alignment: center;
-        Text { text: Sys.date; color: Theme.on-primary-container; font-family: Theme.body; font-size: 13px; font-weight: 600; overflow: elide; }
+        Text { text: Sys.date; color: Theme.on-primary-container; font-family: Theme.body; font-size: 13px; font-weight: 600; wrap: word-wrap; }
         for k[i] in Sys.hero-items: HeroItem { kind: k; }
     }
     TouchArea { clicked => { Shell.open-app("clock", root.absolute-position.x, root.absolute-position.y, 56px); } }
@@ -1219,6 +1221,7 @@ export component HomeScreen inherits Rectangle {
     // (tap to rename) and its apps. Tap outside to close, hold an app to
     // take it out of the folder
     property <bool> fopen: Shell.folder-open && root.shown;
+    property <length> fdx; property <length> fdy;
     fov := Rectangle {
         opacity: root.fopen ? 1 : 0;
         visible: self.opacity > 0.01;
@@ -1254,10 +1257,10 @@ export component HomeScreen inherits Rectangle {
             }
             for a[i] in Shell.folder-apps: Rectangle {
                 property <length> cw: (fcard.width - 16px) / fov.cols;
-                x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2;
-                y: 84px + floor(i / fov.cols) * 96px;
+                x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2 + (fa.long && fa.pressed ? root.fdx : 0px);
+                y: 84px + floor(i / fov.cols) * 96px + (fa.long && fa.pressed ? root.fdy : 0px);
                 width: root.icon; height: root.icon;
-                transform-scale: root.fopen ? 1 : 0.6;
+                transform-scale: root.fopen ? (self.held ? 1.15 : 1) : 0.6;
                 animate transform-scale { duration: 420ms; delay: root.fopen ? 40ms + i * 30ms : 0ms; easing: ease-out-back; }
                 AppIcon { app: a; size: root.icon; interactive: false; pressed: fa.pressed && !fa.long; }
                 Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
@@ -1266,9 +1269,21 @@ export component HomeScreen inherits Rectangle {
                     text: a.name; color: Theme.on-surface; font-family: Theme.body; font-size: 12px;
                     horizontal-alignment: center; overflow: elide;
                 }
+                // held: the icon follows the finger; let go outside the card
+                // and it goes back on the home, inside and it stays
+                property <bool> held: fa.long && fa.pressed;
+                z: self.held ? 10 : 0;
                 fa := TouchArea {
                     property <bool> long: false;
-                    pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { self.long = false; } }
+                    pointer-event(ev) => {
+                        if (ev.kind == PointerEventKind.down) { self.long = false; root.fdx = 0px; root.fdy = 0px; }
+                        if (ev.kind == PointerEventKind.up && self.long) {
+                            let px = parent.x + self.mouse-x; let py = parent.y + self.mouse-y;
+                            if (px < 0 || py < 0 || px > fcard.width || py > fcard.height) { Shell.folder-remove(a.id); }
+                            root.fdx = 0px; root.fdy = 0px;
+                        }
+                    }
+                    moved => { if (self.long) { root.fdx = self.mouse-x - self.pressed-x; root.fdy = self.mouse-y - self.pressed-y; } }
                     clicked => {
                         if (!self.long) {
                             Shell.folder-open = false;
@@ -1277,14 +1292,14 @@ export component HomeScreen inherits Rectangle {
                     }
                 }
                 Timer {
-                    interval: 450ms; running: fa.pressed && !fa.long;
-                    triggered => { fa.long = true; Shell.haptic(); Shell.folder-remove(a.id); }
+                    interval: 420ms; running: fa.pressed && !fa.long;
+                    triggered => { fa.long = true; Shell.haptic(); }
                 }
             }
         }
         Text {
             y: fcard.y + fcard.height + 14px; width: root.width;
-            text: "Hold an app to take it out";
+            text: "Hold an app and drag it out";
             color: #ffffffcc; font-family: Theme.body; font-size: 13px; horizontal-alignment: center;
         }
     }
