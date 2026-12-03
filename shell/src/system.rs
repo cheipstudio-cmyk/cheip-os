@@ -701,14 +701,19 @@ pub fn android_booted() -> bool {
 pub fn radio(kind: &str, on: bool) {
     // NetworkManager per wifi e dati, rfkill per il bluetooth
     match kind {
+        // off the UI thread: NetworkManager can take seconds to answer
         "wifi" => {
-            run("nmcli", &["radio", "wifi", if on { "on" } else { "off" }]);
-            if on {
-                std::thread::spawn(wifi_autoconnect);
-            }
+            std::thread::spawn(move || {
+                run("nmcli", &["radio", "wifi", if on { "on" } else { "off" }]);
+                if on {
+                    wifi_autoconnect();
+                }
+            });
         }
         "wwan" => {
-            run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
+            std::thread::spawn(move || {
+                run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
+            });
         }
         "bluetooth" => {
             // through the helper (root): rfkill and the BlueZ adapter power

@@ -16,7 +16,16 @@ fn scan(ui: &AppWindow, msg: Option<String>) {
     s.set_wifi_msg("".into());
     let weak = ui.as_weak();
     std::thread::spawn(move || {
-        let nets = sys::wifi_scan();
+        // just switched on, the radio needs a few seconds before it sees
+        // anything: the wheel keeps turning while it tries again
+        let mut nets = sys::wifi_scan();
+        for _ in 0..3 {
+            if !nets.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            nets = sys::wifi_scan();
+        }
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else { return };
             let s = ui.global::<Settings>();
@@ -59,6 +68,7 @@ fn bt_scan(ui: &AppWindow) {
         }
     });
     BT_TICK.with(|t| *t.borrow_mut() = Some(tick));
+    ui.global::<Settings>().set_busy_key("act:btscan".into());
     let weak = ui.as_weak();
     std::thread::spawn(move || {
         sys::bt_scan(20);
@@ -66,6 +76,9 @@ fn bt_scan(ui: &AppWindow) {
             BT_TICK.with(|t| *t.borrow_mut() = None);
             BT_SCANNING.with(|b| b.set(false));
             if let Some(ui) = weak.upgrade() {
+                if ui.global::<Settings>().get_busy_key() == "act:btscan" {
+                    ui.global::<Settings>().set_busy_key("".into());
+                }
                 bt_job(&ui, || None);
             }
         });
@@ -81,9 +94,14 @@ fn bt_job(ui: &AppWindow, job: impl FnOnce() -> Option<String> + Send + 'static)
         let devs = sys::bt_devices();
         let _ = slint::invoke_from_event_loop(move || {
             BT.with(|b| *b.borrow_mut() = devs);
-            BT_BUSY.with(|b| *b.borrow_mut() = None);
             let Some(ui) = weak.upgrade() else { return };
+            // a pairing or connection ends with its message; the list
+            // refreshes of a scan don't stop its wheel
             if let Some(m) = msg {
+                BT_BUSY.with(|b| *b.borrow_mut() = None);
+                if ui.global::<Settings>().get_busy_key().starts_with("bt:") {
+                    ui.global::<Settings>().set_busy_key("".into());
+                }
                 toast(&ui, &m);
             }
             refresh(&ui);
@@ -107,6 +125,7 @@ fn bt_tap(ui: &AppWindow, mac: &str) {
         return;
     }
     BT_BUSY.with(|b| *b.borrow_mut() = Some(mac.clone()));
+    ui.global::<Settings>().set_busy_key(format!("bt:{mac}").into());
     refresh(ui);
     let name = d.name.clone();
     bt_job(ui, move || {
