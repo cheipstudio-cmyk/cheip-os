@@ -157,14 +157,15 @@ def main():
     # 787.2 MHz although the A7 PLL table goes to 1.4 GHz. The shell caps the
     # speed at 787.2 MHz again at boot until /var/lib/cheip/cpu-fast exists
     # (tested on the phone first: a wrong voltage would hang it)
-    # --- 3b'. Overclock (0.6.13): 1.3 and 1.4 GHz as "turbo" steps. The kernel
+    # --- 3b'. Overclock (0.6.13): 1.3, 1.4, 1.5 and 1.6 GHz as "turbo" steps (the
+    # A7 PLL table in the same device tree goes to 1.78 GHz). The kernel
     # only uses them while cpufreq boost is on (Settings > System > Overclock);
     # off by default, and the shell turns it off again after a crash
     def cpu_opp(body):
         for hz in (998400000, 1094400000, 1190400000):
             if f"opp-{hz} " not in body:
                 body = body[:-3] + f"\n\t\topp-{hz} {{\n\t\t\topp-hz = <0x00 {hz:#x}>;\n\t\t}};\n\t}};\n"
-        for hz in (1305600000, 1401600000):
+        for hz in (1305600000, 1401600000, 1497600000, 1593600000):
             if f"opp-{hz} " not in body:
                 body = body[:-3] + f"\n\t\topp-{hz} {{\n\t\t\topp-hz = <0x00 {hz:#x}>;\n\t\t\tturbo-mode;\n\t\t}};\n\t}};\n"
         return body
@@ -208,6 +209,35 @@ def main():
                        "\t\t\t\t\tservice@3 {\n"
                        "\t\t\t\t\t\treg = <0x03>;\n"
                        "\t\t\t\t\t\tcompatible = \"qcom,q6core\";\n"
+                       "\t\t\t\t\t};\n"
+                       # 0.6.13: the Windows ADSP firmware answers APR (q6core
+                       # came up on the phone), so the audio services follow:
+                       # front end streams (asm), routing (adm), ports (afe)
+                       "\t\t\t\t\tservice@4 {\n"
+                       "\t\t\t\t\t\treg = <0x04>;\n"
+                       "\t\t\t\t\t\tcompatible = \"qcom,q6afe\";\n"
+                       "\t\t\t\t\t\tdais {\n"
+                       "\t\t\t\t\t\t\t#address-cells = <0x01>;\n"
+                       "\t\t\t\t\t\t\t#size-cells = <0x00>;\n"
+                       "\t\t\t\t\t\t\t#sound-dai-cells = <0x01>;\n"
+                       "\t\t\t\t\t\t};\n"
+                       "\t\t\t\t\t};\n"
+                       "\t\t\t\t\tservice@7 {\n"
+                       "\t\t\t\t\t\treg = <0x07>;\n"
+                       "\t\t\t\t\t\tcompatible = \"qcom,q6asm\";\n"
+                       "\t\t\t\t\t\tdais {\n"
+                       "\t\t\t\t\t\t\t#address-cells = <0x01>;\n"
+                       "\t\t\t\t\t\t\t#size-cells = <0x00>;\n"
+                       "\t\t\t\t\t\t\t#sound-dai-cells = <0x01>;\n"
+                       "\t\t\t\t\t\t};\n"
+                       "\t\t\t\t\t};\n"
+                       "\t\t\t\t\tservice@8 {\n"
+                       "\t\t\t\t\t\treg = <0x08>;\n"
+                       "\t\t\t\t\t\tcompatible = \"qcom,q6adm\";\n"
+                       "\t\t\t\t\t\trouting {\n"
+                       "\t\t\t\t\t\t\tcompatible = \"qcom,q6adm-routing\";\n"
+                       "\t\t\t\t\t\t\t#sound-dai-cells = <0x00>;\n"
+                       "\t\t\t\t\t\t};\n"
                        "\t\t\t\t\t};\n"
                        "\t\t\t\t};\n")
                 edge = edge[:-3] + apr + edge[-3:]
