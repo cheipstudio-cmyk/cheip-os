@@ -15,11 +15,22 @@
 
 <p align="center"><img src="docs/gallery.jpg" alt="Cheip OS screens" width="100%"></p>
 
+## Private, for real
+
+No account, no analytics, no ads, no tracking. Cheip OS does not phone home: notes, calendar, photos and settings stay on the phone. The browser blocks ads and trackers by default, every line is on GitHub and updates are signed.
+
 ## Detox
 
 One big clock, the three apps you choose, calls and messages. Nothing else. Twelve clock styles in your colour, a neon start, a night clock that moves against burn-in and shows your next alarm, a sideways bedside mode. Hold the moon to leave.
 
-<p align="center"><img src="site/img/detox-neon.webp" width="24%"> <img src="site/img/detox-home.webp" width="24%"> <img src="site/img/detox-night.webp" width="24%"> <img src="site/img/lock-icons.webp" width="24%"></p>
+<p align="center"><img src="site/img/detox-neon.webp" width="24%"> <img src="site/img/detox-home.webp" width="24%"> <img src="site/img/detox-night.webp" width="24%"> <img src="site/img/detox-app2.webp" width="24%"></p>
+
+## Native apps, Android and Linux too
+
+The everyday apps are native, written in Rust: phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Quick settings you arrange yourself, a lock screen with notification icons, player and two shortcuts. When you need more, the Store has Android apps (in their own space, start or pause them from quick settings) and real Linux desktop apps.
+
+<p align="center"><img src="site/img/home-widgets.webp" width="24%"> <img src="site/img/qs-edit.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"> <img src="site/img/store-linux.webp" width="24%"></p>
+<p align="center"><img src="site/img/lock-icons.webp" width="24%"> <img src="site/img/shade.webp" width="24%"> <img src="site/img/music.webp" width="24%"> <img src="site/img/calendar2.webp" width="24%"></p>
 
 ## Devices
 
@@ -30,7 +41,7 @@ One big clock, the three apps you choose, calls and messages. Nothing else. Twel
 | Lumia 650, 550 | Snapdragon 212 / 210 | Coming |
 | Android phones and tablets | Snapdragon 400 / 410 / 210 / 212 | Later, with a tablet interface |
 
-Ready to use phones with Cheip OS on a 32 GB microSD: Lumia 735 at €99 (preorder offer), Lumia 640 €89, Lumia 650 €119 and Lumia 830 €129 coming soon. See the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop).
+Want one ready to go? The Lumia 735 Cheip Edition comes with Cheip OS installed and a microSD of your choice: 16 GB €89, 32 GB €99, 64 GB €109, shipping included. Lumia 640, 650 and 830 coming soon. See the [shop](https://cheipstudio-cmyk.github.io/cheip-os/#shop).
 
 ## Install
 
@@ -42,20 +53,19 @@ For the one-time bootloader unlock with [WPInternals](https://github.com/ReneLer
 
 ## Status
 
-| Working | In progress | Next |
+| Working | Working, still slow | Not yet |
 |---|---|---|
-| GPU-drawn interface, 4 cores at 1.19 GHz | 60 fps everywhere | Speaker, wired headphones, microphone |
-| Screen, touch, keyboard, vibration | Bluetooth headphones and speakers | Calls, SMS, mobile data |
-| Charging and a real battery level | Browser with downloads | Camera and flash |
-| Wi-Fi: scan, connect, saved networks | Android apps (start or suspend from quick settings) | GPS |
-| Home with widgets, vertical recent apps, quick settings | | |
-| Lock screen with PIN or pattern, notification icons, player | | |
-| Settings, files, clock, calendar, notes, calculator, weather, music, radio, Detox | | |
-| Store for system, Linux and Android apps; uninstall any app but Phone, Messages and Clock | | |
+| Screen, touch, keyboard, vibration, GPU interface | Android apps: Android takes a while to start | Speaker, wired headphones, microphone |
+| Charging and a real battery level | Browser: fine for reading, heavy pages lag | Calls, SMS, mobile data |
+| Wi-Fi and Bluetooth | Bluetooth audio | Camera |
+| Built-in apps, widgets, quick settings you arrange | Battery life: processor deep sleep is next | GPS |
+| Lock screen with PIN or pattern | | |
+| Detox and the night clock | | |
+| Store, uninstall any app but Phone, Messages and Clock | | |
 | Over-the-air updates keeping your data | | |
 | Dual boot with Windows Phone | | |
 
-Tested on the Lumia 735, Cheip OS 0.6.0. Only what works on real hardware is listed as working.
+Tested on the Lumia 735, Cheip OS 0.6.11. Only what works on real hardware is listed as working.
 
 ## Make it yours
 
