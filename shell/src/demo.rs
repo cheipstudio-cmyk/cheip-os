@@ -15,9 +15,9 @@ fn ts(d: u32, h: u32, m: u32) -> i64 {
 pub fn store() -> Store {
     let n = |id, t: &str, b: &str, p, u| Note { id, title: t.into(), body: b.into(), pinned: p, updated: u, checklist: false, items: vec![] };
     let e = |d: &str, t: &str, x: &str| Event::new(d, t, x);
-    let c = |n: &str, num: &str| Contact { name: n.into(), number: num.into() };
+    let c = |n: &str, num: &str| Contact { name: n.into(), number: num.into(), favorite: n == "Giulia" };
     let call = |num: &str, t, dir: &str, secs| CallLog { number: num.into(), ts: t, dir: dir.into(), secs };
-    let m = |num: &str, t: &str, at, out, read| Message { number: num.into(), text: t.into(), ts: at, outgoing: out, read };
+    let m = |num: &str, t: &str, at, out, read| Message { number: num.into(), text: t.into(), ts: at, outgoing: out, read, ..Default::default() };
     Store::memory(Data {
         app_order: vec![],
         dock: crate::store::default_dock(),

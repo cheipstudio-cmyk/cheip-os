@@ -104,6 +104,22 @@ pub fn dtmf(path: &str, tone: &str) -> bool {
     mmcli(&["-o", path, &format!("--send-dtmf={tone}")]).is_some()
 }
 
+/// Puts the active call on hold, or brings the held one back
+/// (ModemManager: hold the active calls, take the held or waiting one)
+pub fn hold_swap() {
+    let _ = mmcli(&["-m", "any", "--voice-hold-and-accept"]);
+}
+
+/// Microphone off during a call (ALSA capture switch)
+pub fn set_mic_mute(on: bool) {
+    let _ = Command::new("amixer").args(["-q", "set", "Capture", if on { "nocap" } else { "cap" }]).status();
+}
+
+/// Loudspeaker during a call: the speaker switch of the mixer, where there is one
+pub fn set_speaker(on: bool) {
+    let _ = Command::new("amixer").args(["-q", "set", "Speaker", if on { "on" } else { "off" }]).status();
+}
+
 pub fn hangup(path: &str) -> bool {
     mmcli(&["-o", path, "--hangup"]).is_some()
 }
