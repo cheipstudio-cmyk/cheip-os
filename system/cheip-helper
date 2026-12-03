@@ -129,7 +129,7 @@ case "${1:-}" in
 		# starts again
 		mkdir -p /var/lib/cheip; echo "turned off to restart Wi-Fi" > /var/lib/cheip/no-adsp
 		for r in /sys/class/remoteproc/remoteproc*; do
-			grep -q fe200000 "$r/name" 2>/dev/null && [ "$(cat "$r/state")" = running ] && echo stop > "$r/state"
+			grep -qE "fe200000|^adsp$" "$r/name" 2>/dev/null && [ "$(cat "$r/state")" = running ] && echo stop > "$r/state"
 		done
 		modprobe qcom_wcnss_pil 2>/dev/null; modprobe wcn36xx 2>/dev/null
 		for r in /sys/class/remoteproc/remoteproc*; do

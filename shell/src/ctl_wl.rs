@@ -219,27 +219,10 @@ pub fn start(ui: &AppWindow) {
     }
     let socket_now = h.as_ref().map(|h| h.socket.clone());
     WL.with(|w| w.borrow_mut().handle = h);
-    // The browser starts in the background shortly after boot (window kept
-    // hidden), so opening it is instant like a system app; only with room
-    // in memory, and closed again by the low-memory trim when needed
-    if let Some(socket) = socket_now {
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(45));
-            let Some(prog) = program("browser") else { return };
-            if !prog.ends_with("cheip-web") || mem_available_mb() < 320 {
-                return;
-            }
-            let _ = slint::invoke_from_event_loop(move || {
-                let running = PIDS.lock().map(|p| p.iter().any(|(a, _)| a == "browser")).unwrap_or(true);
-                if !running {
-                    if let Ok(mut p) = PRELOAD.lock() {
-                        *p = Some("browser");
-                    }
-                    spawn_app("browser", prog, &[], &socket);
-                }
-            });
-        });
-    }
+    // (no browser started in the background at boot any more: kept warm it
+    // used about 370 MB and a quarter of a core all the time, the main
+    // battery drain and why memory never came back)
+    let _ = socket_now;
     let g = ui.global::<Shell>();
     g.on_wl_touch(|kind, slot, x, y| {
         send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
@@ -479,6 +462,8 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     let Some(socket) = socket else { return };
     match win {
         Some(id) => {
+            pause_app(app, false);
+            BG_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             WL.with(|w| w.borrow_mut().shown = Some(id));
             send(ToWl::Show(Some(id)));
         }
@@ -600,7 +585,21 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
 
 /// Close an outside app for real (from the recent apps): its processes are
 /// ended and its memory given back at once
+static BG_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// An outside app in the background is paused (no CPU at all, no battery);
+/// it goes on exactly where it was when shown again
+fn pause_app(app: &str, stop: bool) {
+    let pids: Vec<u32> = PIDS.lock().map(|p| p.iter().filter(|(a, _)| a == app).map(|(_, pid)| *pid).collect()).unwrap_or_default();
+    for pid in pids {
+        let sig = if stop { "-STOP" } else { "-CONT" };
+        // the whole group: the browser's web and network processes too
+        let _ = std::process::Command::new("kill").args([sig, &format!("-{pid}")]).status();
+    }
+}
+
 pub fn kill_app(app: &str) {
+    pause_app(app, false);
     let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
     pids.retain(|(a, pid)| {
         if a == app {
@@ -643,6 +642,34 @@ pub fn hide(ui: &AppWindow) {
     let g = ui.global::<Shell>();
     if !g.get_wl_app() {
         return;
+    }
+    // the app that goes to the background (not Android: it freezes itself)
+    let gone: Option<String> = WL.with(|w| {
+        let w = w.borrow();
+        let id = w.shown?;
+        if w.android_shown {
+            return None;
+        }
+        w.windows.iter().find(|(_, v)| **v == id).map(|(k, _)| k.clone())
+    });
+    if let Some(app) = gone {
+        pause_app(&app, true);
+        // three minutes in the background: closed, its memory back
+        let gen = BG_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(180));
+            let _ = slint::invoke_from_event_loop(move || {
+                let shown_now = WL.with(|w| {
+                    let w = w.borrow();
+                    w.shown.is_some() && w.windows.get(&app).copied() == w.shown
+                });
+                if !shown_now && BG_GEN.load(std::sync::atomic::Ordering::Relaxed) == gen {
+                    eprintln!("wayland: {app} closed after 3 minutes in the background");
+                    pause_app(&app, false);
+                    kill_app(&app);
+                }
+            });
+        });
     }
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_secs(2));

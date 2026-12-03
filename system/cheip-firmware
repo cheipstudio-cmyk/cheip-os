@@ -92,7 +92,7 @@ fi
 # A DSP the kernel started anyway (old firmware name still cached): stop it
 # before the Wi-Fi core starts
 for r in /sys/class/remoteproc/remoteproc*; do
-	grep -q fe200000 "$r/name" 2>/dev/null || continue
+	grep -qE "fe200000|^adsp$" "$r/name" 2>/dev/null || continue
 	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null
 	d=/sys/kernel/debug/remoteproc/$(basename "$r")/recovery
 	[ -e "$d" ] && echo disabled > "$d"
@@ -119,7 +119,7 @@ adsp_start() {
 	[ -s "$ADSP_STORE" ] || { echo "audio DSP: no firmware" >> "$LOG"; return; }
 	[ -e /var/lib/cheip/no-adsp ] && { echo "audio DSP: off ($(cat /var/lib/cheip/no-adsp))" >> "$LOG"; return; }
 	r=""
-	for x in /sys/class/remoteproc/remoteproc*; do grep -q fe200000 "$x/name" 2>/dev/null && r=$x; done
+	for x in /sys/class/remoteproc/remoteproc*; do grep -qE "fe200000|^adsp$" "$x/name" 2>/dev/null && r=$x; done
 	[ -n "$r" ] || { echo "audio DSP: not in this kernel" >> "$LOG"; return; }
 	reg=$(for d in /proc/device-tree/reserved-memory/*; do case "$(basename "$d")" in *adsp*) od -A n -t x1 "$d/reg"; break ;; esac; done 2>/dev/null | tr -d ' \n')
 	[ ${#reg} -ge 16 ] || { echo "audio DSP: reserved memory not found" >> "$LOG"; return; }

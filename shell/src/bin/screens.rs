@@ -383,6 +383,13 @@ fn main() {
         ctx.advance(600);
         set.invoke_row_toggled("p:nightlight".into(), false);
         ctx.advance(300);
+        set.invoke_open_page("lockscreen".into());
+        ctx.advance(300);
+        set.invoke_row_clicked("opt:lock_left".into());
+        ctx.advance(500);
+        ctx.shot("settings-choice-sheet");
+        set.set_choice_open(false);
+        ctx.advance(400);
         set.invoke_open_page("battery".into());
         ctx.advance(700);
         ctx.shot("settings-battery");

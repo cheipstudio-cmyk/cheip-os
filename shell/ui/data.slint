@@ -126,6 +126,9 @@ export global Sys {
     in property <int> lock-type: 0;
     in property <string> lock-left: "torcia";
     in property <string> lock-right: "camera";
+    // their icons (any app can be a shortcut)
+    in property <string> lock-left-glyph;
+    in property <string> lock-right-glyph;
     in property <bool> lock-notifs: true;
     // the PIN or pattern typed on the lock screen: true when it is right
     pure callback lock-check(string) -> bool;
@@ -566,6 +569,13 @@ export global Files {
 }
 
 export global Settings {
+    // the choice sheet of list rows (lock screen shortcuts, timeout...)
+    in-out property <bool> choice-open: false;
+    in property <string> choice-key;
+    in property <string> choice-title;
+    in property <[string]> choice-items;
+    in property <int> choice-cur: -1;
+    callback choice-picked(string, int);
     in-out property <string> page: "";
     // Lock screen setup: 1 choose a PIN, 2 a pattern; verify the current one first
     in-out property <int> lock-setup: 0;

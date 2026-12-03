@@ -561,7 +561,13 @@ pub fn on_key(k: crate::keys::Key) {
             thread_local! { static LAST_POWER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
             let now_ms = crate::keys::mono_ms();
             let quick = LAST_POWER.with(|l| now_ms.saturating_sub(l.replace(now_ms)) < 450);
-            if quick && s.store.data.prefs.get("powercam").map(|v| v != "0").unwrap_or(true) && s.call.is_none() {
+            // what it opens: Settings > Gestures (any app, the flashlight, or off)
+            let target = {
+                let label = s.store.data.prefs.get("powerapp").cloned()
+                    .unwrap_or_else(|| if s.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() });
+                crate::ctl_settings::shortcut_target(&ui, &label)
+            };
+            if quick && !target.is_empty() && s.call.is_none() {
                 LAST_POWER.with(|l| l.set(0));
                 s.screen_off = false;
                 crate::keys::touch_activity();
@@ -574,9 +580,23 @@ pub fn on_key(k: crate::keys::Key) {
                 }
                 drop(s);
                 crate::feedback::vibrate(30);
+                if target == "torcia" {
+                    ui.global::<Sys>().invoke_toggle("torcia".into());
+                    return;
+                }
+                // behind a PIN or pattern only the camera opens without it,
+                // like on Android: other apps wait on the lock screen
+                let secured = ui.global::<Sys>().get_lock_type() != 0 && g.get_screen() == crate::ScreenId::Lock;
+                if secured && target != "camera" {
+                    return;
+                }
                 g.invoke_unlock();
+                if target == "torcia" {
+                    ui.global::<Sys>().invoke_toggle("torcia".into());
+                    return;
+                }
                 let w = ui.window().size().to_logical(ui.window().scale_factor());
-                g.invoke_open_app("camera".into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+                g.invoke_open_app(target.into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
                 return;
             }
             s.screen_off = !s.screen_off;

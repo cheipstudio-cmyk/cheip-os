@@ -190,9 +190,101 @@ const OPTIONS: [(&str, &[&str]); 10] = [
 ];
 
 fn opt(st: &State, k: &str) -> String {
-    let list = OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| *v).unwrap_or(&[""]);
-    st.store.data.prefs.get(k).cloned().unwrap_or_else(|| list[0].to_string())
+    if let Some(v) = st.store.data.prefs.get(k) {
+        return v.clone();
+    }
+    match k {
+        // older switch: on = camera
+        "powerapp" => if st.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() },
+        "lock_left" => "Flashlight".into(),
+        "lock_right" => "Camera".into(),
+        _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v[0].to_string()).unwrap_or_default(),
+    }
 }
+
+/// Choices for a list row: fixed ones, or any app for the shortcuts
+fn opt_list(ui: &AppWindow, _st: &State, k: &str) -> Vec<String> {
+    use slint::Model;
+    match k {
+        "lock_left" | "lock_right" | "powerapp" => {
+            let mut v: Vec<String> = vec![if k == "powerapp" { "Off" } else { "None" }.into(), "Flashlight".into(), "Camera".into()];
+            let mut apps: Vec<String> = ui.global::<Shell>().get_apps().iter()
+                .filter(|a| a.id.as_str() != "camera")
+                .map(|a| a.name.to_string())
+                .collect();
+            apps.sort();
+            apps.dedup();
+            v.extend(apps);
+            v
+        }
+        _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v.iter().map(|x| x.to_string()).collect()).unwrap_or_default(),
+    }
+}
+
+fn opt_title(k: &str) -> &'static str {
+    match k {
+        "lock_left" => "Left shortcut",
+        "lock_right" => "Right shortcut",
+        "lockscreen" => "Notifications on the lock screen",
+        "powerapp" => "Press power twice to open",
+        "timeout" => "Screen timeout",
+        "nightsched" => "Night Light turns on",
+        "usb" => "USB",
+        "anim" => "Animation speed",
+        "dns" => "Private DNS",
+        "perf" => "Performance",
+        _ => "Choose",
+    }
+}
+
+/// A choice from the sheet: saved and applied
+fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
+    s.store.data.prefs.insert(k.to_string(), val.to_string());
+    if k == "powerapp" {
+        s.store.data.prefs.insert("powercam".into(), if val == "Off" { "0" } else { "1" }.into());
+    }
+    s.store.save();
+    if matches!(k, "lock_left" | "lock_right" | "lockscreen") {
+        apply_lock(ui, s);
+    }
+    if k == "nightsched" {
+        let w = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
+            if let Some(ui) = w.upgrade() {
+                crate::controller::update_night(&ui);
+            }
+        });
+    }
+    if k == "perf" && s.live {
+        // read at boot by cheip-shell.initd (CPU top speed)
+        let _ = std::fs::create_dir_all("/var/lib/cheip");
+        let _ = std::fs::write("/var/lib/cheip/perf", val.to_lowercase());
+        std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
+    }
+}
+
+/// App id for a shortcut chosen by name ("Flashlight" is the torch tile)
+pub fn shortcut_target(ui: &AppWindow, label: &str) -> String {
+    use slint::Model;
+    match label {
+        "Flashlight" => "torcia".into(),
+        "Camera" => "camera".into(),
+        "None" | "Off" | "" => String::new(),
+        name => ui.global::<Shell>().get_apps().iter().find(|a| a.name.as_str() == name).map(|a| a.id.to_string()).unwrap_or_default(),
+    }
+}
+
+fn shortcut_glyph(ui: &AppWindow, id: &str) -> slint::SharedString {
+    use slint::Model;
+    let i = ui.global::<crate::Icons>();
+    match id {
+        "torcia" => i.get_torch(),
+        "camera" => i.get_camera_f(),
+        "" => "".into(),
+        id => ui.global::<Shell>().get_apps().iter().find(|a| a.id.as_str() == id).map(|a| a.glyph.clone()).unwrap_or_default(),
+    }
+}
+
 
 // ---------- Hardware the settings depend on ----------
 
@@ -248,22 +340,17 @@ pub fn lock_hash(code: &str) -> String {
     }
 }
 
-fn shortcut_id(label: &str) -> &'static str {
-    match label {
-        "Flashlight" => "torcia",
-        "Camera" => "camera",
-        "Calculator" => "calculator",
-        "Notes" => "notes",
-        _ => "",
-    }
-}
 
 /// Lock screen choices to the UI (at start and after every change)
 pub fn apply_lock(ui: &AppWindow, st: &State) {
     let s = ui.global::<Sys>();
     s.set_lock_type(lock_type(st));
-    s.set_lock_left(shortcut_id(&opt(st, "lock_left")).into());
-    s.set_lock_right(shortcut_id(&opt(st, "lock_right")).into());
+    let l = shortcut_target(ui, &opt(st, "lock_left"));
+    let r = shortcut_target(ui, &opt(st, "lock_right"));
+    s.set_lock_left_glyph(shortcut_glyph(ui, &l));
+    s.set_lock_right_glyph(shortcut_glyph(ui, &r));
+    s.set_lock_left(l.into());
+    s.set_lock_right(r.into());
     s.set_lock_notifs(opt(st, "lockscreen") != "Don't show notifications");
 }
 
@@ -458,7 +545,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             h("System navigation"),
             radio("", "Gesture navigation", true),
             h("Quick actions"),
-            sw("p:powercam", "Quickly open camera", "Press power button twice", pb(st, "powercam", true)),
+            val("opt:powerapp", "Press power twice", &format!("Opens: {}", opt(st, "powerapp"))),
         ]),
         "datetime" => ("Date & time".into(), vec![
             val("", "Time zone", &ui.global::<Settings>().get_timezone()),
@@ -597,6 +684,20 @@ pub fn go(ui: &AppWindow, page: &str) {
 }
 
 pub fn wire(ui: &AppWindow, st: &Shared) {
+    ui.global::<Settings>().on_choice_picked({
+        let w = ui.as_weak();
+        move |k, i| {
+            let Some(ui) = w.upgrade() else { return };
+            let Some(st) = shared() else { return };
+            let mut s = st.borrow_mut();
+            let list = opt_list(&ui, &s, &k);
+            if let Some(v) = list.get(i as usize) {
+                opt_picked(&ui, &mut s, &k, v);
+            }
+            ui.global::<Settings>().set_choice_open(false);
+            show(&ui, &s);
+        }
+    });
     let s = ui.global::<Settings>();
     apply_lock(ui, &st.borrow());
     ui.global::<Sys>().on_lock_check(|code| {
@@ -654,37 +755,17 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             set.set_info_glyph(glyph(&ui, id));
             push_page(&ui, &s, "appinfo");
         } else if let Some(k) = key.strip_prefix("opt:") {
-            let list = OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| *v).unwrap_or(&[]);
+            // a list to choose from, as a sheet (was: tap to cycle)
+            let list = opt_list(&ui, &s, k);
             if !list.is_empty() {
                 let cur = opt(&s, k);
-                let i = list.iter().position(|x| *x == cur).unwrap_or(0);
-                s.store.data.prefs.insert(k.to_string(), list[(i + 1) % list.len()].to_string());
-                s.store.save();
-                if matches!(k, "lock_left" | "lock_right" | "lockscreen") {
-                    apply_lock(&ui, &s);
-                }
-                if k == "zram" && s.live {
-                    let mb = match list[(i + 1) % list.len()] { "Off" => 0, "256 MB" => 256, "768 MB" => 768, "1 GB" => 1024, _ => 512 };
-                    std::thread::spawn(move || {
-                        sys::helper(&["zram", &mb.to_string()]);
-                    });
-                }
-                if k == "nightsched" {
-                    let w = ui.as_weak();
-                    slint::Timer::single_shot(std::time::Duration::from_millis(0), move || {
-                        if let Some(ui) = w.upgrade() {
-                            crate::controller::update_night(&ui);
-                        }
-                    });
-                }
-                if k == "perf" && s.live {
-                    // read at boot by cheip-shell.initd (CPU top speed)
-                    let _ = std::fs::create_dir_all("/var/lib/cheip");
-                    let _ = std::fs::write("/var/lib/cheip/perf", list[(i + 1) % list.len()].to_lowercase());
-                    std::thread::spawn(|| crate::system::helper(&["cpu-apply"]));
-                }
+                let g = ui.global::<Settings>();
+                g.set_choice_key(k.into());
+                g.set_choice_title(opt_title(k).into());
+                g.set_choice_cur(list.iter().position(|x| *x == cur).map(|p| p as i32).unwrap_or(-1));
+                g.set_choice_items(slint::ModelRc::new(slint::VecModel::from(list.into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
+                g.set_choice_open(true);
             }
-            show(&ui, &s);
         } else if key == "act:build" {
             let n = BUILD_TAPS.with(|b| {
                 b.set(b.get() + 1);

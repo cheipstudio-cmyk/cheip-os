@@ -121,8 +121,8 @@ export component MediaCard inherits Rectangle {
 component LockKey inherits Rectangle {
     in property <string> id;
     callback activated();
-    out property <string> g: root.id == "torcia" ? (Sys.torch-on ? Icons.torch-f : Icons.torch) : root.id == "camera" ? Icons.camera-f
-        : root.id == "calculator" ? Icons.keypad-f : root.id == "notes" ? Icons.notes-f : "";
+    in property <string> glyph;
+    out property <string> g: root.id == "torcia" ? (Sys.torch-on ? Icons.torch-f : Icons.torch) : root.id == "" ? "" : root.glyph;
     width: 56px; height: 56px;
     Rectangle {
         width: kt.pressed ? 64px : 56px; height: self.width; border-radius: self.width / 2;
@@ -389,12 +389,12 @@ export component LockScreen inherits Rectangle {
     // the two shortcuts, chosen in Settings > Lock screen
     LockKey {
         visible: !root.asking && self.g != "";
-        x: 28px; y: root.height - 108px; id: Sys.lock-left;
+        x: 28px; y: root.height - 108px; id: Sys.lock-left; glyph: Sys.lock-left-glyph;
         activated => { root.shortcut(Sys.lock-left, self.absolute-position.x, self.absolute-position.y); }
     }
     LockKey {
         visible: !root.asking && self.g != "";
-        x: root.width - 28px - self.width; y: root.height - 108px; id: Sys.lock-right;
+        x: root.width - 28px - self.width; y: root.height - 108px; id: Sys.lock-right; glyph: Sys.lock-right-glyph;
         activated => { root.shortcut(Sys.lock-right, self.absolute-position.x, self.absolute-position.y); }
     }
 

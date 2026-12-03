@@ -1,3 +1,4 @@
+import { ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Kbd } from "keyboard.slint";
 import { Sys, Settings, Phone, Shell, Style, SRow, Swatch, Setup } from "data.slint";
@@ -748,5 +749,38 @@ export component SettingsApp inherits Rectangle {
         kind: Settings.lock-setup; set-mode: true;
         shown <=> Settings.lock-setup-open;
         done(code) => { Settings.lock-set(self.kind, code); Settings.lock-setup-open = false; }
+    }
+    // Choice sheet: the options of a list row, the current one marked
+    Rectangle {
+        background: #000000.with-alpha(Settings.choice-open ? 0.5 : 0);
+        animate background { duration: 200ms; }
+        visible: Settings.choice-open || self.background.alpha > 0.01;
+        TouchArea { clicked => { Settings.choice-open = false; } }
+    }
+    Rectangle {
+        property <length> sh: min(root.height * 0.75, 96px + Settings.choice-items.length * 56px);
+        y: Settings.choice-open ? root.height - self.sh : root.height + 8px;
+        animate y { duration: 340ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
+        visible: self.y < root.height;
+        height: self.sh; width: root.width;
+        border-top-left-radius: 28px; border-top-right-radius: 28px;
+        background: Theme.container-low;
+        TouchArea { }
+        Rectangle { y: 10px; x: (parent.width - 36px) / 2; width: 36px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
+        Text { x: 24px; y: 28px; width: parent.width - 48px; text: Settings.choice-title; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; overflow: elide; }
+        ListView {
+            y: 72px; height: parent.height - 84px;
+            for it[i] in Settings.choice-items: Rectangle {
+                height: 56px;
+                background: ct.pressed ? Theme.state-pressed : transparent;
+                Rectangle {
+                    x: 24px; width: 22px; height: 22px; border-radius: 11px;
+                    border-width: 2px; border-color: Settings.choice-cur == i ? Theme.primary : Theme.outline;
+                    if Settings.choice-cur == i: Rectangle { width: 11px; height: 11px; border-radius: 5.5px; background: Theme.primary; }
+                }
+                Text { x: 64px; width: parent.width - 88px; text: it; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; overflow: elide; }
+                ct := TouchArea { clicked => { Settings.choice-picked(Settings.choice-key, i); } }
+            }
+        }
     }
 }
