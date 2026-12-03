@@ -30,7 +30,8 @@ One big clock, the three apps you choose, calls and messages. Nothing else. Twel
 The everyday apps are native, written in Rust: phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Folders on the home, a big clock widget with what you pick, quick settings you arrange, recent apps that show how much memory each app takes and free it at once. When you need more, the Store has Android apps (in their own space, on the GPU) and real Linux desktop apps.
 
 <p align="center"><img src="site/img/new-home-hero.webp" width="24%"> <img src="site/img/new-switcher.webp" width="24%"> <img src="site/img/new-folder-open.webp" width="24%"> <img src="site/img/new-volume-two.webp" width="24%"></p>
-<p align="center"><img src="site/img/new-lock-detox.webp" width="24%"> <img src="site/img/new-battery.webp" width="24%"> <img src="site/img/qs-edit.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"></p>
+<p align="center"><img src="site/img/new-notes.webp" width="24%"> <img src="site/img/new-files.webp" width="24%"> <img src="site/img/new-phone.webp" width="24%"> <img src="site/img/new-messages.webp" width="24%"></p>
+<p align="center"><img src="site/img/new-lock-detox.webp" width="24%"> <img src="site/img/new-battery.webp" width="24%"> <img src="site/img/new-storage.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"></p>
 
 ## Devices
 
