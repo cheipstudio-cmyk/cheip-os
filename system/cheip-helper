@@ -105,12 +105,23 @@ case "${1:-}" in
 		# total bigger than the size chosen (1106 MB with 512 set)
 		rc-update del zram-init default >/dev/null 2>&1
 		for d in $(awk '/zram/ {print $1}' /proc/swaps); do [ "$d" = /dev/zram0 ] || swapoff "$d"; done
-		grep -q zram0 /proc/swaps && swapoff /dev/zram0
-		echo 1 > /sys/block/zram0/reset 2>/dev/null
-		if [ "$mb" -gt 0 ]; then
-			echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
-			echo "${mb}M" > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
-		fi
+		# nothing here may stop half way (0.6.4 left swap off when the kernel
+		# had no "lzo": the reset was done, the new swap never came)
+		{
+			echo "$(date '+%F %T') zram ${mb} MB"
+			if grep -q zram0 /proc/swaps; then
+				swapoff /dev/zram0 || { sleep 3; swapoff /dev/zram0; } || echo "swapoff failed (memory full?)"
+			fi
+			grep -q zram0 /proc/swaps || echo 1 > /sys/block/zram0/reset || true
+			if [ "$mb" -gt 0 ] && ! grep -q zram0 /proc/swaps; then
+				for a in zstd lz4 lzo-rle lzo; do
+					echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break
+				done
+				echo "algorithm: $(cat /sys/block/zram0/comp_algorithm 2>/dev/null)"
+				echo "${mb}M" > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0 || echo "swapon failed"
+			fi
+			grep zram /proc/swaps || echo "no compressed swap"
+		} >> /var/log/cheip-zram.txt 2>&1 || true
 		;;
 	wifi-restart)
 		# Settings > Network: the Wi-Fi core is not answering. The audio DSP

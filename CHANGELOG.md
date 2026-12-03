@@ -2,6 +2,14 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.7
+- Calculator back to the built-in one, instant and smooth (the separate package did not open on the phone)
+- Quick settings: edit the tiles (pencil button): tap − to remove, + to add, hold and drag to move, Reset for the original set
+- Night Light: a switch right in Display & touch, plus its settings page
+- RAM boost: moving the slider updates the memory widget and the System page at once. It never leaves swap off half way any more (0.6.4 to 0.6.6 could, when the kernel had no "lzo" compression)
+- System page in order: general, Memory (RAM boost and what it is doing now), Performance, More
+- Recent apps: no more black cards. A thin outline, and when the app picture is missing a large icon with the name
+
 ## 0.6.6
 - The Calculator package really builds now (0.6.5 kept the built-in copy: its package failed on a build check)
 

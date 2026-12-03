@@ -804,7 +804,9 @@ pub fn remove_system(ui: &AppWindow, id: &str) {
 /// Cheip apps that are packages of their own (shell id -> package): the
 /// Store really downloads or removes them. Until one is installed the
 /// built-in copy of the app keeps working
-pub const PACKAGED: &[(&str, &str, &str)] = &[("calculator", "cheip-app-calculator", "/usr/bin/cheip-calc")];
+// The Calculator package (0.6.5) did not open on the phone: back to the
+// built-in one until separate apps are proven there
+pub const PACKAGED: &[(&str, &str, &str)] = &[];
 
 fn package_job(ui: &AppWindow, id: &str, gone: bool) {
     let Some(pkg) = PACKAGED.iter().find(|p| p.0 == id).map(|p| p.1) else { return };

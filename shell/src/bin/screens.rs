@@ -363,6 +363,26 @@ fn main() {
             y.set_cores("2 of 4 on".into());
             y.set_mem_used(352); y.set_mem_total(737); y.set_swap_used(146); y.set_swap_total(1105);
         }
+        set.invoke_open_page("nightlight".into());
+        ctx.advance(300);
+        set.invoke_row_toggled("p:nightlight".into(), true);
+        ctx.advance(600);
+        eprintln!("night-alpha after switch: {}", ui.global::<Sys>().get_night_alpha());
+        ctx.shot("settings-nightlight-on");
+        ui.global::<Shell>().set_controls_open(true);
+        ctx.advance(600);
+        ui.global::<Sys>().set_qs_edit(true);
+        ctx.advance(400);
+        ctx.shot("qs-edit");
+        ui.global::<Sys>().invoke_qs_remove("torcia".into());
+        ctx.advance(400);
+        ctx.shot("qs-edit-removed");
+        ui.global::<Sys>().invoke_qs_reset();
+        ui.global::<Sys>().set_qs_edit(false);
+        ui.global::<Shell>().set_controls_open(false);
+        ctx.advance(600);
+        set.invoke_row_toggled("p:nightlight".into(), false);
+        ctx.advance(300);
         set.invoke_open_page("battery".into());
         ctx.advance(700);
         ctx.shot("settings-battery");

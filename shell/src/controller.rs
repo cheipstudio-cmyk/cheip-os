@@ -1362,6 +1362,14 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
     }
 }
 
+/// Right after a change (RAM boost): swap read now, not at the next reading
+pub fn refresh_hw(ui: &AppWindow) {
+    let (zu, zt, fu, ft) = crate::system::swap_parts();
+    let s = ui.global::<Sys>();
+    s.set_swap_total((zt + ft) as i32);
+    s.set_swap_used((zu + fu) as i32);
+}
+
 fn push_hw(ui: &AppWindow) {
     let Some(mut hw) = hw_snapshot() else { return };
     let s = ui.global::<Sys>();
@@ -1472,18 +1480,33 @@ fn push_hw(ui: &AppWindow) {
     }
 }
 
+/// The quick settings tiles in the order chosen (pref "qs_tiles", ids
+/// separated by commas); all of them, in the built-in order, until edited
+pub fn qs_order(st: &State) -> Vec<String> {
+    let all: Vec<&str> = st.toggles.iter().map(|t| t.id).collect();
+    match st.store.data.prefs.get("qs_tiles") {
+        Some(v) => v.split(',').filter(|x| all.contains(x)).map(String::from).collect(),
+        None => all.iter().map(|x| x.to_string()).collect(),
+    }
+}
+
+fn set_qs_order(st: &mut State, v: &[String]) {
+    st.store.data.prefs.insert("qs_tiles".into(), v.join(","));
+    st.store.save();
+}
+
 pub fn push_toggles(ui: &AppWindow, st: &State) {
-    let v = st
-        .toggles
-        .iter()
-        .map(|t| {
-            // Night Light follows its Settings switch
-            let on = if t.id == "night" { st.store.data.prefs.get("nightlight").map(|v| v == "1").unwrap_or(false) } else { t.on };
-            ToggleItem { id: t.id.into(), label: t.label.into(), glyph: glyph(ui, t.id), on }
-        })
-        .collect();
+    let item = |t: &Toggle| {
+        // Night Light follows its Settings switch
+        let on = if t.id == "night" { st.store.data.prefs.get("nightlight").map(|v| v == "1").unwrap_or(false) } else { t.on };
+        ToggleItem { id: t.id.into(), label: t.label.into(), glyph: glyph(ui, t.id), on }
+    };
+    let order = qs_order(st);
+    let v: Vec<ToggleItem> = order.iter().filter_map(|id| st.toggles.iter().find(|t| t.id == id)).map(item).collect();
+    let hidden: Vec<ToggleItem> = st.toggles.iter().filter(|t| !order.iter().any(|o| o == t.id)).map(item).collect();
     let s = ui.global::<Sys>();
     s.set_toggles(model(v));
+    s.set_toggles_hidden(model(hidden));
     s.set_wifi_on(st.toggle_on("wifi"));
     s.set_data_on(st.toggle_on("dati"));
     s.set_bt_on(st.toggle_on("bt"));
@@ -1604,7 +1627,17 @@ fn capture_app(ui: &AppWindow) {
         return;
     }
     let id = g.get_app_id().to_string();
-    let Ok(buf) = ui.window().take_snapshot() else { return };
+    let buf = match ui.window().take_snapshot() {
+        Ok(b) => b,
+        Err(e) => {
+            // logged once: the recent card shows the icon
+            thread_local! { static TOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+            if !TOLD.with(|t| t.replace(true)) {
+                eprintln!("recents: no app picture ({e})");
+            }
+            return;
+        }
+    };
     let (w, h) = (buf.width() as usize, buf.height() as usize);
     if w < 3 || h < 3 {
         return;
@@ -2287,6 +2320,40 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
 
     // Sistema
     let sysg = ui.global::<Sys>();
+    sysg.on_qs_remove(with!(ui, st, |ui, s, id| {
+        let mut v = qs_order(&s);
+        // at least two tiles stay
+        if v.len() > 2 {
+            v.retain(|x| x != id.as_str());
+            set_qs_order(&mut s, &v);
+        }
+        push_toggles(&ui, &s);
+        if s.live { crate::feedback::vibrate(6); }
+    }));
+    sysg.on_qs_add(with!(ui, st, |ui, s, id| {
+        let mut v = qs_order(&s);
+        if !v.iter().any(|x| x == id.as_str()) {
+            v.push(id.to_string());
+            set_qs_order(&mut s, &v);
+        }
+        push_toggles(&ui, &s);
+        if s.live { crate::feedback::vibrate(6); }
+    }));
+    sysg.on_qs_move(with!(ui, st, |ui, s, from, to| {
+        let mut v = qs_order(&s);
+        let (f, t) = (from as usize, to.max(0) as usize);
+        if f < v.len() && f != t {
+            let x = v.remove(f);
+            v.insert(t.min(v.len()), x);
+            set_qs_order(&mut s, &v);
+        }
+        push_toggles(&ui, &s);
+    }));
+    sysg.on_qs_reset(with!(ui, st, |ui, s| {
+        s.store.data.prefs.remove("qs_tiles");
+        s.store.save();
+        push_toggles(&ui, &s);
+    }));
     sysg.on_toggle(with!(ui, st, |ui, s, id| {
         let live = s.live;
         // Android: start or suspend (its state comes back from the readings)

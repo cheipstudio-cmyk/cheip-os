@@ -145,6 +145,13 @@ export global Sys {
     callback set-ringer(int);
     callback set-ringtone(int);
     in property <[ToggleItem]> toggles;
+    // quick settings editor: the tiles not shown, and the edit callbacks
+    in property <[ToggleItem]> toggles-hidden;
+    in-out property <bool> qs-edit: false;
+    callback qs-remove(string);
+    callback qs-add(string);
+    callback qs-move(int, int);
+    callback qs-reset();
     in-out property <float> brightness: 0.55;
     in-out property <float> volume: 0.6;
     in property <string> model: "Nokia Lumia 735";

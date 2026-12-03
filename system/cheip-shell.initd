@@ -172,7 +172,7 @@ start_pre() {
 			swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset
 		  fi
 		  if [ -e /sys/block/zram0 ] && ! grep -q zram0 /proc/swaps; then
-			echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm
+			for a in zstd lz4 lzo-rle lzo; do echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break; done
 			# size chosen in Settings > System > Extra RAM (MB, 0 = off)
 			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-512}
 			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0

@@ -422,37 +422,36 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "system" => {
             let sysg = ui.global::<Sys>();
+            let (zu, zt, fu, ft) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
             let mut v = vec![
                 val("", "Languages", "English (United States)"),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
+                // memory: the choice first, then what it does right now
+                h("Memory"),
+                sl("sl:zram", &format!("RAM boost: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
+                note("Compressed memory: more apps stay open, a little more work for the processor"),
+                val("", "RAM", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
+                val("", "RAM boost now", &if zt > 0 { format!("{zu} of {zt} MB in use") } else if zram_step(st) == 0 { "Off".to_string() } else { "Not running: move the slider to start it".to_string() }),
+            ];
+            if ft > 0 {
+                v.push(val("", "Swap file", &format!("{fu} of {ft} MB in use, on storage")));
+            }
+            v.extend([
                 h("Performance"),
                 if sysg.get_eco_on() {
                     val("", "Battery Saver on", "2 cores, 787 MHz top speed, slower graphics, until you turn it off")
                 } else {
                     sl("sl:cpu", &format!("CPU top speed: {}", CPU_STEPS[cpu_step(st)].1), cpu_step(st) as f32 / 3.0)
                 },
-                h("RAM boost"),
-                sl("sl:zram", &format!("Extra RAM: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
-                note("Compressed memory: more apps stay open, a little more work for the processor"),
-                h("Hardware, live"),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
-                val("", "Memory (RAM)", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
-                {
-                    let (zu, zt, _, _) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
-                    val("", "Extra RAM", &if zt > 0 { format!("{zu} of {zt} MB in use (compressed)") } else { "Off".to_string() })
-                },
-                {
-                    let (_, _, fu, ft) = if st.live { sys::swap_parts() } else { (0, 0, 0, 0) };
-                    val("", "Swap file", &if ft > 0 { format!("{fu} of {ft} MB in use (on storage, used by Android)") } else { "None".to_string() })
-                },
                 h("More"),
                 nav("nav:reset", "Reset options", "", i.get_restart()),
                 act("act:windows", "Restart into Windows Phone", if WIN_ARMED.with(|e| e.get()) { "Tap again to restart now" } else { "Windows starts first after this" }, i.get_restart()),
-            ];
+            ]);
             ("System".into(), v)
         }
         "gestures" => ("Gestures".into(), vec![
@@ -858,6 +857,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                                 let mb = ZRAM_STEPS[step].0;
                                 std::thread::spawn(move || {
                                     sys::helper(&["zram", &mb.to_string()]);
+                                    // the new size shows at once: memory widget,
+                                    // System page
+                                    let _ = slint::invoke_from_event_loop(|| {
+                                        if let Some(ui) = crate::controller::ui_handle() {
+                                            crate::controller::refresh_hw(&ui);
+                                            refresh(&ui);
+                                        }
+                                    });
                                 });
                             }
                         });
