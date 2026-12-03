@@ -225,6 +225,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
         "torcia" => i.get_torch_f(),
         "rot" => i.get_rotate_f(),
         "eco" => i.get_leaf_f(),
+        "night" => i.get_nightlight_f(),
         "dark" => i.get_moon_f(),
         "dnd" => i.get_dnd_f(),
         "airplane" => i.get_airplane_f(),
@@ -254,6 +255,7 @@ impl State {
                 Toggle { id: "torcia", label: "Flashlight", on: false },
                 Toggle { id: "dati", label: "Mobile data", on: false },
                 Toggle { id: "eco", label: "Battery Saver", on: false },
+                Toggle { id: "night", label: "Night Light", on: false },
                 Toggle { id: "airplane", label: "Airplane mode", on: false },
                 Toggle { id: "alarm", label: "Alarm", on: false },
                 Toggle { id: "android", label: "Android", on: false },
@@ -1100,7 +1102,9 @@ pub fn start_hw_thread() {
             *HW.lock().unwrap_or_else(|e| e.into_inner()) = Some(hw);
             HW_STAMP.store(crate::keys::mono_secs(), std::sync::atomic::Ordering::Relaxed);
             n += 1;
-            std::thread::sleep(std::time::Duration::from_secs(5));
+            // screen off: a reading every 30 s is plenty and lets the CPU sleep
+            let off = std::path::Path::new("/run/cheip-screen-off").exists();
+            std::thread::sleep(std::time::Duration::from_secs(if off { 30 } else { 5 }));
         }
     });
 }
@@ -1472,7 +1476,11 @@ pub fn push_toggles(ui: &AppWindow, st: &State) {
     let v = st
         .toggles
         .iter()
-        .map(|t| ToggleItem { id: t.id.into(), label: t.label.into(), glyph: glyph(ui, t.id), on: t.on })
+        .map(|t| {
+            // Night Light follows its Settings switch
+            let on = if t.id == "night" { st.store.data.prefs.get("nightlight").map(|v| v == "1").unwrap_or(false) } else { t.on };
+            ToggleItem { id: t.id.into(), label: t.label.into(), glyph: glyph(ui, t.id), on }
+        })
         .collect();
     let s = ui.global::<Sys>();
     s.set_toggles(model(v));
@@ -2281,6 +2289,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
         // Battery Saver: one path for the tile and the Battery page, so both
         // always show the same state
+        if id.as_str() == "night" {
+            let on = !s.store.data.prefs.get("nightlight").map(|v| v == "1").unwrap_or(false);
+            s.store.data.prefs.insert("nightlight".into(), if on { "1" } else { "0" }.into());
+            s.store.save();
+            push_toggles(&ui, &s);
+            drop(s);
+            update_night(&ui);
+            return;
+        }
         if id.as_str() == "eco" {
             let on = !s.toggles.iter().find(|t| t.id == "eco").map(|t| t.on).unwrap_or(false);
             drop(s);
@@ -3005,11 +3022,20 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
     let live_t = st.borrow().live;
     clock.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
         if let Some(ui) = w.upgrade() {
+            // screen off: the clock once every 20 s (alarms and reminders
+            // keep their own timers), nothing to draw in between
+            thread_local! { static OFF_TICK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+            if ui.global::<Shell>().get_screen_off() && live_t {
+                let n = OFF_TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n });
+                if n % 20 != 0 {
+                    return;
+                }
+            }
             if live_t {
                 screen_timeout_tick(&ui);
                 // calendar reminders: twice a minute is on time and costs nothing
                 thread_local! { static TICK: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
-                if TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 20 == 1 }) {
+                if TICK.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 20 == 1 }) || ui.global::<Shell>().get_screen_off() {
                     calendar_reminders(&ui);
                 }
             }
@@ -3048,6 +3074,10 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
     if live { start_hw_thread(); }
     if live { hw.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(5), move || {
         if let Some(ui) = w.upgrade() {
+            thread_local! { static HW_OFF: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+            if ui.global::<Shell>().get_screen_off() && HW_OFF.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 6 != 0 }) {
+                return;
+            }
             push_hw(&ui);
         }
     }); }
@@ -3057,6 +3087,10 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
         let w = ui.as_weak();
         plug.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(250), move || {
             if let Some(ui) = w.upgrade() {
+                thread_local! { static PL_OFF: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+                if ui.global::<Shell>().get_screen_off() && PL_OFF.with(|t| { let n = t.get().wrapping_add(1); t.set(n); n % 4 != 0 }) {
+                    return;
+                }
                 check_plug(&ui);
             }
         });

@@ -105,6 +105,10 @@ export component AppWindow inherits Window {
     default-font-family: "Google Sans Flex";
 
     property <bool> unlocked: Shell.screen != ScreenId.lock;
+    // Screen off: nothing under the black layer is drawn or animated, so the
+    // clock and battery updates cost almost nothing (0.6.0 kept redrawing
+    // the whole interface behind it: battery drain while locked)
+    property <bool> awake: !Shell.screen-off;
     property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio";
 
     // Avanzamento del gesto di chiusura (0 = app intera, 1 = scheda piccola)
@@ -124,7 +128,7 @@ export component AppWindow inherits Window {
         // covers it, and a translucent home is a full-screen layer to blend.
         // Lite hides it at once; on the GPU only once the window has fully grown
         // and is not being dragged or easing back from a drag
-        visible: !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001))) && !(DetoxG.active && !Shell.app-open);
+        visible: root.awake && !(Shell.app-open && !root.dragging && (Theme.lite || (host.t > 0.999 && host.dp < 0.001))) && !(DetoxG.active && !Shell.app-open);
         // No scaling of the home while an app opens or closes: a scale that
         // changes every frame makes Skia rasterize every label and icon again
         // at a new size, on the CPU (open and close at about 5 fps, 0.4.93).
@@ -133,7 +137,7 @@ export component AppWindow inherits Window {
     // Detox on: the quiet home takes the home's place (apps still open over it)
     if DetoxG.active: DetoxHome {
         width: root.width; height: root.height;
-        visible: Shell.screen == ScreenId.home && !(Shell.app-open && !root.dragging && host.t > 0.999);
+        visible: root.awake && Shell.screen == ScreenId.home && !(Shell.app-open && !root.dragging && host.t > 0.999);
     }
     // Home dimmed under an app: one translucent rectangle over it. An opacity
     // on the home itself made the GPU draw the whole home into a layer and
@@ -158,7 +162,7 @@ export component AppWindow inherits Window {
         animate opacity { duration: 280ms; easing: Theme.ease; }
         // Hidden: skip the whole subtree (otherwise every item is still
         // walked and bounds-tested each frame)
-        visible: self.opacity > 0.01;
+        visible: root.awake && self.opacity > 0.01;
     }
 
     // Finestra app: nasce dall'icona toccata e si espande a tutto schermo.
@@ -182,7 +186,7 @@ export component AppWindow inherits Window {
         property <length> from-h: Shell.from-h >= 0px ? Shell.from-h : Shell.from-size;
         height: self.from-h + (self.card-h - self.from-h) * self.t;
         border-radius: (Shell.from-h >= 0px ? 20px : Shell.from-size * 0.4) * (1 - self.t) + 32px * min(1, self.dp * 4) * self.t;
-        visible: self.t > 0.002;
+        visible: root.awake && self.t > 0.002;
         clip: true;
         background: Theme.surface;
 
@@ -273,7 +277,7 @@ export component AppWindow inherits Window {
     // redraws when an app opens or closes, only its colour follows what is
     // under it (the wallpaper or the app)
     // (not over Detox: its home draws its own, and none at night)
-    if Shell.screen == ScreenId.home && !Shell.controls-open && !(DetoxG.active && !Shell.app-open): StatusBar {
+    if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !(DetoxG.active && !Shell.app-open): StatusBar {
         system: true; y: 0; width: root.width;
         fg: Shell.app-open ? Theme.on-surface : Style.wp-ink;
         animate fg { duration: 220ms; easing: Theme.ease; }
@@ -432,7 +436,7 @@ export component AppWindow inherits Window {
         width: root.width; height: root.height;
         y: Shell.controls-open ? -self.lift : -root.height + min(root.height, Shell.controls-drag * 1.15);
         animate y { duration: (Shell.controls-drag > 0px || self.lift > 0px) ? 0ms : (Theme.lite ? 260ms : 380ms); easing: Theme.lite ? ease-out : spring(0.15); }
-        visible: self.y > -root.height + 0.5px;
+        visible: root.awake && self.y > -root.height + 0.5px;
     }
 
     // Notifica a comparsa: scende dall'alto, tocca per aprire, scorri su per chiudere
@@ -476,7 +480,7 @@ export component AppWindow inherits Window {
         width: root.width; height: root.height;
         y: Shell.screen == ScreenId.lock ? 0px : -root.height;
         animate y { duration: Theme.slow; easing: Theme.ease; }
-        visible: self.y > -root.height + 0.5px;
+        visible: root.awake && self.y > -root.height + 0.5px;
     }
 
     call := CallOverlay {

@@ -805,6 +805,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     ui.global::<Style>().set_labels(on);
                 }
                 if k == "nightlight" {
+                    crate::controller::push_toggles(&ui, &s);
                     drop(s);
                     crate::controller::update_night(&ui);
                 }

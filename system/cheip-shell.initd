@@ -73,7 +73,8 @@ start_pre() {
 		dmesg 2>/dev/null | grep -i smbb | tail -n 3 | cut -c1-110 >> /var/log/cheip-charger.txt
 		# (No register dump here: reading the regmap "registers" file reads every
 		# PMIC address over SPMI, floods the kernel log and stalls the phone)
-		sleep 10
+		# screen off: once a minute (fewer wakeups, the CPU can rest)
+		if [ -e /run/cheip-screen-off ]; then sleep 60; else sleep 10; fi
 	  done ) >/dev/null 2>&1 &
 	# Clock. The Lumia keeps no time for Linux (its RTC can't be written), so
 	# every boot started in 2024 and HTTPS refused every site. The last known
@@ -137,7 +138,7 @@ start_pre() {
 		# Only this file is flushed, only when it grew, and it stops at 4 MB: a
 		# full "sync" every 5 s stalled the eMMC (lag that grew with the log)
 		( f=/var/log/cheip-kmsg.log; cat /dev/kmsg > $f & c=$!; last=0
-		  while :; do sleep 10
+		  while :; do if [ -e /run/cheip-screen-off ]; then sleep 60; else sleep 10; fi
 			n=$(stat -c %s $f 2>/dev/null || echo 0)
 			[ "$n" -gt 4194304 ] && { kill $c; sync -d $f; exit 0; }
 			[ "$n" != "$last" ] && { sync -d $f 2>/dev/null; last=$n; }

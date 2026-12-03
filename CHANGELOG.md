@@ -2,6 +2,10 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.3
+- Battery with the screen off: nothing is drawn under the black screen any more (0.6.0 kept redrawing the whole interface behind it), the clock, battery and hardware readings slow down to every 20 to 30 seconds, the charger and kernel log checks to once a minute
+- Night Light tile in quick settings, in sync with Settings, Display, Night Light
+
 ## 0.6.2
 - Battery Saver: the quick settings tile and Settings always agree (turning it off from the tile left it on in Settings)
 - Battery Saver on: two cores and 787 MHz at once, and Settings, System says so (Cores "2 of 4 on, Battery Saver", the speed slider replaced by what the saver is doing)
