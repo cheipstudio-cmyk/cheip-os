@@ -390,7 +390,11 @@ def main():
     # down when idle (SPM "standalone power collapse") instead of only
     # waiting for interrupts. The SAW nodes are already in the tree; this adds
     # the idle state. Off by default and off again by itself after a crash
-    if os.path.exists("/var/lib/cheip/deepsleep") and "qcom,idle-state-spc" not in dts:
+    # Deep sleep and the graphics overclock hung the kernel at start on the
+    # Lumia 735 (03/12), before any guard could run: never written into the
+    # device tree any more, and taken out of older ones
+    UNSAFE_DT = False
+    if UNSAFE_DT and os.path.exists("/var/lib/cheip/deepsleep") and "qcom,idle-state-spc" not in dts:
         spc_ph = max(used | {0x100}) + 0x50
         used.add(spc_ph)
         def cpus(body):
@@ -402,7 +406,7 @@ def main():
             dts, _ = edit_node(dts, r"^\tcpus \{", cpus)
         except (Exception, SystemExit) as e:
             print(f"deep sleep not added: {e}", file=sys.stderr)
-    elif not os.path.exists("/var/lib/cheip/deepsleep") and "qcom,idle-state-spc" in dts:
+    elif (not UNSAFE_DT or not os.path.exists("/var/lib/cheip/deepsleep")) and "qcom,idle-state-spc" in dts:
         dts = re.sub(r"\n\t*cpu-idle-states = <0x[0-9a-f]+>;", "", dts)
         dts = re.sub(r"\n\t*idle-states \{\s*spc \{[^}]*\};\s*\};", "", dts)
 
@@ -430,13 +434,13 @@ def main():
     # the stock 450 MHz. Off again by itself after a crash (cheip-helper)
     def gpu(b):
         b = set_prop(b, "status", '"okay"')
-        if os.path.exists("/var/lib/cheip/oc-gpu") and "opp-533333333" not in b:
+        if UNSAFE_DT and os.path.exists("/var/lib/cheip/oc-gpu") and "opp-533333333" not in b:
             i = b.index("opp-table {")
             e = block(b, i)
             t = b[i:e]
             t = t[:-3] + "\n\t\t\t\topp-533333333 {\n\t\t\t\t\topp-hz = <0x00 0x1fca0555>;\n\t\t\t\t};\n" + t[-3:]
             b = b[:i] + t + b[e:]
-        elif not os.path.exists("/var/lib/cheip/oc-gpu") and "opp-533333333" in b:
+        elif (not UNSAFE_DT or not os.path.exists("/var/lib/cheip/oc-gpu")) and "opp-533333333" in b:
             # overclock switched off: the extra step goes away again
             b = re.sub(r"\n\t*opp-533333333 \{[^}]*\};", "", b)
         return b

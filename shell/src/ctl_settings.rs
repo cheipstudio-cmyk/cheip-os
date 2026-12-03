@@ -680,16 +680,11 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 } else {
                     off("Overclock", "Not available on this processor")
                 },
-                if gpu_oc_available() || !st.live {
-                    sw("x:gpuoc", "Graphics overclock", &if std::path::Path::new("/var/lib/cheip/oc-gpu-crashed").exists() {
-                        "Turned off: the phone restarted while testing it".to_string()
-                    } else {
-                        format!("From the next restart; {}", gpu_max_label())
-                    }, gpu_oc_on(st))
-                } else {
-                    off("Graphics overclock", "Not available on this phone")
-                },
-                sw("x:deepsleep", "Deep sleep", if std::path::Path::new("/var/lib/cheip/ds-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Cores power down when idle: more battery. Experimental, from the next restart" }, pb(st, "deepsleep", false)),
+                // both lived in the device tree and could stop the phone from
+                // starting before any guard ran (03/12): off until they are
+                // made safe, with the reason
+                off("Graphics overclock", "Not safe on this phone yet: it could stop it from starting"),
+                off("Deep sleep", "Not safe on this phone yet: it could stop it from starting"),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),

@@ -17,7 +17,7 @@ import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay } from "clock.slint";
 import { CalculatorApp } from "calculator.slint";
 import { SetupScreen } from "setup.slint";
-import { Icon, Icons, StatusBar, Shapes, PillButton } from "components.slint";
+import { Icon, Icons, StatusBar, Shapes, PillButton, CheipLoader } from "components.slint";
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 
@@ -697,6 +697,22 @@ export component AppWindow inherits Window {
                 }
                 pta := TouchArea { clicked => { Shell.power-menu = false; Shell.power-action(item.id); } }
             }
+        }
+    }
+
+    // Shutting down or restarting: the screen goes dark, the wheel turns
+    // until the power goes, so it is clear the phone is on it
+    if Shell.powering != "": Rectangle {
+        background: #000000;
+        opacity: 0;
+        init => { self.opacity = 1; }
+        animate opacity { duration: 260ms; easing: Theme.ease; }
+        TouchArea { }
+        CheipLoader { x: (parent.width - 64px) / 2; y: parent.height / 2 - 60px; size: 64px; tint: #9ef2e0; }
+        Text {
+            y: parent.height / 2 + 22px; width: parent.width; horizontal-alignment: center;
+            text: Shell.powering == "reboot" ? "Restarting" : "Powering off";
+            color: #e8efec; font-family: Theme.display; font-size: 22px; font-weight: 500;
         }
     }
 

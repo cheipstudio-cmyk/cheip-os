@@ -2795,9 +2795,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     sysg.on_check_update(with!(ui, st, |ui, s| { check_update(&ui, s.live); }));
     sysg.on_install_update(with!(ui, st, |ui, s| { install_update(&ui, s.live); }));
-    sysg.on_reboot_now(with!(ui, st, |_ui, s| {
+    sysg.on_reboot_now(with!(ui, st, |ui, s| {
+        ui.global::<Shell>().set_powering("reboot".into());
         if s.live {
-            sys::helper(&["power", "reboot"]);
+            std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
         }
     }));
     sysg.on_android_toggle(with!(ui, st, |ui, s| {
@@ -3285,8 +3286,15 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     shell.on_power_action(|id| {
         match id.as_str() {
-            "off" => { sys::helper(&["power", "off"]); }
-            "reboot" => { sys::helper(&["power", "reboot"]); }
+            // the dark screen with the wheel first, the helper off the UI
+            // thread (it saves the boot files before the power goes)
+            "off" | "reboot" => {
+                let how = if id.as_str() == "off" { "off" } else { "reboot" };
+                if let Some(ui) = ui_handle() {
+                    ui.global::<Shell>().set_powering(how.into());
+                }
+                std::thread::spawn(move || { sys::helper(&["power", how]); });
+            }
             _ => on_key(crate::keys::Key::Power),
         }
     });

@@ -286,6 +286,8 @@ export global Shell {
     in-out property <bool> has-app-shot: false;
     // Power menu (long press on the power key or the button in Controls)
     in-out property <bool> power-menu: false;
+    // "off" or "reboot" while the phone shuts down: a full screen with the wheel
+    in-out property <string> powering: "";
     callback power-action(string);
     callback unlock();
     callback search(string);
