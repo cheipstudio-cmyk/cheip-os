@@ -529,13 +529,13 @@ export component SettingsApp inherits Rectangle {
         }
         Header { text: "   Since last charge"; }
         GroupItem {
-            first: true; last: true; height: 64px + max(1, Sys.bat-apps.length) * 52px;
-            Text { x: 20px; y: 16px; width: parent.width - 40px; text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; overflow: elide; }
-            if Sys.bat-apps.length == 0: Text { x: 20px; y: 52px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+            first: true; last: true; height: 84px + max(1, Sys.bat-apps.length) * 52px;
+            Text { x: 20px; y: 14px; width: parent.width - 40px; height: 48px; text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; wrap: word-wrap; vertical-alignment: top; }
+            if Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
             for b[i] in Sys.bat-apps: Rectangle {
-                x: 16px; y: 54px + i * 52px; width: parent.width - 32px; height: 46px;
+                x: 16px; y: 74px + i * 52px; width: parent.width - 32px; height: 46px;
                 Rectangle {
-                    width: 36px; height: 36px; y: 5px; border-radius: 18px; background: Theme.primary-container;
+                    x: 0; width: 36px; height: 36px; y: 5px; border-radius: 18px; background: Theme.primary-container;
                     Icon { d: b.glyph; size: 20px; tint: Theme.on-primary-container; }
                 }
                 Text { x: 48px; y: 4px; width: parent.width - 110px; text: b.name; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; overflow: elide; }

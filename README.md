@@ -44,7 +44,7 @@ One big clock in twelve styles and your colour, the three apps you choose, calls
 Phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox, written for Cheip OS. When you need more, the Store has Android apps (in their own space) and desktop Linux apps scaled for the phone.
 
 <p align="center">
-  <img src="site/img/new-phone.webp" width="24%" alt="Phone, in a call">
+  <img src="site/img/new-phone.webp" width="24%" alt="Phone, recent calls">
   <img src="site/img/new-messages.webp" width="24%" alt="A conversation in Messages">
   <img src="site/img/new-notes.webp" width="24%" alt="A checklist note">
   <img src="site/img/new-files.webp" width="24%" alt="Files with two folders selected">
@@ -53,6 +53,7 @@ Phone, messages, clock, calendar, notes, calculator, weather, music, radio, file
   <img src="site/img/store-android.webp" width="24%" alt="Android apps in the Store">
   <img src="site/img/store-linux.webp" width="24%" alt="Linux apps in the Store">
   <img src="site/img/new-storage.webp" width="24%" alt="Storage, app by app">
+  <img src="site/img/new-battery.webp" width="24%" alt="Battery since last charge">
   <img src="site/img/new-volume-two.webp" width="24%" alt="Ring and media volume">
 </p>
 

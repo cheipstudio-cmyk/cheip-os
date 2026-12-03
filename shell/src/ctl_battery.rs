@@ -165,3 +165,14 @@ pub fn start() {
         *t.borrow_mut() = Some(timer);
     });
 }
+
+/// Sample numbers for the preview renders (site and README screenshots)
+pub fn demo(ui: &crate::AppWindow) {
+    let rows: Vec<BatApp> = [("Browser", "browser", 0.31), ("Home and system", "settings", 0.24), ("Music", "music", 0.17), ("Messages", "messages", 0.12), ("Phone", "phone", 0.09)]
+        .iter()
+        .map(|(n, id, s)| BatApp { name: (*n).into(), glyph: glyph(ui, id), share: *s, detail: format!("{}%", (s * 100.0_f32).round() as i32).into() })
+        .collect();
+    let sys = ui.global::<Sys>();
+    sys.set_screen_on_time("Screen on 5 h 12 min in the 19 h 40 min since unplugged".into());
+    sys.set_bat_apps(crate::controller::model(rows));
+}

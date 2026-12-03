@@ -842,7 +842,9 @@ fn main() {
         shell.invoke_open_app("settings".into(), 100.0, 300.0, 56.0);
         ctx.advance(900);
         ui.global::<cheip_shell::Settings>().invoke_open_page("battery".into());
-        ctx.advance(800);
+        ctx.advance(300);
+        cheip_shell::ctl_battery::demo(&ui);
+        ctx.advance(600);
         ctx.shot("battery");
         ui.global::<cheip_shell::Sys>().set_standby_sheet(true);
         ctx.advance(600);
