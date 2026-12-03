@@ -228,7 +228,7 @@ const OPTIONS: [(&str, &[&str]); 12] = [
     ("lock_right", &["Camera", "Flashlight", "Calculator", "Notes", "None"]),
     ("anim", &["1x", "0.5x", "Off", "1.5x"]),
     ("dns", &["Automatic", "Off"]),
-    ("gridcols", &["4 columns", "3 columns", "2 columns, big icons"]),
+    ("gridcols", &["4 x 4 (columns x rows)", "4 x 3", "3 x 4", "3 x 3", "2 columns, big icons"]),
     ("iconsize", &["Small", "Normal", "Large"]),
 ];
 
@@ -240,7 +240,7 @@ fn opt(st: &State, k: &str) -> String {
         // older switch: on = camera
         "powerapp" => if st.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() },
         "lock_left" => "Flashlight".into(),
-        "gridcols" => "4 columns".into(),
+        "gridcols" => "4 x 4 (columns x rows)".into(),
         "iconsize" => "Normal".into(),
         "lock_right" => "Camera".into(),
         _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v[0].to_string()).unwrap_or_default(),
@@ -564,6 +564,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let (zu, zt, fu, ft) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
             let mut v = vec![
                 val("", "Languages", "English (United States)"),
+                nav("nav:gestures", "Gestures", &format!("Power twice opens {}", opt(st, "powerapp").to_lowercase()), i.get_gesture_f()),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
@@ -1271,7 +1272,12 @@ pub fn page_open(page: &str) -> bool {
 /// Home grid columns and icon size from Settings
 pub fn apply_grid(ui: &AppWindow, st: &State) {
     let style = ui.global::<crate::Style>();
-    style.set_grid_cols(opt(st, "gridcols").chars().next().and_then(|c| c.to_digit(10)).map(|d| d as i32).unwrap_or(4));
+    // "4 x 3": four columns, three rows; older values ("3 columns") have no
+    // rows and keep as many as fit
+    let g = opt(st, "gridcols");
+    let mut digits = g.chars().filter_map(|c| c.to_digit(10)).map(|d| d as i32);
+    style.set_grid_cols(digits.next().unwrap_or(4));
+    style.set_grid_rows(if g.contains(" x ") { digits.next().unwrap_or(0) } else { 0 });
     style.set_icon_size(match opt(st, "iconsize").as_str() {
         "Small" => 0,
         "Large" => 2,
