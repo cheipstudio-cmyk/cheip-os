@@ -940,6 +940,17 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         STACK.with(|k| *k.borrow_mut() = if page.is_empty() { vec![] } else { vec![page.to_string()] });
         ERASE_ARMED.with(|e| e.set(false));
         show(&ui, &s);
+        if page.as_str() == "battery" {
+            // the app list fills in once the page has slid in, with a wheel
+            // meanwhile, instead of jumping in at the next battery reading
+            ui.global::<Sys>().set_bat_ready(false);
+            let w = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(380), move || {
+                if let Some(ui) = w.upgrade() {
+                    crate::ctl_battery::push(&ui);
+                }
+            });
+        }
     }));
     s.on_back(with!(ui, st, |ui, s| {
         STACK.with(|k| {

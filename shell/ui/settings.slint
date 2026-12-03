@@ -545,9 +545,16 @@ export component SettingsApp inherits Rectangle {
         Header { text: "   Since last charge"; }
         GroupItem {
             first: true; last: true; height: 84px + max(1, Sys.bat-apps.length) * 52px;
-            Text { x: 20px; y: 14px; width: parent.width - 40px; height: 48px; text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; wrap: word-wrap; vertical-alignment: top; }
-            if Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
+            Text { x: 20px; y: 14px; width: parent.width - 40px; height: 48px; opacity: Sys.bat-ready ? 1 : 0; animate opacity { duration: 260ms; } text: Sys.screen-on-time; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; wrap: word-wrap; vertical-alignment: top; }
+            // loading: a turning wheel, then the list fades in
+            if !Sys.bat-ready: Rectangle {
+                x: (parent.width - 32px) / 2; y: 90px; width: 32px; height: 32px;
+                Icon { d: Icons.sync-f; size: 28px; tint: Theme.primary; transform-rotation: (animation-tick() / 1ms) * 0.36deg; }
+            }
+            if Sys.bat-ready && Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
             for b[i] in Sys.bat-apps: Rectangle {
+                opacity: Sys.bat-ready ? 1 : 0;
+                animate opacity { duration: 300ms; delay: i * 40ms; }
                 x: 16px; y: 74px + i * 52px; width: parent.width - 32px; height: 46px;
                 Rectangle {
                     x: 0; width: 36px; height: 36px; y: 5px; border-radius: 18px; background: Theme.primary-container;

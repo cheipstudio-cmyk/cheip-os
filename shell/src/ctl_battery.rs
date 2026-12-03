@@ -156,6 +156,7 @@ pub fn push(ui: &crate::AppWindow) {
     let ago = (chrono::Local::now().timestamp() - since).max(0) as u64;
     sys.set_screen_on_time(if sys.get_charging() { "Charging now".into() } else { format!("Screen on {} in the {} since unplugged", dur(screen), dur(ago)).into() });
     sys.set_bat_apps(crate::controller::model(rows));
+    sys.set_bat_ready(true);
 }
 
 pub fn start() {
@@ -175,4 +176,5 @@ pub fn demo(ui: &crate::AppWindow) {
     let sys = ui.global::<Sys>();
     sys.set_screen_on_time("Screen on 5 h 12 min in the 19 h 40 min since unplugged".into());
     sys.set_bat_apps(crate::controller::model(rows));
+    sys.set_bat_ready(true);
 }
