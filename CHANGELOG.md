@@ -2,9 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.6
+- The Calculator package really builds now (0.6.5 kept the built-in copy: its package failed on a build check)
+
 ## 0.6.5
 - First Cheip app as a package of its own: the Calculator (cheip-app-calculator 1.0.0). It runs as its own program in the shell's compositor, follows your theme live, keeps the soft haptic. Uninstalling it removes the package, getting it from the Store downloads it, and it gets updates on its own version. Phones updated from older builds fetch it once in the background; without it the built-in copy keeps working
-- Settings, System, Extra RAM and the slider match (from 0.6.4)
 
 ## 0.6.4
 - Settings: "Security & lock screen" (PIN, pattern, the two lock screen shortcuts) and "Location" on the main page; Night Light in Display & touch

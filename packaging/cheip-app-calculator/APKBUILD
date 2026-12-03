@@ -11,7 +11,8 @@ url="https://cheipstudio.org"
 arch="armv7"
 license="GPL-3.0-or-later"
 depends="libxkbcommon wayland-libs-client fontconfig freetype"
-options="!check !strip"
+# dependencies are listed above: the build chroot has none of them installed
+options="!check !strip !tracedeps"
 source="cheip-os-$_osver.tar.gz"
 builddir="$srcdir/cheip-os-$_osver"
 
