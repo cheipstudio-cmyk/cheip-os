@@ -175,6 +175,34 @@ def main():
     except (Exception, SystemExit) as e:  # never lose SMP and Wi-Fi over this
         print(f"CPU OPP not added: {e}", file=sys.stderr)
 
+    # --- 3b''. Deep sleep (opt-in, Settings > System): the CPU cores power
+    # down when idle (SPM "standalone power collapse") instead of only
+    # waiting for interrupts. The SAW nodes are already in the tree; this adds
+    # the idle state. Off by default and off again by itself after a crash
+    if os.path.exists("/var/lib/cheip/deepsleep") and "qcom,idle-state-spc" not in dts:
+        spc_ph = max(used | {0x100}) + 0x50
+        used.add(spc_ph)
+        def cpus(body):
+            body = body[:-3] + (f"\n\t\tidle-states {{\n\t\t\tspc {{\n\t\t\t\tcompatible = \"qcom,idle-state-spc\";\n"
+                                f"\t\t\t\tentry-latency-us = <0x96>;\n\t\t\t\texit-latency-us = <0xc8>;\n"
+                                f"\t\t\t\tmin-residency-us = <0x7d0>;\n\t\t\t\tphandle = <{spc_ph:#x}>;\n\t\t\t}};\n\t\t}};\n") + body[-3:]
+            return re.sub(r"(\n(\t\t)cpu@[0-3] \{)", lambda m: m.group(1) + f"\n\t\t\tcpu-idle-states = <{spc_ph:#x}>;", body)
+        try:
+            dts, _ = edit_node(dts, r"^\tcpus \{", cpus)
+        except (Exception, SystemExit) as e:
+            print(f"deep sleep not added: {e}", file=sys.stderr)
+    elif not os.path.exists("/var/lib/cheip/deepsleep") and "qcom,idle-state-spc" in dts:
+        dts = re.sub(r"\n\t*cpu-idle-states = <0x[0-9a-f]+>;", "", dts)
+        dts = re.sub(r"\n\t*idle-states \{\s*spc \{[^}]*\};\s*\};", "", dts)
+
+    # --- 3d. The other two I2C buses Windows uses (BLSP1 QUP4 and QUP5): on,
+    # so the light and proximity sensor can be found (Settings, scan on boot)
+    for addr in ("f9926000", "f9927000"):
+        try:
+            dts, _ = edit_node(dts, rf"^\t\ti2c@{addr} \{{", lambda b: set_prop(b, "status", '"okay"'))
+        except (Exception, SystemExit) as e:
+            print(f"i2c {addr} not enabled: {e}", file=sys.stderr)
+
     # --- 3c. Touchscreen: give the Synaptics chip time after power on. Without
     # it the first read after a warm reboot got no answer (-ENXIO) and there
     # was no touch at all until a cold start

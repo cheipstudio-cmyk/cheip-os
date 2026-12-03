@@ -594,6 +594,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 } else {
                     off("Overclock", "Not available on this processor")
                 },
+                sw("x:deepsleep", "Deep sleep", if std::path::Path::new("/var/lib/cheip/ds-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Cores power down when idle: more battery. Experimental, from the next restart" }, pb(st, "deepsleep", false)),
                 val("", "Processor", &sysg.get_cpu_clock()),
                 val("", "Cores", &sysg.get_cores()),
                 val("", "Graphics", &sysg.get_gpu_clock()),
@@ -1083,6 +1084,18 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 toast(&ui, "Could not change the update channel");
             } else {
                 toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
+            }
+        } else if key == "x:deepsleep" {
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                s.store.data.prefs.insert("deepsleep".into(), if on { "1" } else { "0" }.into());
+                s.store.save();
+                let live = s.live;
+                drop(s);
+                if live {
+                    busy_while("x:deepsleep", move || { crate::system::helper(&["deepsleep", if on { "on" } else { "off" }]); });
+                }
+                toast(&ui, if on { "Deep sleep on from the next restart" } else { "Deep sleep off from the next restart" });
             }
         } else if key == "x:overclock" {
             if let Some(st) = shared() {

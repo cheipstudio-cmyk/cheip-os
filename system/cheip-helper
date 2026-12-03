@@ -456,16 +456,52 @@ case "${1:-}" in
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
 		;;
+	deepsleep)
+		# CPU deep sleep (device tree, from the next start), armed for a test
+		# run like the overclock: a crash before "deepsleep ok" turns it off
+		mkdir -p /var/lib/cheip
+		case "${2:-}" in
+			on) touch /var/lib/cheip/deepsleep /var/lib/cheip/ds-testing; rm -f /var/lib/cheip/ds-booted /var/lib/cheip/ds-crashed; oc_dtb ;;
+			off) rm -f /var/lib/cheip/deepsleep /var/lib/cheip/ds-testing /var/lib/cheip/ds-booted; oc_dtb ;;
+			*) echo "uso: deepsleep on|off" >&2; exit 2 ;;
+		esac
+		;;
+	stable)
+		# ten minutes up with the device tree settings on: they are kept
+		rm -f /var/lib/cheip/ds-testing /var/lib/cheip/ds-booted /var/lib/cheip/oc-gpu-testing /var/lib/cheip/oc-gpu-booted
+		;;
+	i2cscan)
+		# read only: which addresses answer on every I2C bus (finding the
+		# light sensor); kept for the phone report
+		python3 - > /var/log/cheip-i2c.txt 2>&1 <<'PY' || true
+import fcntl, os, glob
+for dev in sorted(glob.glob("/dev/i2c-*")):
+    try:
+        fd = os.open(dev, os.O_RDWR)
+    except OSError as e:
+        print(dev, "no", e); continue
+    found = []
+    for a in range(0x08, 0x78):
+        try:
+            fcntl.ioctl(fd, 0x0706, a); os.read(fd, 1); found.append(hex(a))
+        except OSError:
+            pass
+    print(dev, found)
+    os.close(fd)
+PY
+		cat /var/log/cheip-i2c.txt
+		;;
 	overclock)
 		# Overclock on: armed for a test run; "boost ok" after ten stable
 		# minutes. Off: back to the normal top speed
 		mkdir -p /var/lib/cheip
 		case "${2:-}" in
-			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-gpu /var/lib/cheip/oc-testing /run/cheip-oc-session
+			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-gpu /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu-testing /run/cheip-oc-session
+				rm -f /var/lib/cheip/oc-gpu-booted
 				# the graphics step lives in the device tree: rebuilt now, used from the next start
 				oc_dtb ;;
 			ok) rm -f /var/lib/cheip/oc-testing ;;
-			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu
+			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu /var/lib/cheip/oc-gpu-testing /var/lib/cheip/oc-gpu-booted
 				oc_dtb
 				p=$(cat /var/lib/cheip/perf 2>/dev/null)
 				case "$p" in ''|*[!0-9]*) ;; *) [ "$p" -gt 1190400 ] && echo 1190400 > /var/lib/cheip/perf ;; esac ;;
@@ -484,6 +520,22 @@ case "${1:-}" in
 			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu
 			touch /var/lib/cheip/oc-crashed
 			oc_dtb
+		fi
+		# Settings that live in the device tree (deep sleep, graphics
+		# overclock) are tested on the first start that uses them: a second
+		# start before "stable" means the phone crashed with them on
+		if [ ! -e /run/cheip-boot-checked ]; then
+			touch /run/cheip-boot-checked
+			for t in ds oc-gpu; do
+				[ -e /var/lib/cheip/$t-testing ] || continue
+				if [ -e /var/lib/cheip/$t-booted ]; then
+					rm -f /var/lib/cheip/$t-testing /var/lib/cheip/$t-booted
+					case $t in ds) rm -f /var/lib/cheip/deepsleep; touch /var/lib/cheip/ds-crashed ;; oc-gpu) rm -f /var/lib/cheip/oc-gpu /var/lib/cheip/oc; touch /var/lib/cheip/oc-crashed ;; esac
+					oc_dtb
+				else
+					touch /var/lib/cheip/$t-booted
+				fi
+			done
 		fi
 		if [ -w $B ]; then
 			if [ -e /var/lib/cheip/oc ]; then echo 1 > $B 2>/dev/null; else echo 0 > $B 2>/dev/null; fi

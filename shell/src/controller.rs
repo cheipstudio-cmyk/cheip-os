@@ -3504,6 +3504,20 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     });
     push_standby(ui);
     crate::ctl_battery::start();
+    // device tree settings on test (deep sleep, graphics overclock): ten
+    // minutes up and they are kept; and a read only scan of the I2C buses
+    // for the phone report (where the light sensor sits)
+    if st.borrow().live {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(40));
+            sys::helper(&["i2cscan"]);
+            let pending = ["ds-booted", "oc-gpu-booted"].iter().any(|f| std::path::Path::new(&format!("/var/lib/cheip/{f}")).exists());
+            if pending {
+                std::thread::sleep(std::time::Duration::from_secs(560));
+                sys::helper(&["stable"]);
+            }
+        });
+    }
     {
         let s = st.borrow();
         let h24 = s.store.data.prefs.get("h24").map(|v| v == "1").unwrap_or(true);
