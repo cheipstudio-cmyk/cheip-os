@@ -163,6 +163,17 @@ adsp_start() {
 		echo "audio DSP: Wi-Fi broke, DSP off for good, Wi-Fi core restarted" >> "$LOG"
 	fi
 }
+# Once the DSP runs, the WCD9306 codec shows up on the SLIMbus and the
+# "Lumia 735" card registers. Nothing else sets its mixer here (no PipeWire),
+# so turn on the default paths from the UCM profile: speaker and phone mic
+audio_defaults() {
+	command -v alsaucm >/dev/null 2>&1 || return
+	for i in $(seq 1 30); do grep -q "Lumia 735" /proc/asound/cards 2>/dev/null && break; sleep 2; done
+	echo "SLIMbus: $(ls /sys/bus/slimbus/devices 2>/dev/null | tr '\n' ' ')" >> "$LOG"
+	grep -q "Lumia 735" /proc/asound/cards 2>/dev/null || { echo "audio: no Lumia 735 card" >> "$LOG"; return; }
+	alsaucm -c "Lumia 735" set _verb HiFi set _enadev Speaker set _enadev Mic >> "$LOG" 2>&1 \
+		&& echo "audio: speaker and mic on (UCM HiFi)" >> "$LOG" || echo "audio: UCM profile failed" >> "$LOG"
+}
 elf_u32() { od -A n -t u4 -j "$2" -N 4 "$1" | tr -d ' '; }
 elf_u16() { od -A n -t u2 -j "$2" -N 2 "$1" | tr -d ' '; }
 sleep 15
@@ -209,6 +220,7 @@ else
 	fi
 	# Audio DSP, last and only when safe
 	adsp_start
+	audio_defaults
 fi ) &
 dmesg | grep -iE "wcnss|pronto|wcn36xx|remoteproc|scm" | tail -n 15
 ip -o link | cut -d: -f2 | tr '\n' ' '
@@ -236,5 +248,6 @@ fi
   for r in /sys/class/remoteproc/remoteproc*; do echo "remoteproc $(cat "$r/name"): $(cat "$r/state")"; done
   ls /sys/bus/rpmsg/devices 2>/dev/null | grep -iE "apr|lpass" | tr '\n' ' '; echo
   ls /sys/bus/apr/devices 2>/dev/null | tr '\n' ' '; echo
-  dmesg | grep -iE "fe200000|adsp|q6core|apr|slim|asoc|snd" | tail -n 25
+  ls /sys/bus/slimbus/devices 2>/dev/null | tr '\n' ' '; echo
+  dmesg | grep -iE "fe200000|adsp|q6core|apr|slim|asoc|snd|wcd9306|tapan" | tail -n 30
   cat /proc/asound/cards ) >> "$LOG" 2>&1 &

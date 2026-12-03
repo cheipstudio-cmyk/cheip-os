@@ -6,7 +6,7 @@ pkgdesc="Shell di Cheip OS: home, controlli, app di sistema, OTA"
 url="https://cheipstudio.org"
 arch="armv7 aarch64 x86_64"
 license="GPL-3.0-or-later"
-depends="dtc python3 postmarketos-bootsplash libstdc++ umtprd cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli util-linux-misc modemmanager bluez alsa-utils bluez-alsa bluez-alsa-openrc bluez-alsa-utils
+depends="dtc python3 postmarketos-bootsplash libstdc++ umtprd cloud-utils-growpart e2fsprogs-extra lsblk findmnt doas mesa-dri-gallium mesa-egl mesa-gbm mesa-utils busybox-extras wireless-regdb libcap-setcap dropbear networkmanager-cli util-linux-misc modemmanager bluez alsa-utils bluez-alsa bluez-alsa-openrc bluez-alsa-utils alsa-ucm-conf
 	gst-plugins-base gst-plugins-good gst-libav mupdf-tools"
 makedepends="linux-firmware-qcom gcc musl-dev cargo eudev-dev libinput-dev libdrm-dev mesa-dev libxkbcommon-dev fontconfig-dev libseat-dev
 	gstreamer-dev gst-plugins-base-dev"
@@ -95,6 +95,10 @@ package() {
 	install -Dm644 keys/claude-dev.pub "$pkgdir"/usr/share/cheip/claude-dev.pub
 	install -Dm644 system/cheip-gpu.modprobe "$pkgdir"/etc/modprobe.d/cheip-gpu.conf
 	install -Dm644 system/cheip-sysctl.conf "$pkgdir"/etc/sysctl.d/90-cheip.conf
+	# ALSA UCM profile of the Lumia 735 sound card (card driver apq8096,
+	# long name "Lumia 735"): speaker, headphones, earpiece, mics
+	install -Dm644 "system/ucm/Lumia 735.conf" "$pkgdir/usr/share/alsa/ucm2/conf.d/apq8096/Lumia 735.conf"
+	install -Dm644 system/ucm/Lumia735/HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/Lumia735/HiFi.conf
 	# Adreno 305B microcode (the A305B uses the A330 one). In firmware/updates so
 	# it never clashes with a linux-firmware package in the image
 	for f in a330_pm4.fw a330_pfp.fw; do
