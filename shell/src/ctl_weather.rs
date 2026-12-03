@@ -20,7 +20,7 @@ struct Place {
 
 thread_local! {
     static RESULTS: RefCell<Vec<Place>> = const { RefCell::new(Vec::new()) };
-    static LAST: RefCell<Option<std::time::Instant>> = const { RefCell::new(None) };
+    static LAST: RefCell<Option<web_time::Instant>> = const { RefCell::new(None) };
 }
 
 fn pref(key: &str) -> Option<String> {
@@ -187,8 +187,8 @@ fn refresh(ui: &AppWindow) {
     let w = ui.global::<Weather>();
     w.set_loading(true);
     w.set_place(p.name.clone().into());
-    LAST.with(|l| *l.borrow_mut() = Some(std::time::Instant::now()));
-    std::thread::spawn(move || {
+    LAST.with(|l| *l.borrow_mut() = Some(web_time::Instant::now()));
+    crate::bg(move || {
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={:.4}&longitude={:.4}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7",
             p.lat, p.lon
@@ -241,7 +241,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         if q.chars().count() < 2 {
             return;
         }
-        std::thread::spawn(move || {
+        crate::bg(move || {
             let enc: String = q.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
             let r = get(&format!("https://geocoding-api.open-meteo.com/v1/search?name={enc}&count=8&language=en&format=json"));
             let found: Vec<Place> = r
@@ -306,7 +306,7 @@ pub fn opened(ui: &AppWindow) {
 /// A sample forecast for the screenshots
 pub fn preview(ui: &AppWindow) {
     save_places(&[Place { name: "Sesto Calende".into(), sub: "Lombardy, Italy".into(), lat: 45.73, lon: 8.63 }]);
-    LAST.with(|l| *l.borrow_mut() = Some(std::time::Instant::now()));
+    LAST.with(|l| *l.borrow_mut() = Some(web_time::Instant::now()));
     let mut hours_t = Vec::new();
     let mut hours_temp = Vec::new();
     let mut hours_code = Vec::new();

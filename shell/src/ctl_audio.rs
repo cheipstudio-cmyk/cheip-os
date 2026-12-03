@@ -283,7 +283,7 @@ fn push_lists(ui: &AppWindow) {
 
 pub fn scan_music(ui: &AppWindow) {
     ui.global::<Music>().set_scanning(true);
-    std::thread::spawn(|| {
+    crate::bg(|| {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"));
         let mut found = Vec::new();
         for d in ["Music", "Downloads", "Documents", ""] {
@@ -348,7 +348,7 @@ fn load_stations(query: Option<String>) {
     if let Some(ui) = controller::ui_handle() {
         r(&ui);
     }
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let url = match &query {
             Some(q) => format!("https://de1.api.radio-browser.info/json/stations/search?name={}&limit=40&hidebroken=true&order=votes&reverse=true", enc(q)),
             None => format!("https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/{}?limit=40&hidebroken=true&order=votes&reverse=true", crate::system::country_code()),
@@ -411,7 +411,7 @@ fn load_pods(query: Option<String>) {
         g.set_loading(true);
         g.set_error("".into());
     }
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let url = match &query {
             Some(q) => format!("https://itunes.apple.com/search?media=podcast&limit=30&term={}", enc(q)),
             None => format!("https://itunes.apple.com/search?media=podcast&limit=30&country={}&term=podcast", crate::system::country_code()),
@@ -464,7 +464,7 @@ fn open_pod(i: usize) {
         EPISODES.with(|e| e.borrow_mut().clear());
         push_lists(&ui);
     }
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let xml = get_text(&p.url).unwrap_or_default();
         let mut eps = Vec::new();
         for item in xml.split("<item").skip(1).take(60) {

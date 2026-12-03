@@ -174,9 +174,9 @@ fn start_tick() {
             return;
         }
         let timer = slint::Timer::default();
-        let mut last = std::time::Instant::now();
+        let mut last = web_time::Instant::now();
         timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(16), move || {
-            let now = std::time::Instant::now();
+            let now = web_time::Instant::now();
             let dt = (now - last).as_secs_f32().min(0.05);
             last = now;
             let Some(ui) = controller::ui_handle() else { return };

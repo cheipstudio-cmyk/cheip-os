@@ -88,7 +88,7 @@ fn load(ui: &AppWindow, shared: &Shared, url: String) {
         id
     };
     let weak = ui.as_weak();
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let res = web::fetch(&url);
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else { return };

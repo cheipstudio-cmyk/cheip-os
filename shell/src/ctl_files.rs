@@ -307,7 +307,7 @@ fn spawn_meta(ui: &AppWindow, items: Vec<Entry>) {
         return;
     }
     let weak = ui.as_weak();
-    std::thread::spawn(move || {
+    crate::bg(move || {
         // A blocchi, così la griglia si riempie man mano
         for chunk in todo.chunks(12) {
             let res = build_meta(chunk);
@@ -331,7 +331,7 @@ pub fn index(ui: &AppWindow, st: &Shared, background: bool) {
     }
     ui.global::<Files>().set_scanning(true);
     let weak = ui.as_weak();
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let all = media::scan(&home);
         let _ = slint::invoke_from_event_loop(move || {
             let (Some(ui), Some(st)) = (weak.upgrade(), crate::controller::shared()) else { return };

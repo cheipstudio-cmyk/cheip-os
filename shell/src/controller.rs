@@ -553,7 +553,7 @@ fn sys_set_volume(v: f32) {
     if BUSY.swap(true, Ordering::SeqCst) {
         return;
     }
-    std::thread::spawn(|| {
+    crate::bg(|| {
         let mut done = u32::MAX;
         loop {
             let w = WANT.load(Ordering::Relaxed);
@@ -1134,7 +1134,7 @@ fn android_phase_any(phase: &str, p: f32, text: &str) {
 
 /// Read Android's state now (after an action), not in 30 seconds
 fn refresh_android_now() {
-    std::thread::spawn(|| {
+    crate::bg(|| {
         android_slow_round();
         let _ = slint::invoke_from_event_loop(|| {
             if let Some(ui) = ui_handle() {
@@ -1312,7 +1312,7 @@ pub fn set_usb_files(ui: &AppWindow, on: bool) {
         }
     }
     toast(ui, if on { "Turning on file transfer…" } else { "File transfer off" });
-    std::thread::spawn(move || {
+    crate::bg(move || {
         let ok = sys::helper(&["usb", "files", if on { "on" } else { "off" }]);
         eprintln!("usb: file transfer {} -> {}", if on { "on" } else { "off" }, if ok { "ok" } else { "failed" });
         let _ = slint::invoke_from_event_loop(move || {
@@ -1914,7 +1914,7 @@ fn capture_app(ui: &AppWindow) {
     // the closing gesture
     {
         let rgb: Vec<u8> = out.as_slice().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-        std::thread::spawn(move || {
+        crate::bg(move || {
             let mut f = format!("P6\n{tw} {th}\n255\n").into_bytes();
             f.extend_from_slice(&rgb);
             let _ = std::fs::write("/tmp/cheip-shot.ppm", f);

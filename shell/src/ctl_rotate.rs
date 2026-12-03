@@ -59,6 +59,10 @@ fn orientation(x: f32, y: f32, z: f32) -> Option<u32> {
 /// Sensor thread: reads 5 times a second while auto-rotate is on and the
 /// screen is on; the same answer three times in a row counts
 fn start_sensor() {
+    // no sensor (and no threads) in the browser demo
+    if cfg!(target_arch = "wasm32") {
+        return;
+    }
     if RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }

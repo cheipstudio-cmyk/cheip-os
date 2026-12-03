@@ -52,24 +52,53 @@ pub mod vfs;
 #[cfg(target_arch = "wasm32")]
 mod vfs_data;
 
+/// Work off the UI thread. On the phone this is std::thread::spawn; the
+/// browser demo has no threads (a spawn there stops the whole page), so the
+/// work runs right away: on the web it only meets the demo's in-memory data
+pub fn bg<F: FnOnce() + Send + 'static>(f: F) {
+    #[cfg(not(target_arch = "wasm32"))]
+    std::thread::spawn(f);
+    #[cfg(target_arch = "wasm32")]
+    f();
+}
+
 /// Demo nel browser: stessa shell, dati finti, nessun accesso al sistema
 #[cfg(all(target_arch = "wasm32", feature = "web"))]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn web_main() {
     use slint::ComponentHandle;
+    // A panic in the browser stops the whole demo: say where in the console
+    std::panic::set_hook(Box::new(|info| web_log(&format!("Cheip OS demo panic: {info}"))));
     let ui = AppWindow::new().expect("finestra");
-    // La finestra occupa tutto lo schermo del telefono, in punti CSS
-    // Tela grande quanto lo schermo in pixel reali: nitida sui display ad alta densità
-    if let Some(w) = web_sys::window() {
-        let width = w.inner_width().ok().and_then(|v| v.as_f64()).unwrap_or(360.0);
-        let height = w.inner_height().ok().and_then(|v| v.as_f64()).unwrap_or(640.0);
-        let dpr = w.device_pixel_ratio().max(1.0);
-        ui.window().set_size(slint::PhysicalSize::new((width * dpr) as u32, (height * dpr) as u32));
-    }
+    // The phone's screen, 360x640 points: the page keeps the canvas at that
+    // CSS size and scales it to the drawn phone. A size taken from the browser
+    // window drew the shell zoomed in on 2x and 3x displays
+    ui.window().set_size(slint::LogicalSize::new(360.0, 640.0));
     let now = chrono::Local::now().naive_local();
-    let st = controller::wire(&ui, demo::store(), now, false);
+    // The demo opens like a phone started for the first time (big clock,
+    // Settings, Files, Browser and Store, dock with Phone, Messages and
+    // Camera), with the demo's contacts, notes and messages inside
+    let mut store = demo::store();
+    let first = store::Data::first_start();
+    store.data.app_order = first.app_order;
+    store.data.dock = first.dock;
+    store.data.prefs.extend(first.prefs);
+    let st = controller::wire(&ui, store, now, false);
     demo::apply(&ui, &st);
     ctl_files::index(&ui, &st, false);
     std::mem::forget(controller::start_timers(&ui, &st));
+    let w = ui.global::<Weather>();
+    w.set_temp("8°".into());
+    w.set_place("Sesto Calende".into());
+    w.set_desc("Mostly sunny".into());
+    // Straight to the home, as after the first unlock
+    ui.global::<Shell>().invoke_unlock();
     ui.run().expect("event loop");
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn web_log(s: &str);
 }

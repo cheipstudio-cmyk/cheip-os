@@ -12,7 +12,7 @@
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/#shop">Shop</a>
 </p>
 
-**Recycle your old phone.** **Cheip OS** is a free, private and calm system for old phones and tablets. Mainline Linux with a native interface written in Rust, smooth on 1 GB of RAM, installed from a web page. No account, no ads, no trackers. It runs today on the **Lumia 735**, next to Windows Phone; more Lumias (830, 640, 650), old Android phones and tablets with Snapdragon 400/410/210/212 come next.
+**Recycle your old phone.** An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste. Free and open source, no account, no ads, no trackers, installed from a web page.
 
 **Latest: 0.6.16** (December 3, 2026). A new phone starts on one big clock with Settings, Files, Browser and Store under it and Phone, Messages and Camera in the dock. Hold the clock to customize it, add small widgets next to it, pick a grid of 4, 3 or 2 columns. Every switch in Settings works again, auto-rotate follows the accelerometer, Android wakes from sleep. [All changes](CHANGELOG.md).
 
