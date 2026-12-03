@@ -469,9 +469,16 @@ component HeroItem inherits Rectangle {
         }
         Icon { d: root.icon; size: 20px; tint: root.on-accent; }
     }
-    // narrow (small screen): the value alone, never a cut subtitle
-    property <bool> show-sub: root.sub != "" && root.width >= 150px;
-    Text { x: 50px; y: root.show-sub ? 3px : 12px; width: root.width - 52px; text: root.value; color: root.ink; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
+    // narrow (small screen): a short value alone, never a cut text
+    property <bool> narrow: root.width < 150px;
+    property <bool> show-sub: root.sub != "" && !root.narrow;
+    property <string> short: root.kind == "weather" ? (Weather.temp != "" ? Weather.temp : "--")
+        : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : "Off")
+        : root.kind == "ram" ? round(root.frac * 100) + "%"
+        : root.kind == "bat" ? (Sys.has-battery ? Sys.battery + "%" : "--")
+        : root.kind == "calendar" ? (Cal.upcoming.length > 0 ? Cal.upcoming[0].time : "Free")
+        : (Audio.active ? (Audio.playing ? "Playing" : "Paused") : "Off");
+    Text { x: 50px; y: root.show-sub ? 3px : 12px; width: root.width - 52px; text: root.narrow ? root.short : root.value; color: root.ink; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
     if root.show-sub: Text { x: 50px; y: 23px; width: root.width - 52px; text: root.sub; color: root.ink.with-alpha(0.75); font-family: Theme.body; font-size: 12px; overflow: elide; }
 }
 
@@ -587,21 +594,23 @@ component WidgetTile inherits Rectangle {
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
+    // a short tile (small screen, many rows) keeps the value and the bar only
+    property <bool> has-sub: root.sub != "" && root.height >= 84px;
     property <bool> warn: root.kind == "bat" && Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
     Icon { x: 14px; y: 13px; d: root.glyph; size: 16px; tint: root.warn ? Theme.error : Theme.primary; }
     Text { x: 36px; y: 12px; width: parent.width - 50px; text: root.label; color: root.ink2; font-family: Theme.body; font-size: 12px; overflow: elide; }
     Text {
         // music and events: the title on two lines, the rest under it
         property <bool> two: root.kind == "music" || root.kind == "calendar" || root.kind == "notes";
-        x: 14px; y: 32px; width: parent.width - 28px;
+        x: 14px; y: root.height < 84px ? 26px : 32px; width: parent.width - 28px;
         text: root.value; color: root.warn ? Theme.error : root.ink; font-family: Theme.display;
-        font-size: root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : self.two ? 15px : 17px; font-weight: 500;
+        font-size: root.height < 70px ? 15px : root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : self.two ? 15px : 17px; font-weight: 500;
         wrap: self.two || (root.frac < 0 && root.sub == "") ? word-wrap : no-wrap; overflow: elide;
-        height: self.two ? (root.sub != "" ? 38px : parent.height - 42px) : root.frac >= 0 || root.sub != "" ? 26px : parent.height - 42px;
+        height: self.two ? (root.has-sub ? 38px : parent.height - 42px) : root.frac >= 0 || root.has-sub ? 26px : max(20px, parent.height - 42px);
     }
-    if root.sub != "": Text { x: 14px; y: root.kind == "music" || root.kind == "calendar" ? 72px : 62px; width: parent.width - 28px; text: root.sub; color: root.ink2; font-family: Theme.body; font-size: 12px; overflow: elide; }
+    if root.has-sub: Text { x: 14px; y: root.kind == "music" || root.kind == "calendar" ? 72px : 62px; width: parent.width - 28px; text: root.sub; color: root.ink2; font-family: Theme.body; font-size: 12px; overflow: elide; }
     if root.frac >= 0: Rectangle {
-        x: 14px; y: parent.height - (root.sub != "" ? 12px : 24px); width: parent.width - 28px; height: root.sub != "" ? 5px : 10px; border-radius: self.height / 2;
+        x: 14px; y: parent.height - (root.has-sub || root.height < 84px ? 10px : 24px); width: parent.width - 28px; height: root.has-sub || root.height < 84px ? 5px : 10px; border-radius: self.height / 2;
         background: Theme.secondary-container; clip: true;
         if root.kind != "ram": Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
         // memory: system, Android and swap side by side
@@ -635,7 +644,9 @@ export component HomeScreen inherits Rectangle {
     // the big clock and the small widgets live together on the first page:
     // the big one on top, the small ones two per row under it
     property <bool> widget: Sys.w-show && root.wn > 0 && !Shell.searching;
-    property <int> srows: root.widget ? min(ceil(root.wn / 2), root.rows - (root.hero ? 2 : 1)) : 0;
+    // small widgets may fill the page down to the bottom (the apps then
+    // start on the next page), so they always show, even on a small screen
+    property <int> srows: root.widget ? min(ceil(root.wn / 2), root.rows - (root.hero ? 1 : 0)) : 0;
     // alone, the big clock takes all but one row (apps right under it, like
     // a fresh Pixel); with small widgets it keeps two rows
     property <int> hrows: !root.hero ? 0 : root.srows == 0 ? max(1, root.rows - 1) : max(1, min(2, root.rows - root.srows));
@@ -643,6 +654,8 @@ export component HomeScreen inherits Rectangle {
     // widgets they can fill it and the apps start on the next page
     property <int> wrows: min(root.rows, root.hrows + root.srows);
     property <length> wtile-w: (root.width - 24px - 8px) / 2;
+    // as tall as the row allows, never into the next one
+    property <length> wtile-h: min(96px, root.row-step - 8px);
     property <length> grid-y: root.hero ? 48px : 128px;
     property <int> wdrag: -1;
     property <int> wtarget: -1;
@@ -772,7 +785,8 @@ export component HomeScreen inherits Rectangle {
         visible: self.opacity > 0.01;
         animate opacity, y { duration: 420ms; easing: spring(0.35); }
         Rectangle {
-            width: 150px; border-radius: 24px;
+            // both buttons share the width on a narrow screen
+            width: min(150px, (root.width - 58px) * 0.58); border-radius: 24px;
             background: wa.pressed ? Theme.secondary-container.darker(0.1) : Theme.secondary-container;
             HorizontalLayout {
                 alignment: center; spacing: 6px;
@@ -782,7 +796,7 @@ export component HomeScreen inherits Rectangle {
             wa := TouchArea { clicked => { Shell.widget-picker = true; } }
         }
         Rectangle {
-            width: 110px; border-radius: 24px;
+            width: min(110px, (root.width - 58px) * 0.42); border-radius: 24px;
             background: dn.pressed ? Theme.primary.darker(0.1) : Theme.primary;
             Text { text: "Done"; color: Theme.on-primary; font-family: Theme.body; font-size: 16px; font-weight: 600; }
             dn := TouchArea { clicked => { Shell.edit-mode = false; } }
@@ -1019,9 +1033,9 @@ export component HomeScreen inherits Rectangle {
                 property <int> slot: root.wslot(i);
                 property <bool> held: i == root.wdrag;
                 x: self.held ? root.wpx - root.wtile-w / 2 : mod(slot, 2) * (root.wtile-w + 8px);
-                y: self.held ? root.wpy - 48px : floor(slot / 2) * root.row-step + (root.row-step - 96px) / 2;
+                y: self.held ? root.wpy - root.wtile-h / 2 : floor(slot / 2) * root.row-step + (root.row-step - root.wtile-h) / 2;
                 z: self.held ? 10 : 0;
-                width: root.wtile-w; height: 96px;
+                width: root.wtile-w; height: root.wtile-h;
                 // the held widget follows the finger at once, the others glide
                 animate x, y { duration: self.held ? 0ms : 380ms; easing: spring(0.3); }
                 transform-rotation: Shell.edit-mode && !Shell.widget-picker && root.wdrag < 0 ? sin((animation-tick() / 1ms + i * 131) * 0.012rad) * 1.2deg : 0deg;
@@ -1181,7 +1195,7 @@ export component HomeScreen inherits Rectangle {
         Text { x: 24px; y: 26px; text: "Widgets"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; }
         Text {
             x: 24px; y: 58px; width: parent.width - 48px;
-            text: root.wfull ? "Four small widgets is the most: remove one to add another" : "Tap Add, then hold a widget to move it";
+            text: root.wfull ? "Four at most: remove one first" : "Tap + to add, hold to move";
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide;
         }
         Flickable {
@@ -1192,9 +1206,9 @@ export component HomeScreen inherits Rectangle {
                 x: 16px; y: 8px; width: parent.width - 32px; height: 264px; border-radius: 28px;
                 background: Theme.container;
                 HeroWidget { x: 12px; y: 12px; width: parent.width - 24px; height: 190px; }
-                Text { x: 20px; y: 212px; text: "Big clock"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; }
-                Text { x: 20px; y: 234px; width: parent.width - 150px; text: "Clock and three readings"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
-                PillButton {
+                Text { x: 20px; y: 212px; width: parent.width - hadd.width - 44px; overflow: elide; text: "Big clock"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 600; }
+                Text { x: 20px; y: 234px; width: parent.width - hadd.width - 44px; text: "Clock and three readings"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+                hadd := PillButton {
                     x: parent.width - self.width - 14px; y: 214px;
                     label: Sys.w-hero ? "On home" : "Add"; icon: Sys.w-hero ? Icons.check : Icons.plus;
                     solid: !Sys.w-hero; active: Sys.w-hero;
