@@ -2,6 +2,23 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.13
+- Notes: checklist notes next to text notes, ticked items at the bottom
+- Files: new folder, select many, copy, move, rename and delete, with a busy wheel
+- Phone and Messages redone like a Pixel: keypad with letters and contact matches, recents by day, contact sheets, favorites, in-call screen; conversations with search, grouped bubbles, delivery state and resend
+- Storage: what uses the most space, app by app and folder by folder
+- Browser: only the changed parts of the page are copied and uploaded, frames paced to the screen, the engine frees memory sooner on 1 GB phones (one loaded tab). The GPU option works now and turns itself off if it fails
+- Home: a big clock widget with up to three things you pick; 4, 3 or 2 columns and three icon sizes; apps move between pages by dragging to the edge; drag apps out of a folder
+- New app icons (Fluent), the Store bag centred
+- Gestures follow the finger 1:1, a quick flick closes, going back down keeps the app open
+- Sound: the three ring modes with their icons, always matching the volume panel; sliders without lag
+- Overclock (Settings > System): CPU steps up to 1.6 GHz and graphics at 533 MHz from the next start; off by itself after a crash
+- Battery Saver and the CPU slider update cores and clocks at once, with a turning wheel while they apply; no fixed MHz labels
+- Bluetooth and airplane mode switch for real (they failed without the right permissions)
+- Android: drawn on the GPU (back to the CPU by itself if it does not start), started in the background and kept asleep, faster first start
+- Audio, groundwork: the audio DSP answers with the Windows firmware; its services and the SLIMbus to the codec are set up. The codec driver is next
+- Website: story told while you scroll, 3D gallery of the new screens, installer only for the Lumia 735
+
 ## 0.6.12
 - Recent apps: a RAM bar (used and free, theme colour up to 70%, yellow to 90%, red above), how much each app takes in the corner of its card, "X MB freed" right after closing one, and the home memory widget follows at once. Apps the system closed to free memory stay with a red "Killed" and start again when opened. Cards stay below the status bar
 - Volume like Android: ring and system sounds, and media. The media bar shows while music, radio, a video or an app plays; Silent and Vibrate mute only the first
