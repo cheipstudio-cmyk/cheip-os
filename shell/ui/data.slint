@@ -11,15 +11,25 @@ export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
 export struct RecentItem { id: string, name: string, glyph: string, mem: int, state: string, android: bool, shot: image, has-shot: bool }
 export struct DayCell { n: int, col: int, row: int, in-month: bool, today: bool, selected: bool, has-events: bool }
 export struct EventItem { id: int, h: int, m: int, time: string, title: string, remind: int, remind-label: string, day: string, past: bool }
-export struct NoteItem { id: int, title: string, body: string, pinned: bool, col: int, row: int }
-export struct CallRow { name: string, number: string, when: string, dir: string, initial: string }
-export struct ContactRow { name: string, number: string, initial: string }
+// one line of a checklist: idx is its place in the note (for edits)
+export struct CheckRow { idx: int, text: string, done: bool }
+export struct NoteItem { id: int, title: string, body: string, pinned: bool, col: int, row: int, checklist: bool, preview: [CheckRow], more: int }
+// day: the group header when this row starts a new day ("" inside a day);
+// first / last round the group corners; known: the number is a contact
+export struct CallRow { name: string, number: string, when: string, dir: string, initial: string, day: string, detail: string, first: bool, last: bool, known: bool }
+// section: the header when this row starts a group (Favorites, A, B...)
+export struct ContactRow { name: string, number: string, initial: string, favorite: bool, section: string, first: bool, last: bool }
 export struct ThreadRow { number: string, name: string, last: string, when: string, unread: int, initial: string }
-export struct Bubble { text: string, when: string, out: bool }
+// day: a day separator above this bubble ("" none); state: delivery line under
+// a sent bubble; tail: last of a group (the corner and the time show); idx: place in the thread
+export struct Bubble { text: string, when: string, out: bool, day: string, state: string, failed: bool, tail: bool, idx: int }
 export struct WebBlock { kind: int, text: string, href: string }
 export struct LogSection { title: string, body: string }
 export struct TabRow { title: string, url: string, initial: string }
-export struct FileRow { name: string, info: string, kind: int, thumb: image, has-thumb: bool }
+// Settings > Storage: one kind of data, its share of the disk (frac) and
+// where its slice starts in the stacked bar (start)
+export struct StorageRow { label: string, size: string, detail: string, frac: float, start: float, icon: string, hue: int }
+export struct FileRow { name: string, info: string, kind: int, thumb: image, has-thumb: bool, selected: bool }
 export struct CatRow { id: string, label: string, glyph: string, detail: string }
 export struct WifiRow { ssid: string, signal: int, secure: bool, active: bool }
 
@@ -333,6 +343,21 @@ export global Notes {
     callback save(int, string, string);
     callback toggle-pin(int);
     callback remove(int);
+    // Checklists. The open note: its title, items to do and items done
+    in property <bool> cur-checklist;
+    in property <string> cur-title;
+    in property <[CheckRow]> cur-todo;
+    in property <[CheckRow]> cur-done;
+    callback open(int);
+    // a new empty checklist, its id
+    callback new-list() -> int;
+    callback set-title(int, string);
+    callback add-item(int, string);
+    callback toggle-item(int, int);
+    callback edit-item(int, int, string);
+    callback delete-item(int, int);
+    // leaving a checklist: an empty one (no title, no items) is dropped
+    callback close-list(int);
 }
 
 export global Cam {
@@ -362,6 +387,24 @@ export global Phone {
     in-out property <string> call-tones: "";
     callback tone(string);
     callback add-contact(string, string);
+    // old number ("" for a new contact), name, number
+    callback save-contact(string, string, string);
+    callback remove-contact(string);
+    callback toggle-favorite(string);
+    // open Messages on this number
+    callback message(string);
+    // contacts matching what is on the keypad (digits or letters, T9)
+    in property <[ContactRow]> matches;
+    callback dial-search(string);
+    // removes the last character of the dial
+    callback backspace();
+    // in-call controls
+    in-out property <bool> call-muted: false;
+    in-out property <bool> call-speaker: false;
+    in-out property <bool> call-held: false;
+    callback set-mute(bool);
+    callback set-speaker(bool);
+    callback set-hold(bool);
     // Country calling code for new numbers (+39 by default)
     in-out property <string> prefix: "+39";
     in-out property <string> prefix-cc: "IT";
@@ -375,7 +418,16 @@ export global Msg {
     in property <string> open-number: "";
     in property <string> open-name: "";
     in property <[Bubble]> messages;
-    in property <string> status: "";
+    in-out property <string> status: "";
+    // the open thread's number is a saved contact
+    in property <bool> open-known: false;
+    in property <string> open-initial: "";
+    // search in the conversation list (names, numbers, texts)
+    in property <string> query: "";
+    callback search(string);
+    callback delete-thread(string);
+    // send a failed message again (its idx)
+    callback retry(int);
     callback open-thread(string);
     callback close-thread();
     // New message: contacts matching what is typed in "To"
@@ -575,7 +627,25 @@ export global Files {
     in property <string> track-artist: "";
     in property <image> track-cover;
     in property <bool> has-cover: false;
-    in property <string> status: "";
+    // a short message at the bottom (errors, "3 items copied"), cleared by the UI
+    in-out property <string> status: "";
+    // Multi-select: how many, the name when only one (to rename it)
+    in property <int> sel-count: 0;
+    in property <string> sel-name: "";
+    // copy or move waiting for a destination: "", "copy", "move"
+    in property <string> clip-mode: "";
+    in property <int> clip-count: 0;
+    // a file job running on its own thread
+    in property <bool> busy: false;
+    in property <string> busy-label: "";
+    callback select(int);
+    callback select-all();
+    callback clear-selection();
+    callback clip(string);
+    callback cancel-clip();
+    callback paste();
+    callback rename-selected(string);
+    callback remove-selected();
     // Installatore APK
     in-out property <bool> apk-shown: false;
     in property <string> apk-label: "";
@@ -632,6 +702,12 @@ export global Settings {
     in property <string> storage-used: "";
     in property <string> storage-total: "";
     in property <float> storage-ratio: 0;
+    in property <string> storage-free: "";
+    in property <[StorageRow]> storage-rows;
+    // the biggest share, so the row bars compare with each other
+    in property <float> storage-top: 1;
+    in property <bool> storage-busy: false;
+    callback storage-scan();
     in property <string> modem-operator: "";
     in property <string> modem-signal: "";
     in property <string> modem-state: "";

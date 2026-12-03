@@ -7,7 +7,7 @@ use crate::media::{self, Category};
 use crate::player::{Event, Player};
 use crate::with;
 use crate::*;
-use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -34,6 +34,11 @@ pub struct FilesState {
     pub queue: Vec<Entry>,
     pub qidx: usize,
     pub apk: Option<(PathBuf, crate::apk::ApkInfo)>,
+    /// Multi-select, by path (the list can change under it)
+    pub sel: Vec<PathBuf>,
+    /// Copy or move waiting for "Paste here"
+    pub clip: Vec<PathBuf>,
+    pub cut: bool,
 }
 
 fn kind_id(k: &Kind) -> i32 {
@@ -94,6 +99,66 @@ fn row(fx: &mut FilesState, e: &Entry) -> FileRow {
         kind: kind_id(&e.kind),
         has_thumb: thumb.is_some(),
         thumb: thumb.unwrap_or_default(),
+        selected: fx.sel.contains(&e.path),
+    }
+}
+
+fn plural(n: usize) -> String {
+    format!("{n} {}", if n == 1 { "item" } else { "items" })
+}
+
+/// The selection count and, with one item, its name (for Rename)
+fn push_sel(ui: &AppWindow, fx: &FilesState) {
+    let f = ui.global::<Files>();
+    f.set_sel_count(fx.sel.len() as i32);
+    let one = if fx.sel.len() == 1 { fx.sel[0].file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() } else { String::new() };
+    f.set_sel_name(one.into());
+    f.set_clip_mode((if fx.clip.is_empty() { "" } else if fx.cut { "move" } else { "copy" }).into());
+    f.set_clip_count(fx.clip.len() as i32);
+}
+
+/// Runs a file job on its own thread with the busy wheel up, then refreshes
+/// the view on the UI thread. The job returns the message to show
+fn run_job(ui: &AppWindow, st: &mut State, label: String, job: impl FnOnce() -> String + Send + 'static) {
+    st.fx.sel.clear();
+    let f = ui.global::<Files>();
+    if !st.live {
+        // demo and screenshots: no real files to touch
+        push_list(ui, st);
+        return;
+    }
+    f.set_busy(true);
+    f.set_busy_label(label.into());
+    push_sel(ui, &st.fx);
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let msg = job();
+        let _ = slint::invoke_from_event_loop(move || {
+            let (Some(ui), Some(shared)) = (weak.upgrade(), crate::controller::shared()) else { return };
+            {
+                let mut s = shared.borrow_mut();
+                let f = ui.global::<Files>();
+                f.set_busy(false);
+                f.set_status(msg.into());
+                if s.fx.view == "folder" {
+                    refresh_folder(&ui, &mut s);
+                } else {
+                    s.fx.list.retain(|e| e.path.exists());
+                    push_list(&ui, &mut s);
+                }
+            }
+            // the categories count again, in the background
+            index(&ui, &shared, true);
+        });
+    });
+}
+
+/// "3 items copied", or the first error and how many more
+fn job_message(done: usize, errors: Vec<String>, verb: &str) -> String {
+    match errors.len() {
+        0 => format!("{} {verb}", plural(done)),
+        1 => errors[0].clone(),
+        n => format!("{} (and {} more problems)", errors[0], n - 1),
     }
 }
 
@@ -143,6 +208,7 @@ fn push_list(ui: &AppWindow, st: &mut State) {
     let n = rows.len();
     f.set_count_label(format!("{n} {}", if n == 1 { "item" } else { "items" }).into());
     f.set_entries(model(rows));
+    push_sel(ui, fx);
     let home = files::home();
     let at_home = st.cwd == home;
     f.set_path_label((if at_home { "Internal storage".to_string() } else { st.cwd.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() }).into());
@@ -584,22 +650,116 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     }));
     f.on_mkdir(with!(ui, st, |ui, s, name| {
         let cwd = s.cwd.clone();
-        if s.live {
-            files::mkdir(&cwd, &name);
+        let name = name.trim().to_string();
+        if !files::valid_name(&name) {
+            ui.global::<Files>().set_status("That name can't be used".into());
+            return;
         }
-        refresh_folder(&ui, &mut s);
+        if cwd.join(&name).exists() {
+            ui.global::<Files>().set_status(format!("{name} already exists").into());
+            return;
+        }
+        run_job(&ui, &mut s, "Creating folder".into(), move || {
+            if files::mkdir(&cwd, &name) { format!("Folder {name} created") } else { format!("Can't create {name}") }
+        });
     }));
     f.on_remove(with!(ui, st, |ui, s, i| {
         let Some(e) = s.fx.list.get(i as usize).cloned() else { return };
-        if s.live && files::remove(&e.path) {
-            s.fx.all.retain(|x| !x.path.starts_with(&e.path));
+        s.fx.sel = vec![e.path];
+        drop(s);
+        ui.global::<Files>().invoke_remove_selected();
+    }));
+    f.on_select(with!(ui, st, |ui, s, i| {
+        let Some(e) = s.fx.list.get(i as usize).cloned() else { return };
+        let on = if let Some(k) = s.fx.sel.iter().position(|p| *p == e.path) {
+            s.fx.sel.remove(k);
+            false
+        } else {
+            s.fx.sel.push(e.path.clone());
+            true
+        };
+        // only this row changes: no rebuild of the whole list
+        let f = ui.global::<Files>();
+        let m = f.get_entries();
+        if let Some(mut r) = m.row_data(i as usize) {
+            r.selected = on;
+            m.set_row_data(i as usize, r);
         }
-        s.fx.list.retain(|x| x.path != e.path);
-        if s.fx.view == "folder" {
-            refresh_folder(&ui, &mut s);
+        push_sel(&ui, &s.fx);
+    }));
+    f.on_select_all(with!(ui, st, |ui, s| {
+        s.fx.sel = s.fx.list.iter().map(|e| e.path.clone()).collect();
+        push_list(&ui, &mut s);
+    }));
+    f.on_clear_selection(with!(ui, st, |ui, s| {
+        s.fx.sel.clear();
+        push_list(&ui, &mut s);
+    }));
+    f.on_clip(with!(ui, st, |ui, s, mode| {
+        if s.fx.sel.is_empty() {
+            return;
+        }
+        s.fx.clip = std::mem::take(&mut s.fx.sel);
+        s.fx.cut = mode == "move";
+        // the destination is picked in the folder view
+        if s.fx.view != "folder" {
+            open_category(&ui, &mut s, "folder");
         } else {
             push_list(&ui, &mut s);
         }
+    }));
+    f.on_cancel_clip(with!(ui, st, |ui, s| {
+        s.fx.clip.clear();
+        push_sel(&ui, &s.fx);
+    }));
+    f.on_paste(with!(ui, st, |ui, s| {
+        if s.fx.clip.is_empty() {
+            return;
+        }
+        let items = std::mem::take(&mut s.fx.clip);
+        let (dir, cut) = (s.cwd.clone(), s.fx.cut);
+        let label = format!("{} {}", if cut { "Moving" } else { "Copying" }, plural(items.len()));
+        run_job(&ui, &mut s, label, move || {
+            let mut errors = Vec::new();
+            let mut done = 0;
+            for p in &items {
+                match files::transfer(p, &dir, cut) {
+                    Ok(_) => done += 1,
+                    Err(e) => errors.push(e),
+                }
+            }
+            job_message(done, errors, if cut { "moved" } else { "copied" })
+        });
+    }));
+    f.on_rename_selected(with!(ui, st, |ui, s, name| {
+        let [p] = s.fx.sel.as_slice() else { return };
+        let p = p.clone();
+        let name = name.trim().to_string();
+        run_job(&ui, &mut s, "Renaming".into(), move || match files::rename(&p, &name) {
+            Ok(_) => format!("Renamed to {name}"),
+            Err(e) => e,
+        });
+    }));
+    f.on_remove_selected(with!(ui, st, |ui, s| {
+        if s.fx.sel.is_empty() {
+            return;
+        }
+        let items = s.fx.sel.clone();
+        let label = format!("Deleting {}", plural(items.len()));
+        // the media index forgets them now, the list follows after the job
+        s.fx.all.retain(|x| !items.iter().any(|p| x.path.starts_with(p)));
+        run_job(&ui, &mut s, label, move || {
+            let mut errors = Vec::new();
+            let mut done = 0;
+            for p in &items {
+                if files::remove(p) {
+                    done += 1;
+                } else {
+                    errors.push(format!("Can't delete {}", p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+                }
+            }
+            job_message(done, errors, "deleted")
+        });
     }));
 }
 

@@ -2080,19 +2080,60 @@ fn push_notes(ui: &AppWindow, st: &State) {
     let v = list
         .into_iter()
         .enumerate()
-        .map(|(i, n)| NoteItem {
-            id: n.id,
-            title: n.title.into(),
-            body: n.body.into(),
-            pinned: n.pinned,
-            col: (i % 2) as i32,
-            row: (i / 2) as i32,
+        .map(|(i, n)| {
+            // checklist preview: open items first, then the done ones
+            let mut rows: Vec<CheckRow> = note_rows(&n, false);
+            rows.extend(note_rows(&n, true));
+            let more = rows.len().saturating_sub(3) as i32;
+            rows.truncate(3);
+            // the body stands in for the items on the home widget
+            let body = if n.checklist { n.items.iter().filter(|c| !c.done).map(|c| c.text.as_str()).collect::<Vec<_>>().join(", ") } else { n.body.clone() };
+            NoteItem {
+                id: n.id,
+                title: n.title.into(),
+                body: body.into(),
+                pinned: n.pinned,
+                col: (i % 2) as i32,
+                row: (i / 2) as i32,
+                checklist: n.checklist,
+                preview: model(rows),
+                more,
+            }
         })
         .collect();
     let g = ui.global::<Notes>();
     g.set_notes(model(v));
     g.set_rows(rows);
     g.set_filter(st.note_filter);
+}
+
+/// The items of a checklist, to do (done = false) or done, in their order
+fn note_rows(n: &crate::store::Note, done: bool) -> Vec<CheckRow> {
+    n.items
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.done == done)
+        .map(|(i, c)| CheckRow { idx: i as i32, text: c.text.clone().into(), done: c.done })
+        .collect()
+}
+
+/// The note open in the editor, for the checklist view
+fn push_open_note(ui: &AppWindow, st: &State, id: i32) {
+    let g = ui.global::<Notes>();
+    match st.store.note(id) {
+        Some(n) => {
+            g.set_cur_checklist(n.checklist);
+            g.set_cur_title(n.title.clone().into());
+            g.set_cur_todo(model(note_rows(n, false)));
+            g.set_cur_done(model(note_rows(n, true)));
+        }
+        None => {
+            g.set_cur_checklist(false);
+            g.set_cur_title("".into());
+            g.set_cur_todo(model(vec![]));
+            g.set_cur_done(model(vec![]));
+        }
+    }
 }
 
 /// Home widgets in order. Before 0.6.0 there were three switches (memory,
@@ -3362,6 +3403,65 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     notes.on_remove(with!(ui, st, |ui, s, id| {
         s.store.remove_note(id);
+        s.store.save();
+        push_notes(&ui, &s);
+    }));
+    notes.on_open(with!(ui, st, |ui, s, id| {
+        push_open_note(&ui, &s, id);
+    }));
+    {
+        let w = ui.as_weak();
+        let st2 = st.clone();
+        notes.on_new_list(move || {
+            let Some(ui) = w.upgrade() else { return -1 };
+            let mut s = st2.borrow_mut();
+            let id = s.store.new_checklist(Local::now().timestamp());
+            s.store.save();
+            push_open_note(&ui, &s, id);
+            push_notes(&ui, &s);
+            id
+        });
+    }
+    notes.on_set_title(with!(ui, st, |ui, s, id, title| {
+        s.store.set_note_title(id, title.trim(), Local::now().timestamp());
+        s.store.save();
+        push_notes(&ui, &s);
+    }));
+    notes.on_add_item(with!(ui, st, |ui, s, id, text| {
+        s.store.check_add(id, &text, Local::now().timestamp());
+        s.store.save();
+        push_open_note(&ui, &s, id);
+        push_notes(&ui, &s);
+    }));
+    notes.on_toggle_item(with!(ui, st, |ui, s, id, idx| {
+        s.store.check_toggle(id, idx.max(0) as usize, Local::now().timestamp());
+        s.store.save();
+        push_open_note(&ui, &s, id);
+        push_notes(&ui, &s);
+    }));
+    notes.on_edit_item(with!(ui, st, |ui, s, id, idx, text| {
+        let same = s.store.note(id).and_then(|n| n.items.get(idx.max(0) as usize)).is_some_and(|c| c.text == text.trim());
+        if same {
+            return;
+        }
+        s.store.check_edit(id, idx.max(0) as usize, &text, Local::now().timestamp());
+        s.store.save();
+        push_open_note(&ui, &s, id);
+        push_notes(&ui, &s);
+    }));
+    notes.on_delete_item(with!(ui, st, |ui, s, id, idx| {
+        s.store.check_remove(id, idx.max(0) as usize, Local::now().timestamp());
+        s.store.save();
+        push_open_note(&ui, &s, id);
+        push_notes(&ui, &s);
+    }));
+    notes.on_close_list(with!(ui, st, |ui, s, id| {
+        let empty = s.store.note(id).is_some_and(|n| n.title.trim().is_empty() && n.items.is_empty());
+        if empty {
+            s.store.remove_note(id);
+        } else if s.store.note(id).is_some_and(|n| n.title.trim().is_empty()) {
+            s.store.set_note_title(id, "Checklist", Local::now().timestamp());
+        }
         s.store.save();
         push_notes(&ui, &s);
     }));

@@ -5,7 +5,7 @@ use crate::modem;
 use crate::store::Message;
 use crate::with;
 use crate::*;
-use chrono::Local;
+use chrono::{Local, Timelike};
 use slint::ComponentHandle;
 
 fn now_ts() -> i64 {
@@ -16,49 +16,172 @@ fn name_or_number(st: &State, number: &str) -> String {
     st.store.contact_name(number).unwrap_or_else(|| number.to_string())
 }
 
+pub fn contact_row(c: &crate::store::Contact) -> ContactRow {
+    ContactRow {
+        name: c.name.clone().into(),
+        number: c.number.clone().into(),
+        initial: initial(&c.name),
+        favorite: c.favorite,
+        section: "".into(),
+        first: false,
+        last: false,
+    }
+}
+
+/// Sets the group header and the rounded ends of each group
+fn group<T>(rows: &mut [T], key: impl Fn(&T) -> String, mut set: impl FnMut(&mut T, String, bool, bool)) {
+    let keys: Vec<String> = rows.iter().map(&key).collect();
+    for (i, r) in rows.iter_mut().enumerate() {
+        let first = i == 0 || keys[i - 1] != keys[i];
+        let last = i + 1 == keys.len() || keys[i + 1] != keys[i];
+        set(r, if first { keys[i].clone() } else { String::new() }, first, last);
+    }
+}
+
+/// Favorites first, then A to Z with a letter header per group
+pub fn contact_rows(st: &State) -> Vec<ContactRow> {
+    let mut list: Vec<&crate::store::Contact> = st.store.data.contacts.iter().collect();
+    list.sort_by(|a, b| b.favorite.cmp(&a.favorite).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    let mut rows: Vec<(bool, ContactRow)> = list.into_iter().map(|c| (c.favorite, contact_row(c))).collect();
+    group(
+        &mut rows,
+        |(fav, r)| if *fav { "Favorites".to_string() } else { initial(&r.name).to_string() },
+        |(_, r), section, first, last| {
+            r.section = section.into();
+            r.first = first;
+            r.last = last;
+        },
+    );
+    rows.into_iter().map(|(_, r)| r).collect()
+}
+
+fn day_label(ts: i64, today: chrono::NaiveDate) -> String {
+    let Some(t) = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&Local).date_naive()) else { return String::new() };
+    match (today - t).num_days() {
+        0 => "Today".into(),
+        1 => "Yesterday".into(),
+        2..=6 => t.format("%A").to_string(),
+        _ => t.format("%a, %b %-d").to_string(),
+    }
+}
+
+fn call_detail(dir: &str, secs: i64) -> String {
+    let len = if secs >= 60 { format!("{} min", secs / 60) } else if secs > 0 { format!("{secs} s") } else { String::new() };
+    let what = match dir {
+        "missed" => "Missed",
+        "in" => "Incoming",
+        _ => "Outgoing",
+    };
+    if len.is_empty() || dir == "missed" { what.to_string() } else { format!("{what} \u{b7} {len}") }
+}
+
+/// Letters to keypad digits (T9): "Anna" is 2662
+fn t9(name: &str) -> String {
+    name.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'a'..='c' => '2',
+            'd'..='f' => '3',
+            'g'..='i' => '4',
+            'j'..='l' => '5',
+            'm'..='o' => '6',
+            'p'..='s' => '7',
+            't'..='v' => '8',
+            'w'..='z' => '9',
+            ' ' => ' ',
+            _ => '1',
+        })
+        .collect()
+}
+
+/// Contacts for the digits on the keypad: in the number, or a word of the name in T9
+pub fn dial_matches(st: &State, dial: &str) -> Vec<ContactRow> {
+    let digits: String = dial.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        return vec![];
+    }
+    let mut v: Vec<ContactRow> = st
+        .store
+        .data
+        .contacts
+        .iter()
+        .filter(|c| {
+            let num: String = c.number.chars().filter(|d| d.is_ascii_digit()).collect();
+            num.contains(&digits) || t9(&c.name).split(' ').any(|w| w.starts_with(&digits))
+        })
+        .map(contact_row)
+        .collect();
+    v.sort_by(|a, b| b.favorite.cmp(&a.favorite).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    v
+}
+
 pub fn push_phone(ui: &AppWindow, st: &State) {
     let now = Local::now().naive_local();
     let p = ui.global::<Phone>();
     p.set_modem_ok(st.modem_ok);
-    p.set_contacts(model(
-        st.store
-            .data
-            .contacts
-            .iter()
-            .map(|c| ContactRow { name: c.name.clone().into(), number: c.number.clone().into(), initial: initial(&c.name) })
-            .collect(),
-    ));
-    p.set_recents(model(
-        st.store
-            .data
-            .calls
-            .iter()
-            .map(|c| CallRow {
-                initial: crate::controller::initial(&name_or_number(st, &c.number)),
-                name: name_or_number(st, &c.number).into(),
-                number: c.number.clone().into(),
-                when: when(c.ts, now).into(),
-                dir: c.dir.clone().into(),
-            })
-            .collect(),
-    ));
+    p.set_contacts(model(contact_rows(st)));
+    let mut calls: Vec<(String, CallRow)> = st
+        .store
+        .data
+        .calls
+        .iter()
+        .map(|c| {
+            let name = name_or_number(st, &c.number);
+            (
+                day_label(c.ts, now.date()),
+                CallRow {
+                    initial: crate::controller::initial(&name),
+                    name: name.into(),
+                    number: c.number.clone().into(),
+                    // the day is the group header: the row shows the time
+                    when: chrono::DateTime::from_timestamp(c.ts, 0)
+                        .map(|d| d.with_timezone(&Local).format("%H:%M").to_string())
+                        .unwrap_or_default()
+                        .into(),
+                    dir: c.dir.clone().into(),
+                    day: "".into(),
+                    detail: call_detail(&c.dir, c.secs).into(),
+                    first: false,
+                    last: false,
+                    known: st.store.contact_name(&c.number).is_some(),
+                },
+            )
+        })
+        .collect();
+    group(&mut calls, |(d, _)| d.clone(), |(_, r), day, first, last| {
+        r.day = day.into();
+        r.first = first;
+        r.last = last;
+    });
+    p.set_recents(model(calls.into_iter().map(|(_, r)| r).collect()));
+    let dial = p.get_dial();
+    p.set_matches(model(dial_matches(st, &dial)));
 }
 
 pub fn push_threads(ui: &AppWindow, st: &State) {
     let now = Local::now().naive_local();
     let m = ui.global::<Msg>();
     m.set_modem_ok(st.modem_ok);
+    let q = m.get_query().trim().to_lowercase();
+    let digits: String = q.chars().filter(|c| c.is_ascii_digit()).collect();
+    let hit = |number: &str| {
+        q.is_empty()
+            || name_or_number(st, number).to_lowercase().contains(&q)
+            || (!digits.is_empty() && number.chars().filter(|c| c.is_ascii_digit()).collect::<String>().contains(&digits))
+            || st.store.data.messages.iter().any(|x| crate::store::same_number(&x.number, number) && x.text.to_lowercase().contains(&q))
+    };
     m.set_threads(model(
         st.store
             .threads()
             .into_iter()
+            .filter(|(number, _, _)| hit(number))
             .map(|(number, last, unread)| {
                 let name = name_or_number(st, &number);
                 ThreadRow {
                     initial: initial(&name),
                     name: name.into(),
                     number: number.into(),
-                    last: (if last.outgoing { format!("You: {}", last.text) } else { last.text }).into(),
+                    last: (if last.state == "failed" { format!("Not sent: {}", last.text) } else if last.outgoing { format!("You: {}", last.text) } else { last.text }).into(),
                     when: when(last.ts, now).into(),
                     unread: unread as i32,
                 }
@@ -67,17 +190,53 @@ pub fn push_threads(ui: &AppWindow, st: &State) {
     ));
 }
 
+fn conversation_sorted(st: &State) -> Vec<Message> {
+    let mut msgs: Vec<Message> =
+        st.store.data.messages.iter().filter(|x| crate::store::same_number(&x.number, &st.open_thread)).cloned().collect();
+    msgs.sort_by_key(|x| x.ts);
+    msgs
+}
+
 pub fn push_conversation(ui: &AppWindow, st: &State) {
     let now = Local::now().naive_local();
     let m = ui.global::<Msg>();
     m.set_open_number(st.open_thread.clone().into());
     m.set_open_name(name_or_number(st, &st.open_thread).into());
-    let mut msgs: Vec<&Message> =
-        st.store.data.messages.iter().filter(|x| crate::store::same_number(&x.number, &st.open_thread)).collect();
-    msgs.sort_by_key(|x| x.ts);
-    m.set_messages(model(
-        msgs.into_iter().map(|x| Bubble { text: x.text.clone().into(), when: when(x.ts, now).into(), out: x.outgoing }).collect(),
-    ));
+    m.set_open_known(st.store.contact_name(&st.open_thread).is_some());
+    m.set_open_initial(initial(&name_or_number(st, &st.open_thread)));
+    let msgs = conversation_sorted(st);
+    let local = |ts: i64| chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&Local).naive_local());
+    let mut prev_day = String::new();
+    let n = msgs.len();
+    let rows: Vec<Bubble> = msgs
+        .iter()
+        .enumerate()
+        .map(|(i, x)| {
+            let day = day_label(x.ts, now.date());
+            let sep = if day != prev_day { day.clone() } else { String::new() };
+            prev_day = day;
+            // consecutive bubbles from the same side within 5 minutes form a group
+            let next_same = msgs.get(i + 1).is_some_and(|y| y.outgoing == x.outgoing && y.ts - x.ts < 300 && day_label(y.ts, now.date()) == prev_day);
+            let time = local(x.ts).map(|t| format!("{:02}:{:02}", t.hour(), t.minute())).unwrap_or_default();
+            let state = match (x.outgoing, x.state.as_str()) {
+                (true, "sending") => "Sending\u{2026}",
+                (true, "failed") => "Not sent. Tap to try again",
+                (true, _) if i + 1 == n => "Sent",
+                _ => "",
+            };
+            Bubble {
+                text: x.text.clone().into(),
+                when: time.into(),
+                out: x.outgoing,
+                day: sep.into(),
+                state: state.into(),
+                failed: x.state == "failed",
+                tail: !next_same,
+                idx: i as i32,
+            }
+        })
+        .collect();
+    m.set_messages(model(rows));
 }
 
 pub fn push(ui: &AppWindow, st: &State) {
@@ -129,8 +288,18 @@ fn show_call(ui: &AppWindow, st: &mut State) {
 /// Fine chiamata: registro, eventuale notifica di chiamata persa
 fn end_call(ui: &AppWindow, st: &mut State) {
     let Some(c) = st.call.take() else { return };
-    ui.global::<Phone>().set_call_pad(false);
-    ui.global::<Phone>().set_call_tones("".into());
+    let p = ui.global::<Phone>();
+    p.set_call_pad(false);
+    p.set_call_tones("".into());
+    if p.get_call_muted() && st.live {
+        std::thread::spawn(|| modem::set_mic_mute(false));
+    }
+    if p.get_call_speaker() && st.live {
+        std::thread::spawn(|| modem::set_speaker(false));
+    }
+    p.set_call_muted(false);
+    p.set_call_speaker(false);
+    p.set_call_held(false);
     if !c.number.is_empty() && (st.modem_ok || !st.live) {
         let (dir, secs) = match (c.incoming, c.answered_at) {
             (true, None) => ("missed", 0),
@@ -155,7 +324,7 @@ fn store_incoming(ui: &AppWindow, st: &mut State, list: Vec<modem::Sms>) {
     for sms in list {
         let ts = chrono::DateTime::parse_from_rfc3339(&sms.timestamp).map(|d| d.timestamp()).unwrap_or_else(|_| now_ts());
         let is_open = crate::store::same_number(&sms.number, &st.open_thread);
-        let added = st.store.add_message(Message { number: sms.number.clone(), text: sms.text.clone(), ts, outgoing: false, read: is_open });
+        let added = st.store.add_message(Message { number: sms.number.clone(), text: sms.text.clone(), ts, outgoing: false, read: is_open, ..Default::default() });
         if added {
             fresh += 1;
             let who = name_or_number(st, &sms.number);
@@ -185,7 +354,7 @@ pub fn simulate_incoming(ui: &AppWindow, st: &mut State, number: &str) {
 /// Demo: SMS in arrivo finto
 pub fn simulate_message(ui: &AppWindow, st: &mut State, number: &str, text: &str) {
     let is_open = crate::store::same_number(number, &st.open_thread);
-    st.store.add_message(Message { number: number.into(), text: text.into(), ts: now_ts(), outgoing: false, read: is_open });
+    st.store.add_message(Message { number: number.into(), text: text.into(), ts: now_ts(), outgoing: false, read: is_open, ..Default::default() });
     let who = name_or_number(st, number);
     push_threads(ui, st);
     push_conversation(ui, st);
@@ -242,6 +411,68 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         s.store.save();
         push_phone(&ui, &s);
         push_threads(&ui, &s);
+    }));
+    p.on_save_contact(with!(ui, st, |ui, s, old, name, number| {
+        let n: String = number.chars().filter(|c| !c.is_whitespace()).collect();
+        if name.trim().is_empty() || n.is_empty() {
+            return;
+        }
+        // the country code goes in front, unless the number already has one
+        let full = if n.starts_with('+') || n.starts_with("00") { n } else { format!("{}{}", ui.global::<Phone>().get_prefix(), n) };
+        s.store.save_contact(&old, name.trim(), &full);
+        s.store.save();
+        push_phone(&ui, &s);
+        push_threads(&ui, &s);
+    }));
+    p.on_remove_contact(with!(ui, st, |ui, s, number| {
+        s.store.remove_contact(&number);
+        s.store.save();
+        push_phone(&ui, &s);
+        push_threads(&ui, &s);
+    }));
+    p.on_toggle_favorite(with!(ui, st, |ui, s, number| {
+        s.store.toggle_favorite(&number);
+        s.store.save();
+        push_phone(&ui, &s);
+    }));
+    p.on_backspace(with!(ui, st, |ui, s| {
+        let p = ui.global::<Phone>();
+        let mut d = p.get_dial().to_string();
+        d.pop();
+        p.set_matches(model(dial_matches(&s, &d)));
+        p.set_dial(d.into());
+    }));
+    p.on_dial_search(with!(ui, st, |ui, s, dial| {
+        ui.global::<Phone>().set_matches(model(dial_matches(&s, &dial)));
+    }));
+    p.on_message(with!(ui, st, |ui, s, number| {
+        s.open_thread = number.to_string();
+        s.store.conversation(&number);
+        push_threads(&ui, &s);
+        push_conversation(&ui, &s);
+        drop(s);
+        let w = ui.window().size().to_logical(ui.window().scale_factor());
+        ui.global::<Shell>().invoke_open_app("messages".into(), w.width / 2.0 - 28.0, w.height / 2.0, 56.0);
+    }));
+    p.on_set_mute(with!(ui, st, |ui, s, on| {
+        ui.global::<Phone>().set_call_muted(on);
+        if s.live {
+            std::thread::spawn(move || modem::set_mic_mute(on));
+        }
+    }));
+    p.on_set_speaker(with!(ui, st, |ui, s, on| {
+        ui.global::<Phone>().set_call_speaker(on);
+        if s.live {
+            std::thread::spawn(move || modem::set_speaker(on));
+        }
+    }));
+    p.on_set_hold(with!(ui, st, |ui, s, on| {
+        let has_path = s.call.as_ref().is_some_and(|c| !c.path.is_empty());
+        ui.global::<Phone>().set_call_held(on);
+        if s.live && has_path {
+            // the active call goes on hold; the same command brings it back
+            std::thread::spawn(modem::hold_swap);
+        }
     }));
     p.on_call(with!(ui, st, |ui, s, number| {
         if s.call.is_some() || number.trim().is_empty() {
@@ -301,7 +532,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             .contacts
             .iter()
             .filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q) || (!digits.is_empty() && c.number.chars().filter(|d| d.is_ascii_digit()).collect::<String>().contains(&digits)))
-            .map(|c| ContactRow { name: c.name.clone().into(), number: c.number.clone().into(), initial: initial(&c.name) })
+            .map(contact_row)
             .collect();
         v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
         ui.global::<Msg>().set_picks(model(v));
@@ -327,6 +558,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             ui.global::<Msg>().set_status("Modem not available, message not sent".into());
             return;
         }
+        let ts = now_ts();
+        // shown at once as "Sending", then sent or failed
+        let state = if s.live { "sending".to_string() } else { String::new() };
+        s.store.add_message(Message { number: number.clone(), text: text.clone(), ts, outgoing: true, read: true, state });
+        s.store.save();
         if s.live {
             let weak = ui.as_weak();
             let (n2, t2) = (number.clone(), text.clone());
@@ -336,22 +572,46 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     let Some(ui) = weak.upgrade() else { return };
                     let Some(st2) = crate::controller::shared() else { return };
                     let mut s = st2.borrow_mut();
-                    if ok {
-                        s.store.add_message(Message { number: n2, text: t2, ts: now_ts(), outgoing: true, read: true });
-                        s.store.save();
-                        push_threads(&ui, &s);
-                        push_conversation(&ui, &s);
-                    } else {
+                    if let Some(m) = s.store.data.messages.iter_mut().find(|m| m.outgoing && m.ts == ts && m.text == t2 && crate::store::same_number(&m.number, &n2)) {
+                        m.state = if ok { String::new() } else { "failed".into() };
+                    }
+                    s.store.save();
+                    if !ok {
                         ui.global::<Msg>().set_status("Sending failed".into());
                     }
+                    push_threads(&ui, &s);
+                    push_conversation(&ui, &s);
                 });
             });
-        } else {
-            s.store.add_message(Message { number: number.clone(), text, ts: now_ts(), outgoing: true, read: true });
         }
         s.open_thread = number;
         push_threads(&ui, &s);
         push_conversation(&ui, &s);
+    }));
+    m.on_retry(with!(ui, st, |ui, s, idx| {
+        // the failed bubble goes again: removed, then sent like a new one
+        let msgs = conversation_sorted(&s);
+        let Some(old) = msgs.get(idx.max(0) as usize).cloned() else { return };
+        if old.state != "failed" {
+            return;
+        }
+        s.store.data.messages.retain(|m| m != &old);
+        drop(s);
+        ui.global::<Msg>().invoke_send(old.number.into(), old.text.into());
+    }));
+    m.on_search(with!(ui, st, |ui, s, q| {
+        ui.global::<Msg>().set_query(q);
+        push_threads(&ui, &s);
+    }));
+    m.on_delete_thread(with!(ui, st, |ui, s, number| {
+        s.store.remove_thread(&number);
+        s.store.save();
+        if crate::store::same_number(&s.open_thread, &number) {
+            s.open_thread.clear();
+        }
+        push_threads(&ui, &s);
+        push_conversation(&ui, &s);
+        push_apps(&ui, &s);
     }));
 }
 

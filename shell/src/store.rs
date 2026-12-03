@@ -11,6 +11,19 @@ pub struct Note {
     pub body: String,
     pub pinned: bool,
     pub updated: i64,
+    /// A checklist note: `items` hold the content, `body` stays empty
+    #[serde(default)]
+    pub checklist: bool,
+    #[serde(default)]
+    pub items: Vec<CheckItem>,
+}
+
+/// One line of a checklist note
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct CheckItem {
+    pub text: String,
+    #[serde(default)]
+    pub done: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -45,6 +58,9 @@ impl Event {
 pub struct Contact {
     pub name: String,
     pub number: String,
+    /// Starred: on top of the contacts list
+    #[serde(default)]
+    pub favorite: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -56,7 +72,7 @@ pub struct CallLog {
     pub secs: i64,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Message {
     pub number: String,
     pub text: String,
@@ -64,6 +80,9 @@ pub struct Message {
     pub outgoing: bool,
     #[serde(default)]
     pub read: bool,
+    /// Sent messages: "sending", "failed", or "" once the modem took it
+    #[serde(default)]
+    pub state: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -249,8 +268,74 @@ impl Store {
             return id;
         }
         let new_id = self.data.notes.iter().map(|n| n.id).max().unwrap_or(0) + 1;
-        self.data.notes.push(Note { id: new_id, title: title.to_string(), body: body.to_string(), pinned: false, updated: now });
+        self.data.notes.push(Note { id: new_id, title: title.to_string(), body: body.to_string(), pinned: false, updated: now, checklist: false, items: vec![] });
         new_id
+    }
+
+    /// A new, empty checklist note; its id
+    pub fn new_checklist(&mut self, now: i64) -> i32 {
+        // a list left empty earlier (the app closed while it was open) goes
+        self.data.notes.retain(|n| !(n.checklist && n.title.trim().is_empty() && n.items.is_empty()));
+        let new_id = self.data.notes.iter().map(|n| n.id).max().unwrap_or(0) + 1;
+        self.data.notes.push(Note { id: new_id, title: String::new(), body: String::new(), pinned: false, updated: now, checklist: true, items: vec![] });
+        new_id
+    }
+
+    pub fn note(&self, id: i32) -> Option<&Note> {
+        self.data.notes.iter().find(|n| n.id == id)
+    }
+
+    /// Checklist edits: add, tick, rename, delete one item (by its index in `items`)
+    pub fn check_add(&mut self, id: i32, text: &str, now: i64) {
+        let t = text.trim();
+        if t.is_empty() {
+            return;
+        }
+        if let Some(n) = self.data.notes.iter_mut().find(|n| n.id == id) {
+            n.items.push(CheckItem { text: t.to_string(), done: false });
+            n.updated = now;
+        }
+    }
+
+    pub fn check_toggle(&mut self, id: i32, idx: usize, now: i64) {
+        if let Some(it) = self.data.notes.iter_mut().find(|n| n.id == id).and_then(|n| {
+            n.updated = now;
+            n.items.get_mut(idx)
+        }) {
+            it.done = !it.done;
+        }
+    }
+
+    pub fn check_edit(&mut self, id: i32, idx: usize, text: &str, now: i64) {
+        if let Some(n) = self.data.notes.iter_mut().find(|n| n.id == id) {
+            if text.trim().is_empty() {
+                if idx < n.items.len() {
+                    n.items.remove(idx);
+                }
+            } else if let Some(it) = n.items.get_mut(idx) {
+                it.text = text.trim().to_string();
+            }
+            n.updated = now;
+        }
+    }
+
+    pub fn check_remove(&mut self, id: i32, idx: usize, now: i64) {
+        if let Some(n) = self.data.notes.iter_mut().find(|n| n.id == id) {
+            if idx < n.items.len() {
+                n.items.remove(idx);
+                n.updated = now;
+            }
+        }
+    }
+
+    /// Only the title of a checklist changes
+    pub fn set_note_title(&mut self, id: i32, title: &str, now: i64) {
+        if let Some(n) = self.data.notes.iter_mut().find(|n| n.id == id) {
+            if n.title != title {
+                n.title = title.to_string();
+                n.updated = now;
+            }
+        }
     }
 
     pub fn toggle_pin(&mut self, id: i32) {
@@ -323,8 +408,56 @@ impl Store {
             c.name = name.to_string();
             return;
         }
-        self.data.contacts.push(Contact { name: name.into(), number: number.into() });
+        self.data.contacts.push(Contact { name: name.into(), number: number.into(), favorite: false });
         self.data.contacts.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    }
+
+    /// Edit the contact with `old` number (or add it when there is none)
+    pub fn save_contact(&mut self, old: &str, name: &str, number: &str) {
+        match self.data.contacts.iter_mut().find(|c| !old.is_empty() && same_number(&c.number, old)) {
+            Some(c) => {
+                c.name = name.to_string();
+                c.number = number.to_string();
+            }
+            None => {
+                self.add_contact(name, number);
+                return;
+            }
+        }
+        // one contact per number: an edit onto another contact's number merges them
+        let mut seen = false;
+        self.data.contacts.retain(|c| {
+            if same_number(&c.number, number) && c.name != name {
+                return false;
+            }
+            if same_number(&c.number, number) {
+                if seen {
+                    return false;
+                }
+                seen = true;
+            }
+            true
+        });
+        self.data.contacts.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    }
+
+    pub fn remove_contact(&mut self, number: &str) {
+        self.data.contacts.retain(|c| !same_number(&c.number, number));
+    }
+
+    pub fn toggle_favorite(&mut self, number: &str) -> bool {
+        match self.data.contacts.iter_mut().find(|c| same_number(&c.number, number)) {
+            Some(c) => {
+                c.favorite = !c.favorite;
+                c.favorite
+            }
+            None => false,
+        }
+    }
+
+    /// Deletes a whole conversation
+    pub fn remove_thread(&mut self, number: &str) {
+        self.data.messages.retain(|m| !same_number(&m.number, number));
     }
 
     pub fn log_call(&mut self, number: &str, ts: i64, dir: &str, secs: i64) {
@@ -386,6 +519,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn checklist_notes() {
+        let mut s = Store::memory(Data::default());
+        let id = s.new_checklist(1);
+        s.check_add(id, "Milk", 2);
+        s.check_add(id, "  ", 2);
+        s.check_add(id, "Bread", 3);
+        assert_eq!(s.note(id).unwrap().items.len(), 2);
+        s.check_toggle(id, 0, 4);
+        assert!(s.note(id).unwrap().items[0].done);
+        s.check_edit(id, 1, "Rye bread", 5);
+        assert_eq!(s.note(id).unwrap().items[1].text, "Rye bread");
+        s.check_remove(id, 0, 6);
+        assert_eq!(s.note(id).unwrap().items.len(), 1);
+        // old files: no checklist fields
+        let d: Data = serde_json::from_str(r#"{"notes":[{"id":1,"title":"a","body":"b","pinned":false,"updated":1}]}"#).unwrap();
+        assert!(!d.notes[0].checklist && d.notes[0].items.is_empty());
+    }
+
+    #[test]
+    fn contacts_edit_favorite_remove() {
+        let mut s = Store::memory(Data::default());
+        s.add_contact("Bea", "+39 333 1");
+        s.add_contact("Ada", "+39 333 2");
+        assert_eq!(s.data.contacts[0].name, "Ada");
+        s.save_contact("+39 333 1", "Beatrice", "+39 333 9");
+        assert_eq!(s.contact_name("+39 333 9").as_deref(), Some("Beatrice"));
+        assert!(s.toggle_favorite("+39 333 9"));
+        s.save_contact("", "Carlo", "+39 333 7");
+        assert_eq!(s.data.contacts.len(), 3);
+        s.remove_contact("+39 333 2");
+        assert_eq!(s.data.contacts.len(), 2);
+        let old: Data = serde_json::from_str(r#"{"contacts":[{"name":"a","number":"1"}]}"#).unwrap();
+        assert!(!old.contacts[0].favorite);
+    }
+
+    #[test]
     fn notes_roundtrip_and_order() {
         let mut s = Store::memory(Data::default());
         let a = s.upsert_note(-1, "Spesa", "Latte", 1);
@@ -433,7 +602,7 @@ mod tests {
         let mut s = Store::memory(Data::default());
         s.add_contact("Marco", "+39 333 1234567");
         assert_eq!(s.contact_name("3331234567").as_deref(), Some("Marco"));
-        let m = |n: &str, t: &str, ts, o| Message { number: n.into(), text: t.into(), ts, outgoing: o, read: false };
+        let m = |n: &str, t: &str, ts, o| Message { number: n.into(), text: t.into(), ts, outgoing: o, read: false, ..Default::default() };
         assert!(s.add_message(m("3331234567", "Ciao", 10, false)));
         assert!(!s.add_message(m("+393331234567", "Ciao", 10, false)), "duplicato");
         s.add_message(m("+393331234567", "Ehi", 20, true));

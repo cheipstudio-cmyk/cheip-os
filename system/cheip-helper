@@ -308,6 +308,16 @@ case "${1:-}" in
 				waydroid container freeze >/dev/null 2>&1; true ;;
 			pkgs)
 				acmd 20 package list packages --show-versioncode -3 2>/dev/null | tr -d '\r' ;;
+			du)
+				# Settings > Storage: "kilobytes package" for each Android app on
+				# disk (APK, data, its media folder). Works with Android stopped
+				H=$(awk -F: '$3==10000{print $6}' /etc/passwd); D="$H/.local/share/waydroid/data"
+				[ -d "$D/data" ] || exit 0
+				for d in "$D"/data/*/; do
+					p=$(basename "$d")
+					k=$(du -sk "$d" "$D"/app/*/"$p"-* "$D"/app/"$p"-* "$D/media/0/Android/data/$p" 2>/dev/null | awk '{t+=$1} END {print t+0}')
+					echo "$k $p"
+				done ;;
 			slim)
 				# Once per Android: the system apps nobody uses here are turned
 				# off (each idle one kept 20-40 MB and woke up the CPU; 02/12
@@ -338,7 +348,7 @@ case "${1:-}" in
 					force-stop) acmd 15 activity force-stop "$3" >/dev/null 2>&1; true ;;
 				esac
 				;;
-			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|has|uninstall|force-stop" >&2; exit 2 ;;
+			*) echo "uso: android start|stop|setup|booted|unfreeze|freeze|slim|pkgs|du|has|uninstall|force-stop" >&2; exit 2 ;;
 		esac
 		;;
 	browser)
