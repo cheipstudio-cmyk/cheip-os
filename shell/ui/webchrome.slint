@@ -4,7 +4,7 @@
 // with the shell keyboard and suggestions, the tabs, the menu
 import { Theme } from "theme.slint";
 import { WebG, WebTab, Shell, AppOpts } from "data.slint";
-import { Icon, Icons, Field, Switch } from "components.slint";
+import { Icon, Icons, Field, Switch, BottomSheet } from "components.slint";
 
 component BarButton inherits Rectangle {
     in property <string> icon;
@@ -158,13 +158,12 @@ component BarRound inherits Rectangle {
 
 // The menu: a sheet from the bottom
 export component WebMenu inherits Rectangle {
-    background: #00000066;
-    TouchArea { clicked => { WebG.menu-open = false; } }
-    Rectangle {
-        y: parent.height - self.height; height: col.preferred-height + 24px;
-        border-radius: 28px; background: Theme.container-low;
-        TouchArea { }
-        Rectangle { x: (parent.width - 32px) / 2; y: 10px; width: 32px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
+    // swipe it down or tap outside to close
+    BottomSheet {
+        width: root.width; height: root.height;
+        open: true;
+        sheet-height: col.preferred-height + 34px;
+        closed => { WebG.menu-open = false; }
         col := VerticalLayout {
             y: 22px; height: self.preferred-height;
             HorizontalLayout {

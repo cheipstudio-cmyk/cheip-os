@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Files, FileRow } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, RoundButton, Title, Field, Card, PillButton, AppGear, CheipLoader } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, RoundButton, Title, Field, Card, PillButton, AppGear, CheipLoader, BottomSheet } from "components.slint";
 
 // Icona per tipo: 0 cartella, 1 testo, 2 immagine, 3 altro, 4 video, 5 audio, 6 pdf, 7 documento
 export global Kinds {
@@ -565,18 +565,12 @@ export component FilesApp inherits Rectangle {
     }
 
     // Installatore APK: foglio dal basso
-    if Files.apk-shown: Rectangle {
-        background: #00000080;
-        TouchArea { clicked => { if (Files.apk-state != "installing") { Files.apk-shown = false; } } }
-    }
-    apk := Rectangle {
-        y: Files.apk-shown ? root.height - self.height : root.height + 10px;
-        height: 420px;
-        animate y { duration: 480ms; easing: spring(0.25); }
-        border-top-left-radius: 28px; border-top-right-radius: 28px;
-        background: Theme.container-low;
-        TouchArea { }
-        Rectangle { y: 12px; width: 32px; height: 4px; border-radius: 2px; background: Theme.on-surface-variant.with-alpha(0.4); }
+    // swipe down or tap outside to close, except while installing (it springs back)
+    apk := BottomSheet {
+        width: root.width; height: root.height;
+        open: Files.apk-shown;
+        sheet-height: 420px;
+        closed => { if (Files.apk-state != "installing") { Files.apk-shown = false; } }
         Path {
             x: 24px; y: 36px; width: 64px; height: 64px;
             commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100;

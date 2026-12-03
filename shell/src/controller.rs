@@ -1909,13 +1909,16 @@ fn capture_app(ui: &AppWindow) {
     // a black read back (the GPU gave nothing, or an outside app drawn by
     // the compositor): no picture, the card shows the app's icon instead
     let lit = out.as_slice().iter().step_by(7).filter(|p| p.r as u16 + p.g as u16 + p.b as u16 > 30).count();
-    // the last picture, for diagnosis over the cable (small PPM in /tmp)
+    // the last picture, for diagnosis over the cable (small PPM in /tmp),
+    // written on its own thread: a file write here stalled the start of
+    // the closing gesture
     {
-        let mut f = format!("P6\n{tw} {th}\n255\n").into_bytes();
-        for p in out.as_slice() {
-            f.extend_from_slice(&[p.r, p.g, p.b]);
-        }
-        let _ = std::fs::write("/tmp/cheip-shot.ppm", f);
+        let rgb: Vec<u8> = out.as_slice().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+        std::thread::spawn(move || {
+            let mut f = format!("P6\n{tw} {th}\n255\n").into_bytes();
+            f.extend_from_slice(&rgb);
+            let _ = std::fs::write("/tmp/cheip-shot.ppm", f);
+        });
         thread_local! { static SHOT_LOGS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
         if SHOT_LOGS.with(|c| { let n = c.get(); c.set(n + 1); n < 5 }) {
             eprintln!("recents: picture of {id} {w}x{h}, lit {}%", lit * 7 * 100 / (tw * th).max(1));

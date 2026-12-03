@@ -469,8 +469,10 @@ component HeroItem inherits Rectangle {
         }
         Icon { d: root.icon; size: 20px; tint: root.on-accent; }
     }
-    Text { x: 50px; y: root.sub != "" ? 3px : 12px; width: root.width - 52px; text: root.value; color: root.ink; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
-    if root.sub != "": Text { x: 50px; y: 23px; width: root.width - 52px; text: root.sub; color: root.ink.with-alpha(0.75); font-family: Theme.body; font-size: 12px; overflow: elide; }
+    // narrow (small screen): the value alone, never a cut subtitle
+    property <bool> show-sub: root.sub != "" && root.width >= 150px;
+    Text { x: 50px; y: root.show-sub ? 3px : 12px; width: root.width - 52px; text: root.value; color: root.ink; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
+    if root.show-sub: Text { x: 50px; y: 23px; width: root.width - 52px; text: root.sub; color: root.ink.with-alpha(0.75); font-family: Theme.body; font-size: 12px; overflow: elide; }
 }
 
 // The big home widget, Material 3 Expressive: a huge rounded clock on a
@@ -503,10 +505,18 @@ export component HeroWidget inherits Rectangle {
         border-radius: self.width * 0.32; background: Theme.tertiary.with-alpha(0.14 * root.glass);
         transform-rotation: 18deg;
     }
-    property <int> fit: max(0, floor((root.height - 28px - 44px) / 50px));
+    // readings that fit whole under the date (date about 40px, each reading 50px)
+    property <int> fit: max(0, floor((root.height - 28px - (root.width < 320px ? 44px : 24px)) / 50px));
+    property <int> n: Sys.hero-items.length;
+    property <int> shown: min(root.fit, root.n);
+    property <bool> rotating: root.shown > 0 && root.shown < root.n;
+    property <int> rot: 0;
+    Timer { interval: 5s; running: root.rotating; triggered => { root.rot = mod(root.rot + 1, root.n); } }
     property <length> clock-w: root.width * (root.size == 0 ? 0.4 : root.size == 2 ? 0.52 : 0.46);
     // the digits fit their column in both directions, centred, never cut
-    property <length> digit: min(root.height * 0.4, root.clock-w * 0.56) * (root.size == 0 ? 0.8 : 1);
+    // two stacked lines of digits (a line is about 1.2 times the font size,
+    // less the negative spacing) always fit the widget's real height
+    property <length> digit: min((root.height - 20px) / 2.1, root.clock-w * 0.56) * (root.size == 0 ? 0.8 : 1);
     VerticalLayout {
         x: 10px; y: 0; width: root.clock-w; height: root.height;
         alignment: center; spacing: -root.digit * 0.12;
@@ -523,11 +533,21 @@ export component HeroWidget inherits Rectangle {
         x: root.clock-w + 10px; y: 14px; width: root.width - root.clock-w - 24px; height: root.height - 28px;
         spacing: 6px; alignment: center;
         Text { text: Sys.date; color: root.ink; font-family: Theme.body; font-size: root.width < 320px ? 11px : 13px; font-weight: 600; wrap: word-wrap; }
-        // only the readings that fit whole: on a small screen fewer, never cut
-        for k[i] in Sys.hero-items: HeroItem {
-            visible: i < root.fit;
-            height: i < root.fit ? 44px : 0px;
-            kind: k; ink: root.ink; accent: root.accent; on-accent: root.on-accent;
+        // only the readings that fit whole; if more were chosen, they take
+        // turns every 5 s (shared axis: the top one slides up and fades, the
+        // next comes in from below). Only y and opacity of the rows move
+        if root.shown > 0: Rectangle {
+            height: root.shown * 50px - 6px;
+            clip: true;
+            for k[i] in Sys.hero-items: HeroItem {
+                property <int> slot: mod(i - root.rot + 3 * root.n, root.n);
+                property <bool> leaving: root.rotating && i == mod(root.rot - 1 + root.n, root.n);
+                x: 0; width: parent.width;
+                y: self.slot < root.shown ? self.slot * 50px : self.leaving ? -12px : root.shown * 50px + 12px;
+                opacity: self.slot < root.shown ? 1 : 0;
+                animate y, opacity { duration: root.rotating ? 300ms : 0ms; easing: Theme.decel; }
+                kind: k; ink: root.ink; accent: root.accent; on-accent: root.on-accent;
+            }
         }
     }
 }
@@ -640,6 +660,7 @@ export component HomeScreen inherits Rectangle {
     property <int> target-index: -1;
     // an app held over the middle of another: drop makes a folder
     property <int> merge-index: -1;
+    property <int> hover-index: -1;
     property <bool> long-fired: false;
     property <bool> moved-far: false;
     property <length> px; property <length> py;
@@ -700,6 +721,9 @@ export component HomeScreen inherits Rectangle {
         root.menu-y = ay > root.height * 0.55 ? ay - 12px - root.menu-h : ay + root.icon + 12px;
     }
     function close-menu() { root.menu-index = -1; }
+    // edit mode or any sheet closes an open app menu: it must never stay under them
+    property <bool> covered: Shell.edit-mode || Shell.widget-picker || Sys.hero-sheet || Sys.w-style-sheet;
+    changed covered => { if (root.covered) { root.close-menu(); } }
 
     Wallpaper { dim: Shell.edit-mode || root.menu-index >= 0 ? 0.35 : (Theme.dark ? 0.12 : 0); }
     // (the status bar is the shell's fixed one, drawn over the home and apps)
@@ -849,6 +873,7 @@ export component HomeScreen inherits Rectangle {
                         root.drag-index = -1;
                         root.target-index = -1;
                         root.merge-index = -1;
+                        root.hover-index = -1;
                         root.edge = 0;
                     } else if (!root.long-fired && root.moved-far && ev.kind == PointerEventKind.up
                                && abs(self.mouse-x - self.pressed-x) > abs(self.mouse-y - self.pressed-y)
@@ -893,10 +918,12 @@ export component HomeScreen inherits Rectangle {
                     root.edge = self.mouse-x < 18px ? -1 : self.mouse-x > self.width - 18px ? 1 : 0;
                     if (t < 0 && root.page >= root.pages - 1) { root.target-index = root.n - 1; }
                     if (near) {
-                        if (root.merge-index != t) { Shell.haptic(); }
-                        root.merge-index = t;
+                        // resting over an app: after a short wait the folder
+                        // ring shows (see the Timer below); nothing moves meanwhile
+                        if (root.hover-index != t) { root.hover-index = t; root.merge-index = -1; }
                         root.target-index = root.drag-index;
                     } else if (t >= 0) {
+                        root.hover-index = -1;
                         root.merge-index = -1;
                         root.target-index = t;
                     }
@@ -909,6 +936,12 @@ export component HomeScreen inherits Rectangle {
             }
         }
 
+        // an app held over another for 300 ms: the folder ring, drop makes the folder
+        Timer {
+            interval: 300ms;
+            running: root.drag-index >= 0 && root.hover-index >= 0 && root.merge-index != root.hover-index;
+            triggered => { root.merge-index = root.hover-index; Shell.haptic(); }
+        }
         // held at the side while dragging: the next page slides in
         Timer {
             interval: 550ms;
@@ -1380,12 +1413,17 @@ export component HomeScreen inherits Rectangle {
     // take it out of the folder
     property <bool> fopen: Shell.folder-open && root.shown;
     property <length> fdx; property <length> fdy;
+    // one value drives the opening: the blurred wallpaper and the dim fade
+    // as plain leaves (no layer for the whole screen), the card grows
+    property <float> ft: root.fopen ? 1 : 0;
+    animate ft { duration: 260ms; easing: Theme.decel; }
+    // an app held outside the card: the card steps back, letting go puts
+    // the app on the home
+    property <bool> fout: false;
     fov := Rectangle {
-        opacity: root.fopen ? 1 : 0;
-        visible: self.opacity > 0.01;
-        animate opacity { duration: 220ms; easing: Theme.ease; }
-        Image { width: root.width; height: root.height; source: Style.wp-blur; image-fit: fill; }
-        Rectangle { background: #00000040; }
+        visible: root.ft > 0.01;
+        Image { width: root.width; height: root.height; source: Style.wp-blur; image-fit: fill; opacity: root.fout ? 0.3 : root.ft; }
+        Rectangle { background: #000000.with-alpha(0.3 * root.ft); }
         TouchArea { clicked => { Shell.folder-open = false; } }
         property <int> cols: 4;
         property <int> frows: max(1, ceil(Shell.folder-apps.length / 4));
@@ -1393,12 +1431,12 @@ export component HomeScreen inherits Rectangle {
             x: 16px; width: root.width - 32px;
             height: 84px + fov.frows * 96px + 12px;
             y: (root.height - self.height) / 2 - 20px;
-            transform-scale: root.fopen ? 1 : 0.86;
-            animate transform-scale { duration: 380ms; easing: ease-out-back; }
+            transform-scale: root.fout ? 0.92 : 0.85 + 0.15 * root.ft;
+            animate transform-scale { duration: 200ms; easing: Theme.decel; }
             border-radius: 32px;
-            background: Theme.surface-bright.with-alpha(0.88);
+            // the card fades with its own colour, not with an opacity layer
+            background: Theme.surface-bright.with-alpha((root.fout ? 0.35 : 0.92) * root.ft);
             border-width: 1px; border-color: Style.wp-ink.with-alpha(0.08);
-            drop-shadow-blur: (Theme.lite || Theme.flat) ? 0px : 24px; drop-shadow-color: #00000040; drop-shadow-offset-y: 6px;
             TouchArea { }
             fname := TextInput {
                 x: 24px; y: 22px; width: parent.width - 48px; height: 40px;
@@ -1415,11 +1453,11 @@ export component HomeScreen inherits Rectangle {
             }
             for a[i] in Shell.folder-apps: Rectangle {
                 property <length> cw: (fcard.width - 16px) / fov.cols;
-                x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2 + (fa.long && fa.pressed ? root.fdx : 0px);
-                y: 84px + floor(i / fov.cols) * 96px + (fa.long && fa.pressed ? root.fdy : 0px);
+                x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2 + (self.held ? root.fdx : 0px);
+                y: 84px + floor(i / fov.cols) * 96px + (self.held ? root.fdy : 0px);
                 width: root.icon; height: root.icon;
-                transform-scale: root.fopen ? (self.held ? 1.15 : 1) : 0.6;
-                animate transform-scale { duration: 420ms; delay: root.fopen ? 40ms + i * 30ms : 0ms; easing: ease-out-back; }
+                transform-scale: self.held ? 1.12 : 1;
+                animate transform-scale { duration: 160ms; easing: Theme.decel; }
                 AppIcon { app: a; size: root.icon; interactive: false; pressed: fa.pressed && !fa.long; }
                 Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
                 Text {
@@ -1433,15 +1471,29 @@ export component HomeScreen inherits Rectangle {
                 z: self.held ? 10 : 0;
                 fa := TouchArea {
                     property <bool> long: false;
+                    // where the finger went down, on the screen: the icon moves
+                    // under the finger, so its own coordinates would drift
+                    property <length> sx; property <length> sy;
                     pointer-event(ev) => {
-                        if (ev.kind == PointerEventKind.down) { self.long = false; root.fdx = 0px; root.fdy = 0px; }
-                        if (ev.kind == PointerEventKind.up && self.long) {
-                            let px = parent.x + self.mouse-x; let py = parent.y + self.mouse-y;
-                            if (px < 0 || py < 0 || px > fcard.width || py > fcard.height) { Shell.folder-remove(a.id); }
-                            root.fdx = 0px; root.fdy = 0px;
+                        if (ev.kind == PointerEventKind.down) {
+                            self.long = false; root.fdx = 0px; root.fdy = 0px; root.fout = false;
+                            self.sx = self.absolute-position.x + self.mouse-x; self.sy = self.absolute-position.y + self.mouse-y;
+                        }
+                        if ((ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) && self.long) {
+                            if (root.fout && ev.kind == PointerEventKind.up) { Shell.folder-remove(a.id); Shell.folder-open = false; }
+                            root.fdx = 0px; root.fdy = 0px; root.fout = false;
                         }
                     }
-                    moved => { if (self.long) { root.fdx = self.mouse-x - self.pressed-x; root.fdy = self.mouse-y - self.pressed-y; } }
+                    moved => {
+                        if (self.long) {
+                            let gx = self.absolute-position.x + self.mouse-x; let gy = self.absolute-position.y + self.mouse-y;
+                            root.fdx = gx - self.sx; root.fdy = gy - self.sy;
+                            let cx = gx - fcard.absolute-position.x; let cy = gy - fcard.absolute-position.y;
+                            let out = cx < 0 || cy < 0 || cx > fcard.width || cy > fcard.height;
+                            if (out != root.fout) { Shell.haptic(); }
+                            root.fout = out;
+                        }
+                    }
                     clicked => {
                         if (!self.long) {
                             Shell.folder-open = false;
@@ -1457,7 +1509,7 @@ export component HomeScreen inherits Rectangle {
         }
         Text {
             y: fcard.y + fcard.height + 14px; width: root.width;
-            text: "Hold an app and drag it out";
+            text: root.fout ? "Let go to put it on the home" : "Hold an app and drag it out";
             color: #ffffffcc; font-family: Theme.body; font-size: 13px; horizontal-alignment: center;
         }
     }

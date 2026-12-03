@@ -4,7 +4,7 @@
 // pixels are off and cost nothing)
 import { Theme } from "theme.slint";
 import { DetoxG, DetoxItem, Sys, Clock } from "data.slint";
-import { Icon, Icons, Shapes, StatusBar, Switch, AppGear } from "components.slint";
+import { Icon, Icons, Shapes, StatusBar, Switch, AppGear, BottomSheet } from "components.slint";
 import { ListView } from "std-widgets.slint";
 
 // One clock, every style. `u` is the design unit: the clock is drawn on a
@@ -315,21 +315,12 @@ export component DetoxApp inherits Rectangle {
         return DetoxG.chosen.length;
     }
     // the app list: a sheet over the page, one virtualised list
-    Rectangle {
-        background: #000000.with-alpha(DetoxG.picking ? 0.6 : 0);
-        animate background { duration: 220ms; }
-        visible: DetoxG.picking || self.background.alpha > 0.01;
-        TouchArea { clicked => { DetoxG.picking = false; } }
-    }
-    sheet := Rectangle {
-        property <length> sh: root.height * 0.72;
-        y: DetoxG.picking ? root.height - self.sh : root.height + 8px;
-        animate y { duration: 380ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1); }
-        height: self.sh; width: root.width;
-        border-top-left-radius: 32px; border-top-right-radius: 32px;
-        background: Theme.container-low;
-        TouchArea { }
-        Rectangle { y: 10px; x: (parent.width - 36px) / 2; width: 36px; height: 4px; border-radius: 2px; background: Theme.outline-variant; }
+    // swipe it down or tap outside to close
+    sheet := BottomSheet {
+        width: root.width; height: root.height;
+        open: DetoxG.picking;
+        sheet-height: root.height * 0.72;
+        closed => { DetoxG.picking = false; }
         Text { x: 24px; y: 26px; text: "Apps in Detox"; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500; }
         Text { x: parent.width - 24px - 80px; width: 80px; y: 32px; text: root.count + " of 3"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: right; }
         ListView {

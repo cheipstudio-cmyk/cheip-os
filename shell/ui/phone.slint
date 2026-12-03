@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Phone, Sys, Shell, ContactRow } from "data.slint";
-import { Icon, Icons, StatusBar, RoundButton, Card, Title, Avatar, Field, NavBar, Fab, EmptyState, AppGear, PillButton } from "components.slint";
+import { Icon, Icons, StatusBar, RoundButton, Card, Title, Avatar, Field, NavBar, Fab, EmptyState, AppGear, PillButton, BottomSheet } from "components.slint";
 
 // Tasto del tastierino: pillola tonale che si fa piu squadrata quando premuta.
 // A long press sends `long-pressed` (0 gives +)
@@ -327,18 +327,12 @@ export component PhoneApp inherits Rectangle {
     }
 
     // ---------- Contact sheet: call, message, edit, delete, favorite ----------
-    if root.sheet-open: Rectangle {
-        background: Theme.scrim.with-alpha(0.4);
-        TouchArea { clicked => { root.sheet-open = false; } }
-    }
-    sh := Rectangle {
-        x: 0; width: root.width; height: min(root.height - 48px, 380px);
-        y: root.sheet-open ? root.height - self.height : root.height + 10px;
-        animate y { duration: 380ms; easing: Theme.ease; }
-        border-top-left-radius: 28px; border-top-right-radius: 28px;
-        background: Theme.container-low;
-        TouchArea { }
-        Rectangle { y: 10px; width: 36px; height: 4px; border-radius: 2px; background: Theme.on-surface-variant.with-alpha(0.4); }
+    // swipe it down or tap outside to close
+    sh := BottomSheet {
+        width: root.width; height: root.height;
+        open: root.sheet-open;
+        sheet-height: min(root.height - 48px, 380px);
+        closed => { root.sheet-open = false; }
         Avatar { x: (sh.width - 80px) / 2; y: 28px; size: 80px; initial: root.sheet.initial; }
         Text {
             x: 24px; y: 120px; width: sh.width - 48px; horizontal-alignment: center; overflow: elide;

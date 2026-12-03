@@ -217,9 +217,11 @@ fn main() {
         ctx.advance(1500);
         ctx.shot("first-home");
         // hold the big clock: edit mode with its remove and edit buttons
-        press(180.0, 200.0);
+        // the middle of the big clock, whatever the screen size
+        let (hx, hy) = (w_px() as f32 / 4.0, 48.0 + (h_px() as f32 / 2.0 - 160.0) * 0.3);
+        press(hx, hy);
         ctx.advance(600);
-        release(180.0, 200.0);
+        release(hx, hy);
         ctx.advance(700);
         ctx.shot("first-hold-hero");
         sys.set_hero_sheet(true);
