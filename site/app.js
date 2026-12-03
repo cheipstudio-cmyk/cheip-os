@@ -110,7 +110,10 @@ async function loadRelease() {
 }
 
 // ---------- Image served by this site ----------
-const OS = "os/";
+// ?os=rescue: a repair image that rewrites only the boot files (kernel,
+// device tree, boot menu) of a Cheip OS that no longer starts; the system
+// and the user's data are left alone
+const OS = new URLSearchParams(location.search).get("os") === "rescue" ? "rescue/" : "os/";
 let manifest = null;
 async function loadManifest() {
   try {
@@ -381,7 +384,10 @@ async function autoInstall() {
 async function installOs(auto) {
   if (!dev || !sd || !manifest || busy) return;
   if (manifest.size > sd.bytes) return log("The microSD is too small for Cheip OS.");
-  if (!auto && !confirm(`Everything on the ${human(sd.bytes)} microSD inside the phone will be erased and replaced by Cheip OS ${manifest.version}. Continue?`)) return;
+  const ask = manifest.rescue
+    ? "Repair: only the boot files of Cheip OS are rewritten (kernel, device tree, boot menu). Your apps and data stay. Continue?"
+    : `Everything on the ${human(sd.bytes)} microSD inside the phone will be erased and replaced by Cheip OS ${manifest.version}. Continue?`;
+  if (!auto && !confirm(ask)) return;
   busy = true; setConnected(true, "Installing…");
   phone("busy", "3 of 4 · Writing Cheip OS to the microSD", "Keep the cable connected and don't touch the phone.");
   const total = manifest.data;
