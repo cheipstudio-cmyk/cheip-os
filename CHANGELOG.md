@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.18
+- Deep sleep and graphics overclock are off and can no longer be turned on: on the Lumia 735 they stopped the phone from starting. If one was on, this update takes it out of the boot files
+- Restart and Power off: a dark screen with the turning wheel, and they never wait on the boot files for more than 20 seconds (they could hang)
+- File transfer on or off keeps the cable network up
+
 ## 0.6.17
 - Overclock for real: the CPU slider could not save its speed, so the phone stayed at 1.19 GHz. Graphics overclock has its own switch
 - File transfer: the PC writes into the same folders Files shows (it used another user's home), and Files reads the storage again every time it opens
