@@ -94,9 +94,20 @@ component GenRow inherits GroupItem {
         value: root.item.value;
         changed(v) => { Settings.row-slid(root.item.key, v); }
     }
+    // The whole row is the target, the switch included: this area sits on
+    // top of the switch, so a switch row flips here (before, the tap went to
+    // "picked", which does nothing for switches: USB files, overclock and
+    // Bluetooth never turned on)
     ta := TouchArea {
         enabled: root.item.kind != 4 && root.item.kind != 8 && root.item.kind != 9;
-        clicked => { root.picked(); }
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down && root.item.kind == 2) { Shell.haptic(); } }
+        clicked => {
+            if root.item.kind == 2 {
+                Settings.row-toggled(root.item.key, !root.item.on);
+            } else {
+                root.picked();
+            }
+        }
     }
 }
 
@@ -380,8 +391,9 @@ export component SettingsApp inherits Rectangle {
         // ring mode: the same three as the volume panel, with their icons,
         // always showing what is on (no copy of the state inside)
         HorizontalLayout {
-            height: 76px; spacing: 8px;
+            height: 84px; spacing: 8px; padding-left: 16px; padding-right: 16px; padding-bottom: 8px;
             for m[i] in [{ t: "Ring", ic: Icons.bell-f }, { t: "Vibrate", ic: Icons.vibrate-f }, { t: "Silent", ic: Icons.bell-off-f }]: Rectangle {
+                horizontal-stretch: 1; min-width: 80px;
                 property <bool> on: Sys.ringer == i;
                 border-radius: self.on ? 24px : (rm.pressed ? 14px : 18px);
                 background: self.on ? Theme.primary : Theme.container-high;
@@ -400,16 +412,16 @@ export component SettingsApp inherits Rectangle {
         }
         Header { text: "   Volume"; }
         GroupItem {
-            first: true; height: 92px;
+            first: true; height: 112px;
             Text { x: 20px; y: 14px; text: "Ring and notifications"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
-            Text { x: parent.width - 70px; y: 14px; width: 50px; horizontal-alignment: right; text: Sys.ringer == 0 ? round(Sys.volume * 100) + "%" : (Sys.ringer == 1 ? "Vibrate" : "Silent"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
-            Slider { x: 16px; y: 38px; width: parent.width - 32px; icon: Icons.bell-f; value <=> Sys.volume; changed(v) => { Sys.volume-changed(v); } }
+            Text { x: parent.width - 100px; y: 14px; width: 80px; horizontal-alignment: right; text: Sys.ringer == 0 ? round(Sys.volume * 100) + "%" : (Sys.ringer == 1 ? "Vibrate" : "Silent"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            Slider { x: 16px; y: 44px; width: parent.width - 32px; track: 48px; icon: Sys.ringer == 0 ? Icons.bell-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); value <=> Sys.volume; changed(v) => { Sys.volume-changed(v); } }
         }
         GroupItem {
-            last: true; height: 92px;
+            last: true; height: 112px;
             Text { x: 20px; y: 14px; text: "Music, videos and apps"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
-            Text { x: parent.width - 70px; y: 14px; width: 50px; horizontal-alignment: right; text: round(Sys.media-volume * 100) + "%"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
-            Slider { x: 16px; y: 38px; width: parent.width - 32px; icon: Icons.music-f; value <=> Sys.media-volume; changed(v) => { Sys.media-volume-changed(v); } }
+            Text { x: parent.width - 100px; y: 14px; width: 80px; horizontal-alignment: right; text: round(Sys.media-volume * 100) + "%"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            Slider { x: 16px; y: 44px; width: parent.width - 32px; track: 48px; icon: Icons.music-f; value <=> Sys.media-volume; changed(v) => { Sys.media-volume-changed(v); } }
         }
         Header { text: "   Phone ringtone"; }
         for r[i] in ["Lakeside", "Overtake", "Lumen"]: RadioRow {
@@ -448,9 +460,12 @@ export component SettingsApp inherits Rectangle {
         title: "Display & touch";
         Header { text: "   Brightness"; }
         GroupItem {
-            first: true; last: true; height: 84px;
-            Slider { x: 16px; width: parent.width - 32px; track: 52px; icon: Icons.brightness; value: Sys.brightness; changed(v) => { Sys.brightness = v; Sys.brightness-changed(v); } }
+            first: true; height: 84px;
+            Slider { x: 16px; width: parent.width - 32px; track: 52px; icon: Icons.brightness; value <=> Sys.brightness; changed(v) => { Sys.brightness = v; Sys.brightness-changed(v); } }
         }
+        SwitchItem { last: true; label: "Adaptive brightness"; detail: Sys.has-light ? "Follows the light around you" : "Bright by day, dim at night"; on: Sys.auto-bright; toggled(v) => { Settings.row-toggled("x:autobright", v); } }
+        Header { text: "   Rotation"; }
+        SwitchItem { first: true; last: true; label: "Auto-rotate screen"; detail: "Apps turn with the phone, the home stays upright"; on: Sys.auto-rotate; toggled(v) => { Settings.row-toggled("x:autorotate", v); } }
         Header { text: "   Night Light"; }
         SwitchItem { first: true; label: "Night Light"; detail: "Tints the screen amber, easier on the eyes"; on: Sys.night-alpha > 0.001; toggled(v) => { Settings.row-toggled("p:nightlight", v); } }
         MainRow { last: true; icon: Icons.nightlight-f; hue: 1; label: "Night Light settings"; detail: "Intensity and schedule"; clicked => { Settings.open-page("nightlight"); } }

@@ -279,6 +279,12 @@ def main():
     if "mppark@300000" not in dts:
         dts, _ = edit_node(dts, r"^\treserved-memory \{", lambda b: b[:-3] + "\n\t\tmppark@300000 {\n\t\t\treg = <0x300000 0x40000>;\n\t\t\tno-map;\n\t\t};\n\t};\n")
 
+    # --- 1b. Accelerometer ----------------------------------------------------
+    # The chip at 0x1e answers WHO_AM_I 0x14: a Kionix KX022-1020. Mainline has
+    # no driver under that name, but kxcjk-1013 drives the KX023-1025, which has
+    # the same register map, so offer that name too (auto-rotate needs it)
+    dts = dts.replace('compatible = "kionix,kx022-1020";', 'compatible = "kionix,kx022-1020", "kionix,kx023-1025";')
+
     # --- 2. Wi-Fi (Pronto + WCN3660) ----------------------------------------
     # Phandles of the PM8226 LDOs in the RPM regulators node
     reg_start = dts.index("qcom,rpm-pm8226-regulators")

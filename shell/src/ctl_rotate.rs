@@ -28,6 +28,17 @@ fn read(dir: &std::path::Path, axis: &str) -> Option<f32> {
     std::fs::read_to_string(dir.join(format!("in_accel_{axis}_raw"))).ok()?.trim().parse().ok()
 }
 
+/// "a, b, c; d, e, f; g, h, i" from in_mount_matrix (identity when missing)
+fn mount_matrix(dir: &std::path::Path) -> [[f32; 3]; 3] {
+    let id = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let Ok(t) = std::fs::read_to_string(dir.join("in_mount_matrix")) else { return id };
+    let v: Vec<f32> = t.split(|c| c == ',' || c == ';').filter_map(|x| x.trim().parse().ok()).collect();
+    if v.len() != 9 {
+        return id;
+    }
+    [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]]
+}
+
 /// How the phone is held, from one reading: None when flat or unsure
 fn orientation(x: f32, y: f32, z: f32) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());
@@ -52,12 +63,22 @@ fn start_sensor() {
         return;
     }
     std::thread::spawn(|| {
-        let Some(dir) = accel_dir() else {
-            eprintln!("rotate: no accelerometer");
-            RUNNING.store(false, Ordering::SeqCst);
-            return;
+        // the driver is a module: at boot it can show up after the shell
+        let mut tries = 0;
+        let dir = loop {
+            if let Some(d) = accel_dir() {
+                break d;
+            }
+            tries += 1;
+            if tries > 30 || !RUNNING.load(Ordering::SeqCst) {
+                eprintln!("rotate: no accelerometer");
+                RUNNING.store(false, Ordering::SeqCst);
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
         };
-        eprintln!("rotate: accelerometer at {}", dir.display());
+        let m = mount_matrix(&dir);
+        eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
         while RUNNING.load(Ordering::SeqCst) {
@@ -65,7 +86,12 @@ fn start_sensor() {
             if !SCREEN_ON.load(Ordering::Relaxed) {
                 continue;
             }
-            let (Some(x), Some(y), Some(z)) = (read(&dir, "x"), read(&dir, "y"), read(&dir, "z")) else { continue };
+            let (Some(rx), Some(ry), Some(rz)) = (read(&dir, "x"), read(&dir, "y"), read(&dir, "z")) else { continue };
+            // the chip sits turned on the board: the device tree's mount
+            // matrix brings its axes to the phone's
+            let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
+            let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
+            let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
             let o = orientation(x, y, z);
             if logged < 5 && o.is_some() && o != last {
                 eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");

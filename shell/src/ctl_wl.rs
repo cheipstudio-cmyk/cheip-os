@@ -641,11 +641,26 @@ fn mem_available_mb() -> u64 {
 /// With little memory left, an app in the background is closed (Firefox in
 /// the background kept 500 MB in swap and the whole phone lagged, 01/12)
 fn trim_background_apps() {
-    if mem_available_mb() > 250 {
+    // The Lumia idles at about 200 MB available with 900 MB of zram free:
+    // the old 250 MB limit closed the browser every time it went to the
+    // background, even while it was still starting. Only real pressure
+    // counts now: little RAM and little swap left
+    let swap_free = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|m| m.lines().find(|l| l.starts_with("SwapFree:")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok()))
+        .map(|kb| kb / 1024)
+        .unwrap_or(0);
+    if mem_available_mb() > 110 || swap_free > 250 {
         return;
     }
+    let shown = WL.with(|w| {
+        let w = w.borrow();
+        w.shown.and_then(|id| w.windows.iter().find(|(_, v)| **v == id).map(|(k, _)| k.clone()))
+    });
     let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
-    for (app, pid) in pids.drain(..) {
+    let (keep, close): (Vec<_>, Vec<_>) = pids.drain(..).partition(|(app, _)| Some(app) == shown.as_ref());
+    *pids = keep;
+    for (app, pid) in close {
         eprintln!("wayland: low memory, closing {app} ({pid})");
         // the whole process group: Firefox has a process per tab
         let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();

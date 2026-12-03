@@ -10,6 +10,7 @@ thread_local! {
     static TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
     static RAMP: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
     static SETTING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static QUICK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 fn lux() -> Option<f32> {
@@ -63,10 +64,11 @@ fn adjust() {
     if (target - from).abs() < 0.02 {
         return;
     }
-    let steps = 20;
+    // quick when switched on (the slider follows at once), slow afterwards
+    let steps = if QUICK.with(|q| q.replace(false)) { 8 } else { 20 };
     let i = std::rc::Rc::new(std::cell::Cell::new(0));
     let t = slint::Timer::default();
-    t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(60), move || {
+    t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(if steps == 8 { 25 } else { 60 }), move || {
         let Some(ui) = ui_handle() else { return };
         let n = i.get() + 1;
         i.set(n);
@@ -107,7 +109,8 @@ pub fn apply(_ui: &AppWindow, on: bool) {
         }
     });
     if on {
-        slint::Timer::single_shot(std::time::Duration::from_millis(50), adjust);
+        QUICK.with(|q| q.set(true));
+        slint::Timer::single_shot(std::time::Duration::from_millis(20), adjust);
     }
 }
 

@@ -257,8 +257,6 @@ pub fn closed(ids: &[(String, bool)], live: bool) {
             let _ = slint::invoke_from_event_loop(move || {
                 if mb >= 5 {
                     show_freed(mb as i32);
-                } else if let Some(ui) = ui_handle() {
-                    crate::controller::toast(&ui, "Closed. Built-in apps use almost no memory");
                 }
             });
         }
@@ -278,8 +276,8 @@ thread_local! {
 fn show_freed(mb: i32) {
     let Some(ui) = ui_handle() else { return };
     let sh = ui.global::<crate::Shell>();
+    // only on the RAM bar of the recent apps: no snackbar when an app closes
     if sh.get_screen() != crate::ScreenId::Switcher {
-        crate::controller::toast(&ui, &format!("{mb} MB freed"));
         return;
     }
     sh.set_mem_freed(sh.get_mem_freed() + mb);
