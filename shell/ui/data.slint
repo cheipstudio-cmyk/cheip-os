@@ -1,7 +1,11 @@
 // Strutture e global riempiti dal codice Rust
 
 export struct DetoxItem { id: string, name: string, glyph: string, on: bool }
-export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color, removable: bool, running: bool }
+// an app in the battery use list
+export struct BatApp { name: string, glyph: string, share: float, detail: string }
+// a small app icon inside a folder tile
+export struct MiniIcon { glyph: string, picture: image, has-picture: bool, tone: color, tone-on: color }
+export struct AppEntry { id: string, name: string, initial: string, android: bool, glyph: string, picture: image, has-picture: bool, badge: int, tone: color, tone-on: color, removable: bool, running: bool, folder: bool, kids: [MiniIcon] }
 export struct NotifItem { id: int, app: string, app-id: string, glyph: string, time: string, text: string, android: bool, progress: float }
 export struct ToggleItem { id: string, label: string, glyph: string, on: bool }
 export struct RecentItem { id: string, name: string, glyph: string, mem: int, state: string, android: bool, shot: image, has-shot: bool }
@@ -70,6 +74,10 @@ export global Sys {
     // Standby: apps closed a minute after the screen goes off, but two kept
     in-out property <bool> standby-clean: true;
     in property <[DetoxItem]> standby-apps;
+    in property <string> screen-on-time: "";
+    in property <[BatApp]> bat-apps;
+    in-out property <bool> standby-sheet: false;
+    in property <string> standby-kept: "Phone, Messages";
     callback standby-pick(string);
     // System navigation: true = Back/Home/Recents buttons, false = gestures
     in-out property <bool> nav-buttons: false;
@@ -157,6 +165,12 @@ export global Sys {
     callback qs-reset();
     in-out property <float> brightness: 0.55;
     in-out property <float> volume: 0.6;
+    // media volume (music, radio, video, apps), apart from ring and system
+    in-out property <float> media-volume: 0.6;
+    in-out property <bool> auto-rotate: false;
+    in-out property <bool> auto-bright: false;
+    in-out property <bool> media-active: false;
+    callback media-volume-changed(float);
     in property <string> model: "Nokia Lumia 735";
     in property <string> kernel: "";
     in property <string> version: "0.2.0";
@@ -235,6 +249,15 @@ export global Shell {
     callback search(string);
     callback close-recent(string);
     callback close-all();
+    callback refresh-mem();
+    // screen rotation animation (degrees still to turn, scale, no animation)
+    in-out property <float> rot-from: 0;
+    in-out property <float> rot-scale: 1;
+    in-out property <bool> rot-snap: false;
+    // the screen is sideways (landscape)
+    in-out property <bool> landscape: false;
+    // MB just freed by closing apps, shown on the RAM bar (0: none)
+    in-out property <int> mem-freed: 0;
     // Modifica della home: riordino, dock, info app
     in-out property <bool> edit-mode: false;
     // Notifica a comparsa in alto e pannello volume
@@ -254,6 +277,15 @@ export global Shell {
     in-out property <length> controls-drag: 0px;
     in property <bool> dock-full: false;
     callback move-app(int, int);
+    // folders: app dropped on app (grid indices), open, rename, take an app out
+    callback merge-apps(int, int);
+    callback open-folder(string);
+    callback rename-folder(string, string);
+    callback folder-remove(string);
+    in-out property <bool> folder-open: false;
+    in property <string> folder-id;
+    in property <string> folder-name;
+    in property <[AppEntry]> folder-apps;
     // Home widgets, in order: ram, bat, disk, weather, music, calendar, alarm, notes
     in property <[string]> widgets;
     in-out property <bool> widget-picker: false;

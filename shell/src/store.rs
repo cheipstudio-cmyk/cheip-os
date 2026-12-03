@@ -72,6 +72,14 @@ pub struct Bookmark {
     pub url: String,
 }
 
+/// A folder on the home grid; its id ("folder.N") sits in app_order
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
+pub struct Folder {
+    pub id: String,
+    pub name: String,
+    pub apps: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Default, Debug)]
 pub struct Data {
     #[serde(default)]
@@ -92,6 +100,9 @@ pub struct Data {
     /// App fisse nel dock, al massimo 4
     #[serde(default = "default_dock")]
     pub dock: Vec<String>,
+    /// Folders on the home: an app dropped on another makes one
+    #[serde(default)]
+    pub folders: Vec<Folder>,
     /// Aspetto: tema, sfondo, colori, icone
     #[serde(default)]
     pub style: StyleCfg,

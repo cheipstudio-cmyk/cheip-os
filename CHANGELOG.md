@@ -2,6 +2,19 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.12
+- Recent apps: a RAM bar (used and free, theme colour up to 70%, yellow to 90%, red above), how much each app takes in the corner of its card, "X MB freed" right after closing one, and the home memory widget follows at once. Apps the system closed to free memory stay with a red "Killed" and start again when opened. Cards stay below the status bar
+- Volume like Android: ring and system sounds, and media. The media bar shows while music, radio, a video or an app plays; Silent and Vibrate mute only the first
+- Auto-rotate: apps turn with the phone, with an animation; the home stays upright. Quick settings tile and a switch in Display. Needs the accelerometer driver, in the kernel of this update
+- Adaptive brightness: quick settings tile and a switch in Display. This phone has no light sensor, so it follows the time of day; moving the slider shifts it
+- Folders on the home: drop an app on another. Tap the name to rename it, hold an app to take it out
+- Battery: screen on time and the apps that used the most since unplugged. Keep running in standby: every app in a list, Phone and Messages always
+- Detox: quick settings tile, can't be uninstalled. On the lock screen a "Detox on" label; only the apps that may still reach you show notification icons
+- The dock hops into place when you unlock or go home; a light tick when the gesture reaches the recent apps
+- Snackbars: a compact dark pill, text on two lines instead of cut
+- Security & privacy no longer repeats System update
+- The 0.6.11 image failed to build (it tried to put a Store app inside): fixed
+
 ## 0.6.11
 - Recent apps: the last app picture is kept in /tmp and logged, to find over the cable why the cards come out black
 

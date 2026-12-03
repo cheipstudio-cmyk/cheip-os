@@ -1,0 +1,177 @@
+//! Auto-rotate: the accelerometer (Kionix KX022 on the Lumia 735, through
+//! IIO) says how the phone is held, the backend turns the screen and the
+//! interface turns into place with an animation.
+//!
+//! Apps turn, the home and the lock screen stay upright (like a Pixel).
+
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use crate::controller::{remember, shared, ui_handle};
+use crate::{AppWindow, Shell, Sys};
+use slint::ComponentHandle;
+
+/// Wanted rotation from the sensor, degrees (0, 90, 270)
+static WANTED: AtomicU32 = AtomicU32::new(0);
+static RUNNING: AtomicBool = AtomicBool::new(false);
+static SCREEN_ON: AtomicBool = AtomicBool::new(true);
+
+thread_local! {
+    static NOW: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static TIMER: std::cell::RefCell<Option<slint::Timer>> = const { std::cell::RefCell::new(None) };
+}
+
+fn accel_dir() -> Option<std::path::PathBuf> {
+    std::fs::read_dir("/sys/bus/iio/devices").ok()?.flatten().map(|e| e.path()).find(|p| p.join("in_accel_x_raw").exists())
+}
+
+fn read(dir: &std::path::Path, axis: &str) -> Option<f32> {
+    std::fs::read_to_string(dir.join(format!("in_accel_{axis}_raw"))).ok()?.trim().parse().ok()
+}
+
+/// How the phone is held, from one reading: None when flat or unsure
+fn orientation(x: f32, y: f32, z: f32) -> Option<u32> {
+    let (ax, ay) = (x.abs(), y.abs());
+    // flat on the table: nothing to decide
+    if ax.max(ay) < z.abs() * 0.55 {
+        return None;
+    }
+    if ax > ay * 1.6 {
+        return Some(if x > 0.0 { 90 } else { 270 });
+    }
+    if ay > ax * 1.6 {
+        // upside down stays upright, like Android
+        return Some(0);
+    }
+    None
+}
+
+/// Sensor thread: reads 5 times a second while auto-rotate is on and the
+/// screen is on; the same answer three times in a row counts
+fn start_sensor() {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let Some(dir) = accel_dir() else {
+            eprintln!("rotate: no accelerometer");
+            RUNNING.store(false, Ordering::SeqCst);
+            return;
+        };
+        eprintln!("rotate: accelerometer at {}", dir.display());
+        let (mut last, mut same) = (None, 0);
+        let mut logged = 0;
+        while RUNNING.load(Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            if !SCREEN_ON.load(Ordering::Relaxed) {
+                continue;
+            }
+            let (Some(x), Some(y), Some(z)) = (read(&dir, "x"), read(&dir, "y"), read(&dir, "z")) else { continue };
+            let o = orientation(x, y, z);
+            if logged < 5 && o.is_some() && o != last {
+                eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");
+                logged += 1;
+            }
+            if o.is_some() && o == last {
+                same += 1;
+            } else {
+                same = 0;
+            }
+            last = o;
+            if let (Some(o), true) = (o, same >= 2) {
+                WANTED.store(o, Ordering::Relaxed);
+            }
+        }
+    });
+}
+
+fn stop_sensor() {
+    RUNNING.store(false, Ordering::SeqCst);
+    WANTED.store(0, Ordering::Relaxed);
+}
+
+/// Turn the screen to `deg` with the animation
+fn turn(ui: &AppWindow, deg: u32) {
+    let from = NOW.with(|n| n.replace(deg));
+    if from == deg {
+        return;
+    }
+    let mut delta = deg as i32 - from as i32;
+    if delta > 180 {
+        delta -= 360;
+    }
+    if delta < -180 {
+        delta += 360;
+    }
+    #[cfg(feature = "device")]
+    i_slint_backend_linuxkms::set_runtime_rotation(deg);
+    let sh = ui.global::<Shell>();
+    sh.set_landscape(deg == 90 || deg == 270);
+    // the new layout starts turned back to where the old one was, smaller
+    // so it fits, then turns into place
+    let anim = !ui.global::<crate::Theme>().get_lite();
+    if anim {
+        sh.set_rot_snap(true);
+        sh.set_rot_from(-delta as f32);
+        sh.set_rot_scale(if delta.abs() == 90 { 360.0 / 640.0 } else { 1.0 });
+        let w = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(24), move || {
+            if let Some(ui) = w.upgrade() {
+                let sh = ui.global::<Shell>();
+                sh.set_rot_snap(false);
+                sh.set_rot_from(0.0);
+                sh.set_rot_scale(1.0);
+            }
+        });
+    }
+    ui.window().request_redraw();
+    eprintln!("rotate: screen at {deg}°");
+}
+
+/// Only apps turn; home, lock screen, switcher and Detox stay upright
+fn allowed(ui: &AppWindow) -> bool {
+    let sh = ui.global::<Shell>();
+    sh.get_app_open() && sh.get_screen() == crate::ScreenId::Home && !sh.get_screen_off() && !ui.global::<crate::DetoxG>().get_active()
+}
+
+/// Called often on the UI thread: follow the sensor when allowed
+fn tick() {
+    let Some(ui) = ui_handle() else { return };
+    let on = ui.global::<Sys>().get_auto_rotate();
+    SCREEN_ON.store(!ui.global::<Shell>().get_screen_off(), Ordering::Relaxed);
+    let want = if on && allowed(&ui) { WANTED.load(Ordering::Relaxed) } else { 0 };
+    turn(&ui, want);
+}
+
+/// Switch auto-rotate on or off (quick settings tile, Display settings)
+pub fn set(ui: &AppWindow, on: bool) {
+    ui.global::<Sys>().set_auto_rotate(on);
+    remember("autorotate", if on { "1" } else { "0" }.into());
+    apply(ui, on);
+    if let Some(st) = shared() {
+        if let Ok(s) = st.try_borrow() {
+            crate::controller::push_toggles(ui, &s);
+        }
+    }
+}
+
+/// At start and on change: the sensor runs only while auto-rotate is on
+pub fn apply(ui: &AppWindow, on: bool) {
+    if on {
+        start_sensor();
+    } else {
+        stop_sensor();
+    }
+    TIMER.with(|t| {
+        let mut t = t.borrow_mut();
+        if on {
+            let timer = slint::Timer::default();
+            timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(150), tick);
+            *t = Some(timer);
+        } else {
+            *t = None;
+        }
+    });
+    if !on {
+        turn(ui, 0);
+    }
+}

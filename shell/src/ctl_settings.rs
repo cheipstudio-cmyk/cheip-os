@@ -461,14 +461,14 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         ]),
         "display" => ("Display & touch".into(), vec![
             sl("sl:brightness", "Brightness", ui.global::<Sys>().get_brightness()),
-            off("Adaptive brightness", if hw().light { "Coming in a next update" } else { "Needs a light sensor driver" }),
+            sw("x:autobright", "Adaptive brightness", if hw().light { "Follows the light around you" } else { "Bright by day, dim at night (no light sensor on this phone)" }, pb(st, "autobright", false)),
             h("Appearance"),
             sw("style:dark", "Dark theme", "Easier on the eyes at night", crate::ctl_style::is_dark(st.store.data.style.theme_mode)),
             nav("nav:style", "Wallpaper & home", "Style, app names, widget, icons", i.get_palette_f()),
             nav("nav:nightlight", "Night Light", &night_label(st), i.get_nightlight_f()),
             h("Screen"),
             val("opt:timeout", "Screen timeout", &format!("After {} of inactivity", opt(st, "timeout"))),
-            off("Auto-rotate screen", if hw().accel { "Not supported by this interface yet" } else { "Needs an accelerometer driver" }),
+            if hw().accel { sw("x:autorotate", "Auto-rotate screen", "Apps turn with the phone, the home stays upright", pb(st, "autorotate", false)) } else { off("Auto-rotate screen", "Needs the accelerometer driver (next system update)") },
             off("Tap to wake", "Needs touchscreen wake support in the driver"),
         ]),
         "nightlight" => {
@@ -489,8 +489,8 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
             nav("nav:lockscreen", "Lock screen", lock_label(st), i.get_lock_f()),
-            h("Updates"),
-            nav("nav:update", "System update", &format!("Cheip OS {}", crate::controller::VERSION), i.get_update_f()),
+            h("Privacy"),
+            note("No account, no ads, no tracking: nothing about you leaves the phone"),
         ]),
         "lockscreen" => ("Lock screen".into(), vec![
             h("Screen lock"),
@@ -873,6 +873,10 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             } else {
                 toast(&ui, if on { "Test updates on: check for updates" } else { "Back to stable updates" });
             }
+        } else if key == "x:autobright" {
+            crate::ctl_bright::set(&ui, on);
+        } else if key == "x:autorotate" {
+            crate::ctl_rotate::set(&ui, on);
         } else if key == "usb:files" {
             crate::controller::set_usb_files(&ui, on);
         } else if key == "style:dark" {
@@ -1006,4 +1010,11 @@ pub fn demo_bt(ui: &AppWindow, devs: Vec<sys::BtDev>) {
     }
     BT.with(|b| *b.borrow_mut() = devs);
     refresh(ui);
+}
+
+/// The Settings page on screen now (for live readings)
+pub fn page_open(page: &str) -> bool {
+    crate::controller::ui_handle()
+        .map(|ui| ui.global::<Shell>().get_app_open() && ui.global::<Shell>().get_app_id() == "settings" && ui.global::<crate::Settings>().get_page() == page)
+        .unwrap_or(false)
 }

@@ -375,6 +375,7 @@ case "${1:-}" in
 	usb)
 		# File transfer over the cable (MTP): Settings > Connected devices
 		mkdir -p /var/lib/cheip
+		echo "== $(date) helper usb $2 $3" >> /var/log/cheip-usb-files.txt
 		case "${2:-} ${3:-}" in
 			"files on") touch /var/lib/cheip/mtp ;;
 			"files off") rm -f /var/lib/cheip/mtp ;;

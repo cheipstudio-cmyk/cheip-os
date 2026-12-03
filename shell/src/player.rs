@@ -13,7 +13,9 @@ pub enum Event {
 }
 
 #[cfg(feature = "native")]
-pub use real::Player;
+pub use real::{set_media_gain, Player};
+#[cfg(not(feature = "native"))]
+pub fn set_media_gain(_g: f32) {}
 #[cfg(not(feature = "native"))]
 pub use stub::Player;
 
@@ -102,6 +104,27 @@ pub struct Player {
     playing: bool,
 }
 
+/// Media volume of the players, against the hardware level (the system
+/// sounds have their own): every player follows it at once
+static GAIN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000); // 1.0
+static PLAYBINS: std::sync::Mutex<Vec<gst::glib::WeakRef<gst::Element>>> = std::sync::Mutex::new(Vec::new());
+
+fn gain() -> f64 {
+    f32::from_bits(GAIN.load(std::sync::atomic::Ordering::Relaxed)) as f64
+}
+
+pub fn set_media_gain(g: f32) {
+    GAIN.store(g.clamp(0.0, 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
+    let mut list = PLAYBINS.lock().unwrap_or_else(|e| e.into_inner());
+    list.retain(|w| match w.upgrade() {
+        Some(pb) => {
+            pb.set_property("volume", gain());
+            true
+        }
+        None => false,
+    });
+}
+
 impl Player {
     pub fn new<F>(max_width: u32, on_frame: F) -> Result<Self, String>
     where
@@ -137,6 +160,8 @@ impl Player {
                 playbin.set_property("audio-sink", &a);
             }
         }
+        playbin.set_property("volume", gain());
+        PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
         Ok(Player { playbin, _sink: sink, playing: false })
     }
 

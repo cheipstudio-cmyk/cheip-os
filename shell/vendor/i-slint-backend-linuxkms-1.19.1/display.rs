@@ -100,7 +100,44 @@ impl TryFrom<&str> for RenderingRotation {
     }
 }
 
+/// Cheip OS: rotation changed at runtime by the shell (auto-rotate).
+/// 255 = not set, use SLINT_KMS_ROTATION
+static RUNTIME_ROTATION: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(255);
+
+/// Set the screen rotation in degrees (0, 90, 180, 270); the window gets a
+/// Resized event before the next frame
+pub fn set_runtime_rotation(degrees: u32) {
+    let v = match degrees % 360 {
+        90 => 1,
+        180 => 2,
+        270 => 3,
+        _ => 0,
+    };
+    RUNTIME_ROTATION.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn runtime_rotation() -> Option<RenderingRotation> {
+    match RUNTIME_ROTATION.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => Some(RenderingRotation::NoRotation),
+        1 => Some(RenderingRotation::Rotate90),
+        2 => Some(RenderingRotation::Rotate180),
+        3 => Some(RenderingRotation::Rotate270),
+        _ => None,
+    }
+}
+
 impl RenderingRotation {
+    /// Touch point on the unrotated screen (logical units, screen w x h) to
+    /// the rotated window
+    pub fn screen_to_window(&self, x: f32, y: f32, w: f32, h: f32) -> (f32, f32) {
+        match self {
+            RenderingRotation::NoRotation => (x, y),
+            RenderingRotation::Rotate90 => (y, w - x),
+            RenderingRotation::Rotate180 => (w - x, h - y),
+            RenderingRotation::Rotate270 => (h - y, x),
+        }
+    }
+
     pub fn screen_size_to_rotated_window_size(&self, screen_size: PhysicalSize) -> PhysicalSize {
         match self {
             RenderingRotation::NoRotation | RenderingRotation::Rotate180 => screen_size,

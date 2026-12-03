@@ -358,10 +358,16 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                 }
                 input::Event::Touch(touch_event) => match touch_event {
                     input::event::TouchEvent::Down(touch_down_event) => {
-                        let pos = LogicalPosition::new(
-                            touch_down_event.x_transformed(screen_size.width as u32) as _,
-                            touch_down_event.y_transformed(screen_size.height as u32) as _,
+                        // Cheip OS: the touch panel stays portrait, the window turns
+                        let rot = crate::display::runtime_rotation().unwrap_or_default();
+                        let (pw, ph) = portrait(rot, screen_size.width, screen_size.height);
+                        let (tx, ty) = rot.screen_to_window(
+                            touch_down_event.x_transformed(pw as u32) as f32,
+                            touch_down_event.y_transformed(ph as u32) as f32,
+                            pw,
+                            ph,
                         );
+                        let pos = LogicalPosition::new(tx, ty);
                         let slot = touch_down_event.slot().unwrap_or(0) as i32;
                         set_touch_pos(&mut self.last_touch_positions, slot, pos);
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
@@ -384,10 +390,16 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
                         }));
                     }
                     input::event::TouchEvent::Motion(touch_motion_event) => {
-                        let pos = LogicalPosition::new(
-                            touch_motion_event.x_transformed(screen_size.width as u32) as _,
-                            touch_motion_event.y_transformed(screen_size.height as u32) as _,
+                        // Cheip OS: the touch panel stays portrait, the window turns
+                        let rot = crate::display::runtime_rotation().unwrap_or_default();
+                        let (pw, ph) = portrait(rot, screen_size.width, screen_size.height);
+                        let (tx, ty) = rot.screen_to_window(
+                            touch_motion_event.x_transformed(pw as u32) as f32,
+                            touch_motion_event.y_transformed(ph as u32) as f32,
+                            pw,
+                            ph,
                         );
+                        let pos = LogicalPosition::new(tx, ty);
                         let slot = touch_motion_event.slot().unwrap_or(0) as i32;
                         set_touch_pos(&mut self.last_touch_positions, slot, pos);
                         window.dispatch_event(WindowEvent::internal(InternalEvent::Touch {
@@ -555,5 +567,14 @@ mod scroll_tests {
             panic!("missing scroll");
         };
         assert_eq!(actual, position);
+    }
+}
+
+/// The unrotated (portrait) screen size from the rotated window size
+fn portrait(rot: crate::display::RenderingRotation, w: f32, h: f32) -> (f32, f32) {
+    use crate::display::RenderingRotation::*;
+    match rot {
+        Rotate90 | Rotate270 => (h, w),
+        _ => (w, h),
     }
 }

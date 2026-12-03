@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
 use slint::platform::{Platform, WindowAdapter, WindowEvent};
 use slint::ComponentHandle;
+use slint::Model;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -689,15 +690,66 @@ fn main() {
     if std::env::var("CHEIP_SWTEST").is_ok() {
         shell.invoke_unlock();
         ctx.advance(900);
+        for (a, mb) in [("files", 38), ("notes", 21), ("calculator", 9)] {
+            cheip_shell::ctl_mem::seed(a, mb);
+        }
         for a in ["clock", "files", "settings", "calculator", "notes"] {
             shell.invoke_open_app(a.into(), 100.0, 300.0, 56.0);
             ctx.advance(600);
             shell.invoke_close_app();
             ctx.advance(500);
         }
+        cheip_shell::ctl_mem::mark_killed("files");
+        ui.global::<cheip_shell::Sys>().set_mem_used(782);
+        ui.global::<cheip_shell::Sys>().set_mem_total(1024);
         shell.set_screen(ScreenId::Switcher);
         ctx.advance(900);
         ctx.shot("switcher");
+        shell.invoke_close_recent("notes".into());
+        ctx.advance(300);
+        ctx.shot("switcher-freed");
+        shell.set_screen(ScreenId::Home);
+        ctx.advance(900);
+        // a folder: the second app dropped on the first
+        shell.invoke_merge_apps(1, 0);
+        ctx.advance(600);
+        shell.invoke_merge_apps(1, 0);
+        ctx.advance(600);
+        ctx.shot("home-folder");
+        let first = shell.get_apps().row_data(0).map(|a| a.id).unwrap_or_default();
+        shell.invoke_open_folder(first);
+        ctx.advance(800);
+        ctx.shot("folder-open");
+        shell.set_folder_open(false);
+        ctx.advance(400);
+        // two volume bars while music plays
+        ui.global::<cheip_shell::Sys>().set_media_active(true);
+        ui.global::<cheip_shell::Sys>().set_media_volume(0.7);
+        shell.set_volume_hud(true);
+        ctx.advance(600);
+        ctx.shot("volume-two");
+        shell.set_volume_hud(false);
+        cheip_shell::controller::toast(&ui, "File transfer on: the computer sees the phone");
+        ctx.advance(600);
+        ctx.shot("snackbar");
+        ctx.advance(3000);
+        // Battery page
+        shell.invoke_open_app("settings".into(), 100.0, 300.0, 56.0);
+        ctx.advance(900);
+        ui.global::<cheip_shell::Settings>().invoke_open_page("battery".into());
+        ctx.advance(800);
+        ctx.shot("battery");
+        ui.global::<cheip_shell::Sys>().set_standby_sheet(true);
+        ctx.advance(600);
+        ctx.shot("battery-standby");
+        ui.global::<cheip_shell::Sys>().set_standby_sheet(false);
+        shell.invoke_close_app();
+        ctx.advance(600);
+        // Detox on the lock screen
+        ui.global::<DetoxG>().set_active(true);
+        shell.set_screen(ScreenId::Lock);
+        ctx.advance(900);
+        ctx.shot("lock-detox");
         return;
     }
     if std::env::var("CHEIP_SITE").is_ok() {

@@ -43,7 +43,22 @@ pub fn active(ui: &AppWindow) -> bool {
 /// A notification during Detox: true = no banner, no sound (it still lands
 /// in the shade). Calls, messages and the system always speak
 pub fn quiet(ui: &AppWindow, app_id: &str) -> bool {
-    active(ui) && !matches!(app_id, "phone" | "messages" | "settings" | "system" | "clock")
+    active(ui) && !allowed(app_id)
+}
+
+/// Apps that still reach you in Detox: calls, messages, the clock, the
+/// system and the apps chosen for Detox
+pub fn allowed(app_id: &str) -> bool {
+    matches!(app_id, "phone" | "messages" | "settings" | "system" | "clock") || chosen_ids().iter().any(|c| c == app_id)
+}
+
+fn repush(ui: &AppWindow) {
+    if let Some(st) = controller::shared() {
+        if let Ok(s) = st.try_borrow() {
+            controller::push_notifs(ui, &s);
+            controller::push_toggles(ui, &s);
+        }
+    }
 }
 
 /// The screen timeout asks to turn the screen off (`timed_out`): with the
@@ -224,6 +239,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         d.set_night(false);
         d.set_intro(true);
         d.set_active(true);
+        repush(&ui);
         tick(&ui);
         ui.global::<Shell>().invoke_close_app();
         controller::toast(&ui, "Detox on. To leave, hold the button at the bottom");
@@ -234,6 +250,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         let since: SharedString = d.get_since();
         d.set_active(false);
         d.set_night(false);
+        repush(&ui);
         restore(&ui);
         save("detox_on", "0".into());
         let t = since.replace("Detox for ", "");

@@ -68,7 +68,8 @@ export component Battery inherits Rectangle {
     property <length> body-w: 27px;
     property <length> inner: root.body-w - 4px;
     property <length> fill-w: max(3px, root.inner * clamp(root.level, 0, 100) / 100);
-    property <string> label: root.level;
+    // no number inside: the percentage is written beside it in quick settings
+    property <string> label: "";
     width: root.body-w + 3px;
     height: 14px;
 
@@ -135,6 +136,8 @@ export component StatusBar inherits Rectangle {
     // the shell's own bars (home, lock, switcher, the fixed one over apps)
     in property <bool> system: false;
     in property <bool> notifs: true;
+    // the battery percentage beside the icon (quick settings only)
+    in property <bool> pct: false;
     height: 28px;
     if root.system || !Shell.app-open: HorizontalLayout {
         width: root.width; height: root.height;
@@ -150,8 +153,8 @@ export component StatusBar inherits Rectangle {
             vertical-alignment: center;
         }
         // apps with notifications, as on Android (at most four, then a dot)
-        // none in Detox: nothing to look at
-        if root.notifs && !DetoxG.active: HorizontalLayout {
+        // in Detox only the apps that may still reach you (filtered in Rust)
+        if root.notifs: HorizontalLayout {
             padding-left: 4px; spacing: 5px;
             for g[i] in Sys.notif-icons: Icon { visible: i < 4; width: i < 4 ? 14px : 0px; d: g; size: 14px; tint: root.fg; y: 7px; }
             if Sys.notif-icons.length > 4: Rectangle { width: 4px; height: 4px; border-radius: 2px; background: root.fg; y: 12px; }
@@ -161,6 +164,9 @@ export component StatusBar inherits Rectangle {
         if Sys.ringer == 2: Icon { d: Icons.bell-off-f; size: 15px; tint: root.fg; y: 6.5px; }
         if Sys.wifi-on && Sys.has-wifi && Sys.wifi-connected: Icon { d: Sys.wifi-level >= 4 ? Icons.wifi-4 : Sys.wifi-level == 3 ? Icons.wifi-3 : Sys.wifi-level == 2 ? Icons.wifi-2 : Icons.wifi-1; size: 15px; tint: root.fg; y: 6.5px; }
         if Sys.has-cell: Icon { d: Icons.signal-f; size: 15px; tint: root.fg; y: 6.5px; }
+        if Sys.has-battery && root.pct: Text {
+            text: Sys.battery + "%"; color: root.fg; font-family: Theme.body; font-size: 13px; font-weight: 600; vertical-alignment: center;
+        }
         if Sys.has-battery: Battery { y: (28px - self.height) / 2; fg: root.fg; }
     }
 }
@@ -198,7 +204,7 @@ export component AppIcon inherits Rectangle {
     transform-scale: root.down ? 0.9 : 1;
     animate transform-scale { duration: 160ms; easing: Theme.ease; }
 
-    if !root.app.has-picture: Path {
+    if !root.app.has-picture && !root.app.folder: Path {
         width: root.size; height: root.size;
         commands: IconShape.path;
         viewbox-width: 100; viewbox-height: 100;
@@ -208,7 +214,7 @@ export component AppIcon inherits Rectangle {
         animate fill { duration: Theme.slow; }
     }
     // Colorful pack: glass light on the upper half and a soft rim, like a lit object
-    if !root.app.has-picture && root.pack == 1: Path {
+    if !root.app.has-picture && !root.app.folder && root.pack == 1: Path {
         width: root.size; height: root.size;
         commands: IconShape.path;
         viewbox-width: 100; viewbox-height: 100;
@@ -217,14 +223,14 @@ export component AppIcon inherits Rectangle {
         stroke-width: 1px;
     }
     // Glyph with a short drop shadow so it sits on the tile
-    if !root.app.has-picture && root.app.glyph != "" && root.pack == 1: Icon {
+    if !root.app.has-picture && !root.app.folder && root.app.glyph != "" && root.pack == 1: Icon {
         y: (root.size - self.height) / 2 + root.size * 0.025;
         d: root.app.glyph; size: root.size * 0.5; tint: #00000040;
     }
-    if !root.app.has-picture && root.app.glyph != "": Icon {
+    if !root.app.has-picture && !root.app.folder && root.app.glyph != "": Icon {
         d: root.app.glyph; size: root.size * (root.pack == 1 ? 0.5 : 0.46); tint: root.fg;
     }
-    if !root.app.has-picture && root.app.glyph == "": Text {
+    if !root.app.has-picture && !root.app.folder && root.app.glyph == "": Text {
         text: root.app.initial;
         color: root.fg; font-family: Theme.display; font-weight: 700; font-size: root.size * 0.38;
         horizontal-alignment: center; vertical-alignment: center;
@@ -234,6 +240,23 @@ export component AppIcon inherits Rectangle {
         border-radius: Style.icon-shape == 0 ? root.size / 2 : root.size * 0.32;
         clip: true;
         Image { source: root.app.picture; width: root.size; height: root.size; image-fit: cover; }
+    }
+    // a folder: frosted tile with up to four small icons, like the Pixel
+    if root.app.folder: Rectangle {
+        width: root.size; height: root.size;
+        border-radius: Style.icon-shape == 0 ? root.size / 2 : root.size * 0.32;
+        background: Theme.surface-bright.with-alpha(0.72);
+        border-width: 1px; border-color: Theme.outline-variant.with-alpha(0.5);
+        for k[j] in root.app.kids: Rectangle {
+            property <length> m: root.size * 0.36;
+            x: root.size * 0.12 + mod(j, 2) * (self.m + root.size * 0.04);
+            y: root.size * 0.12 + floor(j / 2) * (self.m + root.size * 0.04);
+            width: self.m; height: self.m; border-radius: self.m / 2;
+            background: k.has-picture ? transparent : (root.pack == 1 ? k.tone : Theme.primary-container);
+            clip: true;
+            if k.has-picture: Image { source: k.picture; width: parent.width; height: parent.height; image-fit: cover; }
+            if !k.has-picture: Icon { d: k.glyph; size: parent.width * 0.6; tint: root.pack == 1 ? k.tone-on : Theme.on-primary-container; }
+        }
     }
     // velo di pressione
     if root.down: Path {

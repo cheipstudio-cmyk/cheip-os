@@ -36,6 +36,7 @@ pub struct FullscreenWindowAdapter {
     renderer: Box<dyn FullscreenRenderer>,
     redraw_requested: Cell<bool>,
     rotation: RenderingRotation,
+    drawn_rotation: Cell<RenderingRotation>,
     loop_signal: RefCell<Option<calloop::LoopSignal>>,
     mouse_cursor_image: OnceCell<Image>,
 }
@@ -46,7 +47,7 @@ impl WindowAdapter for FullscreenWindowAdapter {
     }
 
     fn size(&self) -> i_slint_core::api::PhysicalSize {
-        self.rotation.screen_size_to_rotated_window_size(self.renderer.size())
+        self.current_rotation().screen_size_to_rotated_window_size(self.renderer.size())
     }
 
     fn renderer(&self) -> &dyn i_slint_core::renderer::Renderer {
@@ -107,9 +108,15 @@ impl FullscreenWindowAdapter {
             renderer,
             redraw_requested: Cell::new(true),
             rotation,
+            drawn_rotation: Cell::new(rotation),
             loop_signal: RefCell::new(None),
             mouse_cursor_image: OnceCell::new(),
         }))
+    }
+
+    /// Cheip OS: the shell can turn the screen while running
+    fn current_rotation(&self) -> RenderingRotation {
+        crate::display::runtime_rotation().unwrap_or(self.rotation)
     }
 
     pub fn set_loop_signal(&self, signal: calloop::LoopSignal) {
@@ -118,7 +125,12 @@ impl FullscreenWindowAdapter {
 
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
         if self.redraw_requested.replace(false) {
-            let outcome = self.renderer.render_and_present(self.rotation)?;
+            let rotation = self.current_rotation();
+            if rotation != self.drawn_rotation.replace(rotation) {
+                let size = self.size().to_logical(self.window.scale_factor());
+                self.window.dispatch_event(WindowEvent::Resized { size });
+            }
+            let outcome = self.renderer.render_and_present(rotation)?;
             if !matches!(outcome, DrawOutcome::Success) {
                 self.redraw_requested.set(true);
             }

@@ -598,6 +598,11 @@ fn pause_app(app: &str, stop: bool) {
     }
 }
 
+/// The apps with a process of their own and their process group
+pub fn app_pids() -> Vec<(String, u32)> {
+    PIDS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 pub fn kill_app(app: &str) {
     pause_app(app, false);
     let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
@@ -667,6 +672,7 @@ pub fn hide(ui: &AppWindow) {
                     eprintln!("wayland: {app} closed after 3 minutes in the background");
                     pause_app(&app, false);
                     kill_app(&app);
+                    crate::ctl_mem::mark_killed(&app);
                 }
             });
         });

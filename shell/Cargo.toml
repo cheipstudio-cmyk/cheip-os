@@ -34,6 +34,7 @@ device = [
     "slint/backend-linuxkms",
     "slint/backend-linuxkms-libinput",
     "slint/backend-linuxkms-noseat",
+    "dep:i-slint-backend-linuxkms",
     "slint/renderer-femtovg",
     "slint/renderer-software",
     "slint/software-renderer-path",
@@ -63,6 +64,8 @@ url = "2"
 percent-encoding = "2"
 # Solo per gli screenshot headless: il backend del telefono abilita già i decoder
 i-slint-core = { version = "=1.19.1", features = ["image-decoders"], optional = true }
+# Cheip OS patch (vendor/): turn the screen at runtime for auto-rotate
+i-slint-backend-linuxkms = { version = "=1.19.1", default-features = false, optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 gstreamer = { version = "0.25", optional = true }
 gstreamer-app = { version = "0.25", optional = true }

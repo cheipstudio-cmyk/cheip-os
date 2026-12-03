@@ -63,6 +63,9 @@ mod dlopen;
 
 #[cfg(target_os = "linux")]
 mod display;
+/// Cheip OS: turn the screen at runtime (auto-rotate)
+#[cfg(target_os = "linux")]
+pub use display::set_runtime_rotation;
 
 #[cfg(target_os = "linux")]
 mod renderer {

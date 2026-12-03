@@ -352,7 +352,7 @@ fn ring(ui: &AppWindow, kind: &str, label: &str, title: &str) {
         let play = || {
             if let Some(ui) = ui_handle() {
                 let tone = ui.global::<Sys>().get_ringtone();
-                crate::feedback::play(crate::feedback::Sound::Ring(tone), ui.global::<Sys>().get_volume().max(0.5));
+                crate::controller::play_system(crate::feedback::Sound::Ring(tone), ui.global::<Sys>().get_volume().max(0.5));
                 crate::feedback::vibrate(800);
             }
         };

@@ -306,8 +306,9 @@ jobs:
       - name: Immagine
         run: |
           set -x
-          ADD=""; find "$WORK/packages" -name 'cheip-app-calculator-*.apk' | grep -q . && ADD="--add cheip-app-calculator"
-          pmbootstrap -y install --zap --password 147147 $ADD
+          # Store apps are not part of the image (0.6.11 failed adding the
+          # calculator package): they are installed from the Store
+          pmbootstrap -y install --zap --password 147147
           find "$WORK/packages" -name 'linux-postmarketos-qcom-msm8226-*' | while read -r f; do echo "::notice::local kernel package: $f"; done
           RFS="$(ls -d "$WORK"/chroot_rootfs_* | head -1)"
           echo "::notice::rootfs kernel: $(sudo cat "$RFS"/lib/apk/db/installed 2>/dev/null | grep -A1 '^P:linux-postmarketos-qcom-msm8226$' | tr '\n' ' ')"
