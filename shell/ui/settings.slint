@@ -503,6 +503,13 @@ export component SettingsApp inherits Rectangle {
             label: r; on: Sys.screen-timeout == i;
             clicked => { Sys.set-screen-timeout(i); }
         }
+        Header { text: "   Frame rate"; }
+        // Dynamic: the panel's full rate while touched, 30 fps when idle
+        for r[i] in Settings.fps-choices: RadioRow {
+            first: i == 0; last: i == Settings.fps-choices.length - 1;
+            label: r; on: Settings.fps-cur == i;
+            clicked => { Settings.row-clicked("fps:" + i); }
+        }
     }
 
     Page {

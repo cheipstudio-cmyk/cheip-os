@@ -189,3 +189,149 @@ pub(crate) mod noop_presenter {
         }
     }
 }
+
+// ---- Cheip OS: frame pacing ----------------------------------------------
+//
+// The shell picks a frame rate (Settings > Display): a fixed cap (30, 60,
+// 90, 120, never above the panel) or Dynamic (0): the panel's own rate while
+// the finger is on the screen and for a moment after the last touch, 30 fps
+// when the screen is idle. Frames are only skipped or deferred, never sped
+// up: page flips stay aligned to the vsync as before.
+
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+/// Frame rate chosen by the shell: 0 = dynamic, otherwise a cap in fps
+static FPS_SETTING: AtomicU32 = AtomicU32::new(60);
+/// Refresh rate of the current display mode (Hz); 0 = not known yet
+static PANEL_HZ: AtomicU32 = AtomicU32::new(0);
+/// Last input event (touch, button, key), ms since [`EPOCH`] plus one; 0 = never
+static LAST_INPUT_MS: AtomicU64 = AtomicU64::new(0);
+/// The shell asked for the full rate until this time (ms since [`EPOCH`] plus one)
+static HOLD_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
+static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Dynamic: the rate when nothing is touched
+pub const DYNAMIC_IDLE_FPS: u32 = 30;
+/// Dynamic: full rate this long after the last touch
+const DYNAMIC_TOUCH_MS: u64 = 1500;
+/// Dynamic: an animation that started with a touch (app open or close, a
+/// flick) and keeps running keeps the full rate up to this long
+const DYNAMIC_CHAIN_MS: u64 = 4000;
+
+fn now_ms() -> u64 {
+    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// Frame rate from the shell: 0 = dynamic, otherwise a cap in fps
+pub fn set_frame_rate(fps: u32) {
+    FPS_SETTING.store(fps, Ordering::Relaxed);
+}
+
+/// The frame rate set with [`set_frame_rate`] (0 = dynamic)
+pub fn frame_rate() -> u32 {
+    FPS_SETTING.load(Ordering::Relaxed)
+}
+
+/// Refresh rate of the screen in Hz (the current display mode); 60 until
+/// the display is open. CHEIP_PANEL_HZ overrides it
+pub fn panel_refresh_hz() -> u32 {
+    static ENV: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    let env = *ENV.get_or_init(|| {
+        std::env::var("CHEIP_PANEL_HZ").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+    });
+    if env > 0 {
+        return env;
+    }
+    match PANEL_HZ.load(Ordering::Relaxed) {
+        0 => 60,
+        hz => hz,
+    }
+}
+
+/// The display code reports the refresh rate of the mode it drives
+#[allow(unused)]
+pub(crate) fn set_panel_refresh_hz(hz: u32) {
+    if hz > 0 && hz < 1000 {
+        PANEL_HZ.store(hz, Ordering::Relaxed);
+    }
+}
+
+/// The panel rate when no display mode tells it (the Lumia's MDP pipe,
+/// a 60 Hz video mode panel)
+#[allow(unused)]
+pub(crate) fn default_panel_refresh_hz(hz: u32) {
+    let _ = PANEL_HZ.compare_exchange(0, hz, Ordering::Relaxed, Ordering::Relaxed);
+}
+
+/// An input event arrived: Dynamic goes to the full rate, and the next
+/// frame is never deferred
+pub fn note_input() {
+    LAST_INPUT_MS.store(now_ms(), Ordering::Relaxed);
+}
+
+/// Full rate for the next `ms` milliseconds (an app opening without a touch)
+pub fn hold_full_rate(ms: u64) {
+    HOLD_UNTIL_MS.fetch_max(now_ms() + ms, Ordering::Relaxed);
+}
+
+/// Per window: when the last frame was drawn and what Dynamic needs to know
+#[derive(Default)]
+pub(crate) struct FramePacer {
+    last_frame: std::cell::Cell<Option<std::time::Instant>>,
+    seen_input: std::cell::Cell<u64>,
+    /// animations kept running since the last touch
+    chain: std::cell::Cell<bool>,
+    logged: std::cell::Cell<u64>,
+    pub(crate) timer_armed: std::cell::Cell<bool>,
+}
+
+impl FramePacer {
+    /// How long the next frame must wait to keep to the chosen rate; None:
+    /// draw now
+    pub(crate) fn defer(&self) -> Option<std::time::Duration> {
+        let panel = panel_refresh_hz().max(1);
+        let setting = FPS_SETTING.load(Ordering::Relaxed);
+        let key = ((setting as u64) << 32) | panel as u64;
+        if self.logged.replace(key) != key {
+            if setting == 0 {
+                eprintln!("fps: dynamic {}/{}", DYNAMIC_IDLE_FPS.min(panel), panel);
+            } else {
+                eprintln!("fps: fixed {} (panel {panel} Hz)", setting.min(panel));
+            }
+        }
+        let input = LAST_INPUT_MS.load(Ordering::Relaxed);
+        if input != self.seen_input.replace(input) {
+            // the first frame after a touch never waits
+            self.chain.set(true);
+            return None;
+        }
+        let target = if setting == 0 {
+            let now = now_ms();
+            let since = if input == 0 { u64::MAX } else { now.saturating_sub(input) };
+            let full = since < DYNAMIC_TOUCH_MS
+                || now < HOLD_UNTIL_MS.load(Ordering::Relaxed)
+                || (self.chain.get() && since < DYNAMIC_CHAIN_MS);
+            if full { panel } else { DYNAMIC_IDLE_FPS }
+        } else {
+            setting.min(panel)
+        };
+        if target >= panel || target == 0 {
+            return None;
+        }
+        let last = self.last_frame.get()?;
+        // half a refresh of slack: at 30 fps on 60 Hz every second vsync,
+        // never every third
+        let interval = 1_000_000 / target as u64;
+        let min = std::time::Duration::from_micros(interval.saturating_sub(500_000 / panel as u64));
+        let elapsed = last.elapsed();
+        (elapsed < min).then(|| min - elapsed)
+    }
+
+    /// A frame was drawn; `animating`: animations still run after it
+    pub(crate) fn frame_drawn(&self, animating: bool) {
+        self.last_frame.set(Some(std::time::Instant::now()));
+        if !animating {
+            self.chain.set(false);
+        }
+    }
+}

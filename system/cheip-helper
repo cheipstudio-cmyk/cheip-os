@@ -505,21 +505,41 @@ PY
 		cat /var/log/cheip-i2c.txt
 		;;
 	overclock)
-		# Overclock on: armed for a test run; "boost ok" after ten stable
-		# minutes. Off: back to the normal top speed
+		# CPU overclock on: armed for a test run; "overclock ok" after ten
+		# stable minutes. Off: back to the normal top speed. The graphics
+		# overclock is its own switch now (gpu-overclock)
 		mkdir -p /var/lib/cheip
 		case "${2:-}" in
-			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-gpu /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu-testing /run/cheip-oc-session
-				rm -f /var/lib/cheip/oc-gpu-booted
-				# the graphics step lives in the device tree: rebuilt now, used from the next start
-				oc_dtb ;;
+			on) touch /var/lib/cheip/oc /var/lib/cheip/oc-testing /run/cheip-oc-session
+				rm -f /var/lib/cheip/oc-crashed ;;
 			ok) rm -f /var/lib/cheip/oc-testing ;;
-			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu /var/lib/cheip/oc-gpu-testing /var/lib/cheip/oc-gpu-booted
-				oc_dtb
+			off) rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
 				p=$(cat /var/lib/cheip/perf 2>/dev/null)
 				case "$p" in ''|*[!0-9]*) ;; *) [ "$p" -gt 1190400 ] && echo 1190400 > /var/lib/cheip/perf ;; esac ;;
 			*) echo "uso: overclock on|ok|off" >&2; exit 2 ;;
 		esac
+		exec "$0" cpu-apply
+		;;
+	gpu-overclock)
+		# Graphics overclock: an extra GPU step in the device tree, used from
+		# the next start. Armed for a test run: a second start before
+		# "stable" (a crash) turns it off again (cpu-apply, oc-gpu-booted)
+		mkdir -p /var/lib/cheip
+		case "${2:-}" in
+			on) touch /var/lib/cheip/oc-gpu /var/lib/cheip/oc-gpu-testing
+				rm -f /var/lib/cheip/oc-gpu-booted /var/lib/cheip/oc-gpu-crashed ;;
+			off) rm -f /var/lib/cheip/oc-gpu /var/lib/cheip/oc-gpu-testing /var/lib/cheip/oc-gpu-booted ;;
+			*) echo "uso: gpu-overclock on|off" >&2; exit 2 ;;
+		esac
+		oc_dtb
+		;;
+	perf)
+		# CPU top speed from the Settings slider (kHz, digits only): the
+		# shell cannot write /var/lib/cheip itself
+		case "${2:-}" in ''|*[!0-9]*) echo "uso: perf <kHz>" >&2; exit 2 ;; esac
+		[ "$2" -ge 300000 ] && [ "$2" -le 3000000 ] || { echo "perf: out of range" >&2; exit 2; }
+		mkdir -p /var/lib/cheip
+		echo "$2" > /var/lib/cheip/perf
 		exec "$0" cpu-apply
 		;;
 	cpu-apply)
@@ -530,9 +550,8 @@ PY
 		# confirmed stable: it stays off and Settings says why
 		B=/sys/devices/system/cpu/cpufreq/boost
 		if [ -e /var/lib/cheip/oc-testing ] && [ ! -e /run/cheip-oc-session ]; then
-			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing /var/lib/cheip/oc-gpu
+			rm -f /var/lib/cheip/oc /var/lib/cheip/oc-testing
 			touch /var/lib/cheip/oc-crashed
-			oc_dtb
 		fi
 		# Settings that live in the device tree (deep sleep, graphics
 		# overclock) are tested on the first start that uses them: a second
@@ -543,25 +562,37 @@ PY
 				[ -e /var/lib/cheip/$t-testing ] || continue
 				if [ -e /var/lib/cheip/$t-booted ]; then
 					rm -f /var/lib/cheip/$t-testing /var/lib/cheip/$t-booted
-					case $t in ds) rm -f /var/lib/cheip/deepsleep; touch /var/lib/cheip/ds-crashed ;; oc-gpu) rm -f /var/lib/cheip/oc-gpu /var/lib/cheip/oc; touch /var/lib/cheip/oc-crashed ;; esac
+					case $t in ds) rm -f /var/lib/cheip/deepsleep; touch /var/lib/cheip/ds-crashed ;; oc-gpu) rm -f /var/lib/cheip/oc-gpu; touch /var/lib/cheip/oc-gpu-crashed ;; esac
 					oc_dtb
 				else
 					touch /var/lib/cheip/$t-booted
 				fi
 			done
 		fi
-		if [ -w $B ]; then
-			if [ -e /var/lib/cheip/oc ]; then echo 1 > $B 2>/dev/null; else echo 0 > $B 2>/dev/null; fi
-		fi
+		# boost first: with cpufreq-dt the turbo steps (and cpuinfo_max_freq)
+		# only exist for the policy once boost is 1. Global switch and the
+		# per policy one of newer kernels
+		bv=0; [ -e /var/lib/cheip/oc ] && bv=1
+		[ -w $B ] && echo $bv > $B 2>/dev/null
+		for f in /sys/devices/system/cpu/cpufreq/policy*/boost; do
+			[ -w "$f" ] && echo $bv > "$f" 2>/dev/null
+		done
 		case "$p" in
 			low) max=787200 ;;
 			medium) max=1094400 ;;
 			''|*[!0-9]*) max=1190400 ;;
 			*) max=$p ;;
 		esac
-		# never above what the hardware lists right now
+		# never above what the hardware lists right now (read after boost)
 		top=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null)
-		[ -n "$top" ] && [ "$max" -gt "$top" ] && max=$top
+		case "$top" in ''|*[!0-9]*) top=0 ;; esac
+		if [ $bv = 1 ]; then
+			# some kernels keep the old cpuinfo_max_freq (1190400): the top
+			# turbo step counts then
+			bt=$(tr ' ' '\n' < /sys/devices/system/cpu/cpu0/cpufreq/scaling_boost_frequencies 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1)
+			[ -n "$bt" ] && [ "$bt" -gt "$top" ] && top=$bt
+		fi
+		[ "$top" -gt 0 ] && [ "$max" -gt "$top" ] && max=$top
 		cores=on
 		if [ -e /var/lib/cheip/saver ]; then max=787200; cores=off; fi
 		# screen off: two cores are enough for calls, messages and alarms
@@ -591,6 +622,17 @@ PY
 		if [ -w $K/max_pwrlevel ] && [ -r $K/num_pwrlevels ]; then
 			n=$(cat $K/num_pwrlevels)
 			if [ $cores = off ]; then echo $((n - 2)) > $K/max_pwrlevel 2>/dev/null; else echo 0 > $K/max_pwrlevel 2>/dev/null; fi
+		fi
+		# one line for debugging, only when something changed
+		gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)
+		got=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null)
+		bnow=$(cat $B 2>/dev/null)
+		line="boost=${bnow:-none}($bv) max=$max(set $got, top $top, perf ${p:-none}) governor=${gov:-none} cores=$cores"
+		if [ "$line" != "$(cat /run/cheip-cpu-last 2>/dev/null)" ]; then
+			echo "$line" > /run/cheip-cpu-last
+			L=/var/log/cheip-cpu.txt
+			echo "$(date '+%F %T') $line" >> $L
+			[ "$(wc -l < $L)" -gt 200 ] && { tail -n 100 $L > $L.tmp && mv $L.tmp $L; }
 		fi
 		# the CPU floor for the screen as it is now (this runs every 10 s:
 		# up to 0.5.9 it put the 787 MHz floor back with the screen off,

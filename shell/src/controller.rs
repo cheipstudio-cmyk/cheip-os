@@ -2361,6 +2361,16 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "hero_alpha" => s.set_hero_alpha(v.clamp(0, 100) as f32 / 100.0),
         "hero_size" => s.set_hero_size(v.clamp(0, 2)),
         "hero_tone" => s.set_hero_tone(v.clamp(0, 3)),
+        // the small widgets: colour, text size and what each one shows
+        "w_tone" => s.set_w_tone(v.clamp(0, 3)),
+        "w_text" => s.set_w_text(v.clamp(0, 2)),
+        "w_sub_weather" => s.set_w_sub_weather(v != 0),
+        "w_sub_music" => s.set_w_sub_music(v != 0),
+        "w_sub_calendar" => s.set_w_sub_calendar(v != 0),
+        "w_sub_ram" => s.set_w_sub_ram(v != 0),
+        "w_bar_ram" => s.set_w_bar_ram(v != 0),
+        "w_bar_bat" => s.set_w_bar_bat(v != 0),
+        "w_bar_disk" => s.set_w_bar_disk(v != 0),
         // the home page that holds the big clock and the small widgets
         "w_page" => s.set_w_page(v.clamp(0, 9)),
         "w_alpha" => s.set_w_alpha(v.clamp(0, 100) as f32 / 100.0),

@@ -270,6 +270,10 @@ impl<'a> calloop::EventSource for LibInputHandler<'a> {
         };
 
         for event in &mut self.libinput {
+            // Cheip OS: frame pacing goes to the full rate on any input
+            if matches!(event, input::Event::Touch(_) | input::Event::Pointer(_) | input::Event::Keyboard(_)) {
+                crate::display::note_input();
+            }
             if self.libinput_event_hook.as_ref().is_some_and(|hook| hook(&event)) {
                 continue;
             };

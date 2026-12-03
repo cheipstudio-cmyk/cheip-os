@@ -39,6 +39,10 @@ pub struct FullscreenWindowAdapter {
     drawn_rotation: Cell<RenderingRotation>,
     loop_signal: RefCell<Option<calloop::LoopSignal>>,
     mouse_cursor_image: OnceCell<Image>,
+    /// Cheip OS: frame rate cap (Settings > Display)
+    pacer: crate::display::FramePacer,
+    /// a redraw is waiting for the frame rate cap
+    deferred: Cell<bool>,
 }
 
 impl WindowAdapter for FullscreenWindowAdapter {
@@ -111,6 +115,8 @@ impl FullscreenWindowAdapter {
             drawn_rotation: Cell::new(rotation),
             loop_signal: RefCell::new(None),
             mouse_cursor_image: OnceCell::new(),
+            pacer: Default::default(),
+            deferred: Cell::new(false),
         }))
     }
 
@@ -124,6 +130,25 @@ impl FullscreenWindowAdapter {
     }
 
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
+        // Cheip OS: frame rate cap. The redraw stays requested and a timer
+        // wakes the loop when the frame may be drawn
+        if self.redraw_requested.get() {
+            if let Some(wait) = self.pacer.defer() {
+                self.deferred.set(true);
+                if !self.pacer.timer_armed.replace(true) {
+                    let self_weak = Rc::downgrade(&self);
+                    i_slint_core::timers::Timer::single_shot(wait, move || {
+                        let Some(this) = self_weak.upgrade() else {
+                            return;
+                        };
+                        this.pacer.timer_armed.set(false);
+                        this.request_redraw();
+                    });
+                }
+                return Ok(());
+            }
+        }
+        self.deferred.set(false);
         if self.redraw_requested.replace(false) {
             let rotation = self.current_rotation();
             if rotation != self.drawn_rotation.replace(rotation) {
@@ -138,7 +163,9 @@ impl FullscreenWindowAdapter {
             // remember that to trigger a redraw after the frame is on the screen.
             // Timers might have been updated if the event loop is woken up
             // due to other reasons, which would also reset has_active_animations.
-            if self.window.has_active_animations() {
+            let animating = self.window.has_active_animations();
+            self.pacer.frame_drawn(animating);
+            if animating {
                 let self_weak = Rc::downgrade(&self);
                 i_slint_core::timers::Timer::single_shot(
                     std::time::Duration::default(),
@@ -155,7 +182,11 @@ impl FullscreenWindowAdapter {
     }
 
     pub fn flush_unless_frame_follows(&self) -> Result<(), PlatformError> {
-        if self.redraw_requested.get() || self.window.has_active_animations() {
+        // a frame deferred by the frame rate cap does not follow right away:
+        // the one drawn last goes on the screen now
+        if !self.deferred.get()
+            && (self.redraw_requested.get() || self.window.has_active_animations())
+        {
             return Ok(());
         }
         self.renderer.flush_pending_frame()

@@ -192,6 +192,84 @@ fn khz_label(k: u32) -> String {
     if k >= 1_000_000 { format!("{:.2} GHz", k as f32 / 1_000_000.0) } else { format!("{} MHz", k / 1000) }
 }
 
+/// Refresh rate of the screen (Hz): the current display mode, 60 off the phone
+fn panel_hz() -> u32 {
+    #[cfg(feature = "device")]
+    return i_slint_backend_linuxkms::panel_refresh_hz();
+    #[cfg(not(feature = "device"))]
+    60
+}
+
+/// Frame rates offered in Settings > Display: 0 (Dynamic) first, then 30,
+/// 60, 90 and 120 up to what the panel does (and the panel's own rate)
+fn fps_options() -> Vec<u32> {
+    let panel = panel_hz();
+    let mut v: Vec<u32> = [30, 60, 90, 120].into_iter().filter(|f| *f <= panel).collect();
+    if panel > 30 && !v.contains(&panel) {
+        v.push(panel);
+    }
+    v.insert(0, 0);
+    v
+}
+
+/// The saved frame rate (0 = Dynamic), never above the panel. Default: the
+/// panel's own rate; Dynamic is opt-in until it is measured on the phones
+fn fps_pref(st: &State) -> u32 {
+    let f = st.store.data.prefs.get("frame_rate").and_then(|v| v.parse::<u32>().ok()).unwrap_or(panel_hz());
+    if f == 0 { 0 } else { f.min(panel_hz()).max(30) }
+}
+
+/// Frame rate rows on the Display page, and the cap in the renderer
+pub fn apply_frame_rate(ui: &AppWindow, st: &State) {
+    let panel = panel_hz();
+    let opts = fps_options();
+    let cur = fps_pref(st);
+    let labels: Vec<SharedString> = opts.iter().map(|f| if *f == 0 {
+        format!("Dynamic ({} to {} fps)", 30.min(panel), panel).into()
+    } else {
+        format!("{f} fps").into()
+    }).collect();
+    let g = ui.global::<Settings>();
+    g.set_fps_choices(model(labels));
+    g.set_fps_cur(opts.iter().position(|f| *f == cur).unwrap_or(0) as i32);
+    #[cfg(feature = "device")]
+    i_slint_backend_linuxkms::set_frame_rate(cur);
+}
+
+/// The graphics clock at its top step now (MHz), from devfreq or kgsl
+fn gpu_max_label() -> String {
+    let rd = |p: &str| std::fs::read_to_string(p).ok().and_then(|v| v.trim().parse::<u64>().ok());
+    let mut hz = None;
+    if let Ok(dir) = std::fs::read_dir("/sys/class/devfreq") {
+        for d in dir.flatten() {
+            let p = d.path();
+            let name = std::fs::read_to_string(p.join("name")).unwrap_or_default();
+            let tag = format!("{name}{}", p.display()).to_lowercase();
+            if tag.contains("gpu") || tag.contains("kgsl") || tag.contains("adreno") {
+                hz = rd(&p.join("max_freq").to_string_lossy());
+                break;
+            }
+        }
+    }
+    if hz.is_none() {
+        hz = rd("/sys/class/kgsl/kgsl-3d0/max_gpuclk");
+    }
+    match hz {
+        Some(h) if h > 0 => format!("graphics top now {} MHz", h / 1_000_000),
+        _ => "graphics top speed not reported".into(),
+    }
+}
+
+/// Graphics overclock offered: the device tree the helper patches is there
+fn gpu_oc_available() -> bool {
+    std::path::Path::new("/boot/qcom-msm8926-microsoft-superman-lte.dtb").exists()
+}
+
+/// Graphics overclock armed: the helper's flag (live), the pref (demo)
+fn gpu_oc_on(st: &State) -> bool {
+    if st.live { std::path::Path::new("/var/lib/cheip/oc-gpu").exists() } else { pb(st, "gpu_oc", false) }
+}
+
 /// The chosen top speed (kHz): the saved one, else the top normal step
 fn cpu_khz(st: &State, steps: &[u32]) -> u32 {
     let saved = st.store.data.prefs.get("cpu_khz").and_then(|v| v.parse::<u32>().ok())
@@ -525,6 +603,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             val("", "System navigation", "3-button or gesture navigation"),
             nav("nav:gestures", "Gestures", "What pressing power twice opens", i.get_gesture_f()),
             val("", "Screen timeout", "Turn the screen off after a while"),
+            val("", "Frame rate", "Dynamic, 30 or 60 fps (more on faster screens)"),
             val("opt:gridcols", "Home grid", &opt(st, "gridcols")),
             val("opt:iconsize", "Icon size", &opt(st, "iconsize")),
         ]),
@@ -600,6 +679,15 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                     sw("x:overclock", "Overclock", if std::path::Path::new("/var/lib/cheip/oc-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash" }, oc_on(st))
                 } else {
                     off("Overclock", "Not available on this processor")
+                },
+                if gpu_oc_available() || !st.live {
+                    sw("x:gpuoc", "Graphics overclock", &if std::path::Path::new("/var/lib/cheip/oc-gpu-crashed").exists() {
+                        "Turned off: the phone restarted while testing it".to_string()
+                    } else {
+                        format!("From the next restart; {}", gpu_max_label())
+                    }, gpu_oc_on(st))
+                } else {
+                    off("Graphics overclock", "Not available on this phone")
                 },
                 sw("x:deepsleep", "Deep sleep", if std::path::Path::new("/var/lib/cheip/ds-crashed").exists() { "Turned off: the phone restarted while testing it" } else { "Cores power down when idle: more battery. Experimental, from the next restart" }, pb(st, "deepsleep", false)),
                 val("", "Processor", &sysg.get_cpu_clock()),
@@ -854,7 +942,7 @@ const CUSTOM_INDEX: [(&str, &str, &str); 10] = [
     ("android", "Android apps", "waydroid android apk"),
     ("update", "System update", "ota version update upgrade"),
     ("style", "Wallpaper & home", "labels names widget home theme dark light colors colour icons wallpaper grid background"),
-    ("display", "Display & touch", "brightness adaptive screen timeout navigation buttons gestures sleep rotate rotation night"),
+    ("display", "Display & touch", "brightness adaptive screen timeout navigation buttons gestures sleep rotate rotation night frame rate fps refresh hz smooth"),
     ("datetime", "Date & time", "clock time zone date hour"),
     ("keyboard", "Keyboard", "typing vibration popup keys input"),
 ];
@@ -944,6 +1032,8 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         ui.global::<Settings>().set_hits(model(hits));
     }));
     s.set_timezone(if st.borrow().live { sys::timezone() } else { "Europe/Rome".into() }.into());
+    // frame rate cap in the renderer, from the saved choice
+    apply_frame_rate(ui, &st.borrow());
     // Auto-rotate on the Display page: only with a sensor that has a driver
     ui.global::<Sys>().set_has_accel(!st.borrow().live || hw().accel);
 
@@ -954,6 +1044,9 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         STACK.with(|k| *k.borrow_mut() = if page.is_empty() { vec![] } else { vec![page.to_string()] });
         ERASE_ARMED.with(|e| e.set(false));
         show(&ui, &s);
+        if page.as_str() == "display" {
+            apply_frame_rate(&ui, &s);
+        }
         if page.as_str() == "battery" {
             // the app list fills in once the page has slid in, with a wheel
             // meanwhile, instead of jumping in at the next battery reading
@@ -976,6 +1069,13 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let key = key.to_string();
         if let Some(p) = key.strip_prefix("nav:") {
             push_page(&ui, &s, p);
+        } else if let Some(i) = key.strip_prefix("fps:") {
+            // Settings > Display > Frame rate (index into the choices shown)
+            if let Some(f) = i.parse::<usize>().ok().and_then(|i| fps_options().get(i).copied()) {
+                s.store.data.prefs.insert("frame_rate".into(), f.to_string());
+                s.store.save();
+                apply_frame_rate(&ui, &s);
+            }
         } else if let Some(id) = key.strip_prefix("app:") {
             // a Cheip app: its own options and info page
             if crate::controller::SYSTEM_APPS.iter().any(|a| a.0 == id) {
@@ -1153,11 +1253,28 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
                 toast(&ui, if on { "Deep sleep on from the next restart" } else { "Deep sleep off from the next restart" });
             }
+        } else if key == "x:gpuoc" {
+            // Graphics overclock: in the device tree, used from the next
+            // start, with the same crash guard as before (oc-gpu-testing)
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                s.store.data.prefs.insert("gpu_oc".into(), if on { "1" } else { "0" }.into());
+                s.store.save();
+                let live = s.live;
+                drop(s);
+                if live {
+                    let _ = std::fs::remove_file("/var/lib/cheip/oc-gpu-crashed");
+                    busy_while("x:gpuoc", move || { crate::system::helper(&["gpu-overclock", if on { "on" } else { "off" }]); });
+                }
+                toast(&ui, if on { "Graphics overclock on from the next restart" } else { "Graphics overclock off from the next restart" });
+            }
         } else if key == "x:overclock" {
             if let Some(st) = shared() {
                 let mut s = st.borrow_mut();
                 s.store.data.prefs.insert("overclock".into(), if on { "1" } else { "0" }.into());
                 s.store.save();
+                // the speed picked on the slider (it may be a turbo step)
+                let khz = s.store.data.prefs.get("cpu_khz").and_then(|v| v.parse::<u32>().ok());
                 let live = s.live;
                 drop(s);
                 if live {
@@ -1165,6 +1282,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     busy_while("x:overclock", move || {
                         crate::system::helper(&["overclock", if on { "on" } else { "off" }]);
                         if on {
+                            // boost on and the chosen top speed applied now
+                            match khz {
+                                Some(k) => { crate::system::helper(&["perf", &k.to_string()]); }
+                                None => { crate::system::helper(&["cpu-apply"]); }
+                            }
                             // ten stable minutes: the overclock is kept across restarts
                             std::thread::spawn(|| {
                                 std::thread::sleep(std::time::Duration::from_secs(600));
@@ -1218,9 +1340,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     st.store.data.prefs.insert("cpu_khz".into(), k.to_string());
                     st.store.save();
                     if st.live {
-                        let _ = std::fs::create_dir_all("/var/lib/cheip");
-                        let _ = std::fs::write("/var/lib/cheip/perf", k.to_string());
-                        busy_while("sl:cpu", || { crate::system::helper(&["cpu-apply"]); });
+                        // /var/lib/cheip belongs to root: the shell's own write
+                        // failed in silence and cpu-apply never saw the new speed
+                        // (overclock stuck at 1.19 GHz). The helper writes the
+                        // file and applies it
+                        busy_while("sl:cpu", move || { crate::system::helper(&["perf", &k.to_string()]); });
                     }
                     drop(st);
                     refresh(&ui);

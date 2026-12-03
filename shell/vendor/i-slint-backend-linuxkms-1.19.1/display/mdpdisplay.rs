@@ -225,6 +225,8 @@ impl MdpDisplay {
             tx: RefCell::new(None),
             thread: RefCell::new(None),
         };
+        // Cheip OS: frame rate choices (the panel runs at 60 Hz)
+        crate::display::default_panel_refresh_hz(60);
         if d.read(SRC0_ADDR) == 0 {
             return Err("MDP display: the RGB_0 pipe is not scanning out".into());
         }

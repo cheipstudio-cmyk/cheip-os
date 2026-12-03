@@ -213,6 +213,9 @@ impl DrmOutput {
             },
         )?;
 
+        // Cheip OS: the frame rate choices in Settings stop at this rate
+        crate::display::set_panel_refresh_hz(mode.vrefresh());
+
         let crtc = if let Some(crtc) = current_crtc {
             crtc
         } else {

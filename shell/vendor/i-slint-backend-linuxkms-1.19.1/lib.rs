@@ -66,6 +66,7 @@ mod display;
 /// Cheip OS: turn the screen at runtime (auto-rotate)
 #[cfg(target_os = "linux")]
 pub use display::set_runtime_rotation;
+pub use display::{frame_rate, hold_full_rate, note_input, panel_refresh_hz, set_frame_rate};
 
 #[cfg(target_os = "linux")]
 mod renderer {

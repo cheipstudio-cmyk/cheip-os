@@ -570,15 +570,22 @@ component WidgetTile inherits Rectangle {
     property <bool> has-event: Cal.upcoming.length > 0;
     property <bool> has-note: Notes.notes.length > 0;
     border-radius: 24px;
+    // the look comes from the small widgets' Customize sheet: glass to
+    // solid, one of four tones, text size, and what each kind shows
     in property <float> glass: Sys.w-alpha;
-    background: Theme.surface.with-alpha(root.glass);
+    in property <int> tone: Sys.w-tone;
+    property <float> ts: Sys.w-text == 0 ? 0.88 : Sys.w-text == 2 ? 1.14 : 1;
+    property <color> base: root.tone == 0 ? Theme.primary-container : root.tone == 1 ? Theme.secondary-container : root.tone == 2 ? Theme.tertiary-container : Theme.surface;
+    property <color> accent: root.tone == 1 ? Theme.secondary : root.tone == 2 ? Theme.tertiary : Theme.primary;
+    background: root.base.with-alpha(root.glass);
     // a thin rim keeps the tile visible when it is almost glass
     border-width: root.glass < 0.5 ? 1px : 0px;
     border-color: Style.wp-ink.with-alpha(0.18);
     clip: true;
     // almost clear: the wallpaper ink reads better than the surface's
-    property <color> ink: root.glass < 0.35 ? Style.wp-ink : Theme.on-surface;
-    property <color> ink2: root.glass < 0.35 ? Style.wp-ink.with-alpha(0.8) : Theme.on-surface-variant;
+    property <color> ink: root.glass < 0.35 ? Style.wp-ink
+        : root.tone == 0 ? Theme.on-primary-container : root.tone == 1 ? Theme.on-secondary-container : root.tone == 2 ? Theme.on-tertiary-container : Theme.on-surface;
+    property <color> ink2: root.glass < 0.35 ? Style.wp-ink.with-alpha(0.8) : root.tone == 3 ? Theme.on-surface-variant : root.ink.with-alpha(0.78);
     property <string> glyph: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging ? Icons.bolt-f : Icons.battery-f)
         : root.kind == "disk" ? Icons.storage-f : root.kind == "weather" ? (Weather.glyph != "" ? Weather.glyph : Icons.sun-f)
         : root.kind == "music" ? Icons.music-f : root.kind == "calendar" ? Icons.calendar-f : root.kind == "alarm" ? Icons.alarm-f : Icons.edit-f;
@@ -601,24 +608,28 @@ component WidgetTile inherits Rectangle {
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
     // a short tile (small screen, many rows) keeps the value and the bar only
-    property <bool> has-sub: root.sub != "" && root.height >= 84px;
+    property <bool> sub-on: root.kind == "weather" ? Sys.w-sub-weather : root.kind == "music" ? Sys.w-sub-music
+        : root.kind == "calendar" ? Sys.w-sub-calendar : root.kind == "ram" ? Sys.w-sub-ram : true;
+    property <bool> has-sub: root.sub-on && root.sub != "" && root.height >= 84px;
+    // the bar of memory, battery and storage can be turned off
+    property <bool> bar: root.frac >= 0 && (root.kind == "ram" ? Sys.w-bar-ram : root.kind == "bat" ? Sys.w-bar-bat : root.kind == "disk" ? Sys.w-bar-disk : true);
     property <bool> warn: root.kind == "bat" && Sys.has-battery && Sys.battery <= 20 && !Sys.charging;
-    Icon { x: 14px; y: 13px; d: root.glyph; size: 16px; tint: root.warn ? Theme.error : Theme.primary; }
-    Text { x: 36px; y: 12px; width: parent.width - 50px; text: root.label; color: root.ink2; font-family: Theme.body; font-size: 12px; overflow: elide; }
+    Icon { x: 14px; y: 13px; d: root.glyph; size: 16px * root.ts; tint: root.warn ? Theme.error : root.glass < 0.35 && root.tone != 3 ? Style.wp-ink : root.accent; }
+    Text { x: 20px + 16px * root.ts; y: 12px; width: parent.width - 34px - 16px * root.ts; text: root.label; color: root.ink2; font-family: Theme.body; font-size: 12px * root.ts; overflow: elide; }
     Text {
         // music and events: the title on two lines, the rest under it
         property <bool> two: root.kind == "music" || root.kind == "calendar" || root.kind == "notes";
         x: 14px; y: root.height < 84px ? 26px : 32px; width: parent.width - 28px;
         text: root.value; color: root.warn ? Theme.error : root.ink; font-family: Theme.display;
-        font-size: root.height < 70px ? 15px : root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : self.two ? 15px : 17px; font-weight: 500;
-        wrap: self.two || (root.frac < 0 && root.sub == "") ? word-wrap : no-wrap; overflow: elide;
-        height: self.two ? (root.has-sub ? 38px : parent.height - 42px) : root.frac >= 0 || root.has-sub ? 26px : max(20px, parent.height - 42px);
+        font-size: (root.height < 70px ? 15px : root.kind == "weather" || root.kind == "bat" || root.kind == "alarm" ? 24px : self.two ? 15px : 17px) * root.ts; font-weight: 500;
+        wrap: self.two || (!root.bar && !root.has-sub) ? word-wrap : no-wrap; overflow: elide;
+        height: self.two ? (root.has-sub ? 38px * root.ts : parent.height - 42px) : root.bar || root.has-sub ? 26px * root.ts : max(20px, parent.height - 42px);
     }
-    if root.has-sub: Text { x: 14px; y: root.kind == "music" || root.kind == "calendar" ? 72px : 62px; width: parent.width - 28px; text: root.sub; color: root.ink2; font-family: Theme.body; font-size: 12px; overflow: elide; }
-    if root.frac >= 0: Rectangle {
+    if root.has-sub: Text { x: 14px; y: 32px + (root.kind == "music" || root.kind == "calendar" ? 40px : 30px) * root.ts; width: parent.width - 28px; text: root.sub; color: root.ink2; font-family: Theme.body; font-size: 12px * root.ts; overflow: elide; }
+    if root.bar: Rectangle {
         x: 14px; y: parent.height - (root.has-sub || root.height < 84px ? 10px : 24px); width: parent.width - 28px; height: root.has-sub || root.height < 84px ? 5px : 10px; border-radius: self.height / 2;
-        background: Theme.secondary-container; clip: true;
-        if root.kind != "ram": Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
+        background: root.tone == 3 ? Theme.secondary-container : root.ink.with-alpha(0.16); clip: true;
+        if root.kind != "ram": Rectangle { x: 0; width: parent.width * max(0, min(1, root.frac)); border-radius: 5px; background: root.warn ? Theme.error : root.accent; animate width { duration: 400ms; easing: Theme.ease; } }
         // memory: system, Android and swap side by side
         if root.kind == "ram": Rectangle {
             property <int> all: max(1, Sys.mem-total + Sys.swap-total);
@@ -626,7 +637,7 @@ component WidgetTile inherits Rectangle {
             property <length> b: parent.width * min(Sys.mem-android, Sys.mem-used) / self.all;
             Rectangle { x: 0; width: parent.a; background: Theme.primary; animate width { duration: 400ms; easing: Theme.ease; } }
             Rectangle { x: parent.a; width: parent.b; background: Theme.tertiary; animate x, width { duration: 400ms; easing: Theme.ease; } }
-            Rectangle { x: parent.a + parent.b; width: parent.width * Sys.swap-used / parent.all; background: Theme.primary.with-alpha(0.45); animate x, width { duration: 400ms; easing: Theme.ease; } }
+            Rectangle { x: parent.a + parent.b; width: Sys.swap-used > 0 ? max(4px, parent.width * Sys.swap-used / parent.all) : 0px; background: Theme.tertiary; animate x, width { duration: 400ms; easing: Theme.ease; } }
         }
     }
 }
@@ -640,6 +651,9 @@ export component HomeScreen inherits Rectangle {
     // the icon shrinks to fit its cell (rows chosen in Settings on a small
     // screen): icon, label and gaps always whole, nothing cut
     property <length> icon: max(28px, min(root.base-icon, root.row-step - (Style.labels ? 34px : 16px), root.col-w - 20px));
+    // the dock keeps phone-sized icons whatever the grid: in 2 big columns
+    // its four icons spilled out of the pill
+    property <length> dicon: min(56px * (Style.icon-size == 0 ? 0.9 : Style.icon-size == 2 ? 1.1 : 1), 64px);
     // Space taken at the bottom by the navigation buttons or the keyboard:
     // the wallpaper still runs behind them, only the content moves up
     in property <length> inset: 0px;
@@ -1131,6 +1145,12 @@ export component HomeScreen inherits Rectangle {
                         root.wdrag = i; root.wtarget = i;
                     }
                 }
+                // edit mode: pencil (customize) and red x (remove), like the big clock
+                if Shell.edit-mode && root.wdrag < 0: Rectangle {
+                    x: parent.width - 68px; y: 6px; width: 28px; height: 28px; border-radius: 14px; background: Theme.primary;
+                    Icon { d: Icons.edit-f; size: 15px; tint: Theme.on-primary; }
+                    TouchArea { clicked => { Sys.w-style-sheet = true; } }
+                }
                 if Shell.edit-mode && root.wdrag < 0: Rectangle {
                     x: parent.width - 34px; y: 6px; width: 28px; height: 28px; border-radius: 14px; background: Theme.error;
                     Icon { d: Icons.close; size: 16px; tint: Theme.on-error; }
@@ -1173,7 +1193,7 @@ export component HomeScreen inherits Rectangle {
     // the pill fits the apps: one centred, two close together, three and
     // four across; no pill at all when the dock is empty
     property <int> dn: Shell.dock.length;
-    property <length> dock-cw: root.dn <= 2 ? root.icon + 22px : (root.width - 32px - 16px) / root.dn;
+    property <length> dock-cw: root.dn <= 2 ? root.dicon + 22px : (root.width - 32px - 16px) / root.dn;
     property <length> dock-w: root.dn <= 2 ? root.dn * root.dock-cw + 40px : root.width - 32px;
     // the dock hops into place when the home comes back (unlock, app closed):
     // the pill rises, then each icon pops in a little after the one before
@@ -1201,14 +1221,14 @@ export component HomeScreen inherits Rectangle {
         // a hairline instead of a blurred shadow: a blur is redrawn every frame
         border-width: 1px; border-color: Style.wp-ink.with-alpha(0.08);
         for a[i] in Shell.dock: Rectangle {
-            x: (dock.width - root.dn * root.dock-cw) / 2 + i * root.dock-cw + (root.dock-cw - root.icon) / 2;
+            x: (dock.width - root.dn * root.dock-cw) / 2 + i * root.dock-cw + (root.dock-cw - root.dicon) / 2;
             animate x { duration: 420ms; easing: spring(0.32); }
             y: 12px;
-            width: root.icon; height: root.icon;
-            AppIcon { app: a; size: root.icon; interactive: false; pressed: dt.pressed && !dt.long; }
-            Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
+            width: root.dicon; height: root.dicon;
+            AppIcon { app: a; size: root.dicon; interactive: false; pressed: dt.pressed && !dt.long; }
+            Dot { x: root.dicon - 16px; y: -2px; count: a.badge; }
             Rectangle {
-                x: (root.icon - self.width) / 2; y: root.icon + 5px; height: 3px; border-radius: 1.5px;
+                x: (root.dicon - self.width) / 2; y: root.dicon + 5px; height: 3px; border-radius: 1.5px;
                 width: a.running ? 16px : 0px; opacity: a.running ? 1 : 0;
                 background: Theme.primary;
                 animate width, opacity { duration: 300ms; easing: Theme.ease; }
@@ -1219,7 +1239,7 @@ export component HomeScreen inherits Rectangle {
                     if (ev.kind == PointerEventKind.down) { self.long = false; if (root.menu-index >= 0) { root.close-menu(); } }
                 }
                 clicked => {
-                    if (!self.long) { Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, root.icon); }
+                    if (!self.long) { Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, root.dicon); }
                 }
             }
             Timer {
@@ -1261,7 +1281,8 @@ export component HomeScreen inherits Rectangle {
         }
         Flickable {
             y: 86px; height: parent.height - 86px;
-            content-height: 16px + 276px + ceil(root.wkinds.length / 2) * 168px + 24px;
+            // room at the end for the navigation bar: the last row was cut
+            content-height: 16px + 276px + ceil(root.wkinds.length / 2) * 168px + 140px;
             // the big clock first, at full width
             Rectangle {
                 x: 16px; y: 8px; width: parent.width - 32px; height: 264px; border-radius: 28px;
@@ -1378,28 +1399,90 @@ export component HomeScreen inherits Rectangle {
         }
     }
 
-    // The small widgets' look: how much of the wallpaper shows through
+    // Customize the small widgets: the same sheet as the big clock. One look
+    // for all of them (glass or solid, colour, text size), and what each
+    // kind shows
+    property <[{key: string, name: string, icon: string}]> wshow: [
+        { key: "w_sub_weather", name: "Weather: description", icon: Icons.sun-f },
+        { key: "w_sub_calendar", name: "Event: time", icon: Icons.calendar-f },
+        { key: "w_sub_music", name: "Music: artist", icon: Icons.music-f },
+        { key: "w_sub_ram", name: "Memory: details", icon: Icons.chip-f },
+        { key: "w_bar_ram", name: "Memory: bar", icon: Icons.chip-f },
+        { key: "w_bar_bat", name: "Battery: bar", icon: Icons.battery-f },
+        { key: "w_bar_disk", name: "Storage: bar", icon: Icons.storage-f },
+    ];
+    pure function wshow-on(k: string) -> bool {
+        return k == "w_sub_weather" ? Sys.w-sub-weather : k == "w_sub_calendar" ? Sys.w-sub-calendar : k == "w_sub_music" ? Sys.w-sub-music
+            : k == "w_sub_ram" ? Sys.w-sub-ram : k == "w_bar_ram" ? Sys.w-bar-ram : k == "w_bar_bat" ? Sys.w-bar-bat : Sys.w-bar-disk;
+    }
     BottomSheet {
         width: root.width; height: root.height;
         open: Sys.w-style-sheet;
-        sheet-height: 330px;
+        sheet-height: root.height * 0.9;
         closed => { Sys.w-style-sheet = false; }
-        Text { x: 24px; y: 26px; text: "Widget style"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
-        Rectangle {
-            x: 16px; y: 64px; width: parent.width - 32px; height: 120px; border-radius: 24px; clip: true;
-            Image { width: parent.width; height: parent.height; source: Style.wallpapers[Style.wallpaper]; image-fit: cover; }
-            WidgetTile { x: 12px; y: 12px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 0 ? Shell.widgets[0] : "weather"; }
-            WidgetTile { x: 24px + (parent.width - 36px) / 2; y: 12px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 1 ? Shell.widgets[1] : "bat"; }
+        Text { x: 24px; y: 26px; text: "Customize widgets"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
+        Flickable {
+            y: 64px; height: parent.height - 64px;
+            // room under the buttons for the navigation bar and the gesture handle
+            content-height: 520px + root.wshow.length * 52px + 150px;
+            // live preview on the wallpaper
+            Rectangle {
+                x: 16px; y: 4px; width: parent.width - 32px; height: 128px; border-radius: 28px; clip: true;
+                Image { width: parent.width; height: parent.height; source: Style.wallpapers[Style.wallpaper]; image-fit: cover; }
+                WidgetTile { x: 12px; y: 16px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 0 ? Shell.widgets[0] : "weather"; }
+                WidgetTile { x: 24px + (parent.width - 36px) / 2; y: 16px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 1 ? Shell.widgets[1] : "bat"; }
+            }
+            Text { x: 24px; y: 148px; text: "Background"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
+            Text { x: 24px; y: 172px; text: "Glass"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
+            Text { x: parent.width - self.width - 24px; y: 172px; text: "Solid"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
+            Slider {
+                x: 20px; y: 188px; width: parent.width - 40px; track: 20px;
+                value: Sys.w-alpha;
+                changed(v) => { Sys.w-alpha = v; }
+                released(v) => { Sys.pref("w_alpha", round(v * 100)); }
+            }
+            Text { x: 24px; y: 248px; text: "Colour"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
+            HorizontalLayout {
+                x: 20px; y: 272px; height: 48px; spacing: 14px; alignment: start;
+                for c[i] in [Theme.primary-container, Theme.secondary-container, Theme.tertiary-container, Theme.surface]: Rectangle {
+                    width: 48px; height: 48px; border-radius: 24px; background: c;
+                    border-width: Sys.w-tone == i ? 3px : 1px;
+                    border-color: Sys.w-tone == i ? Theme.primary : Theme.outline-variant;
+                    if Sys.w-tone == i: Icon { d: Icons.check; size: 22px; tint: i == 0 ? Theme.on-primary-container : i == 1 ? Theme.on-secondary-container : i == 2 ? Theme.on-tertiary-container : Theme.on-surface; }
+                    TouchArea { clicked => { Shell.haptic(); Sys.pref("w_tone", i); } }
+                }
+            }
+            Text { x: 24px; y: 336px; text: "Text size"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
+            Segmented {
+                x: 16px; y: 360px; width: parent.width - 32px;
+                items: ["Small", "Medium", "Large"];
+                selected: Sys.w-text;
+                picked(i) => { Sys.pref("w_text", i); }
+            }
+            Text { x: 24px; y: 420px; text: "Shows"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
+            Text { x: 24px; y: 442px; width: parent.width - 48px; text: "The same for every small widget"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+            for k[i] in root.wshow: Rectangle {
+                property <bool> on: root.wshow-on(k.key);
+                x: 12px; y: 468px + i * 52px; width: parent.width - 24px; height: 50px; border-radius: 18px;
+                background: wk.pressed ? Theme.state-pressed : transparent;
+                Rectangle {
+                    x: 12px; width: 36px; height: 36px; border-radius: 18px; background: Theme.primary-container;
+                    Icon { d: k.icon; size: 20px; tint: Theme.on-primary-container; }
+                }
+                Text { x: 60px; width: parent.width - 116px; text: k.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; overflow: elide; }
+                Rectangle {
+                    x: parent.width - 44px; width: 24px; height: 24px; border-radius: 6px;
+                    border-width: parent.on ? 0px : 2px; border-color: Theme.outline;
+                    background: parent.on ? Theme.primary : transparent;
+                    if parent.on: Icon { d: Icons.check; size: 18px; tint: Theme.on-primary; }
+                }
+                wk := TouchArea { clicked => { Shell.haptic(); Sys.pref(k.key, parent.on ? 0 : 1); } }
+            }
+            HorizontalLayout {
+                y: 468px + root.wshow.length * 52px + 14px; height: 40px; padding-left: 16px; padding-right: 16px; spacing: 12px; alignment: end;
+                PillButton { label: "Done"; solid: true; clicked => { Sys.w-style-sheet = false; } }
+            }
         }
-        Text { x: 24px; y: 198px; text: "Glass"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
-        Text { x: parent.width - self.width - 24px; y: 198px; text: "Solid"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
-        Slider {
-            x: 20px; y: 214px; width: parent.width - 40px; track: 20px;
-            value: Sys.w-alpha;
-            changed(v) => { Sys.w-alpha = v; }
-            released(v) => { Sys.pref("w_alpha", round(v * 100)); }
-        }
-        PillButton { x: parent.width - self.width - 16px; y: 272px; label: "Done"; solid: true; clicked => { Sys.w-style-sheet = false; } }
     }
 
     // Menu contestuale
@@ -2182,8 +2265,9 @@ export component SwitcherScreen inherits Rectangle {
                 x: s1.width; height: parent.height; width: parent.width * ram.andr / ram.all; background: ram.tone.mix(#9df0b4, 0.45);
                 animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
             }
+            // swap in its own colour, never thinner than a sliver when used
             Rectangle {
-                x: s1.width + s2.width; height: parent.height; width: parent.width * Sys.swap-used / ram.all; background: ram.tone.with-alpha(0.45);
+                x: s1.width + s2.width; height: parent.height; width: Sys.swap-used > 0 ? max(4px, parent.width * Sys.swap-used / ram.all) : 0px; background: Theme.tertiary;
                 animate x, width { duration: 700ms; easing: cubic-bezier(0.2, 0.9, 0.1, 1); }
             }
             // where the RAM ends and the swap begins
@@ -2191,10 +2275,10 @@ export component SwitcherScreen inherits Rectangle {
         }
         HorizontalLayout {
             y: 38px; height: 12px; spacing: 12px; alignment: start;
-            for l[i] in [{ t: "System " + ram.sysmb + " MB", a: 1.0 }, { t: "Android " + ram.andr + " MB", a: 0.7 }, { t: "Swap " + Sys.swap-used + " MB", a: 0.45 }]: HorizontalLayout {
+            for l[i] in [{ t: "System " + ram.sysmb + " MB", a: 1.0 }, { t: "Android " + ram.andr + " MB", a: 0.7 }, { t: "Swap " + Sys.swap-used + " MB", a: 1.0 }]: HorizontalLayout {
                 spacing: 4px;
                 visible: i != 1 || ram.andr > 0;
-                Rectangle { width: 8px; height: 8px; y: 2px; border-radius: 4px; background: i == 1 ? ram.tone.mix(#9df0b4, 0.45) : ram.tone.with-alpha(l.a); }
+                Rectangle { width: 8px; height: 8px; y: 2px; border-radius: 4px; background: i == 1 ? ram.tone.mix(#9df0b4, 0.45) : i == 2 ? Theme.tertiary : ram.tone; }
                 Text { text: l.t; color: #ffffffb0; font-family: Theme.body; font-size: 11px; }
             }
         }

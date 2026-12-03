@@ -109,6 +109,18 @@ export global Sys {
     // the small widgets' background opacity, and their style sheet
     in-out property <float> w-alpha: 0.86;
     in-out property <bool> w-style-sheet: false;
+    // the small widgets' colour (same four as the big clock, 3 neutral by
+    // default) and text size 0 small, 1 medium, 2 large; all of them alike
+    in-out property <int> w-tone: 3;
+    in-out property <int> w-text: 1;
+    // what each small widget shows: its detail line and its bar
+    in-out property <bool> w-sub-weather: true;
+    in-out property <bool> w-sub-music: true;
+    in-out property <bool> w-sub-calendar: true;
+    in-out property <bool> w-sub-ram: true;
+    in-out property <bool> w-bar-ram: true;
+    in-out property <bool> w-bar-bat: true;
+    in-out property <bool> w-bar-disk: true;
     in-out property <bool> w-ram: true;
     in-out property <bool> w-bat: true;
     in-out property <bool> w-disk: false;
@@ -744,6 +756,9 @@ export global Settings {
     callback row-slid(string, float);
     callback wifi-scan();
     callback wifi-connect(string, string);
+    // Display > Frame rate: the choices this panel allows and the one in use
+    in property <[string]> fps-choices: ["Dynamic (30 to 60 fps)", "30 fps", "60 fps"];
+    in property <int> fps-cur: 0;
 }
 
 // Aspetto: tema, sfondo, colori, forme e pacchetto icone
