@@ -807,6 +807,16 @@ html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filte
   .faq summary { padding: 16px 18px; font-size: 16px; }
   .faq details p { padding: 0 18px 16px; font-size: 14.5px; }
 }
+
+/* Support the project: a big Buy me a coffee button above the footer */
+.coffee { padding: 72px 0 24px; text-align: center; }
+.coffee h2 { font-size: clamp(28px, 5vw, 44px); margin: 0 0 10px; }
+.coffee p { margin: 0 auto 28px; max-width: 560px; color: var(--muted, inherit); opacity: .85; }
+.bmc { display: inline-flex; align-items: center; gap: 14px; min-height: 72px; padding: 0 40px; border-radius: 36px; background: #ffdd00; color: #1a1a1a; font: 800 21px var(--font); text-decoration: none; box-shadow: 0 10px 30px rgba(255, 221, 0, .28); transition: border-radius .25s, transform .15s; }
+.bmc:hover { border-radius: 22px; }
+.bmc:active { transform: scale(.96); border-radius: 16px; }
+.bmc svg { width: 30px; height: 30px; }
+@media (max-width: 480px) { .bmc { width: 100%; justify-content: center; padding: 0 20px; font-size: 19px; } }
 </style>
 </head>
 <body>
@@ -1310,6 +1320,13 @@ html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filte
 
 </main>
 
+<section class="coffee">
+  <div class="wrap">
+    <h2>Keep old phones alive.</h2>
+    <p>Cheip OS is free and made by one person. A coffee pays for test devices and more hours on drivers.</p>
+    <a class="bmc" href="https://buymeacoffee.com/M12oPyJwty" target="_blank" rel="noopener"><svg viewBox="0 -960 960 960" fill="currentColor"><path d="M280-80q-50 0-85-35t-35-85v-400q0-17 11.5-28.5T200-640h480q50 0 85 35t35 85v80q0 50-35 85t-85 35h-40v120q0 50-35 85t-85 35H280Zm360-320h40q17 0 28.5-11.5T720-440v-80q0-17-11.5-28.5T680-560h-40v160ZM360-720q-17 0-28.5-11.5T320-760v-80q0-17 11.5-28.5T360-880q17 0 28.5 11.5T400-840v80q0 17-11.5 28.5T360-720Zm120 0q-17 0-28.5-11.5T440-760v-80q0-17 11.5-28.5T480-880q17 0 28.5 11.5T520-840v80q0 17-11.5 28.5T480-720Zm120 0q-17 0-28.5-11.5T560-760v-80q0-17 11.5-28.5T600-880q17 0 28.5 11.5T640-840v80q0 17-11.5 28.5T600-720Z"/></svg>Buy me a coffee</a>
+  </div>
+</section>
 <footer>
   <div class="wrap">
     <div class="fb"><svg class="logo" viewBox="0 0 100 100"><use href="#cookie" fill="#006b5f"/></svg>Cheip OS</div>
