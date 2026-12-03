@@ -454,6 +454,13 @@ case "${1:-}" in
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
 		;;
+	btctl)
+		# BlueZ as root: the shell's user is not allowed to scan or pair over
+		# D-Bus, so "Pair new device" found nothing (03/12). Only bluetoothctl
+		# with the arguments the shell passes
+		shift
+		exec bluetoothctl "$@"
+		;;
 	airplane)
 		# every radio off (on) or back on (off)
 		case "${2:-}" in

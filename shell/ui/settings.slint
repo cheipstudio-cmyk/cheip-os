@@ -420,11 +420,9 @@ export component SettingsApp inherits Rectangle {
                 background: self.on ? Theme.primary : Theme.container-high;
                 animate border-radius { duration: 360ms; easing: spring(0.3); }
                 animate background { duration: 200ms; }
-                VerticalLayout {
-                    alignment: center; spacing: 4px;
-                    Icon { d: m.ic; size: 24px; tint: Sys.ringer == i ? Theme.on-primary : Theme.on-surface-variant; }
-                    Text { text: m.t; horizontal-alignment: center; color: Sys.ringer == i ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
-                }
+                // icon and label centred in the tile, whatever its width
+                Icon { x: (parent.width - 24px) / 2; y: parent.height / 2 - 26px; d: m.ic; size: 24px; tint: Sys.ringer == i ? Theme.on-primary : Theme.on-surface-variant; }
+                Text { x: 4px; y: parent.height / 2 + 4px; width: parent.width - 8px; text: m.t; horizontal-alignment: center; overflow: elide; color: Sys.ringer == i ? Theme.on-primary : Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
                 rm := TouchArea {
                     pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { Shell.haptic(); } }
                     clicked => { Sys.set-ringer(i); }
@@ -434,13 +432,13 @@ export component SettingsApp inherits Rectangle {
         Header { text: "   Volume"; }
         GroupItem {
             first: true; height: 112px;
-            Text { x: 20px; y: 14px; text: "Ring and notifications"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
-            Text { x: parent.width - 100px; y: 14px; width: 80px; horizontal-alignment: right; text: Sys.ringer == 0 ? round(Sys.volume * 100) + "%" : (Sys.ringer == 1 ? "Vibrate" : "Silent"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
+            Text { x: 20px; y: 14px; width: parent.width - 150px; overflow: elide; text: "Ring and notifications"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+            Text { x: parent.width - 120px; y: 14px; width: 100px; horizontal-alignment: right; text: Sys.ringer == 0 ? round(Sys.volume * 100) + "%" : (Sys.ringer == 1 ? "Vibrate" : "Silent"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
             Slider { x: 16px; y: 44px; width: parent.width - 32px; track: 48px; icon: Sys.ringer == 0 ? Icons.bell-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); value <=> Sys.volume; changed(v) => { Sys.volume-changed(v); } }
         }
         GroupItem {
             last: true; height: 112px;
-            Text { x: 20px; y: 14px; text: "Music, videos and apps"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
+            Text { x: 20px; y: 14px; width: parent.width - 150px; overflow: elide; text: "Music, videos and apps"; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; }
             Text { x: parent.width - 100px; y: 14px; width: 80px; horizontal-alignment: right; text: round(Sys.media-volume * 100) + "%"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; }
             Slider { x: 16px; y: 44px; width: parent.width - 32px; track: 48px; icon: Icons.music-f; value <=> Sys.media-volume; changed(v) => { Sys.media-volume-changed(v); } }
         }

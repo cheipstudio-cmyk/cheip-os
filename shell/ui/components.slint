@@ -720,13 +720,13 @@ export component CheipLoader inherits Rectangle {
     in property <bool> running: true;
     in property <color> tint: Theme.primary;
     width: root.size; height: root.size;
-    property <float> t: root.running ? mod(animation-tick() / 1ms, 1800) / 1800 : 0;
-    Path {
-        width: root.size; height: root.size;
-        commands: Shapes.cookie; viewbox-width: 100; viewbox-height: 100;
-        fill: root.tint;
+    // the same turning wheel as everywhere else (Settings rows, apps), one
+    // loader for the whole system
+    property <float> t: root.running ? mod(animation-tick() / 1ms, 1000) / 1000 : 0;
+    Icon {
+        x: (root.width - self.width) / 2; y: (root.height - self.height) / 2;
+        d: Icons.sync-f; size: root.size * 0.8; tint: root.tint;
         transform-rotation: root.t * 360deg;
-        transform-scale: 0.92 + 0.08 * (1 - cos(root.t * 720deg)) / 2;
     }
 }
 

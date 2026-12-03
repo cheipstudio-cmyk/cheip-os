@@ -251,7 +251,7 @@ fn opt(st: &State, k: &str) -> String {
     }
     match k {
         // older switch: on = camera
-        "powerapp" => if st.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() },
+        "powerapp" => if st.store.data.prefs.get("powercam").map(|v| v == "1").unwrap_or(false) { "Camera".into() } else { "Off".into() },
         "lock_left" => "Flashlight".into(),
         // rows that fit the screen: 4 x 4 forced was cramped on 480x854
         "gridcols" => "4 columns, rows that fit".into(),
@@ -1363,7 +1363,13 @@ pub fn busy_while(key: &str, work: impl FnOnce() + Send + 'static) {
         ui.global::<Settings>().set_busy_key(key.into());
     }
     std::thread::spawn(move || {
+        let t = std::time::Instant::now();
         work();
+        // the wheel turns for at least most of a second: a quick helper call
+        // made it flash too fast to see (overclock, deep sleep)
+        if let Some(rest) = std::time::Duration::from_millis(900).checked_sub(t.elapsed()) {
+            std::thread::sleep(rest);
+        }
         let _ = slint::invoke_from_event_loop(|| {
             if let Some(ui) = crate::controller::ui_handle() {
                 crate::controller::refresh_hw_now(&ui);

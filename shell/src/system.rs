@@ -1215,7 +1215,15 @@ pub struct BtDev {
 }
 
 fn btctl(args: &[&str]) -> String {
-    Command::new("bluetoothctl").args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    // through the helper (root): as the user, scan and pair were refused by
+    // BlueZ and the device list stayed empty
+    let mut full = vec!["-n", "/usr/libexec/cheip/cheip-helper", "btctl"];
+    full.extend_from_slice(args);
+    let out = Command::new("doas").args(&full).output();
+    match out {
+        Ok(o) if o.status.success() || !o.stdout.is_empty() => String::from_utf8_lossy(&o.stdout).to_string(),
+        _ => Command::new("bluetoothctl").args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default(),
+    }
 }
 
 /// "Device AA:BB:.. Name" lines of bluetoothctl

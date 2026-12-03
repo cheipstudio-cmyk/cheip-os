@@ -648,11 +648,20 @@ pub fn on_key(k: crate::keys::Key) {
             // Pressed twice quickly: the camera, from anywhere (Settings > Gestures)
             thread_local! { static LAST_POWER: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
             let now_ms = crate::keys::mono_ms();
-            let quick = LAST_POWER.with(|l| now_ms.saturating_sub(l.replace(now_ms)) < 450);
+            // a real double press: the second one between 90 and 650 ms after
+            // the first (faster is a bounce of the same press, it opened the
+            // camera on a single press)
+            let gap = LAST_POWER.with(|l| now_ms.saturating_sub(l.get()));
+            if gap < 90 {
+                return;
+            }
+            LAST_POWER.with(|l| l.set(now_ms));
+            let quick = gap < 650;
             // what it opens: Settings > Gestures (any app, the flashlight, or off)
             let target = {
+                // off unless chosen in Settings > Gestures
                 let label = s.store.data.prefs.get("powerapp").cloned()
-                    .unwrap_or_else(|| if s.store.data.prefs.get("powercam").map(|v| v == "0").unwrap_or(false) { "Off".into() } else { "Camera".into() });
+                    .unwrap_or_else(|| if s.store.data.prefs.get("powercam").map(|v| v == "1").unwrap_or(false) { "Camera".into() } else { "Off".into() });
                 crate::ctl_settings::shortcut_target(&ui, &label)
             };
             if quick && !target.is_empty() && s.call.is_none() {
@@ -2352,6 +2361,8 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "hero_alpha" => s.set_hero_alpha(v.clamp(0, 100) as f32 / 100.0),
         "hero_size" => s.set_hero_size(v.clamp(0, 2)),
         "hero_tone" => s.set_hero_tone(v.clamp(0, 3)),
+        // the home page that holds the big clock and the small widgets
+        "w_page" => s.set_w_page(v.clamp(0, 9)),
         "w_alpha" => s.set_w_alpha(v.clamp(0, 100) as f32 / 100.0),
         "w_ram" => s.set_w_ram(v != 0),
         "w_bat" => s.set_w_bat(v != 0),
