@@ -248,15 +248,17 @@ impl CompositorHandler for State {
                     let opaque = d.format == wl_shm::Format::Xrgb8888;
                     let src = unsafe { std::slice::from_raw_parts(ptr.add(off as usize), (stride * h) as usize) };
                     px.rgba.resize((w * h * 4) as usize, 0);
+                    // ARGB8888 little endian = B G R A in memory: swap R and B
+                    // a whole pixel at a time (one u32: the compiler turns
+                    // the loop into NEON on the phone, 4 pixels per step)
+                    let amask: u32 = if opaque { 0xff00_0000 } else { 0 };
                     for y in 0..h as usize {
                         let s = &src[y * stride as usize..y * stride as usize + w as usize * 4];
                         let o = &mut px.rgba[y * w as usize * 4..(y + 1) * w as usize * 4];
-                        // ARGB8888 little endian = B G R A in memory
                         for (sp, op) in s.chunks_exact(4).zip(o.chunks_exact_mut(4)) {
-                            op[0] = sp[2];
-                            op[1] = sp[1];
-                            op[2] = sp[0];
-                            op[3] = if opaque { 255 } else { sp[3] };
+                            let v = u32::from_le_bytes([sp[0], sp[1], sp[2], sp[3]]);
+                            let r = (v & 0xff00_ff00) | ((v >> 16) & 0xff) | ((v & 0xff) << 16) | amask;
+                            op.copy_from_slice(&r.to_le_bytes());
                         }
                     }
                     px.w = w;

@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.9
+- Browser and outside apps: each frame converted four pixels at a time (was one byte at a time)
+
 ## 0.6.8
 - Detox: every clock style takes the colour you pick (Stack, Shapes, Analog and the others used the theme's containers)
 - Detox: the night clock starts on the charger also when the battery is full or charging is paused
