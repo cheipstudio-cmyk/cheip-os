@@ -2,6 +2,9 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.11
+- Recent apps: the last app picture is kept in /tmp and logged, to find over the cable why the cards come out black
+
 ## 0.6.10
 - Battery and memory: the browser no longer starts in the background at boot. Kept ready, it held about 370 MB and a quarter of a core all the time, so the CPU sat at top speed (85% of the time, read on the phone) and memory never came back. Now an outside app that goes to the background is paused (no CPU at all) and closed after three minutes there
 - Audio: the audio DSP was never started (looked for the wrong name). It now starts after Wi-Fi; its firmware fits its memory (checked on the phone). Speaker and headphones still need the codec driver
