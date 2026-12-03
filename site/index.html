@@ -507,6 +507,45 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
   .pcard.main { flex-basis: 86vw; flex-direction: column; }
   section.wrap { padding-top: 90px; }
 }
+
+/* 3D coverflow of real screens */
+.cover { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding: 40px calc(50% - 130px) 30px; perspective: 1100px; scrollbar-width: none; }
+.cover::-webkit-scrollbar { display: none; }
+.cover figure { flex: 0 0 260px; margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; transform-style: preserve-3d; transition: transform .25s ease-out, opacity .25s; will-change: transform; }
+.cover .lumia { width: 210px; box-shadow: 0 40px 60px -24px #0007; }
+.cover figcaption { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.cover figcaption b { font-size: 20px; letter-spacing: -.3px; }
+.cover figcaption span { font-size: 14px; color: var(--on2); }
+.cover-dots { display: flex; justify-content: center; gap: 8px; }
+.cover-dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--on3, #0003); transition: width .3s var(--spring), background .3s; cursor: pointer; }
+.cover-dots i.on { width: 26px; background: var(--primary); }
+/* hero phones follow the pointer in 3D */
+.stage { perspective: 1200px; }
+.stage .tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.9,.1,1); }
+/* installer: which phone */
+.model { margin: 26px 0 10px; padding: 22px; border-radius: 32px; background: var(--c1, #0000000a); }
+.model > b { font-size: 18px; }
+.model-pick { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
+.model-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 18px; border-radius: 22px; border: 2px solid transparent; background: var(--sc, #00000010); color: var(--on); font: 700 16px var(--font); cursor: pointer; transition: border-radius .4s var(--spring), background .2s, border-color .2s; }
+.model-pick button small { font-weight: 500; font-size: 12px; opacity: .7; }
+.model-pick button.on { border-color: var(--primary); background: var(--pc); color: var(--on-pc); border-radius: 14px; }
+.model-pick button[data-m="other"].on { border-color: #ba1a1a; background: #ffdad6; color: #410002; }
+.model-note { margin: 0; font-size: 14px; color: var(--on2); }
+.model-note[data-kind="ok"] { color: var(--primary); font-weight: 600; }
+.model-note[data-kind="no"] { color: #ba1a1a; font-weight: 600; }
+.model-note.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.btn.locked { opacity: .45; }
+/* shop cards keep their own height */
+.shoprow { align-items: flex-start; }
+@media (max-width: 760px) {
+  .cover { padding: 30px calc(50% - 110px) 20px; }
+  .cover figure { flex-basis: 220px; }
+  .cover .lumia { width: 170px; }
+  .tile p, .tile:has(.shot) p { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .bento { grid-template-columns: 1fr; }
+  .tile, .tile:has(.shot) { min-height: 0; padding-bottom: 150px; }
+}
 </style>
 </head>
 <body>
@@ -521,7 +560,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fb8"/><stop offset=".5" stop-color="#ffb35c"/><stop offset="1" stop-color="#5fe0c8"/></linearGradient></defs><use href="#cookie" fill="#006b5f"/></svg>
     <span class="brand round">Cheip OS</span>
     <nav>
-      <a href="#privacy">Privacy</a>
+      <a href="#new">New</a><a href="#privacy">Privacy</a>
       <a href="#detox">Detox</a>
       <a href="#apps">Apps</a>
       <a href="#look">Design</a>
@@ -596,25 +635,25 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <p class="lead">Turn the phone into a calm one in a tap. Calls and messages still reach you, everything else waits.</p>
     <div class="bento">
       <div class="tile t-big g3">
-        <span class="tag ok">New in 0.6.0</span>
+        <span class="tag ok">Detox</span>
         <h3>Twelve clock styles</h3>
         <p>Stack, bold, slim, outline, shapes, analog, words, neon, split, ring, mono and more, each in the colour you choose. A spark of neon light opens Detox.</p>
         <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/detox-neon.webp" alt="Detox with the neon clock"></div></div></div>
       </div>
       <div class="tile t-sm g1">
-        <span class="tag ok">New in 0.6.0</span>
+        <span class="tag ok">Detox</span>
         <h3>Your three apps</h3>
         <p>Pick them from a list. Phone and Messages always work.</p>
         <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/detox-home.webp" alt="Detox home"></div></div></div>
       </div>
       <div class="tile t-md g4">
-        <span class="tag ok">New in 0.6.0</span>
+        <span class="tag ok">Detox</span>
         <h3>Night clock</h3>
         <p>Dim on black with the date and your next alarm, moving a little every minute so nothing burns in. Sideways for the bedside.</p>
         <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/detox-night.webp" alt="Detox night clock"></div></div></div>
       </div>
       <div class="tile t-md g2">
-        <span class="tag ok">New in 0.6.0</span>
+        <span class="tag ok">Detox</span>
         <h3>Hard to leave</h3>
         <p>Hold the moon to go back to the full phone. A tap shows the night clock.</p>
         <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/detox-outline.webp" alt="Detox outline clock"></div></div></div>
@@ -652,6 +691,22 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
         <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/lock-icons.webp" alt="Lock screen" loading="lazy"></div></div></div>
       </div>
     </div>
+  </section>
+
+  <section id="new" class="wrap">
+    <span class="kicker">New in 0.6.13</span>
+    <h2 class="round" style="font-size:clamp(34px,5vw,58px);margin-bottom:14px">Small phone. <em>Big ideas.</em></h2>
+    <p class="lead">Real screens, drawn by the same code that runs on the Lumia. Swipe through.</p>
+    <div class="cover" id="cover">
+      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Big clock widget" loading="lazy"></div></div></div><figcaption><b>Big clock</b><span>Time plus three things you pick</span></figcaption></figure>
+      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-switcher.webp" alt="Recent apps with memory" loading="lazy"></div></div></div><figcaption><b>Memory you can see</b><span>MB per app, freed at once</span></figcaption></figure>
+      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-folder-open.webp" alt="Folder" loading="lazy"></div></div></div><figcaption><b>Folders</b><span>Drop an app on another</span></figcaption></figure>
+      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-volume-two.webp" alt="Two volumes" loading="lazy"></div></div></div><figcaption><b>Two volumes</b><span>Ring and media, like Android</span></figcaption></figure>
+      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-lock-detox.webp" alt="Detox lock screen" loading="lazy"></div></div></div><figcaption><b>Detox, everywhere</b><span>Even on the lock screen</span></figcaption></figure>
+      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-battery.webp" alt="Battery" loading="lazy"></div></div></div><figcaption><b>Battery, honest</b><span>Screen time and the apps that use it</span></figcaption></figure>
+      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-hero-sheet.webp" alt="Customize" loading="lazy"></div></div></div><figcaption><b>Yours</b><span>Weather, alarm, memory, battery, events</span></figcaption></figure>
+    </div>
+    <div class="cover-dots" id="cover-dots"></div>
   </section>
 
   <section id="look" class="wrap">
@@ -877,7 +932,7 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
     <p class="lead">Cheip OS already installed, free updates forever. Swipe for the devices.</p>
     <div class="shoprow">
       <div class="pcard main">
-        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/wp4.webp" alt="Lumia 735 with Cheip OS" loading="lazy"></div></div></div>
+        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-home-hero.webp" alt="Lumia 735 with Cheip OS" loading="lazy"></div></div></div>
         <div class="pinfo">
           <span class="tag-offer">Preorder</span>
           <b class="pname">Lumia 735 · Cheip Edition</b>
@@ -1047,6 +1102,48 @@ dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
 
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
   document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+})();
+</script>
+<script>
+// 3D coverflow: each phone turns and steps back as it leaves the centre
+(() => {
+  const c = document.getElementById("cover"); if (!c) return;
+  const figs = [...c.querySelectorAll("figure")];
+  const dots = document.getElementById("cover-dots");
+  figs.forEach((f, i) => { const d = document.createElement("i"); d.onclick = () => f.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); dots.appendChild(d); });
+  let raf = 0;
+  const paint = () => {
+    raf = 0;
+    const mid = c.scrollLeft + c.clientWidth / 2;
+    let best = 0, bd = 1e9;
+    figs.forEach((f, i) => {
+      const fx = f.offsetLeft + f.offsetWidth / 2;
+      const d = (fx - mid) / f.offsetWidth;
+      const a = Math.max(-1.6, Math.min(1.6, d));
+      f.style.transform = `rotateY(${-a * 38}deg) translateZ(${-Math.abs(a) * 140}px) scale(${1 - Math.min(1, Math.abs(a)) * 0.1})`;
+      f.style.opacity = String(1 - Math.min(0.55, Math.abs(a) * 0.35));
+      f.style.zIndex = String(100 - Math.round(Math.abs(a) * 10));
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
+    });
+    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === best));
+  };
+  c.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+  addEventListener("resize", paint);
+  // start on the second phone so both sides show
+  requestAnimationFrame(() => { c.scrollLeft = figs[1].offsetLeft + figs[1].offsetWidth / 2 - c.clientWidth / 2; paint(); });
+})();
+// Hero: the phones tilt towards the pointer (and the phone's own tilt on mobile)
+(() => {
+  const st = document.querySelector(".hero .stage"); if (!st || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const set = (x, y) => { st.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`; };
+  st.style.transition = "transform .6s cubic-bezier(.2,.9,.1,1)";
+  st.style.transformStyle = "preserve-3d";
+  document.querySelector(".hero").addEventListener("pointermove", (e) => {
+    const r = st.getBoundingClientRect();
+    set((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
+  });
+  document.querySelector(".hero").addEventListener("pointerleave", () => set(0, 0));
+  addEventListener("deviceorientation", (e) => { if (e.gamma == null) return; set(Math.max(-1, Math.min(1, e.gamma / 30)) * 0.5, Math.max(-1, Math.min(1, (e.beta - 45) / 30)) * 0.5); });
 })();
 </script>
 <script type="module" src="app.js"></script>

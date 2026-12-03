@@ -27,10 +27,10 @@ One big clock, the three apps you choose, calls and messages. Nothing else. Twel
 
 ## Native apps, Android and Linux too
 
-The everyday apps are native, written in Rust: phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Quick settings you arrange yourself, a lock screen with notification icons, player and two shortcuts. When you need more, the Store has Android apps (in their own space, start or pause them from quick settings) and real Linux desktop apps.
+The everyday apps are native, written in Rust: phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Folders on the home, a big clock widget with what you pick, quick settings you arrange, recent apps that show how much memory each app takes and free it at once. When you need more, the Store has Android apps (in their own space, on the GPU) and real Linux desktop apps.
 
-<p align="center"><img src="site/img/home-widgets.webp" width="24%"> <img src="site/img/qs-edit.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"> <img src="site/img/store-linux.webp" width="24%"></p>
-<p align="center"><img src="site/img/lock-icons.webp" width="24%"> <img src="site/img/shade.webp" width="24%"> <img src="site/img/music.webp" width="24%"> <img src="site/img/calendar2.webp" width="24%"></p>
+<p align="center"><img src="site/img/new-home-hero.webp" width="24%"> <img src="site/img/new-switcher.webp" width="24%"> <img src="site/img/new-folder-open.webp" width="24%"> <img src="site/img/new-volume-two.webp" width="24%"></p>
+<p align="center"><img src="site/img/new-lock-detox.webp" width="24%"> <img src="site/img/new-battery.webp" width="24%"> <img src="site/img/qs-edit.webp" width="24%"> <img src="site/img/store-android.webp" width="24%"></p>
 
 ## Devices
 
@@ -45,7 +45,7 @@ Want one ready to go? The Lumia 735 Cheip Edition comes with Cheip OS installed 
 
 ## Install
 
-Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone; Settings > System can restart into Windows Phone.
+Open **[cheipstudio-cmyk.github.io/cheip-os](https://cheipstudio-cmyk.github.io/cheip-os/)** in Chrome or Edge on a Windows PC and follow the steps. **Lumia 735 and 730 only for now**: the installer refuses other models, because the boot files for the 735 can stop another Lumia from starting. About 20 minutes the first time. Cheip OS runs from a microSD card and Windows Phone stays on the phone; Settings > System can restart into Windows Phone.
 
 After that, updates arrive over the air: Cheip OS checks for a new version when it is online and offers to install it.
 
@@ -65,7 +65,7 @@ For the one-time bootloader unlock with [WPInternals](https://github.com/ReneLer
 | Over-the-air updates keeping your data | | |
 | Dual boot with Windows Phone | | |
 
-Tested on the Lumia 735, Cheip OS 0.6.11. Only what works on real hardware is listed as working.
+Tested on the Lumia 735, Cheip OS 0.6.13. Only what works on real hardware is listed as working.
 
 ## Make it yours
 
@@ -90,4 +90,4 @@ Building and contributing: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License
 
-GPL-3.0-or-later. Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with Microsoft or Nokia. Experimental software, use it at your own risk.
+GPL-3.0-or-later. App icons from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT). Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with Microsoft or Nokia. Experimental software, use it at your own risk.
