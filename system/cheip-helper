@@ -710,8 +710,10 @@ PY
 		setsid sh -c 'sleep 2; reboot' >/dev/null 2>&1 &
 		;;
 	power)
-		# Boot files right before any restart (an update may have regenerated them)
-		/usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1 || true
+		# Boot files right before any restart (an update may have regenerated
+		# them), but never in the way of the restart itself: 0.6.16 hung here
+		# and Restart / Power off did nothing (03/12)
+		timeout 20 /usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1 || true
 		case "${2:-}" in
 			off) how=poweroff ;;
 			reboot) how=reboot ;;
