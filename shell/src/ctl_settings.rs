@@ -294,15 +294,21 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
     let i = ui.global::<Icons>();
     let t = |id: &str| st.toggle_on(id);
     match page {
-        "network" => ("Network & internet".into(), vec![
-            nav("nav:wifi", "Internet", if t("wifi") { "Wi-Fi on" } else { "Wi-Fi off" }, i.get_wifi_f()),
-            sw("t:dati", "Mobile data", if st.modem_ok { "Use data over the mobile network" } else { "Modem not available" }, t("dati")),
-            sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
-            off("Hotspot", if st.modem_ok { "Needs mobile data working on this phone" } else { "Needs mobile data" }),
-            h("SIM"),
-            val("", "Carrier", &ui.global::<Settings>().get_modem_operator()),
-            val("", "Signal", &ui.global::<Settings>().get_modem_signal()),
-        ]),
+        "network" => {
+            let mut v = vec![nav("nav:wifi", "Internet", if t("wifi") { "Wi-Fi on" } else { "Wi-Fi off" }, i.get_wifi_f())];
+            if st.live && !sys::has_wifi() {
+                v.push(act("act:wifirestart", "Restart the Wi-Fi chip", "It is not answering: no networks can be found", i.get_restart()));
+            }
+            v.extend([
+                sw("t:dati", "Mobile data", if st.modem_ok { "Use data over the mobile network" } else { "Modem not available" }, t("dati")),
+                sw("t:airplane", "Airplane mode", "Turns off all radios", t("airplane")),
+                off("Hotspot", if st.modem_ok { "Needs mobile data working on this phone" } else { "Needs mobile data" }),
+                h("SIM"),
+                val("", "Carrier", &ui.global::<Settings>().get_modem_operator()),
+                val("", "Signal", &ui.global::<Settings>().get_modem_signal()),
+            ]);
+            ("Network & internet".into(), v)
+        }
         "devices" => {
             let mut v = vec![sw("t:bt", "Bluetooth", "Headphones, speakers and cars", t("bt"))];
             if t("bt") {
@@ -680,6 +686,11 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 toast(&ui, "You are now a developer");
             } else if n >= 3 {
                 toast(&ui, &format!("{} more taps to enable developer options", 7 - n));
+            }
+        } else if key == "act:wifirestart" {
+            if s.live {
+                toast(&ui, "Restarting Wi-Fi, about 30 seconds");
+                std::thread::spawn(|| crate::system::helper(&["wifi-restart"]));
             }
         } else if key == "act:windows" {
             if WIN_ARMED.with(|e| e.replace(true)) {

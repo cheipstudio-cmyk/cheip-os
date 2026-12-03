@@ -64,15 +64,24 @@ if [ ! -s "$FW/wcnss.mbn" ] || [ ! -s "$NV" ]; then
 fi
 
 # Audio DSP firmware (qcadsp8626.mbn) and Windows' audio calibration files
-# (*_cal_8626.acdb), also from MainOS, read only
+# (*_cal_8626.acdb), also from MainOS, read only. Kept as adsp.store: under
+# its real name (adsp.mbn) the kernel would boot the DSP on its own at probe,
+# before Wi-Fi. 0.5.10 to 0.6.0 did that and the phone lost Wi-Fi (no
+# networks found): now the DSP starts only after Wi-Fi is up and only if its
+# firmware fits the memory Linux keeps for it
 ACDB=/usr/share/cheip/acdb
-if [ ! -s "$FW/adsp.mbn" ]; then
+ADSP_STORE="$FW/adsp.store"
+if [ -s "$FW/adsp.mbn" ]; then
+	[ -s "$ADSP_STORE" ] || cp "$FW/adsp.mbn" "$ADSP_STORE"
+	rm -f "$FW/adsp.mbn"
+fi
+if [ ! -s "$ADSP_STORE" ]; then
 	modprobe ntfs3 2>/dev/null
 	mkdir -p /mnt/wp "$FW" "$ACDB"
 	DEV=$(partdev MainOS)
 	if [ -n "$DEV" ] && { mount -o ro "$DEV" /mnt/wp 2>/dev/null || mount -t ntfs3 -o ro "$DEV" /mnt/wp; }; then
 		adsp=$(find /mnt/wp/Windows -maxdepth 2 -iname 'qcadsp*.mbn' 2>/dev/null | head -n 1)
-		[ -n "$adsp" ] && cp "$adsp" "$FW/adsp.mbn" && echo "copied $adsp ($(stat -c %s "$FW/adsp.mbn") bytes)"
+		[ -n "$adsp" ] && cp "$adsp" "$ADSP_STORE" && echo "copied $adsp ($(stat -c %s "$ADSP_STORE") bytes)"
 		find /mnt/wp/Windows -maxdepth 2 -iname '*_cal_*.acdb' 2>/dev/null | while read -r f; do cp "$f" "$ACDB/"; done
 		echo "acdb: $(ls "$ACDB" | tr '\n' ' ')"
 		umount /mnt/wp
@@ -80,15 +89,14 @@ if [ ! -s "$FW/adsp.mbn" ]; then
 		echo "MainOS: no audio DSP firmware (mount failed)"
 	fi
 fi
-# The DSP may have probed before its firmware existed: start it now
+# A DSP the kernel started anyway (old firmware name still cached): stop it
+# before the Wi-Fi core starts
 for r in /sys/class/remoteproc/remoteproc*; do
 	grep -q fe200000 "$r/name" 2>/dev/null || continue
-	# First audio builds: a crashing DSP must not restart forever and eat battery
 	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null
 	d=/sys/kernel/debug/remoteproc/$(basename "$r")/recovery
 	[ -e "$d" ] && echo disabled > "$d"
-	[ -s "$FW/adsp.mbn" ] && [ "$(cat "$r/state")" = offline ] && echo start > "$r/state"
-	echo "audio DSP: $(cat "$r/state")"
+	[ "$(cat "$r/state")" = running ] && echo stop > "$r/state" && echo "audio DSP stopped until Wi-Fi is up"
 done
 
 modprobe qcom_wcnss_pil 2>/dev/null
@@ -104,6 +112,59 @@ for r in /sys/class/remoteproc/remoteproc*; do
 		[ "$(cat "$r/state")" = offline ] && echo start > "$r/state"
 	fi
 done
+# Start the audio DSP once Wi-Fi is up. Skipped when its firmware would load
+# outside the memory reserved for it (it would land on the Wi-Fi core's) and
+# switched off for good if Wi-Fi breaks after it starts
+adsp_start() {
+	[ -s "$ADSP_STORE" ] || { echo "audio DSP: no firmware" >> "$LOG"; return; }
+	[ -e /var/lib/cheip/no-adsp ] && { echo "audio DSP: off ($(cat /var/lib/cheip/no-adsp))" >> "$LOG"; return; }
+	r=""
+	for x in /sys/class/remoteproc/remoteproc*; do grep -q fe200000 "$x/name" 2>/dev/null && r=$x; done
+	[ -n "$r" ] || { echo "audio DSP: not in this kernel" >> "$LOG"; return; }
+	reg=$(for d in /proc/device-tree/reserved-memory/*; do case "$(basename "$d")" in *adsp*) od -A n -t x1 "$d/reg"; break ;; esac; done 2>/dev/null | tr -d ' \n')
+	[ ${#reg} -ge 16 ] || { echo "audio DSP: reserved memory not found" >> "$LOG"; return; }
+	base=$((0x$(echo "$reg" | cut -c1-8))); size=$((0x$(echo "$reg" | cut -c9-16)))
+	f=$ADSP_STORE; phoff=$(elf_u32 "$f" 28); phnum=$(elf_u16 "$f" 44)
+	lo=0; hi=0; reloc=0; i=0
+	while [ "$i" -lt "${phnum:-0}" ] && [ "$i" -lt 40 ]; do
+		o=$((phoff + i * 32))
+		t=$(elf_u32 "$f" "$o"); pa=$(elf_u32 "$f" $((o + 12))); ms=$(elf_u32 "$f" $((o + 20))); fl=$(elf_u32 "$f" $((o + 24)))
+		if [ "$t" = 1 ] && [ "$ms" -gt 0 ]; then
+			[ $((fl & 0x8000000)) -ne 0 ] && reloc=1
+			{ [ "$lo" = 0 ] || [ "$pa" -lt "$lo" ]; } && lo=$pa
+			[ $((pa + ms)) -gt "$hi" ] && hi=$((pa + ms))
+		fi
+		i=$((i + 1))
+	done
+	echo "audio DSP: firmware $(printf '%x-%x' "$lo" "$hi") reloc=$reloc, reserved $(printf '%x+%x' "$base" "$size")" >> "$LOG"
+	if [ "$reloc" = 1 ]; then
+		[ $((hi - lo)) -le "$size" ] || { echo "audio DSP: firmware larger than its memory, not started" >> "$LOG"; return; }
+	else
+		{ [ "$lo" -ge "$base" ] && [ "$hi" -le $((base + size)) ]; } || { echo "audio DSP: firmware outside its memory, not started" >> "$LOG"; return; }
+	fi
+	cp "$ADSP_STORE" "$FW/adsp.mbn"
+	timeout 25 sh -c "echo start > $r/state" 2>> "$LOG"
+	rm -f "$FW/adsp.mbn"
+	echo "audio DSP: $(cat "$r/state")" >> "$LOG"
+	sleep 12
+	ok=1
+	ip link show wlan0 >/dev/null 2>&1 || ok=0
+	for x in /sys/class/remoteproc/remoteproc*; do
+		grep -qiE "pronto|wcnss" "$x/name" "$x/firmware" 2>/dev/null || continue
+		[ "$(cat "$x/state")" = running ] || ok=0
+	done
+	if [ "$ok" = 0 ]; then
+		mkdir -p /var/lib/cheip; echo "Wi-Fi broke after it started" > /var/lib/cheip/no-adsp
+		echo stop > "$r/state" 2>/dev/null
+		for x in /sys/class/remoteproc/remoteproc*; do
+			grep -qiE "pronto|wcnss" "$x/name" "$x/firmware" 2>/dev/null || continue
+			echo stop > "$x/state" 2>/dev/null; sleep 3; echo start > "$x/state"
+		done
+		echo "audio DSP: Wi-Fi broke, DSP off for good, Wi-Fi core restarted" >> "$LOG"
+	fi
+}
+elf_u32() { od -A n -t u4 -j "$2" -N 4 "$1" | tr -d ' '; }
+elf_u16() { od -A n -t u2 -j "$2" -N 2 "$1" | tr -d ' '; }
 sleep 15
 for r in /sys/class/remoteproc/remoteproc*; do
 	[ -e "$r/name" ] && echo "after start: $(cat "$r/name"): $(cat "$r/state")"
@@ -146,6 +207,8 @@ else
 		nmcli device set wlan0 autoconnect yes >/dev/null 2>&1
 		nmcli device connect wlan0 >> "$LOG" 2>&1 || echo "no saved network in range" >> "$LOG"
 	fi
+	# Audio DSP, last and only when safe
+	adsp_start
 fi ) &
 dmesg | grep -iE "wcnss|pronto|wcn36xx|remoteproc|scm" | tail -n 15
 ip -o link | cut -d: -f2 | tr '\n' ' '

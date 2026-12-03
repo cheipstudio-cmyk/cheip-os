@@ -2,6 +2,11 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.1
+- Wi-Fi fixed: from 0.5.10 the kernel started the audio DSP on its own at boot, before Wi-Fi, and the Wi-Fi chip could stop answering (no networks found). Now the DSP starts only after Wi-Fi is up, only if its firmware fits the memory kept for it, and it switches itself off for good if Wi-Fi breaks after it
+- Settings, Network: if the Wi-Fi chip is not answering, "Restart the Wi-Fi chip" brings it back without a reboot
+- Kernel: the SLIMbus controller msm8226 really has, the next step for the speaker
+
 ## 0.6.0
 - Detox redone: twelve clock styles in your colour (the outline one now shows everywhere), a neon start, the apps chosen from a list in a sheet (smooth, no long page), the gear scrolls with the page. On the Detox home one moon in the middle: tap for the night clock, hold to leave. The hint blinks for five seconds, then goes
 - Night clock with date and next alarm, moving against burn-in; sideways bedside clock

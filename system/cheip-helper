@@ -106,6 +106,24 @@ case "${1:-}" in
 			echo "${mb}M" > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
 		fi
 		;;
+	wifi-restart)
+		# Settings > Network: the Wi-Fi core is not answering. The audio DSP
+		# stops (it can hold the core's memory) and stays off, then the core
+		# starts again
+		mkdir -p /var/lib/cheip; echo "turned off to restart Wi-Fi" > /var/lib/cheip/no-adsp
+		for r in /sys/class/remoteproc/remoteproc*; do
+			grep -q fe200000 "$r/name" 2>/dev/null && [ "$(cat "$r/state")" = running ] && echo stop > "$r/state"
+		done
+		modprobe qcom_wcnss_pil 2>/dev/null; modprobe wcn36xx 2>/dev/null
+		for r in /sys/class/remoteproc/remoteproc*; do
+			grep -qiE "pronto|wcnss" "$r/name" "$r/firmware" 2>/dev/null || continue
+			[ "$(cat "$r/state")" = running ] && { echo stop > "$r/state"; sleep 3; }
+			echo start > "$r/state"
+		done
+		for i in $(seq 1 20); do ip link show wlan0 >/dev/null 2>&1 && break; sleep 2; done
+		ip link set wlan0 up 2>/dev/null
+		nmcli radio wifi on 2>/dev/null
+		;;
 	netreset)
 		# Settings > Reset: every saved Wi-Fi network forgotten (Bluetooth
 		# devices are removed by the shell with bluetoothctl)
