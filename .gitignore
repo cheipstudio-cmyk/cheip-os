@@ -6,3 +6,4 @@ ota/
 out/
 web-demo/pkg/
 /boot/
+apps/*/target/

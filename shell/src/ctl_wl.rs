@@ -16,6 +16,9 @@ use crate::{AppWindow, Shell, WlLayer};
 const APPS: &[(&str, &[&str], &str)] = &[
     // Cheip Web (WebKit, light)
     ("browser", &["/usr/bin/cheip-web"], "org.cheipos.web"),
+    // Store apps that run as their own program (packaged apart); without
+    // the package the built-in copy opens
+    ("calculator", &["/usr/bin/cheip-calc"], "org.cheipos.calc"),
 ];
 
 #[derive(Default)]

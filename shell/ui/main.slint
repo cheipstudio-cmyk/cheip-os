@@ -257,7 +257,7 @@ export component AppWindow inherits Window {
             if Shell.app-id == "camera": CameraApp { }
             if Shell.app-id == "settings": SettingsApp { }
             if Shell.app-id == "clock": ClockApp { }
-            if Shell.app-id == "calculator": CalculatorApp { }
+            if Shell.app-id == "calculator" && !Shell.wl-app: CalculatorApp { }
             // An Android app is drawn by WlView above; this old placeholder
             // was painted over it (K-9 Mail showed "windows arrive when the
             // shell becomes a compositor", 0.5.2): never over an outside app

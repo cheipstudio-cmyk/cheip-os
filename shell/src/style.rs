@@ -250,6 +250,9 @@ pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     }
     g.set_wp_ink(if light { Color::from_rgb_u8(0x1b, 0x1b, 0x1f) } else { Color::from_rgb_u8(255, 255, 255) });
     g.set_wp_accent(col(if light { on_wp.on_primary_fixed_variant() } else { on_wp.primary_fixed() }));
+    // for the Cheip apps that run as their own program
+    let _ = std::fs::write(crate::theme_file::path(), theme_export::export(&t));
+
 }
 
 /// Anteprime dei colori disponibili per la pagina Sfondo e stile
@@ -333,4 +336,9 @@ mod gen {
             println!("SEED {n} [{}] light={}", s.join(", "), super::is_light(&img));
         }
     }
+}
+
+mod theme_export {
+    use crate::Theme;
+    crate::theme_io!(Theme);
 }

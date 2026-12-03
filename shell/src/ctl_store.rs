@@ -801,7 +801,34 @@ pub fn remove_system(ui: &AppWindow, id: &str) {
     set_removed(ui, id, true);
 }
 
+/// Cheip apps that are packages of their own (shell id -> package): the
+/// Store really downloads or removes them. Until one is installed the
+/// built-in copy of the app keeps working
+pub const PACKAGED: &[(&str, &str, &str)] = &[("calculator", "cheip-app-calculator", "/usr/bin/cheip-calc")];
+
+fn package_job(ui: &AppWindow, id: &str, gone: bool) {
+    let Some(pkg) = PACKAGED.iter().find(|p| p.0 == id).map(|p| p.1) else { return };
+    let live = controller::shared().map(|st| st.borrow().live).unwrap_or(false);
+    if !live {
+        return;
+    }
+    if !gone {
+        controller::toast(ui, "Downloading…");
+    }
+    std::thread::spawn(move || {
+        let ok = crate::system::helper(&["app", if gone { "del" } else { "add" }, pkg]);
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(ui) = controller::ui_handle() {
+                if !gone {
+                    controller::toast(&ui, if ok { "Installed" } else { "Download failed: the app works anyway, try again later" });
+                }
+            }
+        });
+    });
+}
+
 fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
+    package_job(ui, id, gone);
     if controller::OPTIONAL_APPS.contains(&id) {
         let list = {
             let mut o = controller::OPTIONAL_ON.lock().unwrap_or_else(|e| e.into_inner());
@@ -851,6 +878,29 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
 }
 
 pub fn wire(ui: &AppWindow) {
+    // Phones updated from an older Cheip OS have the built-in copies only:
+    // two minutes after start (network up), the packaged apps that are on
+    // the home are fetched once in the background
+    if controller::shared().map(|st| st.borrow().live).unwrap_or(false) {
+        let want: Vec<&'static str> = PACKAGED
+            .iter()
+            .filter(|(id, _, bin)| !removed(id) && !std::path::Path::new(bin).exists())
+            .filter(|(id, _, _)| !std::path::Path::new(&format!("/var/lib/cheip/pkg-tried-{id}")).exists())
+            .map(|p| p.1)
+            .collect();
+        if !want.is_empty() {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(120));
+                for pkg in want {
+                    let id = PACKAGED.iter().find(|p| p.1 == pkg).map(|p| p.0).unwrap_or(pkg);
+                    if std::path::Path::new("/var/lib/cheip").exists() {
+                        let _ = std::fs::write(format!("/var/lib/cheip/pkg-tried-{id}"), "1");
+                    }
+                    crate::system::helper(&["app", "add", pkg]);
+                }
+            });
+        }
+    }
     let g = ui.global::<StoreG>();
     let w = ui.as_weak();
     g.on_refresh(move || {

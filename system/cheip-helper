@@ -29,6 +29,8 @@ case "${1:-}" in
 		R=$(grep -m1 'cheip-os/ota' /etc/apk/repositories)
 		echo "$R" > /run/cheip-ota-repos
 		PK="cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226"
+		# Store apps that are installed get their updates too
+		PK="$PK $(apk info 2>/dev/null | grep '^cheip-app-' | tr '\n' ' ')"
 		# A package left behind (a new dependency only the full index has: 0.4.85
 		# kept cheip-shell 0.4.84 and reported success) means the full path
 		# apk 3 skips a package whose new dependencies are not in the index it
@@ -312,6 +314,28 @@ case "${1:-}" in
 			done
 			rm -rf /usr/lib/firefox-esr/defaults/pref/cheip.js /var/lib/cheip/browser-failed
 		) >/dev/null 2>&1 &
+		;;
+	app)
+		# Cheip apps packaged on their own (Store): from the Cheip OS
+		# repository only (small index, no distribution upgrade)
+		case "${3:-}" in
+			cheip-app-calculator) ;;
+			*) echo "not a Cheip app: ${3:-}" >&2; exit 2 ;;
+		esac
+		R=$(grep -m1 'cheip-os/ota' /etc/apk/repositories || true)
+		echo "$R" > /run/cheip-app-repos
+		case "${2:-}" in
+			add)
+				for try in 1 2 3; do
+					apk update --repositories-file /run/cheip-app-repos >/dev/null 2>&1 || true
+					nice -n 10 apk add --repositories-file /run/cheip-app-repos "$3" > /run/cheip-app.log 2>&1 && exit 0
+					sleep 5
+				done
+				exit 1
+				;;
+			del) apk del "$3" > /run/cheip-app.log 2>&1 || true ;;
+			*) echo "uso: app add|del PKG" >&2; exit 2 ;;
+		esac
 		;;
 	linux)
 		# Linux apps from the Store: only the curated ones (linux_apps.rs),

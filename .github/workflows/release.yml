@@ -63,15 +63,24 @@ jobs:
           targets: armv7-unknown-linux-musleabihf
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: shell
+          workspaces: |
+            shell
+            apps/calc
           shared-key: armv7-skia
           save-if: false
       - name: Build
         run: sh scripts/cross-shell.sh sysroot cheip-shell-armv7 strip
+      - name: Store apps that run as their own program
+        # never blocks the release: without it the built-in app stays
+        continue-on-error: true
+        run: sh scripts/cross-app.sh sysroot calc cheip-calc-armv7
       - uses: actions/upload-artifact@v4
         with:
           name: shell-armv7
-          path: cheip-shell-armv7
+          path: |
+            cheip-shell-armv7
+            cheip-calc-armv7
+          if-no-files-found: warn
 
   release:
     needs: [lk1st, shell]
@@ -95,7 +104,8 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "REL=$REL" >> "$GITHUB_ENV"
           sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
-          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/*/APKBUILD
+          # the OS packages follow the release; Store apps keep their own version
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
           test -f keys/cheip-os.rsa.pub || { echo "Manca keys/cheip-os.rsa.pub: lancia scripts/gen-key.sh"; exit 1; }
 
       - name: Commit locale della versione (serve a git archive)
@@ -103,6 +113,7 @@ jobs:
           (cd shell && cargo metadata --format-version 1 > /dev/null)
           # the cross-compiled shell goes into the source tarball (APKBUILD uses it)
           chmod 755 prebuilt/cheip-shell-armv7 && git add -f prebuilt/cheip-shell-armv7
+          if [ -f prebuilt/cheip-calc-armv7 ]; then chmod 755 prebuilt/cheip-calc-armv7 && git add -f prebuilt/cheip-calc-armv7; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
 
       - name: Installa pmbootstrap
@@ -177,6 +188,15 @@ jobs:
           mkdir -p "$APORTS/cheip"
           cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
           git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          # Store apps: their own package and version, same source tarball
+          if [ -f prebuilt/cheip-calc-armv7 ]; then
+            cp -r packaging/cheip-app-calculator "$APORTS/cheip/"
+            CV=$(sed -n 's/^pkgver=//p' packaging/cheip-app-calculator/APKBUILD)
+            sed -i "s/^_osver=.*/_osver=$VER/" "$APORTS/cheip/cheip-app-calculator/APKBUILD"
+            cp "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" "$APORTS/cheip/cheip-app-calculator/"
+            pmbootstrap checksum cheip-app-calculator || echo "::warning::calculator package checksum failed"
+            echo "::notice::Store app cheip-app-calculator $CV"
+          fi
           cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
           pmbootstrap checksum cheip-shell postmarketos-ui-cheip
           pmbootstrap config ui cheip
@@ -276,10 +296,18 @@ jobs:
             exit 1
           }
 
+      - name: Build Store apps
+        # never blocks the release: the built-in copies stay in the shell
+        continue-on-error: true
+        run: |
+          [ -d "$APORTS/cheip/cheip-app-calculator" ] || exit 0
+          pmbootstrap build --arch armv7 cheip-app-calculator || { tail -n 60 "$WORK/log.txt"; exit 1; }
+
       - name: Immagine
         run: |
           set -x
-          pmbootstrap -y install --zap --password 147147
+          ADD=""; find "$WORK/packages" -name 'cheip-app-calculator-*.apk' | grep -q . && ADD="--add cheip-app-calculator"
+          pmbootstrap -y install --zap --password 147147 $ADD
           find "$WORK/packages" -name 'linux-postmarketos-qcom-msm8226-*' | while read -r f; do echo "::notice::local kernel package: $f"; done
           RFS="$(ls -d "$WORK"/chroot_rootfs_* | head -1)"
           echo "::notice::rootfs kernel: $(sudo cat "$RFS"/lib/apk/db/installed 2>/dev/null | grep -A1 '^P:linux-postmarketos-qcom-msm8226$' | tr '\n' ' ')"
@@ -328,6 +356,8 @@ jobs:
           mkdir -p ota/armv7
           PKGDIR="$(ls -d "$WORK"/packages/*/armv7 | head -1)"
           cp "$PKGDIR"/cheip-shell-*.apk "$PKGDIR"/postmarketos-ui-cheip-*.apk ota/armv7/
+          # Store apps (installed, removed and updated one by one)
+          cp "$PKGDIR"/cheip-app-*.apk ota/armv7/ 2>/dev/null || true
           # The Lumia kernel too (SMP, GPU, Wi-Fi patches): kernel fixes reach phones over the air
           cp "$PKGDIR"/linux-postmarketos-qcom-msm8226-*.apk ota/armv7/ 2>/dev/null || echo "::warning::no Lumia kernel package for the OTA repository"
           # Indice firmato con la nostra chiave, dentro il chroot di pmbootstrap
