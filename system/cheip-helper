@@ -300,7 +300,13 @@ case "${1:-}" in
 				# reports a hardware keyboard, so Android hid it)
 				acmd 30 settings put secure show_ime_with_hard_keyboard 1 >/dev/null 2>&1; true ;;
 			unfreeze)
-				waydroid container unfreeze >/dev/null 2>&1; true ;;
+				# lxc directly: "waydroid container unfreeze" went through the
+				# container manager and on 0.6.13 left Android frozen, so every
+				# app open and install waited forever (log of 03/12)
+				if [ "$(lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null)" = FROZEN ]; then
+					lxc-unfreeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1 || waydroid container unfreeze >/dev/null 2>&1
+				fi
+				true ;;
 			freeze)
 				# Screen off: Android sleeps instead of shutting down. Its
 				# memory can go to swap, and it is back in a second (a cold

@@ -61,10 +61,10 @@ index 6d7aa109e..9c4c2b3dd 100644
  obj-$(CONFIG_SND_SOC_WCD937X)	+= snd-soc-wcd937x.o
 diff --git a/sound/soc/codecs/wcd9306.c b/sound/soc/codecs/wcd9306.c
 new file mode 100644
-index 000000000..de574f3ad
+index 000000000..b4128f12b
 --- /dev/null
 +++ b/sound/soc/codecs/wcd9306.c
-@@ -0,0 +1,2492 @@
+@@ -0,0 +1,2565 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Qualcomm WCD9306 / WCD9302 ("Tapan") audio codec on SLIMbus.
@@ -200,6 +200,9 @@ index 000000000..de574f3ad
 +	u8 version;
 +	bool is_wcd9302;
 +	bool registered;
++	/* bring up retried outside the bus callback, see wcd9306_bring_work */
++	struct delayed_work bring_work;
++	int bring_tries;
 +
 +	struct wcd9306_slim_ch rx_chs[WCD9306_RX_MAX];
 +	struct wcd9306_slim_ch tx_chs[WCD9306_TX_MAX];
@@ -2421,26 +2424,55 @@ index 000000000..de574f3ad
 +	return 0;
 +}
 +
++/*
++ * One codec register over SLIMbus, retried like downstream
++ * (wcd9xxx_slim_read_device: a few tries, 5 ms apart). The first read can
++ * time out while the ADSP is still busy with the enumeration.
++ */
++static int wcd9306_read_retry(struct wcd9306_codec *wcd, unsigned int reg,
++			      unsigned int *val)
++{
++	int i, ret = -EIO;
++
++	for (i = 0; i < 10; i++) {
++		ret = regmap_read(wcd->regmap, reg, val);
++		if (!ret)
++			return 0;
++		usleep_range(5000, 6000);
++	}
++	dev_err(wcd->dev, "read of register 0x%03x failed: %d\n", reg, ret);
++	return ret;
++}
++
 +static int wcd9306_bring_up(struct wcd9306_codec *wcd)
 +{
 +	struct regmap *rm = wcd->regmap;
 +	unsigned int id0 = 0, id1 = 0, id2 = 0, id3 = 0, ver = 0;
++	u8 raw = 0;
 +	int ret;
 +
 +	/* Downstream wcd9xxx_bring_up: leave leakage mode, enable the core */
-+	regmap_write(rm, WCD9306_A_LEAKAGE_CTL, 0x04);
++	ret = regmap_write(rm, WCD9306_A_LEAKAGE_CTL, 0x04);
++	if (ret)
++		dev_err(wcd->dev, "first write failed: %d\n", ret);
 +	regmap_write(rm, WCD9306_A_CDC_CTL, 0x00);
 +	usleep_range(5000, 5100);
 +	regmap_write(rm, WCD9306_A_CDC_CTL, 0x03);
 +	regmap_write(rm, WCD9306_A_LEAKAGE_CTL, 0x03);
 +
-+	ret = regmap_read(rm, WCD9306_A_CHIP_ID_BYTE_0, &id0);
-+	ret |= regmap_read(rm, WCD9306_A_CHIP_ID_BYTE_1, &id1);
-+	ret |= regmap_read(rm, WCD9306_A_CHIP_ID_BYTE_2, &id2);
-+	ret |= regmap_read(rm, WCD9306_A_CHIP_ID_BYTE_3, &id3);
-+	ret |= regmap_read(rm, WCD9306_A_CHIP_VERSION, &ver);
++	ret = wcd9306_read_retry(wcd, WCD9306_A_CHIP_ID_BYTE_0, &id0);
++	ret = ret ?: wcd9306_read_retry(wcd, WCD9306_A_CHIP_ID_BYTE_1, &id1);
++	ret = ret ?: wcd9306_read_retry(wcd, WCD9306_A_CHIP_ID_BYTE_2, &id2);
++	ret = ret ?: wcd9306_read_retry(wcd, WCD9306_A_CHIP_ID_BYTE_3, &id3);
++	ret = ret ?: wcd9306_read_retry(wcd, WCD9306_A_CHIP_VERSION, &ver);
 +	if (ret) {
-+		dev_err(wcd->dev, "cannot read the chip id over SLIMbus\n");
++		/* For the log: the same register without regmap, on both devices */
++		int r1 = slim_read(wcd->slim, WCD9306_SLIM_REG_BASE + WCD9306_A_CHIP_ID_BYTE_2, 1, &raw);
++		int r2 = wcd->slim_ifc_dev ? slim_read(wcd->slim_ifc_dev, WCD9306_SLIM_REG_BASE + WCD9306_A_CHIP_ID_BYTE_2, 1, &raw) : -ENODEV;
++
++		dev_err(wcd->dev, "cannot read the chip id over SLIMbus (%d), raw pgd %d ifd %d value %02x, laddr %u/%u\n",
++			ret, r1, r2, raw, wcd->slim->laddr,
++			wcd->slim_ifc_dev ? wcd->slim_ifc_dev->laddr : 0);
 +		return -EIO;
 +	}
 +
@@ -2455,6 +2487,8 @@ index 000000000..de574f3ad
 +
 +	return 0;
 +}
++
++static void wcd9306_bring_work(struct work_struct *work);
 +
 +static int wcd9306_slim_probe(struct slim_device *slim)
 +{
@@ -2479,6 +2513,7 @@ index 000000000..de574f3ad
 +	if (ret)
 +		return ret;
 +
++	INIT_DELAYED_WORK(&wcd->bring_work, wcd9306_bring_work);
 +	dev_set_drvdata(dev, wcd);
 +	/* The rest happens once the codec reports present on the bus */
 +	return 0;
@@ -2492,7 +2527,7 @@ index 000000000..de574f3ad
 +	struct device_node *ifc_dev_np;
 +	int ret;
 +
-+	if (!wcd || status != SLIM_DEVICE_STATUS_UP || wcd->registered)
++	if (!wcd || status != SLIM_DEVICE_STATUS_UP || wcd->registered || wcd->regmap)
 +		return 0;
 +
 +	ifc_dev_np = of_parse_phandle(dev->of_node, "slim-ifc-dev", 0);
@@ -2524,18 +2559,55 @@ index 000000000..de574f3ad
 +		return dev_err_probe(dev, PTR_ERR(wcd->if_regmap),
 +				     "failed to allocate the interface register map\n");
 +
-+	ret = wcd9306_bring_up(wcd);
-+	if (ret)
-+		return ret;
++	/*
++	 * The first register access goes out from a worker, not from this bus
++	 * callback: the NGD controller is still finishing the enumeration
++	 * here, and on the Lumia every read from inside it timed out
++	 */
++	schedule_delayed_work(&wcd->bring_work, msecs_to_jiffies(200));
++	return 0;
++}
 +
-+	ret = devm_snd_soc_register_component(dev, &wcd9306_component_drv,
++static void wcd9306_bring_work(struct work_struct *work)
++{
++	struct wcd9306_codec *wcd = container_of(to_delayed_work(work),
++						 struct wcd9306_codec, bring_work);
++	bool clk = false;
++	int ret;
++
++	if (wcd->registered)
++		return;
++	wcd->bring_tries++;
++	/* from the third try on, with the master clock running too */
++	if (wcd->bring_tries >= 3 && !wcd9306_mclk_enable(wcd, true))
++		clk = true;
++	ret = wcd9306_bring_up(wcd);
++	if (clk)
++		wcd9306_mclk_enable(wcd, false);
++	if (ret) {
++		if (wcd->bring_tries < 8) {
++			dev_info(wcd->dev, "codec not answering yet, try %d\n", wcd->bring_tries);
++			schedule_delayed_work(&wcd->bring_work, msecs_to_jiffies(750));
++		}
++		return;
++	}
++
++	ret = devm_snd_soc_register_component(wcd->dev, &wcd9306_component_drv,
 +					      wcd9306_slim_dais,
 +					      ARRAY_SIZE(wcd9306_slim_dais));
-+	if (ret)
-+		return dev_err_probe(dev, ret, "failed to register the component\n");
-+
++	if (ret) {
++		dev_err(wcd->dev, "failed to register the component: %d\n", ret);
++		return;
++	}
 +	wcd->registered = true;
-+	return 0;
++}
++
++static void wcd9306_slim_remove(struct slim_device *slim)
++{
++	struct wcd9306_codec *wcd = dev_get_drvdata(&slim->dev);
++
++	if (wcd)
++		cancel_delayed_work_sync(&wcd->bring_work);
 +}
 +
 +static const struct slim_device_id wcd9306_slim_id[] = {
@@ -2550,6 +2622,7 @@ index 000000000..de574f3ad
 +		.name = "wcd9306-slim",
 +	},
 +	.probe = wcd9306_slim_probe,
++	.remove = wcd9306_slim_remove,
 +	.device_status = wcd9306_slim_status,
 +	.id_table = wcd9306_slim_id,
 +};
