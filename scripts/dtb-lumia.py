@@ -10,6 +10,11 @@ Usage: dtb-lumia.py in.dtb out.dtb
    radio but leaves them disabled. Enable them with the PM8226 supplies used by
    the reference design (same as other MSM8926 phones) and the firmware the
    cheip-firmware service copies from the Windows partition.
+...
+6. Audio: the WCD9306 codec on the SLIMbus (driver in kernel/0008), its MCLK
+   pin, supplies and speaker boost, and a QDSP6 sound card ("Lumia 735").
+   Added in one piece and test compiled first, so a problem there only
+   leaves the phone without a sound card.
 """
 import os
 import re
@@ -56,6 +61,206 @@ def edit_node(dts, header_regex, fn, start=0):
         raise SystemExit(f"node not found: {header_regex}")
     end = block(dts, m.start())
     return dts[: m.start()] + fn(dts[m.start():end]) + dts[end:], m.start()
+
+
+def own_props(body):
+    """The node's own properties: its text before the first child node."""
+    head_end = body.index("{") + 1
+    first_child = re.search(r"\n\t+[\w@,.-]+ \{", body[head_end:])
+    return body[head_end: head_end + (first_child.start() if first_child else len(body))]
+
+
+def new_phandle(dts, taken):
+    """A phandle nobody uses yet (also not one handed out in this run)."""
+    ph = max({int(x, 16) for x in re.findall(r"phandle = <0x([0-9a-f]+)>", dts)} | taken | {0x100}) + 1
+    taken.add(ph)
+    return ph
+
+
+def ensure_phandle(dts, start, taken):
+    """Phandle of the node whose header starts at start, adding one if missing."""
+    end = block(dts, start)
+    body = dts[start:end]
+    m = re.search(r"\n\t+phandle = <0x([0-9a-f]+)>;", own_props(body))
+    if m:
+        return dts, int(m.group(1), 16)
+    ph = new_phandle(dts, taken)
+    return dts[:start] + set_prop(body, "phandle", f"<{ph:#x}>") + dts[end:], ph
+
+
+def owner(dts, idx):
+    """Start of the line with the header of the node that holds the text at idx
+    (for a property written right after its node header, like compatible)."""
+    return dts.rfind("\n", 0, dts.rfind("{\n", 0, idx)) + 1
+
+
+def node_text(name, props, ind, children=""):
+    """A node in dtc's own layout; props are 'name = value' strings or flags."""
+    lines = [f"{ind}{name} {{"] + [f"{ind}\t{p};" for p in props]
+    return "\n".join(lines) + "\n" + children + f"{ind}}};\n"
+
+
+def add_children(dts, start, make):
+    """Append child nodes to the node at start; make(indent) returns their text."""
+    end = block(dts, start)
+    body = dts[start:end]
+    ind = re.match(r"\t*", body).group(0) + "\t"
+    close = body.rstrip().rfind("}")
+    close = body.rfind("\n", 0, close) + 1
+    return dts[:start] + body[:close] + "\n" + make(ind) + body[close:] + dts[end:]
+
+
+def add_sound(dts):
+    """WCD9306 codec on the SLIMbus, its clock, supplies and pins, and the
+    QDSP6 sound card. Values from the Windows ACPI tables of this phone
+    (DSDT \\_SB.ADSP.SLM1.ADCM.AUDD and its PEP power resources) where they
+    exist, otherwise from the downstream msm8226 tree (msm8226.dtsi,
+    msm8226-qrd.dtsi, sound/soc/msm/msm8226.c)."""
+    if "qcom,apq8096-sndcard" in dts and "slim217,e0" in dts:
+        return dts
+    taken = set()
+
+    # The APR services added by section 5 in older releases had no dai
+    # compatibles and no phandles: the q6afe/q6asm dai drivers would never
+    # bind and the card could not point at them. Fix them up in place.
+    i = dts.index("remoteproc@fe200000 {")
+    apr = dts.index("apr {", i)
+    ph_dai = {}
+    for svc, dais in (("qcom,q6afe", "qcom,q6afe-dais"), ("qcom,q6asm", "qcom,q6asm-dais")):
+        s = owner(dts, dts.index(f'compatible = "{svc}";', apr))
+        d = dts.index("dais {", s, block(dts, s))
+        d = dts.rfind("\n", 0, d) + 1
+        e = block(dts, d)
+        body = dts[d:e]
+        if dais not in body:
+            body = set_prop(body, "compatible", f'"{dais}"')
+        dts = dts[:d] + body + dts[e:]
+        if svc == "qcom,q6asm" and "dai@0 {" not in body:
+            # Front ends: MultiMedia1 plays (Q6ASM_DAI_RX = 2), MultiMedia2
+            # records (Q6ASM_DAI_TX = 1). q6asm-dai refuses a node with none.
+            dts = add_children(dts, d, lambda ind: (
+                node_text("dai@0", ["reg = <0x00>", "direction = <0x02>"], ind) + "\n" +
+                node_text("dai@1", ["reg = <0x01>", "direction = <0x01>"], ind)))
+        dts, ph_dai[svc] = ensure_phandle(dts, d, taken)
+    dts, ph_routing = ensure_phandle(dts, owner(dts, dts.index('compatible = "qcom,q6adm-routing";', apr)), taken)
+
+    # PM8226 regulators (RPM). Windows votes these for the codec in the PEP
+    # entry of \_SB.ADSP.SLM1.ADCM.AUDD: S4 1.8 V (buck), L6 1.8 V (vdd-h and
+    # vdd-px), L4 1.2 V (vdd-cx), L25 1.775 V (buck helper), same rails as
+    # the downstream msm8226.dtsi tapan_codec node. Windows also votes S3
+    # 1.3 V, which the RPM keeps on anyway.
+    rs = dts.index("qcom,rpm-pm8226-regulators")
+    rs = dts.rfind("regulators {", 0, rs)
+    ph_reg = {}
+    for name in ("s4", "l4", "l6", "l25"):
+        re_end = block(dts, rs)
+        m = re.compile(rf"^\t+{name} \{{", re.M).search(dts, rs, re_end)
+        if not m:
+            raise ValueError(f"regulator {name} missing")
+        dts, ph_reg[name] = ensure_phandle(dts, m.start(), taken)
+
+    m = re.compile(r"^\t+pinctrl@fd510000 \{", re.M).search(dts)
+    dts, ph_tlmm = ensure_phandle(dts, m.start(), taken)
+    dts, ph_rpmcc = ensure_phandle(dts, owner(dts, dts.index('compatible = "qcom,rpmcc-msm8226')), taken)
+    gp = owner(dts, dts.index('compatible = "qcom,pm8226-gpio'))
+    dts, ph_pmgpio = ensure_phandle(dts, gp, taken)
+
+    # PMIC GPIO states. GPIO1 carries the 9.6 MHz codec MCLK (DIV_CLK1, its
+    # special function 1); GPIO2 switches the 5 V boost of the speaker driver.
+    # From the DSDT: the AUDD PEP entry sets PMIC GPIO index 0 (GPIO1) to a
+    # special function output and votes PPP_RESOURCE_ID_DIV_CLK_1_A; AUDD
+    # _CRS holds \_SB.PM01 pin 0x608 = (0xC1 << 3), the PM8226 GPIO2
+    # peripheral, which downstream calls qcom,cdc-vdd-spkr-gpios (QRD
+    # board, "5V external supply for speaker"). Electrical settings as the
+    # downstream gpio@c000/c100 nodes: VIN3, CMOS, no pull, src func1.
+    ph_mclk_pin = new_phandle(dts, taken)
+    ph_spk_pin = new_phandle(dts, taken)
+    dts = add_children(dts, gp, lambda ind: (
+        node_text("cdc-mclk-state", ['pins = "gpio1"', 'function = "func1"', "output-high",
+                                     "power-source = <0x03>", "qcom,drive-strength = <0x02>",
+                                     "bias-disable", f"phandle = <{ph_mclk_pin:#x}>"], ind) + "\n" +
+        node_text("spkdrv-en-state", ['pins = "gpio2"', 'function = "normal"', "output-low",
+                                      "power-source = <0x03>", "qcom,drive-strength = <0x02>",
+                                      "bias-disable", f"phandle = <{ph_spk_pin:#x}>"], ind)))
+
+    root = dts.index("/ {")
+    ph_spk = new_phandle(dts, taken)
+    ph_ifd = new_phandle(dts, taken)
+    ph_codec = new_phandle(dts, taken)
+
+    # Speaker boost as a GPIO switched regulator, so the codec turns it on
+    # only while the speaker plays. PM8226 GPIO2 is gpio index 1 here.
+    # 5 V and the 1 ms start up are guesses for an unnamed boost chip.
+    dts = add_children(dts, root, lambda ind: node_text("spkdrv-regulator", [
+        'compatible = "regulator-fixed"', 'regulator-name = "vdd_spkdrv"',
+        "regulator-min-microvolt = <0x4c4b40>", "regulator-max-microvolt = <0x4c4b40>",
+        f"gpio = <{ph_pmgpio:#x} 0x01 0x00>", "enable-active-high", "startup-delay-us = <0x3e8>",
+        'pinctrl-names = "default"', f"pinctrl-0 = <{ph_spk_pin:#x}>",
+        f"phandle = <{ph_spk:#x}>"], ind))
+
+    # The codec on the SLIMbus. Enumeration addresses from downstream
+    # msm8226.dtsi: PGD [00 01 E0 00 17 02] (codec, device index 1) and
+    # IFD [00 00 E0 00 17 02] (interface device, index 0), i.e.
+    # manufacturer 0x217, product 0xe0. Reset: TLMM GPIO 72, first GpioIo
+    # of AUDD _CRS (downstream qcom,cdc-reset-gpio, active low). Interrupt:
+    # TLMM GPIO 68, the GpioInt of AUDD _CRS (downstream wcd9xxx-irq, not
+    # used by the driver yet, it is here for headset detection later).
+    # MCLK: RPM_SMD_DIV_CLK1 (46). Lumia AUDD _CRS also lists TLMM GPIO 13,
+    # purpose unknown: left alone.
+    ngd = re.compile(r"^\t+ngd@1 \{", re.M).search(dts).start()
+    dts = add_children(dts, ngd, lambda ind: (
+        node_text("ifd@0,0", ['compatible = "slim217,e0"', "reg = <0x00 0x00>",
+                              f"phandle = <{ph_ifd:#x}>"], ind) + "\n" +
+        node_text("codec@1,0", [
+            'compatible = "slim217,e0"', "reg = <0x01 0x00>",
+            f"slim-ifc-dev = <{ph_ifd:#x}>",
+            f"reset-gpios = <{ph_tlmm:#x} 0x48 0x01>",
+            f"interrupts-extended = <{ph_tlmm:#x} 0x44 0x01>",
+            f"clocks = <{ph_rpmcc:#x} 0x2e>", 'clock-names = "mclk"',
+            f"vdd-buck-supply = <{ph_reg['s4']:#x}>",
+            f"vdd-buck-helper-supply = <{ph_reg['l25']:#x}>",
+            f"vdd-h-supply = <{ph_reg['l6']:#x}>",
+            f"vdd-px-supply = <{ph_reg['l6']:#x}>",
+            f"vdd-cx-supply = <{ph_reg['l4']:#x}>",
+            f"vdd-spkdrv-supply = <{ph_spk:#x}>",
+            'pinctrl-names = "default"', f"pinctrl-0 = <{ph_mclk_pin:#x}>",
+            "#sound-dai-cells = <0x01>", f"phandle = <{ph_codec:#x}>"], ind)))
+
+    # The card: qcom,apq8096-sndcard is the codec agnostic QDSP6 + SLIMbus
+    # machine driver. MultiMedia1/2 front ends on q6asm, SLIMBUS_0_RX (2)
+    # and SLIMBUS_0_TX (3) back ends on q6afe, codec DAI 0 = AIF1 playback,
+    # 1 = AIF1 capture. Mic wiring as the downstream QRD board: handset mic
+    # on AMIC1 with MIC BIAS1, headset mic on AMIC2 with MIC BIAS2, second
+    # mic on AMIC3 with MIC BIAS1 (not checked on a Lumia yet).
+    asm, afe = ph_dai["qcom,q6asm"], ph_dai["qcom,q6afe"]
+
+    def card(ind):
+        i2 = ind + "\t"
+
+        def link(name, label, cpu, codec=None):
+            kids = node_text("cpu", [f"sound-dai = <{cpu}>"], i2)
+            if codec is not None:
+                kids += "\n" + node_text("platform", [f"sound-dai = <{ph_routing:#x}>"], i2)
+                kids += "\n" + node_text("codec", [f"sound-dai = <{codec}>"], i2)
+            return node_text(name, [f'link-name = "{label}"'], ind, kids)
+
+        kids = "\n".join([
+            link("mm1-dai-link", "MultiMedia1", f"{asm:#x} 0x00"),
+            link("mm2-dai-link", "MultiMedia2", f"{asm:#x} 0x01"),
+            link("slim-dai-link", "SLIM Playback", f"{afe:#x} 0x02", f"{ph_codec:#x} 0x00"),
+            link("slimcap-dai-link", "SLIM Capture", f"{afe:#x} 0x03", f"{ph_codec:#x} 0x01"),
+        ])
+        return node_text("sound", [
+            'compatible = "qcom,apq8096-sndcard"', 'model = "Lumia 735"',
+            'widgets = "Speaker", "Loudspeaker", "Headphone", "Headphones", "Speaker", "Earpiece", '
+            '"Microphone", "Handset Mic", "Microphone", "Headset Mic", "Microphone", "Secondary Mic"',
+            'audio-routing = "Loudspeaker", "SPK_OUT", "Headphones", "HEADPHONE", "Earpiece", "EAR", '
+            '"AMIC1", "Handset Mic", "AMIC1", "MIC BIAS1 External", '
+            '"AMIC2", "Headset Mic", "AMIC2", "MIC BIAS2 External", '
+            '"AMIC3", "Secondary Mic", "AMIC3", "MIC BIAS1 External"'], ind, "\n" + kids)
+
+    root = dts.index("/ {")
+    return add_children(dts, root, card)
 
 
 def main():
@@ -265,6 +470,7 @@ def main():
                        "\t\t\t\t\t\treg = <0x04>;\n"
                        "\t\t\t\t\t\tcompatible = \"qcom,q6afe\";\n"
                        "\t\t\t\t\t\tdais {\n"
+                       "\t\t\t\t\t\t\tcompatible = \"qcom,q6afe-dais\";\n"
                        "\t\t\t\t\t\t\t#address-cells = <0x01>;\n"
                        "\t\t\t\t\t\t\t#size-cells = <0x00>;\n"
                        "\t\t\t\t\t\t\t#sound-dai-cells = <0x01>;\n"
@@ -274,9 +480,19 @@ def main():
                        "\t\t\t\t\t\treg = <0x07>;\n"
                        "\t\t\t\t\t\tcompatible = \"qcom,q6asm\";\n"
                        "\t\t\t\t\t\tdais {\n"
+                       "\t\t\t\t\t\t\tcompatible = \"qcom,q6asm-dais\";\n"
                        "\t\t\t\t\t\t\t#address-cells = <0x01>;\n"
                        "\t\t\t\t\t\t\t#size-cells = <0x00>;\n"
                        "\t\t\t\t\t\t\t#sound-dai-cells = <0x01>;\n"
+                       # front ends: MultiMedia1 plays, MultiMedia2 records
+                       "\t\t\t\t\t\t\tdai@0 {\n"
+                       "\t\t\t\t\t\t\t\treg = <0x00>;\n"
+                       "\t\t\t\t\t\t\t\tdirection = <0x02>;\n"
+                       "\t\t\t\t\t\t\t};\n"
+                       "\t\t\t\t\t\t\tdai@1 {\n"
+                       "\t\t\t\t\t\t\t\treg = <0x01>;\n"
+                       "\t\t\t\t\t\t\t\tdirection = <0x01>;\n"
+                       "\t\t\t\t\t\t\t};\n"
                        "\t\t\t\t\t\t};\n"
                        "\t\t\t\t\t};\n"
                        "\t\t\t\t\tservice@8 {\n"
@@ -294,9 +510,8 @@ def main():
         audio = "ADSP + APR"
         # SLIMbus to the WCD9306 codec: the ADSP frames the bus, Linux joins
         # as a satellite through the NGD controller, its messages over BAM.
-        # Addresses and interrupts from the downstream msm8226 tree. No
-        # codec node yet (the driver is being written): this brings up the
-        # bus so the codec shows in /sys/bus/slimbus/devices
+        # Addresses and interrupts from the downstream msm8226 tree. The
+        # codec (WCD9306) and the sound card go under it in section 6
         if "qcom,slim-ngd-v1.5.0" not in dts:
             bam_ph = max(used | {0x100}) + 0x40
             used.add(bam_ph)
@@ -337,6 +552,22 @@ def main():
     except (Exception, SystemExit) as e:
         audio = f"no ADSP ({e})"
         print(f"ADSP not enabled: {e}", file=sys.stderr)
+
+    # --- 6. Codec (WCD9306) and the sound card ------------------------------
+    # Built on a copy and test compiled first: if anything is off, the DTB
+    # keeps everything above and just has no sound card
+    if "remoteproc@fe200000" in dts and "qcom,slim-ngd-v1.5.0" in dts:
+        try:
+            new = add_sound(dts)
+            if new != dts:
+                test = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", "/dev/null", "-"],
+                                      input=new, text=True, capture_output=True)
+                if test.returncode:
+                    raise ValueError(test.stderr.strip()[:300])
+                dts = new
+            audio += " + WCD9306 + sound card"
+        except (Exception, SystemExit) as e:
+            print(f"sound card not added: {e}", file=sys.stderr)
 
     out = subprocess.run(["dtc", "-q", "-I", "dts", "-O", "dtb", "-o", dst, "-"], input=dts, text=True, capture_output=True)
     if out.returncode:
