@@ -1,22 +1,34 @@
 <p align="center">
-  <img src="docs/banner.jpg" alt="Cheip OS on three Lumia phones" width="100%">
+  <img src="docs/banner.jpg" alt="Cheip OS on three Lumia phones: the first start home with the big clock, the lock screen and Messages" width="100%">
 </p>
+
+<h3 align="center"><a href="https://cheipstudio-cmyk.github.io/cheip-os/demo/">Try it in your browser</a></h3>
+<p align="center">The real interface, compiled to WebAssembly: the same code that runs on the phone, with sample data. No download.</p>
 
 <p align="center">
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/"><b>Install from your browser</b></a> ·
-  <a href="https://cheipstudio-cmyk.github.io/cheip-os/demo/">Live demo</a> ·
+  <a href="https://cheipstudio-cmyk.github.io/cheip-os/demo/"><b>Live demo</b></a> ·
   <a href="https://github.com/cheipstudio-cmyk/cheip-os/releases/latest">Latest release</a> ·
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/#shop">Shop</a>
 </p>
 
-**Cheip OS** is a free, private and calm system for older phones. Mainline Linux with a native interface written in Rust, smooth on 1 GB of RAM, installed from a web page. No account, no ads, no trackers. It runs today on the **Lumia 735**, with more devices to follow.
+**Cheip OS** is a free, private and calm system for older phones. Mainline Linux with a native interface written in Rust, smooth on 1 GB of RAM, installed from a web page. No account, no ads, no trackers. It runs today on the **Lumia 735**, next to Windows Phone, with more devices to follow.
+
+**Latest: 0.6.15** (December 3, 2026). A new phone starts on one big clock with Settings, Files, Browser and Store under it and Phone, Messages and Camera in the dock. Hold the clock to customize it, add small widgets next to it, pick a grid of 4, 3 or 2 columns. Every switch in Settings works again, auto-rotate follows the accelerometer, Android wakes from sleep. [All changes](CHANGELOG.md).
 
 <p align="center">
-  <img src="site/img/new-home-hero.webp" width="19%" alt="Home with the big clock widget">
+  <img src="site/img/first-home.webp" width="19%" alt="First start home: the big clock, four apps and the dock">
+  <img src="site/img/first-glass.webp" width="19%" alt="Customizing the big clock: glass background">
+  <img src="site/img/first-widgets.webp" width="19%" alt="The big clock with small widgets">
   <img src="site/img/lock-icons.webp" width="19%" alt="Lock screen with notifications and the player">
   <img src="site/img/new-switcher.webp" width="19%" alt="Recent apps with memory per app">
+</p>
+<p align="center">
+  <img src="site/img/first-hold.webp" width="19%" alt="Holding the big clock: remove or edit">
+  <img src="site/img/first-picker.webp" width="19%" alt="The widget picker with previews">
+  <img src="site/img/first-grid3.webp" width="19%" alt="Home grid with three columns">
   <img src="site/img/qs-edit.webp" width="19%" alt="Quick settings you arrange">
-  <img src="site/img/new-folder-open.webp" width="19%" alt="A folder on the home">
+  <img src="site/img/first-event.webp" width="19%" alt="New calendar event sheet">
 </p>
 
 ## Why
@@ -71,12 +83,12 @@ Twelve wallpapers, dark and light themes, colours that follow the wallpaper and 
 
 ## What works today
 
-Tested on the Lumia 735 with Cheip OS 0.6.14 (December 3, 2026). Only what works on real hardware is listed as working.
+Tested on the Lumia 735, updated for Cheip OS 0.6.15 (December 3, 2026). Only what works on real hardware is listed as working.
 
 | Working | Working, still slow | In testing | Not yet |
 |---|---|---|---|
-| Screen, touch, keyboard, vibration, GPU interface | Android apps: Android takes a while to start | Audio: speaker, earpiece, headphones and microphones. First driver in 0.6.14, being tested on the phone | Calls, SMS, mobile data |
-| Charging and a real battery level | Browser: fine for reading, heavy pages lag | | Camera |
+| Screen, touch, keyboard, vibration, GPU interface | Android apps: Android takes a while to start | Audio: speaker, earpiece, headphones and microphones. The sound chip is found since 0.6.14; in 0.6.15 it starts after the bus settles | Calls, SMS, mobile data |
+| Charging and a real battery level | Browser: fine for reading, heavy pages lag | Auto-rotate with the accelerometer, new in 0.6.15 | Camera |
 | Wi-Fi and Bluetooth | Bluetooth audio | | GPS |
 | Built-in apps, widgets, quick settings you arrange | Battery life: deep sleep is now an opt-in switch in Settings | | |
 | Lock screen with PIN or pattern | Overclock to 1.6 GHz: opt-in, off by itself after a crash | | |
