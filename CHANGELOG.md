@@ -2,6 +2,12 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.16
+- Everything in 0.6.15 (its build got stuck), plus:
+- Big clock never cut: the readings that fit, taking turns every few seconds with a slide; short readings on small screens, rows that fit by default
+- Settings checked page by page: no switches that do nothing, no cut text, a turning wheel while Wi-Fi, Bluetooth, updates and resets work, the PIN kept after resetting preferences, Developer options reachable, Restart into Windows only where Windows is installed
+- Folders and sheets smoother
+
 ## 0.6.15
 - First start: the big clock on the home with Settings, Files, Browser and Store under it, dock with Phone, Messages and Camera
 - Big clock: hold it for the X and the pencil; customize glass or solid background, colour, clock size and the three readings. Small widgets and the big clock live together; the widget picker scrolls, with previews

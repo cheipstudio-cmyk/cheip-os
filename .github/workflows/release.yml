@@ -27,6 +27,8 @@ jobs:
   lk1st:
     # Bootloader caricato da BootShim al posto di resetphone.efi
     runs-on: ubuntu-latest
+    # it builds in a few minutes; 0.6.15 hung here for over an hour
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Build lk1st msm8226
