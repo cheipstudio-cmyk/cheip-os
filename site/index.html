@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="i18n.js"></script>
 <title>Cheip OS · Recycle your old phone</title>
-<meta name="description" content="Cheip OS brings abandoned phones and tablets back to life: mainline Linux underneath, a fast home screen written in Rust, updates that keep coming. Like ChromeOS Flex, for the devices in your drawer.">
-<meta name="theme-color" content="#e9efeb">
+<meta name="description" content="Cheip OS brings abandoned phones and tablets back to life: mainline Linux underneath, a fast home screen written in Rust, updates that keep coming. Any phone or tablet with an unlockable bootloader.">
+<meta name="theme-color" content="#062126">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,197 +25,205 @@
 <meta name="twitter:description" content="A current operating system for phones and tablets their makers stopped updating.">
 <meta name="twitter:image" content="https://cheipstudio-cmyk.github.io/cheip-os/og.jpg">
 <link rel="preload" as="image" href="img/first-home.webp" fetchpriority="high">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,300..800,0..100&display=swap" rel="stylesheet">
 <style>
-/* Cheip OS site. One family (the system's own, Google Sans Flex), the
-   phone's light-blue star as the only bright colour, a cool paper ground.
-   The memorable thing is the phone in the hero switching on. */
+/* Cheip OS site. The page is the phone's own wallpaper: the teal waves of
+   the Cheip home flow out of the phone and fill the screen. One family (the
+   system's font, Google Sans Flex). Dark and immersive at the top, light
+   where there is reading to do (devices, installer). */
 :root {
-  --paper: #e9efeb;
-  --paper2: #dfe7e2;
-  --ink: #10201a;
-  --ink2: #4b5a54;
-  --line: #c3cec8;
-  --blue: #0b57d0;
+  --deep: #062126;
+  --deep2: #0b3135;
+  --sea: #1d5a55;
+  --wave: #3e8f80;
+  --foam: #9fe0cf;
+  --mist: #d9efe8;
   --star: #a8c7fa;
-  --ok: #1b7a3d;
+  --paper: #eaf3ef;
+  --paper2: #dde9e4;
+  --ink: #0b2420;
+  --ink2: #48605a;
+  --line: #c2d4cd;
+  --ok: #17803f;
   --wip: #9a5a00;
-  --plan: #5d6b65;
+  --plan: #5a6c66;
   --bmc: #ffdd00;
   --font: "Google Sans Flex", system-ui, sans-serif;
   --ease: cubic-bezier(.2, 0, 0, 1);
-  --w: 1180px;
-}
-html[data-theme="dark"] {
-  --paper: #0d1714;
-  --paper2: #15211d;
-  --ink: #e3ebe7;
-  --ink2: #a3b2ab;
-  --line: #2c3a35;
-  --blue: #a8c7fa;
-  --ok: #7fd69a;
-  --wip: #f2b35b;
-  --plan: #8c9a94;
+  --w: 1200px;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--deep); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body {
-  margin: 0; background: var(--paper); color: var(--ink);
-  font: 400 18px/1.55 var(--font); font-variation-settings: "ROND" 30;
-  -webkit-font-smoothing: antialiased;
-}
+body { margin: 0; color: var(--ink); background: var(--paper); font: 400 18px/1.55 var(--font); font-variation-settings: "ROND" 40; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-underline-offset: 3px; }
-a:hover { color: var(--blue); }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--star); outline-offset: 3px; border-radius: 8px; }
 img { max-width: 100%; display: block; }
 .wrap { width: min(var(--w), 100% - 48px); margin-inline: auto; }
-h1, h2, h3 { font-weight: 700; font-variation-settings: "ROND" 100, "opsz" 144; margin: 0; letter-spacing: -0.02em; }
-h2 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
+h1, h2, h3 { margin: 0; font-weight: 700; font-variation-settings: "ROND" 100, "opsz" 144; letter-spacing: -0.03em; }
+h2 { font-size: clamp(38px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.04em; }
 h3 { font-size: 22px; line-height: 1.2; }
 p { margin: 0; }
-.lede { font-size: clamp(19px, 1.6vw, 22px); color: var(--ink2); max-width: 58ch; }
 
-/* ---------- header ---------- */
-header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-header .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+/* ---------- header, over the waves ---------- */
+header { position: absolute; top: 0; left: 0; right: 0; z-index: 20; color: var(--mist); }
+header .wrap { display: flex; align-items: center; gap: 28px; height: 76px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; font-variation-settings: "ROND" 100; }
 .brand svg { width: 28px; height: 28px; }
-header nav { display: flex; gap: 24px; margin-left: auto; font-size: 16px; }
-header nav a { text-decoration: none; color: var(--ink2); }
-header nav a:hover { color: var(--ink); }
+header nav { display: flex; gap: 26px; margin-left: auto; font-size: 16px; }
+header nav a { text-decoration: none; opacity: .8; }
+header nav a:hover { opacity: 1; }
 .site-tools { display: flex; gap: 6px; }
-.tool { font: 600 13px var(--font); color: var(--ink2); background: none; border: 1px solid var(--line); border-radius: 999px; height: 34px; min-width: 34px; padding: 0 10px; cursor: pointer; display: grid; place-items: center; }
+.tool { font: 600 13px var(--font); color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; height: 34px; min-width: 34px; padding: 0 10px; cursor: pointer; display: grid; place-items: center; opacity: .75; }
 .tool .i { width: 16px; height: 16px; fill: currentColor; }
 @media (max-width: 760px) { header nav a:not(.go) { display: none; } header .wrap { gap: 14px; } }
 
 /* ---------- buttons ---------- */
-.btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 999px; font: 600 17px var(--font); text-decoration: none; cursor: pointer; border: 0; transition: transform .2s var(--ease), background .2s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 56px; padding: 0 28px; border-radius: 999px; font: 650 17px var(--font); text-decoration: none; cursor: pointer; border: 0; transition: transform .2s var(--ease), background .2s, color .2s; }
 .btn:active { transform: scale(.97); }
-.btn.solid { background: var(--ink); color: var(--paper); }
-.btn.solid:hover { background: var(--blue); color: #fff; }
-.btn.line { border: 1.5px solid var(--ink); color: var(--ink); background: none; }
-.btn.line:hover { background: var(--ink); color: var(--paper); }
+.btn.foam { background: var(--foam); color: var(--deep); }
+.btn.foam:hover { background: #fff; }
+.btn.ghost { color: var(--mist); box-shadow: inset 0 0 0 1.5px rgba(217, 239, 232, .55); background: none; }
+.btn.ghost:hover { box-shadow: inset 0 0 0 1.5px var(--mist); }
+.btn.solid, .btn.fill { background: var(--ink); color: var(--paper); }
+.btn.solid:hover, .btn.fill:hover { background: var(--sea); }
+.btn.tonal { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .btn.small { height: 40px; padding: 0 18px; font-size: 15px; }
-.btn.fill { background: var(--ink); color: var(--paper); }
-.btn.tonal { background: var(--paper2); color: var(--ink); border: 1px solid var(--line); }
 .btn.locked { opacity: .45; }
 .btn[disabled] { opacity: .4; cursor: default; }
 .btns { display: flex; flex-wrap: wrap; gap: 12px; }
 
-/* ---------- hero ---------- */
-.hero { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; padding: 56px 0 96px; }
-.hero h1 { font-size: clamp(64px, 11.5vw, 172px); line-height: .9; letter-spacing: -0.055em; font-variation-settings: "ROND" 100, "opsz" 144, "wght" 760; }
+/* ---------- hero: the wallpaper, full screen ---------- */
+.hero { position: relative; min-height: 100svh; background: linear-gradient(180deg, var(--deep) 0%, var(--deep2) 55%, var(--sea) 100%); color: var(--mist); overflow: hidden; display: flex; align-items: center; }
+.hero .waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46vh; min-height: 300px; }
+.hero .inner { position: relative; z-index: 2; display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; padding: 120px 0 80px; }
+.hero h1 { font-size: clamp(60px, 10.4vw, 168px); line-height: .9; letter-spacing: -0.055em; font-variation-settings: "ROND" 100, "opsz" 144, "wght" 760; color: #e9fbf5; }
 .hero h1 span { display: block; }
-.hero .lede { margin: 36px 0 36px; }
-.hero .fine { margin-top: 18px; font-size: 15px; color: var(--ink2); }
-@media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .device { justify-self: center; } }
+.hero .sub { margin: 34px 0 36px; font-size: clamp(19px, 1.5vw, 22px); line-height: 1.5; max-width: 50ch; color: rgba(217, 239, 232, .85); }
+.hero .fine { margin-top: 20px; font-size: 15px; color: rgba(217, 239, 232, .6); }
+@media (max-width: 900px) { .hero .inner { grid-template-columns: 1fr; padding-top: 104px; } }
 
-/* the phone: generic slab, no brand. Its screen switches on once */
-.device { width: clamp(240px, 26vw, 330px); aspect-ratio: 9 / 18.6; border-radius: 44px; background: #1c2421; padding: 12px; box-shadow: inset 0 0 0 2px #2e3935, 0 40px 80px -30px rgba(16, 32, 26, .45); position: relative; }
-.device::before { content: ""; position: absolute; top: 22px; left: 50%; width: 54px; height: 6px; margin-left: -27px; border-radius: 3px; background: #0c110f; z-index: 2; }
-.device .glass { position: relative; width: 100%; height: 100%; border-radius: 33px; overflow: hidden; background: #000; }
-.device .glass img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity .9s var(--ease), transform 1.2s var(--ease); }
-.device .boot { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .5s var(--ease); }
-.device .boot svg { width: 34%; fill: var(--star); transform: scale(0) rotate(-90deg); }
-.device.on .boot svg { animation: bloom 1.5s var(--ease) forwards; }
-.device.lit .boot { opacity: 0; }
-.device.lit .glass img { opacity: 1; transform: none; }
-@keyframes bloom { 0% { transform: scale(0) rotate(-90deg); } 45% { transform: scale(1) rotate(0); } 100% { transform: scale(.92) rotate(120deg); } }
-@media (prefers-reduced-motion: reduce) { .device .glass img { opacity: 1; transform: none; transition: none; } .device .boot { display: none; } }
 
-/* ---------- sections ---------- */
-section { padding: 104px 0; border-top: 1px solid var(--line); }
-.split { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start; }
-@media (max-width: 900px) { .split { grid-template-columns: 1fr; gap: 32px; } section { padding: 72px 0; } }
-.split .lede { margin-top: 24px; }
+ /* the Lumia 735 as it is: a polycarbonate shell in its colour wrapping a
+   black glass front (only a thin band of colour shows at the sides), the
+   earpiece slit, the front camera on the right; where the maker's name was
+   there is a small Cheip star */
+.lumia { --c: #45b649; position: relative; width: 240px; aspect-ratio: 68.7 / 134.7; border-radius: 9% / 4.6%; background: var(--c); padding: 2.1%; box-shadow: inset 0 0 0 1px #ffffff40, inset -4px -6px 14px #00000022, 0 40px 70px -20px rgba(0, 0, 0, .55); }
+.lumia.orange { --c: #f26b21; } .lumia.white { --c: #f4f6f5; } .lumia.grey { --c: #3e4247; }
+.lumia .glass { position: relative; width: 100%; height: 100%; border-radius: 8% / 4.1%; background: linear-gradient(160deg, #26282b, #0b0c0d 55%); overflow: hidden; }
+.lumia .glass::before { content: ""; position: absolute; left: 50%; top: 4.2%; width: 24%; height: .9%; transform: translateX(-50%); border-radius: 9px; background: #3a3d41; box-shadow: inset 0 1px 1px #000; }
+.lumia .glass::after { content: ""; position: absolute; left: 78%; top: 3.6%; width: 3.4%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a5a, #0a0c0e 70%); }
+.lumia .logo { position: absolute; left: 50%; top: 7.4%; width: 6%; transform: translateX(-50%); fill: #6d7378; }
+.lumia .screen { position: absolute; left: 4.4%; right: 4.4%; top: 11.6%; bottom: 10.4%; overflow: hidden; background: #000; border-radius: 1px; }
+.lumia .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: opacity .6s var(--ease); }
+.lumia .screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, #ffffff1c 0%, transparent 36%); pointer-events: none; z-index: 3; }
+.lumia .boot { position: absolute; inset: 0; display: grid; place-items: center; background: #000; transition: opacity .6s var(--ease); z-index: 2; }
+.lumia .boot svg { width: 34%; fill: var(--star); transform: scale(0); }
+.lumia.on .boot svg { animation: bloom 1.4s var(--ease) forwards; }
+.lumia.lit .boot { opacity: 0; pointer-events: none; }
+@keyframes bloom { 0% { transform: scale(0) rotate(-90deg); } 50% { transform: scale(1) rotate(0); } 100% { transform: scale(.9) rotate(110deg); } }
+@media (prefers-reduced-motion: reduce) { .lumia .boot { display: none; } }
+/* three Lumias in the hero, the green one in front switching on */
+.trio { position: relative; width: clamp(300px, 34vw, 470px); aspect-ratio: 1 / 1.25; }
+.trio .lumia { position: absolute; width: 56%; }
+.trio .lumia.white { left: 0; top: 10%; transform: rotate(-9deg); }
+.trio .lumia.orange { right: 0; top: 6%; transform: rotate(8deg); }
+.trio .lumia.green { left: 22%; top: 0; z-index: 2; }
+@media (max-width: 900px) { .trio { justify-self: center; width: min(86vw, 380px); } }
 
-/* facts: a plain definition list */
-.facts { display: grid; gap: 0; margin: 0; }
-.facts div { display: grid; grid-template-columns: 200px 1fr; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--line); }
-.facts div:first-child { padding-top: 6px; }
-.facts dt { font-weight: 650; font-size: 19px; }
-.facts dd { margin: 0; color: var(--ink2); }
-@media (max-width: 600px) { .facts div { grid-template-columns: 1fr; gap: 4px; } }
+/* ---------- the tour: the phone stays, the screen changes ---------- */
+.tour { background: var(--sea); color: var(--mist); position: relative; }
+.tour .grid { display: grid; grid-template-columns: 1fr auto; gap: 64px; }
+.tour .chapters { padding: 10vh 0 20vh; }
+.chapter { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; max-width: 30ch; }
+.chapter h2 { color: #e9fbf5; }
+.chapter p { margin-top: 22px; font-size: 20px; line-height: 1.5; color: rgba(217, 239, 232, .82); max-width: 40ch; }
+.tour .stick { position: sticky; top: 0; align-self: start; height: 100vh; display: flex; align-items: center; }
+.tour .lumia { width: clamp(240px, 22vw, 300px); }
+.tour .lumia .screen img { opacity: 0; }
+.tour .lumia .screen img.on, .tour .lumia .screen img:first-child { opacity: 1; }
+@media (max-width: 860px) {
+  .tour .grid { grid-template-columns: 1fr; gap: 0; }
+  .tour .stick { display: none; }
+  .chapter { min-height: 0; padding: 56px 0; max-width: none; }
+  .chapter .pic { display: block; }
+  .chapter p { font-size: 18px; }
+}
+.chapter .pic { display: none; width: 62%; max-width: 280px; margin-top: 32px; border-radius: 30px; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6); }
+.tour-end { display: block; width: 100%; height: 120px; background: var(--sea); }
 
-/* devices: a table, the honest state of each one */
-.devtable { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 17px; }
-.devtable th { text-align: left; font-weight: 500; color: var(--ink2); font-size: 14px; padding: 0 0 12px; border-bottom: 1.5px solid var(--ink); }
-.devtable td { padding: 18px 16px 18px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.devtable td:first-child { font-weight: 650; font-size: 19px; }
-.devtable td:nth-child(2) { color: var(--ink2); }
-.devtable tr.ready td:first-child::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 10px; vertical-align: -1px; background: var(--star); clip-path: url(#cookie-clip); }
-.state { display: inline-block; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+/* ---------- light part ---------- */
+section { padding: 112px 0; }
+section + section { border-top: 1px solid var(--line); }
+.lede { margin-top: 22px; font-size: clamp(19px, 1.5vw, 21px); color: var(--ink2); max-width: 58ch; }
+@media (max-width: 860px) { section { padding: 76px 0; } }
+
+/* devices: names and where each one is */
+.devs { list-style: none; padding: 0; margin: 48px 0 0; border-top: 1.5px solid var(--ink); }
+.devs li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); font-size: clamp(20px, 2vw, 26px); font-weight: 650; font-variation-settings: "ROND" 100; letter-spacing: -0.01em; }
+.devs li.ready::before { content: ""; width: 18px; height: 18px; margin-right: 14px; flex: none; background: var(--wave); -webkit-mask: url("img/star.svg") center / contain no-repeat; mask: url("img/star.svg") center / contain no-repeat; }
+.devs li span.name { flex: 1; }
+.state { flex: none; font-size: 14px; font-weight: 650; letter-spacing: 0; padding: 5px 13px; border-radius: 999px; white-space: nowrap; font-variation-settings: "ROND" 40; }
 .state.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
 .state.wip { color: var(--wip); background: color-mix(in srgb, var(--wip) 13%, transparent); }
 .state.plan { color: var(--plan); background: color-mix(in srgb, var(--plan) 12%, transparent); }
-.devnote { margin-top: 28px; color: var(--ink2); max-width: 64ch; }
-@media (max-width: 640px) { .devtable td:nth-child(2) { display: none; } .devtable th:nth-child(2) { display: none; } }
+.devnote { margin-top: 28px; color: var(--ink2); max-width: 62ch; }
 
 /* what works today */
 .works { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; }
-.works h3 { font-size: 17px; font-weight: 600; color: var(--ink2); margin-bottom: 12px; font-variation-settings: "ROND" 30; letter-spacing: 0; }
+.works h3 { font-size: 17px; font-weight: 650; color: var(--ink2); margin-bottom: 12px; font-variation-settings: "ROND" 40; letter-spacing: 0; }
 .works ul { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 32px; }
 .works li { padding: 9px 0; break-inside: avoid; display: flex; gap: 10px; align-items: baseline; }
 .works .y li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transform: translateY(-1px); }
-.works .n li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--wip); transform: translateY(-1px); }
+.works .n li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--wip); transform: translateY(-1px); }
 @media (max-width: 760px) { .works { grid-template-columns: 1fr; gap: 28px; } }
 
-/* screens: a strip that runs past the edge */
-.strip { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 48px max(24px, (100vw - var(--w)) / 2) 12px; scrollbar-width: none; }
-.strip::-webkit-scrollbar { display: none; }
-.strip figure { margin: 0; flex: none; width: clamp(200px, 22vw, 260px); scroll-snap-align: center; }
-.strip img { width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 26px; background: #000; }
-.strip figcaption { margin-top: 12px; font-size: 15px; color: var(--ink2); }
-
-/* shop, coffee */
+/* shop, coffee, footer */
 .shop { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; }
-.price { font-size: clamp(48px, 6vw, 80px); font-weight: 700; letter-spacing: -0.04em; font-variation-settings: "ROND" 100; line-height: 1; }
-.sdpick { display: flex; gap: 8px; margin: 22px 0; }
-.sdpick button { font: 600 15px var(--font); padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
-.sdpick button.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.price { font-size: clamp(56px, 7vw, 96px); font-weight: 700; letter-spacing: -0.05em; font-variation-settings: "ROND" 100; line-height: 1; }
+.sdpick { display: flex; gap: 8px; margin: 26px 0; }
+.sdpick button { font: 650 15px var(--font); padding: 10px 16px; border-radius: 999px; border: 0; box-shadow: inset 0 0 0 1.5px var(--line); background: none; color: var(--ink); cursor: pointer; }
+.sdpick button.on { box-shadow: none; background: var(--ink); color: var(--paper); }
 @media (max-width: 760px) { .shop { grid-template-columns: 1fr; } }
-.coffee { background: var(--bmc); color: #1b1b1b; border: 0; text-align: center; padding: 120px 0; }
-.coffee h2 { margin: 0 auto; max-width: 18ch; }
-.coffee p { margin: 20px auto 40px; max-width: 46ch; font-size: 19px; }
-.bmc { display: inline-flex; align-items: center; gap: 14px; background: #1b1b1b; color: #fff; text-decoration: none; font: 700 24px var(--font); padding: 22px 40px; border-radius: 999px; font-variation-settings: "ROND" 100; transition: transform .2s var(--ease); }
-.bmc:hover { color: #fff; transform: scale(1.04); }
-.bmc svg { width: 30px; height: 30px; fill: var(--bmc); }
-
-footer { padding: 56px 0 72px; font-size: 15px; color: var(--ink2); }
+.coffee { background: var(--bmc); color: #1b1b1b; text-align: center; padding: 128px 0; border: 0 !important; }
+.coffee h2 { margin: 0 auto; max-width: 16ch; }
+.coffee p { margin: 22px auto 42px; max-width: 46ch; font-size: 19px; }
+.bmc { display: inline-flex; align-items: center; gap: 14px; background: #1b1b1b; color: #fff; text-decoration: none; font: 700 25px var(--font); padding: 24px 44px; border-radius: 999px; font-variation-settings: "ROND" 100; transition: transform .2s var(--ease); }
+.bmc:hover { transform: scale(1.04); }
+.bmc svg { width: 32px; height: 32px; fill: var(--bmc); }
+footer { background: var(--deep); color: rgba(217, 239, 232, .7); padding: 64px 0 80px; font-size: 15px; }
 footer p + p { margin-top: 10px; }
-footer .brand { margin-bottom: 18px; color: var(--ink); }
+footer .brand { color: var(--mist); margin-bottom: 20px; }
 
 /* ---------- installer (markup driven by app.js) ---------- */
-#install h2 { max-width: 16ch; }
-#install .lede { margin-top: 24px; }
 .installer { margin-top: 48px; }
-.phone-status { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 24px; background: var(--paper2); border: 1px solid var(--line); position: sticky; top: 80px; z-index: 5; }
+.phone-status { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 26px; background: var(--paper2); position: sticky; top: 14px; z-index: 5; }
 .phone-status .big-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; background: var(--plan); }
-.phone-status[data-kind="ok"] .big-dot, .phone-status[data-kind="done"] .big-dot { background: var(--ok); }
-.phone-status[data-kind="busy"] .big-dot, .phone-status[data-kind="work"] .big-dot { background: var(--blue); animation: pulse 1.2s infinite; }
-.phone-status[data-kind="err"] .big-dot, .phone-status[data-kind="error"] .big-dot { background: #c5221f; }
+.phone-status[data-kind="ok"] .big-dot { background: var(--ok); }
+.phone-status[data-kind="busy"] .big-dot { background: var(--wave); animation: pulse 1.2s infinite; }
+.phone-status[data-kind="error"] .big-dot { background: #c5221f; }
 @keyframes pulse { 50% { opacity: .35; } }
 .ps-text { flex: 1; min-width: 0; }
 .ps-text .t { font-weight: 650; font-size: 19px; }
 .ps-text .h { color: var(--ink2); font-size: 15px; margin-top: 2px; }
 .ps-bar, .bar { display: none; height: 6px; border-radius: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
-.ps-bar i, .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+.ps-bar i, .bar i { display: block; height: 100%; width: 0; background: var(--sea); transition: width .3s; }
 .ps-pct { font-size: 13px; color: var(--ink2); margin-top: 4px; }
 .model { margin: 32px 0; }
 .model-pick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.model-pick button { font: 600 16px var(--font); text-align: left; padding: 14px 20px; border-radius: 18px; border: 1.5px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+.model-pick button { font: 650 16px var(--font); text-align: left; padding: 14px 20px; border-radius: 18px; border: 0; box-shadow: inset 0 0 0 1.5px var(--line); background: none; color: var(--ink); cursor: pointer; }
 .model-pick button small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
-.model-pick button.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.model-pick button.on { box-shadow: inset 0 0 0 2px var(--ink); }
 .model-note { margin-top: 12px; font-size: 15px; color: var(--ink2); }
 .model-note[data-kind="ok"] { color: var(--ok); }
 .model-note[data-kind="no"] { color: #c5221f; }
 .shake { animation: shake .4s; }
 @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .roadmap { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 8px; }
-.roadmap a { display: flex; gap: 10px; align-items: baseline; text-decoration: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); font-size: 15px; }
+.roadmap a { display: flex; gap: 10px; align-items: baseline; text-decoration: none; padding: 10px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
 .roadmap b { font-weight: 700; }
 .roadmap em { font-style: normal; color: var(--ink2); font-size: 13px; }
 .roadmap-note { font-size: 15px; color: var(--ink2); margin: 10px 0 0; }
@@ -226,50 +234,129 @@ footer .brand { margin-bottom: 18px; color: var(--ink); }
 .step .art { display: none; }
 .step h3 { margin-bottom: 14px; }
 .step ul, .step ol { padding-left: 20px; margin: 10px 0; }
-.step li { margin: 6px 0; max-width: 70ch; }
-.step p { margin: 10px 0; max-width: 70ch; }
+.step li, .step p { max-width: 70ch; }
+.step li { margin: 6px 0; }
+.step p { margin: 10px 0; }
 .need { display: grid; gap: 10px; margin: 16px 0; }
 .need > div { display: flex; gap: 12px; }
-.need b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; border: 1.5px solid var(--ink); }
+.need b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; box-shadow: inset 0 0 0 1.5px var(--ink); }
 .need strong { display: block; }
 .note { font-size: 15px; color: var(--ink2); }
-.warn { padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--wip) 13%, transparent); color: var(--ink); font-size: 15px; margin: 14px 0; }
-.check { display: flex; gap: 10px; align-items: center; margin-top: 16px; font-weight: 600; cursor: pointer; }
+.warn { padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--wip) 13%, transparent); font-size: 15px; margin: 14px 0; }
+.check { display: flex; gap: 10px; align-items: center; margin-top: 16px; font-weight: 650; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--ink); }
-.usb { margin: 18px 0; padding: 20px; border-radius: 20px; background: var(--paper2); border: 1px solid var(--line); }
-.usb .state { padding: 0; background: none; display: flex; gap: 10px; align-items: center; font-weight: 600; margin-bottom: 14px; }
+.usb { margin: 18px 0; padding: 20px; border-radius: 22px; background: var(--paper2); }
+.usb .state { padding: 0; background: none; display: flex; gap: 10px; align-items: center; font-size: 16px; margin-bottom: 14px; color: var(--ink); }
 .usb .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--plan); }
-.usb .dot.on, .usb .dot.ok { background: var(--ok); }
+.usb .dot.on { background: var(--ok); }
 .log { white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; max-height: 220px; overflow: auto; margin: 12px 0 0; color: var(--ink2); }
 .log:empty { display: none; }
 details { margin-top: 16px; }
-summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+summary { cursor: pointer; font-weight: 650; font-size: 15px; }
 #devlist { display: none; }
-@media (max-width: 600px) { .step { grid-template-columns: 1fr; gap: 12px; } .phone-status { top: 72px; } }
+@media (max-width: 600px) { .step { grid-template-columns: 1fr; gap: 12px; } }
 
 dialog { border: 0; border-radius: 28px; padding: 28px; max-width: 460px; width: calc(100% - 32px); background: var(--paper); color: var(--ink); }
-dialog::backdrop { background: rgba(10, 20, 16, .5); }
+dialog::backdrop { background: rgba(6, 33, 38, .6); }
 dialog h3 { margin-bottom: 8px; }
-dialog label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; }
-dialog input { display: block; width: 100%; margin-top: 6px; font: 16px var(--font); padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper2); color: var(--ink); }
+dialog label { display: block; font-size: 14px; font-weight: 650; margin-top: 12px; }
+dialog input { display: block; width: 100%; margin-top: 6px; font: 16px var(--font); padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
 .po-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .po-sub, .po-fine, .po-done { font-size: 14px; color: var(--ink2); margin: 8px 0; }
 dialog .btns { margin-top: 18px; }
+
+/* ---------- depth: phones with a real edge, tilted in space ---------- */
+.lumia { --edge: color-mix(in srgb, var(--c) 70%, #000); }
+.lumia.orange { --edge: #b44a12; } .lumia.white { --edge: #b9c0bd; } .lumia.grey { --edge: #2c3034; }
+.deep { box-shadow: inset 0 0 0 1px #ffffff40, inset -6px -8px 18px #00000026, 1px 1px 0 var(--edge), 2px 2px 0 var(--edge), 3px 3px 0 var(--edge), 4px 4px 0 var(--edge), 5px 5px 0 var(--edge), 6px 6px 0 var(--edge), 7px 7px 0 var(--edge), 30px 50px 70px -20px rgba(0, 0, 0, .6); }
+.trio { perspective: 1400px; --rx: 0deg; --ry: 0deg; }
+.trio .stage3 { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(8deg + var(--rx))) rotateY(calc(-16deg + var(--ry))); transition: transform .5s var(--ease); }
+.trio .lumia.white { transform: translateZ(-90px) rotate(-9deg); }
+.trio .lumia.orange { transform: translateZ(-60px) rotate(8deg); }
+.trio .lumia.green { transform: translateZ(40px); }
+
+/* ---------- wallpapers: a ring of phones turning slowly ---------- */
+.walls { background: linear-gradient(180deg, var(--sea), var(--deep) 70%); color: var(--mist); padding: 120px 0 140px; overflow: hidden; text-align: center; border: 0 !important; }
+.walls h2 { color: #e9fbf5; margin: 0 auto; max-width: 18ch; }
+.walls .lede { color: rgba(217, 239, 232, .8); margin: 22px auto 0; }
+.ring-wrap { perspective: 1600px; height: clamp(420px, 46vw, 600px); margin-top: 56px; position: relative; }
+.ring { position: absolute; left: 50%; top: 8%; width: 0; height: 0; transform-style: preserve-3d; animation: spin 46s linear infinite; }
+.ring .lumia { position: absolute; width: clamp(150px, 15vw, 210px); left: calc(clamp(150px, 15vw, 210px) / -2); transform: rotateY(calc(var(--i) * 360deg / 9)) translateZ(clamp(320px, 34vw, 520px)); backface-visibility: hidden; }
+.ring-wrap:hover .ring { animation-play-state: paused; }
+@keyframes spin { to { transform: rotateY(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+@media (max-width: 700px) { .ring .lumia { transform: rotateY(calc(var(--i) * 360deg / 9)) translateZ(260px); } }
+
+/* ---------- apps: Android and Linux, side by side, tilted ---------- */
+.apps { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+.apps .pair { position: relative; height: clamp(440px, 44vw, 560px); perspective: 1400px; }
+.apps .pair .lumia { position: absolute; width: clamp(190px, 19vw, 250px); top: 0; }
+.apps .pair .lumia:first-child { left: 4%; transform: rotateY(22deg) rotateZ(-4deg); }
+.apps .pair .lumia:last-child { right: 4%; top: 12%; transform: rotateY(-22deg) rotateZ(4deg); }
+.apps ul { list-style: none; padding: 0; margin: 28px 0 0; }
+.apps li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.apps li b { display: block; font-size: 19px; font-variation-settings: "ROND" 100; }
+.apps li span { color: var(--ink2); }
+@media (max-width: 860px) { .apps { grid-template-columns: 1fr; } .apps .pair { order: -1; height: 420px; } .apps .pair .lumia { width: 170px; } }
+
+/* ---------- shop: the phone itself, turning, in the colour you pick ---------- */
+.shop3 { background: radial-gradient(120% 90% at 70% 40%, #17463f 0%, var(--deep) 65%); color: var(--mist); border: 0 !important; overflow: hidden; }
+.shop3 .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.shop3 h2 { color: #e9fbf5; }
+.shop3 .lede { color: rgba(217, 239, 232, .8); }
+.spin3 { perspective: 1500px; height: clamp(460px, 48vw, 620px); display: grid; place-items: center; }
+.phone3 { --c: #45b649; position: relative; width: clamp(220px, 21vw, 290px); aspect-ratio: 68.7 / 134.7; transform-style: preserve-3d; animation: turn 14s cubic-bezier(.45, 0, .55, 1) infinite; }
+.spin3:hover .phone3 { animation-play-state: paused; }
+.phone3 .face { position: absolute; inset: 0; backface-visibility: hidden; }
+.phone3 .face.front { transform: translateZ(5px); }
+.phone3 .face.front.lumia { width: 100%; padding: 2.1%; }
+.phone3 .face.back { transform: rotateY(180deg) translateZ(5px); border-radius: 9% / 4.6%; background: var(--c); box-shadow: inset 0 0 0 1px #ffffff40, inset 14px 10px 30px rgba(255, 255, 255, .16), inset -10px -14px 30px rgba(0, 0, 0, .16); transition: background .4s; }
+.phone3 .cam { position: absolute; left: 50%; top: 13%; width: 21%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, #24323b 22%, #0c1013 38%, #1d2124 44%, #050607 62%, #2c3034 66%, #111 72%); box-shadow: 0 0 0 2px rgba(0, 0, 0, .25); }
+.phone3 .flash { position: absolute; left: 31%; top: 16.6%; width: 6%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fffbe6, #cfc7a0 70%); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .2); }
+.phone3 .mic { position: absolute; left: 21%; top: 17.4%; width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: rgba(0, 0, 0, .45); }
+.phone3 .zeiss { position: absolute; left: 66%; top: 14%; font: 700 7px/1 var(--font); letter-spacing: .5px; color: rgba(0, 0, 0, .35); writing-mode: vertical-rl; transform: rotate(180deg); }
+.phone3 .face.back .mark { position: absolute; left: 50%; top: 46%; width: 9%; transform: translateX(-50%); fill: rgba(0, 0, 0, .22); }
+.phone3 .grille { position: absolute; left: 76%; top: 86%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, .45) 28%, transparent 32%) 0 0 / 22% 22%; opacity: .8; }
+.phone3 .side { position: absolute; top: 3%; bottom: 3%; width: 10px; left: calc(50% - 5px); background: var(--c); filter: brightness(.75); transition: background .4s; }
+.phone3 .side.l { transform: rotateY(90deg) translateZ(calc(clamp(220px, 21vw, 290px) / -2 + 3px)); }
+.phone3 .side.r { transform: rotateY(90deg) translateZ(calc(clamp(220px, 21vw, 290px) / 2 - 3px)); }
+@keyframes turn { 0%, 12% { transform: rotateY(-24deg) rotateX(6deg); } 50%, 62% { transform: rotateY(204deg) rotateX(6deg); } 100% { transform: rotateY(336deg) rotateX(6deg); } }
+@media (prefers-reduced-motion: reduce) { .phone3 { animation: none; transform: rotateY(-20deg); } }
+.colors { display: flex; gap: 12px; margin-top: 26px; }
+.colors button { width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+.colors button.on { box-shadow: 0 0 0 3px var(--deep), 0 0 0 5px var(--foam); }
+.shop3 .sdpick button { color: var(--mist); box-shadow: inset 0 0 0 1.5px rgba(217, 239, 232, .4); }
+.shop3 .sdpick button.on { background: var(--foam); color: var(--deep); box-shadow: none; }
+.shop3 .price { color: #e9fbf5; margin-top: 30px; }
+.shop3 .note { color: rgba(217, 239, 232, .7); }
+.shop3 .btn.solid { background: var(--foam); color: var(--deep); margin-top: 26px; }
+@media (max-width: 860px) { .shop3 .wrap { grid-template-columns: 1fr; } .spin3 { order: -1; height: 460px; } }
+
+/* ---------- 3D phones (phones3d.js) ---------- */
+.c3 { position: relative; }
+.c3 canvas { display: block; width: 100%; height: 100%; }
+.c-hero { width: 100%; height: min(78vh, 720px); min-height: 460px; }
+.c-tour { width: min(34vw, 460px); height: 92vh; }
+.c-ring { width: 100%; height: clamp(420px, 52vw, 640px); margin-top: 24px; }
+.c-apps { height: clamp(460px, 46vw, 620px); }
+.c-shop { height: clamp(480px, 50vw, 660px); cursor: grab; }
+.c-shop:active { cursor: grabbing; }
+.drag-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 14px; color: rgba(217, 239, 232, .55); }
+@media (min-width: 901px) { .hero .inner { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .c-hero { height: 520px; min-height: 0; } .c-apps { order: -1; height: 440px; } .c-shop { height: 480px; order: -1; } .c-ring { height: 440px; } }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <path id="cookie" d="M100.00 50.00 L99.70 52.17 L98.86 54.27 L97.57 56.26 L96.02 58.11 L94.40 59.84 L92.90 61.50 L91.68 63.14 L90.84 64.86 L90.38 66.73 L90.25 68.77 L90.34 71.00 L90.47 73.36 L90.47 75.78 L90.17 78.13 L89.47 80.29 L88.30 82.14 L86.68 83.61 L84.68 84.68 L82.42 85.38 L80.04 85.80 L77.68 86.08 L75.48 86.38 L73.48 86.86 L71.73 87.64 L70.18 88.77 L68.77 90.25 L67.40 92.02 L65.98 93.91 L64.43 95.76 L62.69 97.37 L60.77 98.57 L58.68 99.24 L56.49 99.33 L54.27 98.86 L52.09 97.94 L50.00 96.73 L48.02 95.43 L46.13 94.25 L44.30 93.33 L42.45 92.80 L40.54 92.67 L38.50 92.90 L36.32 93.37 L34.02 93.91 L31.64 94.33 L29.27 94.45 L27.03 94.13 L25.00 93.30 L23.27 91.96 L21.87 90.17 L20.79 88.07 L19.96 85.80 L19.28 83.53 L18.59 81.41 L17.78 79.53 L16.71 77.93 L15.32 76.61 L13.62 75.48 L11.64 74.43 L9.53 73.36 L7.44 72.16 L5.55 70.73 L4.04 69.04 L3.02 67.10 L2.55 64.96 L2.63 62.69 L3.16 60.38 L3.98 58.11 L4.91 55.94 L5.75 53.87 L6.33 51.91 L6.54 50.00 L6.33 48.09 L5.75 46.13 L4.91 44.06 L3.98 41.89 L3.16 39.62 L2.63 37.31 L2.55 35.04 L3.02 32.90 L4.04 30.96 L5.55 29.27 L7.44 27.84 L9.53 26.64 L11.64 25.57 L13.62 24.52 L15.32 23.39 L16.71 22.07 L17.78 20.47 L18.59 18.59 L19.28 16.47 L19.96 14.20 L20.79 11.93 L21.87 9.83 L23.27 8.04 L25.00 6.70 L27.03 5.87 L29.27 5.55 L31.64 5.67 L34.02 6.09 L36.32 6.63 L38.50 7.10 L40.54 7.33 L42.45 7.20 L44.30 6.67 L46.13 5.75 L48.02 4.57 L50.00 3.27 L52.09 2.06 L54.27 1.14 L56.49 0.67 L58.68 0.76 L60.77 1.43 L62.69 2.63 L64.43 4.24 L65.98 6.09 L67.40 7.98 L68.77 9.75 L70.18 11.23 L71.73 12.36 L73.48 13.14 L75.48 13.62 L77.68 13.92 L80.04 14.20 L82.42 14.62 L84.68 15.32 L86.68 16.39 L88.30 17.86 L89.47 19.71 L90.17 21.87 L90.47 24.22 L90.47 26.64 L90.34 29.00 L90.25 31.23 L90.38 33.27 L90.84 35.14 L91.68 36.86 L92.90 38.50 L94.40 40.16 L96.02 41.89 L97.57 43.74 L98.86 45.73 L99.70 47.83 Z"/>
-    <clipPath id="cookie-clip" clipPathUnits="objectBoundingBox"><use href="#cookie" transform="scale(.01)"/></clipPath>
-  </defs>
-</svg>
+</defs></svg>
 
 <header>
   <div class="wrap">
     <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
     <nav>
       <a href="#devices">Devices</a>
+      <a href="#apps">Apps</a>
       <a href="#today">What works</a>
       <a href="demo/">Live demo</a>
       <a href="https://github.com/cheipstudio-cmyk/cheip-os">GitHub</a>
@@ -279,92 +366,121 @@ dialog .btns { margin-top: 18px; }
 </header>
 
 <main id="top">
-  <div class="wrap hero">
-    <div>
-      <h1><span>Recycle</span><span>your old</span><span>phone.</span></h1>
-      <p class="lede">An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.</p>
-      <div class="btns">
-        <a class="btn solid" href="#install">Install it</a>
-        <a class="btn line" href="demo/">Try it in your browser</a>
+  <div class="hero">
+    <svg class="waves" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#0f3d3f" d="M0 120 C 220 40 420 60 620 130 S 1040 230 1440 110 V520 H0Z"/>
+      <path fill="#1a5753" d="M0 210 C 260 140 470 170 700 240 S 1120 320 1440 220 V520 H0Z"/>
+      <path fill="#2b7366" d="M0 300 C 240 250 520 270 760 330 S 1180 400 1440 320 V520 H0Z"/>
+      <path fill="#1d5a55" d="M0 410 C 300 370 560 380 820 420 S 1220 470 1440 420 V520 H0Z"/>
+    </svg>
+    <div class="wrap inner">
+      <div>
+        <h1><span>Recycle</span><span>your old</span><span>phone.</span></h1>
+        <p class="sub">An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.</p>
+        <div class="btns">
+          <a class="btn foam" href="#install">Install it</a>
+          <a class="btn ghost" href="demo/">Try it in your browser</a>
+        </div>
+        <p class="fine">Free and open source. Version 0.6.21.</p>
       </div>
-      <p class="fine">Free and open source. Version <span id="ver">0.6.21</span>.</p>
-    </div>
-    <div class="device" id="device" aria-label="An old phone switching on with Cheip OS" role="img">
-      <div class="glass">
-        <div class="boot"><svg viewBox="0 0 100 100"><use href="#cookie"/></svg></div>
-        <img src="img/first-home.webp" alt="" width="720" height="1280" fetchpriority="high">
-      </div>
+      <div class="c3 c-hero"><canvas id="c-hero" aria-label="A Lumia 735 and two Moto G running Cheip OS" role="img"></canvas></div>
     </div>
   </div>
 
-  <section id="flex">
-    <div class="wrap split">
-      <div>
-        <h2>ChromeOS Flex, for the phones in your drawer.</h2>
-        <p class="lede">Phones and tablets stop getting updates years before they stop working. Cheip OS replaces the abandoned system with a current one, and keeps it current.</p>
+  <div class="tour" id="tour">
+    <div class="wrap grid">
+      <div class="chapters">
+        <div class="chapter" data-shot="0">
+          <h2>Ready from the first start.</h2>
+          <p>A big clock with the weather and your next alarm, the apps you use most, and Phone, Messages and Camera in the dock.</p>
+          <img class="pic" src="img/first-home.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
+        <div class="chapter" data-shot="1">
+          <h2>Make it yours.</h2>
+          <p>Glass or solid, colours taken from your wallpaper, the clock as big as you want it. Every widget has its own settings.</p>
+          <img class="pic" src="img/first-custom.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
+        <div class="chapter" data-shot="2">
+          <h2>Widgets that tell you something.</h2>
+          <p>Weather, battery, memory, music and your next event. Move them between pages like apps.</p>
+          <img class="pic" src="img/first-widgets.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
+        <div class="chapter" data-shot="3">
+          <h2>A calm lock screen.</h2>
+          <p>The time, the date, your alarm. Nothing else asking for your attention.</p>
+          <img class="pic" src="img/lock.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
+        <div class="chapter" data-shot="4">
+          <h2>See where your memory goes.</h2>
+          <p>Recent apps show how much memory the system, Android and swap are using, and closing an app gives it back at once.</p>
+          <img class="pic" src="img/new-switcher.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
+        <div class="chapter" data-shot="5">
+          <h2>Less phone, when you want it.</h2>
+          <p>Detox turns the home quiet: a few apps, no badges, a calm screen. And never an account, an ad or a tracker.</p>
+          <img class="pic" src="img/detox-home.webp" alt="" width="720" height="1280" loading="lazy">
+        </div>
       </div>
-      <dl class="facts">
-        <div><dt>A real Linux</dt><dd>The mainline kernel, the same one a PC runs, instead of a vendor kernel frozen in 2015.</dd></div>
-        <div><dt>Fast on 1 GB</dt><dd>The home screen and the everyday apps are written in Rust and drawn on the phone's GPU.</dd></div>
-        <div><dt>Updates that keep coming</dt><dd>New versions install from Settings, over Wi-Fi or over the USB cable.</dd></div>
-        <div><dt>More apps when you need them</dt><dd>Linux apps from the Store, and Android apps through Waydroid.</dd></div>
-        <div><dt>Nothing leaves the phone</dt><dd>No account, no ads, no analytics. A Detox mode turns the home quiet when you want less phone.</dd></div>
-      </dl>
+      <div class="stick"><div class="c3 c-tour"><canvas id="c-tour" aria-hidden="true"></canvas></div></div>
+    </div>
+  </div>
+
+  <section class="walls" id="looks">
+    <div class="wrap">
+      <h2>Every phone looks like its owner.</h2>
+      <p class="lede">Eleven wallpapers, four icon styles, light and dark. The colours of the whole system follow the wallpaper you pick.</p>
+    </div>
+    <div class="c3 c-ring"><canvas id="c-ring" aria-hidden="true"></canvas></div>
+  </section>
+
+  <section id="apps">
+    <div class="wrap apps">
+      <div>
+        <h2>Android and Linux apps, from one Store.</h2>
+        <p class="lede">The everyday apps are built in. For everything else the Store has three shelves.</p>
+        <ul>
+          <li><b>Android</b><span>Through Waydroid: Aurora Store for Google Play apps, F-Droid, VLC, NewPipe and more.</span></li>
+          <li><b>Linux</b><span>Phone-sized Linux apps: Tuba for Mastodon, Dialect, Console, Chess, a text editor.</span></li>
+          <li><b>System</b><span>Cheip OS's own apps and updates, installed and removed like any other app.</span></li>
+        </ul>
+      </div>
+      <div class="c3 c-apps"><canvas id="c-apps" aria-hidden="true"></canvas></div>
     </div>
   </section>
 
   <section id="devices">
     <div class="wrap">
-      <h2>One system, many old devices.</h2>
-      <p class="lede" style="margin-top:24px">The Lumia 735 runs it today. Each new device gets its own firmware: the kernel and bootloader built for it, so the installer can put Cheip OS on it from your browser.</p>
-      <table class="devtable">
-        <thead><tr><th>Device</th><th>Made for</th><th>Cheip OS</th></tr></thead>
-        <tbody>
-          <tr class="ready"><td>Lumia 735</td><td>Windows Phone 8.1 / 10, kept alongside</td><td><span class="state ok">Ready</span></td></tr>
-          <tr><td>Lumia 830</td><td>Windows Phone 8.1 / 10</td><td><span class="state wip">Next</span></td></tr>
-          <tr><td>Lumia 640 and 640 XL</td><td>Windows Phone 8.1 / 10</td><td><span class="state wip">Next</span></td></tr>
-          <tr><td>Lumia 550 and 650</td><td>Windows 10 Mobile</td><td><span class="state plan">Planned</span></td></tr>
-          <tr><td>Moto G (2013, 2014, 4G)</td><td>Android 4 to 6</td><td><span class="state plan">Planned</span></td></tr>
-          <tr><td>Galaxy S3 Neo, Galaxy Grand 2</td><td>Android 4 and 5</td><td><span class="state plan">Planned</span></td></tr>
-          <tr><td>HTC One mini 2</td><td>Android 4 and 5</td><td><span class="state plan">Planned</span></td></tr>
-          <tr><td>Galaxy Tab 4 (8.0, 10.1)</td><td>Android tablets</td><td><span class="state plan">Planned</span></td></tr>
-        </tbody>
-      </table>
-      <p class="devnote">Another phone or tablet lying around? <a href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request">Tell us which one</a>. The devices people ask for most get their firmware first.</p>
+      <h2>One system for many old devices.</h2>
+      <p class="lede">Any phone or tablet whose bootloader can be unlocked can run Cheip OS. Each one gets its own firmware, and the installer here puts it on from your browser.</p>
+      <ul class="devs">
+        <li class="ready"><span class="name">Lumia 735</span><span class="state ok">Ready</span></li>
+        <li><span class="name">Lumia 830</span><span class="state wip">Next</span></li>
+        <li><span class="name">Lumia 640 and 640 XL</span><span class="state wip">Next</span></li>
+        <li><span class="name">Lumia 550 and 650</span><span class="state plan">Planned</span></li>
+        <li><span class="name">Moto G (2013, 2014, 4G)</span><span class="state plan">Planned</span></li>
+        <li><span class="name">Galaxy S3 Neo and Grand 2</span><span class="state plan">Planned</span></li>
+        <li><span class="name">HTC One mini 2</span><span class="state plan">Planned</span></li>
+        <li><span class="name">Galaxy Tab 4</span><span class="state plan">Planned</span></li>
+      </ul>
+      <p class="devnote">Something else in a drawer? <a href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request">Tell us which one</a>. The devices people ask for most get their firmware first.</p>
     </div>
   </section>
 
   <section id="today">
     <div class="wrap">
-      <h2>What works today, on the Lumia 735.</h2>
-      <p class="lede" style="margin-top:24px">Cheip OS is young. This list is kept honest and changes with every update.</p>
+      <h2>What works today on the Lumia 735.</h2>
+      <p class="lede">Cheip OS is young. This list is kept honest and changes with every update.</p>
       <div class="works">
-        <div class="y"><h3>Works</h3><ul><li>Touch and the home screen</li><li>Wi-Fi</li><li>Bluetooth</li><li>Charging and battery</li><li>Graphics on the GPU</li><li>Auto-rotation</li><li>Files to and from a PC</li><li>Updates over the air</li><li>Vibration</li><li>Browser</li></ul></div>
-        <div class="n"><h3>Not yet</h3><ul><li>Sound</li><li>Calls and SMS</li><li>Camera</li><li>Deep sleep</li><li>Android apps (in testing)</li></ul></div>
+        <div class="y"><h3>Works</h3><ul><li>Touch and the home screen</li><li>Wi-Fi</li><li>Bluetooth</li><li>Charging and battery</li><li>Graphics on the GPU</li><li>Auto-rotation</li><li>Files to and from a PC</li><li>Updates over the air</li><li>Vibration</li></ul></div>
+        <div class="n"><h3>Not yet</h3><ul><li>Sound</li><li>Calls and SMS</li><li>Camera</li><li>Deep sleep</li><li>Browser, Android and Linux apps: fixed in 0.6.21, in testing</li></ul></div>
       </div>
-    </div>
-  </section>
-
-  <section id="screens">
-    <div class="wrap">
-      <h2>It looks like this.</h2>
-    </div>
-    <div class="strip">
-      <figure><img src="img/first-home.webp" alt="Home screen with the big clock" width="720" height="1280" loading="lazy"><figcaption>Home, with the big clock</figcaption></figure>
-      <figure><img src="img/lock.webp" alt="Lock screen" width="720" height="1280" loading="lazy"><figcaption>Lock screen</figcaption></figure>
-      <figure><img src="img/new-switcher.webp" alt="Recent apps with memory in use" width="720" height="1280" loading="lazy"><figcaption>Recent apps and memory</figcaption></figure>
-      <figure><img src="img/controls.webp" alt="Quick settings" width="720" height="1280" loading="lazy"><figcaption>Quick settings</figcaption></figure>
-      <figure><img src="img/new-files.webp" alt="Files app" width="720" height="1280" loading="lazy"><figcaption>Files</figcaption></figure>
-      <figure><img src="img/new-messages.webp" alt="Messages app" width="720" height="1280" loading="lazy"><figcaption>Messages</figcaption></figure>
-      <figure><img src="img/detox-home.webp" alt="The quiet Detox home" width="720" height="1280" loading="lazy"><figcaption>Detox, the quiet home</figcaption></figure>
-      <figure><img src="img/light-settings.webp" alt="Settings in the light theme" width="720" height="1280" loading="lazy"><figcaption>Settings, light theme</figcaption></figure>
     </div>
   </section>
 
   <section id="install">
     <div class="wrap">
       <h2>Install it from your browser.</h2>
-      <p class="lede">For the Lumia 735, with Windows Phone kept alongside. You need a Windows PC with Chrome or Edge, a USB cable and a microSD card. About 20 minutes the first time, five for each update.</p>
+      <p class="lede">For the Lumia 735, with Windows Phone kept alongside. You need a Windows PC with Chrome or Edge, a USB cable and a microSD card. About 20 minutes the first time. After that, updates arrive on the phone by themselves.</p>
       <div class="devices" id="devlist"></div>
     <div class="installer">
       <div class="phone-status" id="phone-status" data-kind="idle">
@@ -504,24 +620,29 @@ dialog .btns { margin-top: 18px; }
           <p>To use Windows Phone again, repeat step 3 and press <b>Start Windows Phone by default</b>.</p>
           <label class="check"><input type="checkbox"> Cheip OS is running</label>
         </div>
-        <div class="art"><div class="lumia mini green"><div class="glass"><div class="screen"><img src="img/lock.webp" alt="Cheip OS lock screen" width="720" height="1280"></div></div></div></div>
+        <div class="art"><div class="lumia mini green"><div class="glass"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie"/></svg><div class="screen"><img src="img/lock.webp" alt="Cheip OS lock screen" width="720" height="1280"></div></div></div></div>
       </div>
     </div>
       </div>
   
   </section>
 
-  <section id="shop">
-    <div class="wrap shop">
+  <section id="shop" class="shop3">
+    <div class="wrap">
+      <div class="c3 c-shop"><canvas id="c-shop" aria-label="Lumia 735 with Cheip OS, drag to turn it" role="img"></canvas><p class="drag-hint">Drag to turn it</p></div>
       <div>
-        <h2>Or get one ready to go.</h2>
-        <p class="lede" style="margin-top:24px">A Lumia 735 in good shape, bootloader unlocked, Cheip OS installed, Windows Phone still on board. Free updates for as long as it lives.</p>
+        <h2>Get one ready to go.</h2>
+        <p class="lede">A Lumia 735 in good shape, bootloader unlocked, Cheip OS installed and Windows Phone still on board. Free updates for as long as it lives.</p>
+        <div class="colors" role="radiogroup" aria-label="Colour">
+          <button type="button" class="on" style="--sw:#45b649" data-c="#45b649" aria-label="Green"></button><button type="button" style="--sw:#f26b21" data-c="#f26b21" aria-label="Orange"></button><button type="button" style="--sw:#f4f6f5" data-c="#f4f6f5" aria-label="White"></button><button type="button" style="--sw:#4a4f55" data-c="#4a4f55" aria-label="Grey"></button>
+        </div>
         <div class="sdpick" role="radiogroup" aria-label="microSD">
           <button type="button" data-gb="16" data-eur="89">16 GB</button><button type="button" data-gb="32" data-eur="99" class="on">32 GB</button><button type="button" data-gb="64" data-eur="109">64 GB</button>
         </div>
+        <div class="price" id="price">€99</div>
+        <p class="note">with a <span id="sdgb">32</span> GB microSD, shipping included</p>
         <button class="btn solid" id="preorder-btn" type="button">Preorder</button>
       </div>
-      <div><div class="price" id="price">€99</div><p class="note">with a <span id="sdgb">32</span> GB microSD, shipping included</p></div>
     </div>
   </section>
 
@@ -539,7 +660,7 @@ dialog .btns { margin-top: 18px; }
     <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
     <p>Made by <a href="https://cheipstudio.org">Cheip Studio</a>. <a href="https://github.com/cheipstudio-cmyk/cheip-os">Source on GitHub</a>, GPL-3.0-or-later. <a href="mailto:cheipstudio@gmail.com">cheipstudio@gmail.com</a></p>
     <p>Built on postmarketOS and mainline Linux. Boot chain: <a href="https://github.com/imbushuo/boot-shim">BootShim</a> and <a href="https://github.com/msm8916-mainline/lk2nd">lk2nd</a>. Unlock: <a href="https://github.com/ReneLergner/WPinternals">WPinternals</a>.</p>
-    <p>Not affiliated with Microsoft, Nokia, Motorola, Samsung or HTC; their names are trademarks of their owners. Experimental software, use it at your own risk.</p>
+    <p>Not affiliated with any phone maker; device names are trademarks of their owners. Experimental software, use it at your own risk.</p>
   </div>
 </footer>
 
@@ -565,13 +686,19 @@ dialog .btns { margin-top: 18px; }
 </dialog>
 <script>
 (() => {
-  // The phone in the hero switches on once: the Cheip star blooms, then the home
-  const d = document.getElementById("device");
-  if (d && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const go = () => { d.classList.add("on"); setTimeout(() => d.classList.add("lit"), 1250); };
-    const img = d.querySelector("img");
-    if (img.complete) setTimeout(go, 350); else img.addEventListener("load", () => setTimeout(go, 350), { once: true });
-  } else if (d) d.classList.add("lit");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The tour: the phone stays, its screen follows the chapter in view
+  const io = new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting) window.dispatchEvent(new CustomEvent("cheip-chapter", { detail: +e.target.dataset.shot }));
+  }, { rootMargin: "-45% 0px -45% 0px" });
+  document.querySelectorAll(".chapter").forEach((c) => io.observe(c));
+  // Shop: the turning phone takes the colour you pick
+  let colour = "green";
+  document.querySelectorAll(".colors button").forEach((b) => b.onclick = () => {
+    document.querySelectorAll(".colors button").forEach((x) => x.classList.toggle("on", x === b));
+    colour = b.getAttribute("aria-label");
+    window.dispatchEvent(new CustomEvent("cheip-colour", { detail: b.dataset.c }));
+  });
   // Preorder: the form becomes a ready-to-send email (no data stored on this site)
   const dlg = document.getElementById("preorder");
   let sd = { gb: 32, eur: 99 };
@@ -590,7 +717,7 @@ dialog .btns { margin-top: 18px; }
   document.getElementById("po-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const body = `Preorder: Lumia 735 Cheip Edition, ${sd.gb} GB microSD (EUR ${sd.eur}, shipping included)\n\nName: ${f.get("name")}\nEmail: ${f.get("email")}\nAddress: ${f.get("address")}\nCity: ${f.get("city")}\nPostal code: ${f.get("zip")}\nCountry: ${f.get("country")}\n`;
+    const body = `Preorder: Lumia 735 Cheip Edition, ${colour}, ${sd.gb} GB microSD (EUR ${sd.eur}, shipping included)\n\nName: ${f.get("name")}\nEmail: ${f.get("email")}\nAddress: ${f.get("address")}\nCity: ${f.get("city")}\nPostal code: ${f.get("zip")}\nCountry: ${f.get("country")}\n`;
     location.href = "mailto:cheipstudio@gmail.com?subject=" + encodeURIComponent("Preorder Lumia 735 Cheip Edition") + "&body=" + encodeURIComponent(body);
     document.getElementById("po-done").hidden = false;
   });
@@ -600,5 +727,6 @@ dialog .btns { margin-top: 18px; }
 })();
 </script>
 <script type="module" src="app.js"></script>
+<script type="module" src="site3d.js"></script>
 </body>
 </html>

@@ -172,20 +172,20 @@ pub fn default_cities() -> Vec<String> {
 }
 
 pub fn default_dock() -> Vec<String> {
-    ["phone", "messages", "camera"].iter().map(|s| s.to_string()).collect()
+    ["phone", "messages", "browser", "camera"].iter().map(|s| s.to_string()).collect()
 }
 
-/// The dock every phone had before 0.6.14: a phone still on it gets the
-/// new three, anything the owner changed stays as it is
-const OLD_DOCK: [&str; 4] = ["phone", "messages", "browser", "camera"];
+/// The three-icon dock of 0.6.14 to 0.6.21: a phone still on it gets the
+/// four again, anything the owner changed stays as it is
+const OLD_DOCK: [&str; 3] = ["phone", "messages", "camera"];
 
 impl Data {
     /// A phone started for the first time: the big clock widget on the
     /// first page, the most useful system apps right under it, and Phone,
-    /// Messages and Camera in the dock
+    /// Messages, the browser and Camera in the dock
     pub fn first_start() -> Data {
         let mut d = Data { dock: default_dock(), cities: default_cities(), ..Default::default() };
-        d.app_order = ["settings", "files", "browser", "store"].iter().map(|s| s.to_string()).collect();
+        d.app_order = ["settings", "files", "store", "weather"].iter().map(|s| s.to_string()).collect();
         d.prefs.insert("w_hero".into(), "1".into());
         // no small widgets yet (without the key the old memory and battery ones came back)
         d.prefs.insert("widgets".into(), String::new());
@@ -640,7 +640,7 @@ mod tests {
     fn old_data_file_still_loads() {
         let d: Data = serde_json::from_str(r#"{"notes":[],"events":[]}"#).unwrap();
         assert!(d.contacts.is_empty());
-        assert_eq!(d.dock.len(), 3, "dock predefinito");
+        assert_eq!(d.dock.len(), 4, "dock predefinito");
     }
 
     #[test]
