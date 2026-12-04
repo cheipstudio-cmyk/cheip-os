@@ -1,85 +1,56 @@
 # Updates, channels and ports
 
-How a phone gets Cheip OS updates, and how that works once there are many
-devices and many forks.
+## Who does what
 
-## Today
-
-- One device (Lumia 735), one architecture (armv7).
-- Two channels on GitHub Pages:
-  - `ota/test`: every new release, for phones with Test updates on
-    (Settings, Developer options).
-  - `ota/stable`: the release named in the `STABLE` file, for everyone.
-- The web installer always flashes the **stable** image, so a fresh
-  install and an OTA update give the same version.
-- A release is built by changing `RELEASE`. It lands on test only.
-  It moves to stable when the owner writes its version in `STABLE`,
-  after trying it on a real phone. Nothing else promotes a build.
-- Packages and index are signed with one key. The private half exists
-  only as the `CHEIP_APK_KEY` secret of `cheipstudio-cmyk/cheip-os`.
-  The public half is `keys/cheip-os.rsa.pub`, installed on every phone.
-
-## With more devices
-
-Cheip OS splits into two layers, published separately:
-
-| Layer | What | Published at |
+| | Device maintainer | Owner (Cheip Studio) |
 |---|---|---|
-| Common | `cheip-shell`, `postmarketos-ui-cheip`, the Store apps | `ota/<channel>/<arch>/` |
-| Device | kernel, device package, boot files, firmware helpers, audio config | `ota/<channel>/devices/<codename>/<arch>/` |
+| Kernel, drivers, device tree, boot chain of one device | yes, in `devices/<codename>/` | only for his own devices |
+| Shell, system apps, Store, site, installer | no | yes |
+| Releases and the signing key | no | yes |
+| Saying a release works on the device | yes (`tested` in `device.json`) | for his own devices |
+| Putting a release on the stable channel | no | yes (`STABLE`) |
 
-- Each phone lists both repositories in `/etc/apk/repositories` and keeps
-  its codename in `/etc/cheip/device`. `cheip-helper channel` switches both
-  lines together.
-- Each device has its own `manifest.json` next to its packages and its own
-  installer image under `site/os/<codename>/`.
-- One version number for the whole system. A release builds the common
-  packages once per architecture and the device packages for every device
-  whose folder in `devices/` changed (the others are reused).
+Nobody touches the other's part.
 
-### Device status
+## How a port becomes official
 
-Every device folder has a `device.json` with a `status`:
+1. **Fork.** Anyone can fork and work on a phone. Nothing to do for the owner.
+2. **Pull request.** The maintainer opens one that adds only `devices/<codename>/` (see [PORTING.md](PORTING.md)). *Device check* runs on it: the folder must be complete and touch nothing else.
+3. **Merge, once.** The owner merges the first pull request of a new device. From then on that folder is the maintainer's.
+4. **Later changes go in by themselves.** A pull request from the maintainer named in `device.json`, touching only that folder, merges itself when *Device check* is green (*Device merge* workflow). Two things always wait for the owner: anything outside the folder, and moving the device to `ready`.
 
-| Status | Channel | Installer |
-|---|---|---|
-| `port` | test only | hidden, install by hand |
-| `preview` | test only | listed as Preview |
-| `ready` | test and stable | listed |
+## Releases and channels
 
-A device moves up only with the owner's approval, after its maintainer has
-run the release on real hardware and filled in what works.
+1. The owner changes `RELEASE`. The release builds the shell and the apps once, and every device's kernel and boot files, all signed with the one key that lives only in this repository's secrets. Maintainers never sign.
+2. The release goes to the **test** channel for every device. Phones with Test updates on (Settings, Developer options) get it.
+3. Each maintainer installs it on their phone and, if it works, sets `"tested": "<version>"` in their `device.json` (a pull request that merges itself).
+4. The owner writes a version in `STABLE`. Every `ready` device whose `tested` is that version (or newer) moves to it. A device not tested yet stays on its previous stable version: one broken port never holds the others back, and never reaches its users.
 
-### Promotion to stable
+The web installer gives each device its stable version: the same one its phones get over the air.
 
-1. A release goes to `test` for every device.
-2. Each maintainer installs it and reports on the release issue.
-3. The owner writes the version in `STABLE`. All `ready` devices move to it
-   together. A device that fails stays on its previous stable kernel
-   (pinned in its `device.json`) until fixed.
+## Device status
 
-## Forks
+| `status` | Test channel | Stable channel | Installer |
+|---|---|---|---|
+| `port` | yes | no | not listed |
+| `preview` | yes | no | listed as Preview |
+| `ready` | yes | yes, when tested | listed |
 
-Forking is welcome and the license allows it. To keep phones safe:
+## The installer finds the phone
 
-- A fork can't sign with the official key, so phones running official
-  builds never install a fork's packages, and the other way round.
-- A fork that publishes its own builds generates its own key
-  (`scripts/gen-key.sh`), sets it as its own `CHEIP_APK_KEY` secret and
-  points `DEFAULT_MANIFEST` in `shell/src/update.rs` and the repository in
-  `packaging/postmarketos-ui-cheip/postmarketos-ui-cheip.post-install`
-  at its own Pages URL. Without the secret, the release workflow uses a
-  throwaway key, which is fine for test builds.
-- Builds from a fork must say they are unofficial.
-- To reach everyone through the official installer and OTA, send the port
-  upstream as a pull request (see [PORTING.md](PORTING.md)).
+The installer page asks the browser for the phone on the USB cable and matches its name against `site/devices.json` (USB product names, model numbers, fastboot product). It then shows that phone's status and steps, or the way to ask for it. A new device adds its match rules there.
 
-## What still has to be built
+## Unofficial builds
 
-The per-device split goes in with the second device:
+A fork that wants its own channel generates its own key (`scripts/gen-key.sh`), sets it as its own `CHEIP_APK_KEY` secret and points `DEFAULT_MANIFEST` in `shell/src/update.rs` and the repository in `packaging/postmarketos-ui-cheip/postmarketos-ui-cheip.post-install` at its own Pages URL. Its builds must say they are unofficial. Phones running official builds never install them, and the other way round.
 
-- [ ] `devices/<codename>/` read by `release.yml` as a build matrix
-- [ ] `ota/<channel>/devices/<codename>/` in `pages.yml`
-- [ ] second repository line and `/etc/cheip/device` in the post-install
-- [ ] per-device installer image and manifest in `site/app.js`
-- [ ] the Lumia 735 moved into `devices/microsoft-superman-lte/`
+## What is built so far
+
+- [x] Channels test and stable, `STABLE` file, installer on stable
+- [x] *Device check* and *Device merge* workflows, `devices/` folders, `tested` field
+- [x] Installer that recognises the phone
+- [ ] Release matrix over `devices/` (today the Lumia 735 is built directly by `release.yml`)
+- [ ] Per-device repositories `ota/<channel>/devices/<codename>/` and per-device stable versions
+- [ ] The Lumia 735 files moved into `devices/microsoft-superman-lte/`
+
+The open items go in when the second device arrives: until then there is nothing to choose between.

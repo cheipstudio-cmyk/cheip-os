@@ -120,31 +120,33 @@ Done when: the phone starts into the Cheip OS lock screen.
 
 ```json
 {
-  "name": "Lumia 735",
-  "codename": "microsoft-superman-lte",
+  "name": "Lumia 640",
+  "codename": "microsoft-dempsey",
   "arch": "armv7",
   "pmos_device": "qcom-msm8226",
   "status": "port",
-  "maintainer": "github-username",
+  "maintainer": "your-github-name",
   "works": ["display", "touch", "wifi", "charging", "gpu"],
   "missing": ["audio", "modem", "camera", "suspend"],
   "install": "sd"
 }
 ```
 
-`status` starts at `port`. What the statuses mean is in [OTA.md](OTA.md).
+`python3 tools/device_check.py devices/<codename>` checks it. Add the
+phone's USB names to `site/devices.json` so the installer recognises it.
 
 ### 5. Send it
 
-Open a pull request with:
+Open a pull request that touches only `devices/<codename>/` (and
+`site/devices.json`), with a photo of the phone running Cheip OS and its
+report from `http://172.16.42.1/log.txt`.
 
-- `devices/<codename>/` complete;
-- a photo of the phone running Cheip OS and the report from
-  `http://172.16.42.1/log.txt`;
-- the install steps for a user who has never done it.
-
-You become the maintainer: you get a ping when a release is on the test
-channel and you say whether it works on your device before it goes stable.
+The owner merges your first pull request. After that you are the
+maintainer: your later pull requests that touch only your folder merge
+themselves once *Device check* is green. With every release you install it
+from the test channel and, if it works, set `"tested"` to its version: that
+is what lets your phone move to the stable channel. Details in
+[OTA.md](OTA.md).
 
 ## Open a device request
 
