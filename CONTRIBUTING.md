@@ -15,7 +15,7 @@ translators, and people with an old phone and an afternoon to test.
 | Wireless charging | not shown in the UI | wireless charging below |
 | New devices | Lumia 830, 640, 640 XL next | [docs/PORTING.md](docs/PORTING.md) |
 | Shell and apps | always | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Translations | English and Italian today | `site/i18n.js`, `shell/ui` |
+| Translations | English and Italian today | `tools/site_build.py`, `site/app.js`, `shell/ui` |
 
 ## Drivers
 
@@ -25,6 +25,10 @@ You can work on either half alone.
 
 Before starting, open an issue saying what you're taking, so two people
 don't do the same work.
+
+An AI coding agent with the phone on USB and the stock firmware at hand
+speeds driver work up a lot: see
+[Porting with an AI agent](docs/PORTING.md#porting-with-an-ai-agent).
 
 ### Modem: calls, SMS, mobile data
 

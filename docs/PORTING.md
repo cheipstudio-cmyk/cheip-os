@@ -148,6 +148,91 @@ from the test channel and, if it works, set `"tested"` to its version: that
 is what lets your phone move to the stable channel. Details in
 [OTA.md](OTA.md).
 
+## Porting with an AI agent
+
+An AI coding agent such as [Claude Code](https://claude.com/claude-code)
+can do most of the slow work of a port: reading vendor sources, turning a
+vendor device tree into a mainline one, writing patches, reading `dmesg`
+and trying again. You stay in charge of anything that touches the phone's
+storage.
+
+### What to give it
+
+Before unlocking anything, while the stock system still works, collect:
+
+**Android phones**
+
+- The stock `boot.img` (from the factory image or `dd` of the boot
+  partition). Extract the DTB with `extract-dtb` and decompile it with
+  `dtc -I dtb -O dts`: GPIOs, regulators, panel timings and I2C addresses
+  are all there.
+- The vendor kernel source. Manufacturers must publish it under the GPL
+  (Motorola on GitHub, Samsung, Xiaomi and others on their open source
+  sites). The board DTS and the defconfig matter most.
+- From a running stock system (`adb shell`, root if possible):
+  `/proc/device-tree`, `dmesg`, `/proc/interrupts`, `lsmod`, `getprop`,
+  `/vendor/etc/mixer_paths*.xml` (audio routing, becomes the UCM file) and
+  the list of `/vendor/firmware`.
+
+**Windows Phone Lumias**
+
+- A full backup of every partition through WPInternals mass storage mode.
+- The ACPI tables from the `PLAT` partition, decompiled with `iasl -d`:
+  the DSDT names GPIOs, I2C devices and power rails, the MADT holds the
+  parking protocol mailboxes.
+- The driver `.inf` files from `MainOS\Windows\System32\DriverStore`:
+  they list register settings and device IDs.
+- Wi-Fi, modem and DSP firmware stay where they are: `system/cheip-firmware`
+  copies them on the phone at first boot.
+
+Put all of it in a folder outside the repo (`../<codename>-dump/`). Vendor
+blobs are not redistributable: never commit them. GPL source and your own
+notes are fine.
+
+### Set it up
+
+1. A Linux PC with pmbootstrap and a clone of this repo.
+2. The phone on USB, running plain postmarketOS (step 1 above), reachable
+   with `ssh user@172.16.42.1` using a key.
+3. Start the agent in the repo and tell it where the dump is.
+
+A first message that works well:
+
+```
+Read docs/PORTING.md and docs/OTA.md. We are porting Cheip OS to the
+<phone name> (<codename>, <SoC>). Stock DTB, vendor kernel source and
+logs are in ../<codename>-dump/. The phone is on ssh user@172.16.42.1.
+Start with <part>. Write each fix as a numbered patch in
+devices/<codename>/kernel/. Ask me before any command that writes to
+the phone's storage.
+```
+
+### The loop
+
+1. The agent reads the vendor source for one part (display, touch, Wi-Fi,
+   in the order of step 2).
+2. It writes the mainline DTS node or kernel patch.
+3. It builds with pmbootstrap and installs with `pmbootstrap sideload`.
+4. It reboots the phone over ssh and reads `dmesg`.
+5. It fixes and repeats, one change per boot.
+
+When something works, ask it to clean up the patch, write its header and
+update `device.json`.
+
+### Rules for the agent
+
+Paste these into its instructions (for Claude Code: a `CLAUDE.md` in the
+dump folder or the repo):
+
+- Never run `fastboot flash`, `fastboot erase`, `dd` or any write to the
+  phone's internal storage without asking first.
+- Keep the partition backup off the phone and never touch it.
+- One change per boot, so a broken boot points at one change.
+- A driver that can crash the boot goes behind a module parameter, off by
+  default.
+- No vendor blobs in git.
+- No device checks in `shell/`.
+
 ## Open a device request
 
 No time to port it yourself? Open an issue with the *Device request*
