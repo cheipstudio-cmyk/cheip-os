@@ -44,7 +44,7 @@ Any phone or tablet whose bootloader can be unlocked can run it. The Lumia 735 r
 | Lumia 830, 640 and 640 XL | Next |
 | Lumia 550 and 650, Moto G (2013, 2014, 4G), Galaxy S3 Neo and Grand 2, HTC One mini 2, Galaxy Tab 4 | Planned |
 
-Something else in a drawer? [Tell us which one](mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request).
+Something else in a drawer? [Ask for it](https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml), or port it yourself.
 
 ## What works on the Lumia 735
 
@@ -67,10 +67,19 @@ cargo run --release --no-default-features --features screens --bin cheip-screens
 
 The last command renders every screen to PNG without a display. The phone image, the armv7 packages and the signed update repository are built in GitHub Actions. More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Port it, help build it
+
+Cheip OS is one shell on top of a mainline kernel, so most of the work for a new device is the kernel and nothing else.
+
+- **Bring it to another phone or tablet:** [porting guide](docs/PORTING.md). Lumia or Android, from an unlocked bootloader to a pull request.
+- **Drivers:** calls and SMS, audio, deep sleep, camera, NFC and wireless charging are open. Where each one starts and how to test it: [contributing](CONTRIBUTING.md).
+- **Shell, apps, translations:** [architecture](docs/ARCHITECTURE.md) and [development](docs/DEVELOPMENT.md).
+- **How updates reach each device, and what forks should do:** [updates and channels](docs/OTA.md).
+
 ## Credits
 
 [postmarketOS](https://postmarketos.org) and mainline Linux, [BootShim](https://github.com/imbushuo/boot-shim) and [lk2nd](https://github.com/msm8916-mainline/lk2nd) for the boot chain, [WPInternals](https://github.com/ReneLergner/WPinternals) for the unlock, [fastboot.js](https://github.com/kdrag0n/fastboot.js) for the install over USB, [Slint](https://slint.dev) for the interface toolkit, [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) for the app icons.
 
 ## License
 
-GPL-3.0-or-later. Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with any phone maker; device names are trademarks of their owners. Experimental software, use it at your own risk.
+[GPL-3.0-or-later](LICENSE). Made by [Cheip Studio](https://cheipstudio.org). Not affiliated with any phone maker; device names are trademarks of their owners. Experimental software, use it at your own risk.

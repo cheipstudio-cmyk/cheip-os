@@ -171,6 +171,12 @@ section + section { border-top: 1px solid var(--line); }
 .state.wip { color: var(--wip); background: color-mix(in srgb, var(--wip) 13%, transparent); }
 .state.plan { color: var(--plan); background: color-mix(in srgb, var(--plan) 12%, transparent); }
 .devnote { margin-top: 28px; color: var(--ink2); max-width: 62ch; }
+.ways { list-style: none; padding: 0; margin: 48px 0 0; border-top: 1.5px solid var(--ink); }
+.ways a { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 8px 32px; padding: 22px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.ways b { font-size: clamp(20px, 2vw, 26px); font-weight: 650; font-variation-settings: "ROND" 100; letter-spacing: -0.01em; }
+.ways span { color: var(--ink2); align-self: center; }
+.ways a:hover b, .ways a:focus-visible b { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+@media (max-width: 640px) { .ways a { grid-template-columns: 1fr; } }
 
 /* what works today */
 .works { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; }
@@ -462,7 +468,7 @@ dialog .btns { margin-top: 18px; }
         <li><span class="name">HTC One mini 2</span><span class="state plan">Planned</span></li>
         <li><span class="name">Galaxy Tab 4</span><span class="state plan">Planned</span></li>
       </ul>
-      <p class="devnote">Something else in a drawer? <a href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request">Tell us which one</a>. The devices people ask for most get their firmware first.</p>
+      <p class="devnote">Something else in a drawer? <a href="https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml">Ask for it</a>. The devices people ask for most get their firmware first.</p>
     </div>
   </section>
 
@@ -474,6 +480,18 @@ dialog .btns { margin-top: 18px; }
         <div class="y"><h3>Works</h3><ul><li>Touch and the home screen</li><li>Wi-Fi</li><li>Bluetooth</li><li>Charging and battery</li><li>Graphics on the GPU</li><li>Auto-rotation</li><li>Files to and from a PC</li><li>Updates over the air</li><li>Vibration</li></ul></div>
         <div class="n"><h3>Not yet</h3><ul><li>Sound</li><li>Calls and SMS</li><li>Camera</li><li>Deep sleep</li><li>Browser, Android and Linux apps: fixed in 0.6.21, in testing</li></ul></div>
       </div>
+    </div>
+  </section>
+
+  <section id="build">
+    <div class="wrap">
+      <h2>Build it with us.</h2>
+      <p class="lede">The code is open. A new phone needs its kernel, and nothing else: the system on top is the same everywhere.</p>
+      <ul class="ways">
+        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/PORTING.md"><b>Port a device</b><span>Another Lumia, an Android phone or a tablet. From an unlocked bootloader to Cheip OS on screen.</span></a></li>
+        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/CONTRIBUTING.md"><b>Write a driver</b><span>Calls and SMS, sound, deep sleep, camera, NFC, wireless charging. Where each one starts and how to test it.</span></a></li>
+        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/OTA.md"><b>Updates and forks</b><span>How every device gets its own updates, and how a fork publishes its own builds.</span></a></li>
+      </ul>
     </div>
   </section>
 
