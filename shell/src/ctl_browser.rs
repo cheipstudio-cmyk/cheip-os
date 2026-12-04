@@ -47,6 +47,12 @@ fn send(v: Value) {
 }
 
 /// Connect to the engine (it may still be starting): retries for a minute
+/// The browser is being opened: an engine started ahead of time loads its
+/// page now (nothing happens for one that is already awake)
+pub fn wake() {
+    send(serde_json::json!({ "wake": 1 }));
+}
+
 pub fn connect() {
     if CONN.lock().map(|c| c.is_some()).unwrap_or(false) || CONNECTING.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;

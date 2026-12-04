@@ -297,6 +297,8 @@ struct State {
 #[derive(Default)]
 struct ClientState {
     compositor_state: CompositorClientState,
+    /// the browser (Cheip Web), known from the socket's peer when it connects
+    browser: bool,
 }
 impl ClientData for ClientState {
     fn initialized(&self, _: ClientId) {}
@@ -1207,10 +1209,25 @@ fn render_node() -> Option<libc::dev_t> {
     Some(m.rdev() as libc::dev_t)
 }
 
-/// The browser (Cheip Web: python3 running cheip-web) by its process
-fn client_is_browser(dh: &smithay::reexports::wayland_server::DisplayHandle, c: &Client) -> bool {
-    let Ok(cr) = c.get_credentials(dh) else { return false };
-    std::fs::read(format!("/proc/{}/cmdline", cr.pid)).map(|c| String::from_utf8_lossy(&c).contains("cheip-web")).unwrap_or(false)
+/// The browser (Cheip Web: python3 running cheip-web), decided when it
+/// connects. Global filters run while the display is locked: asking the
+/// display for the client's credentials from one (get_credentials) waited
+/// on that same lock for ever. Every app (the browser, Linux apps, Android)
+/// hung at its first connection, with the wheel turning (0.6.18 to 0.6.20)
+fn client_is_browser(c: &Client) -> bool {
+    c.get_data::<ClientState>().map(|s| s.browser).unwrap_or(false)
+}
+
+/// The process at the other end of a Wayland connection is Cheip Web
+fn peer_is_browser(stream: &std::os::unix::net::UnixStream) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let r = unsafe { libc::getsockopt(stream.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cred as *mut _ as *mut libc::c_void, &mut len) };
+    if r != 0 || cred.pid <= 0 {
+        return false;
+    }
+    std::fs::read(format!("/proc/{}/cmdline", cred.pid)).map(|c| String::from_utf8_lossy(&c).contains("cheip-web")).unwrap_or(false)
 }
 
 /// linux-dmabuf for the apps. Mesa's EGL on Wayland finds the GPU through
@@ -1232,10 +1249,9 @@ fn dmabuf_globals(dh: &smithay::reexports::wayland_server::DisplayHandle, dmabuf
     let Some(feedback) = feedback else {
         return dmabuf.create_global::<State>(dh, formats);
     };
-    let (dh1, dh2) = (dh.clone(), dh.clone());
-    let v4 = dmabuf.create_global_with_filter_and_default_feedback::<State, _>(dh, &feedback, move |c| client_is_browser(&dh1, c));
+    let v4 = dmabuf.create_global_with_filter_and_default_feedback::<State, _>(dh, &feedback, |c| client_is_browser(c));
     // (the handle is only an id: the global stays as long as the display)
-    let _ = dmabuf.create_global_with_filter::<State, _>(dh, formats, move |c| !client_is_browser(&dh2, c));
+    let _ = dmabuf.create_global_with_filter::<State, _>(dh, formats, |c| !client_is_browser(c));
     v4
 }
 
@@ -1331,7 +1347,8 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
             let lh = event_loop.handle();
             let mut dh2 = dh.clone();
             let _ = lh.insert_source(source, move |stream, _, _| {
-                let _ = dh2.insert_client(stream, Arc::new(ClientState::default()));
+                let browser = peer_is_browser(&stream);
+                let _ = dh2.insert_client(stream, Arc::new(ClientState { browser, ..Default::default() }));
             });
             let _ = lh.insert_source(Generic::new(display, Interest::READ, smithay::reexports::calloop::Mode::Level), |_, d, state| {
                 unsafe {

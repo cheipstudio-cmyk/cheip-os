@@ -87,6 +87,8 @@ def mem_total_mb():
 
 
 LOW_MEMORY = mem_total_mb() < 1024
+# started ahead of time by the shell: no page until the browser is opened
+STANDBY = os.environ.get("CHEIP_WEB_STANDBY") == "1"
 
 import gi
 
@@ -210,7 +212,18 @@ class Engine(Gtk.ApplicationWindow):
             self.cur = min(int(saved.get("cur", 0)), max(len(self.tabs) - 1, 0))
         except (OSError, ValueError):
             pass
-        if url or not self.tabs:
+        # Standby (started by the shell ahead of time): GTK and WebKit are
+        # loaded and the window is there, but no page and no web process
+        # until the browser is opened ({"wake":1} or any command). Opening
+        # the browser is then as quick as a built-in app
+        self.asleep = STANDBY and not url
+        if self.asleep:
+            if not self.tabs:
+                self.tabs.append(Tab(HOME))
+            blank = Gtk.Box()
+            blank.add_css_class("background")
+            self.stack.add_child(blank)
+        elif url or not self.tabs:
             self.new_tab(url or HOME)
         else:
             self.show_tab(self.cur)
@@ -428,6 +441,13 @@ class Engine(Gtk.ApplicationWindow):
         return True
 
     def command(self, m):
+        if self.asleep:
+            self.asleep = False
+            if not any(k in m for k in ("go", "new_tab", "select")):
+                self.show_tab(self.cur)
+        if "wake" in m:
+            self.changed()
+            return
         v = self.view()
         if "go" in m:
             v.load_uri(to_url(m["go"], self.lite))

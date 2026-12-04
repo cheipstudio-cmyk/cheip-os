@@ -2,6 +2,15 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.21
+- Browser, Linux apps and Android start again. The home screen's window system locked up as soon as an app connected (a check added for the browser's GPU option waited on itself), so every outside app waited for ever with the wheel turning
+- Browser opens instantly: its engine is ready in standby a minute after start, with no page loaded and no CPU used, until you open it
+- Android is stopped if its background start does not finish in 7 minutes, instead of running all night
+- Loading: the Cheip star turning, everywhere
+- Folders open out of their icon and fold back into it, apps appearing one after the other
+- Opening and closing apps: longer, softer movement, and the app is built once the window is open (no more jump half way)
+- Small widgets: the pencil customizes that widget only, with its own options
+
 ## 0.6.20
 - Overclock for real: with it on, a busy phone now goes to 1.4 or 1.6 GHz (the system never asked for more than 1.19 GHz)
 

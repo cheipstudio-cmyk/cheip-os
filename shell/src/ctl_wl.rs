@@ -312,10 +312,12 @@ pub fn start(ui: &AppWindow) {
     let socket_now = h.as_ref().map(|h| h.socket.clone());
     WL.with(|w| w.borrow_mut().handle = h);
     prewarm_android();
-    // (no browser started in the background at boot any more: kept warm it
-    // used about 370 MB and a quarter of a core all the time, the main
-    // battery drain and why memory never came back)
+    // The browser engine ready ahead of time, with no page loaded and paused
+    // (no CPU): opening the browser is instant. Kept warm with pages it used
+    // about 370 MB and a quarter of a core all the time (0.4.x): standby
+    // has neither
     let _ = socket_now;
+    preload_browser(45);
     let g = ui.global::<Shell>();
     g.on_wl_touch(|kind, slot, x, y| {
         send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
@@ -381,6 +383,18 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
             });
             if show {
                 send(ToWl::Show(Some(id)));
+            } else if WL.with(|w| w.borrow().windows.get("browser") == Some(&id)) {
+                // the browser in standby: paused once its window is up
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    let _ = slint::invoke_from_event_loop(|| {
+                        let Some(ui) = crate::controller::ui_handle() else { return };
+                        let g = ui.global::<Shell>();
+                        if !(g.get_app_open() && g.get_app_id().as_str() == "browser") {
+                            pause_app("browser", true);
+                        }
+                    });
+                });
             }
         }
         ToUi::Scene { id, layers } => {
@@ -577,6 +591,7 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
     let g = ui.global::<Shell>();
     if app == "browser" {
         crate::ctl_browser::connect();
+        crate::ctl_browser::wake();
     }
     // a Linux app from the Store: its desktop file says how to start it
     let linux = if app.starts_with("linux.") { crate::linux_apps::command(app) } else { None };
@@ -632,6 +647,36 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
 
 /// An app started in the background, waiting for its window
 static PRELOAD: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
+
+/// The next browser start is a standby one (CHEIP_WEB_STANDBY)
+static BROWSER_STANDBY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Start Cheip Web in standby `delay` seconds from now, if it is not running,
+/// Android is not starting and there is memory to spare
+fn preload_browser(delay: u64) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(delay));
+        if android_session() || android_pending() || mem_available_mb() < 200 {
+            return;
+        }
+        let _ = slint::invoke_from_event_loop(|| {
+            let running = WL.with(|w| w.borrow().windows.contains_key("browser"))
+                || PIDS.lock().map(|p| p.iter().any(|(a, _)| a == "browser")).unwrap_or(false);
+            if running {
+                return;
+            }
+            let Some(prog) = program("browser") else { return };
+            let Some(socket) = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone())) else { return };
+            if let Ok(mut p) = PRELOAD.lock() {
+                *p = Some("browser");
+            }
+            BROWSER_STANDBY.store(true, Ordering::Relaxed);
+            eprintln!("wayland: browser started in standby");
+            spawn_app("browser", prog, &[], &socket);
+            crate::ctl_browser::connect();
+        });
+    });
+}
 
 /// Desktop apps started by the shell: (app, pid)
 static PIDS: std::sync::Mutex<Vec<(String, u32)>> = std::sync::Mutex::new(Vec::new());
@@ -702,6 +747,9 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     // read-back of every page tile
     if app == "browser" {
         c.env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" });
+        if BROWSER_STANDBY.swap(false, Ordering::Relaxed) {
+            c.env("CHEIP_WEB_STANDBY", "1");
+        }
     } else {
         c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
     }
@@ -777,6 +825,10 @@ pub fn kill_app(app: &str) {
     WL.with(|w| {
         w.borrow_mut().windows.remove(app);
     });
+    // closed from the recent apps: ready again in standby a little later
+    if app == "browser" {
+        preload_browser(20);
+    }
 }
 
 /// An Android app is being opened (Android may still be starting)
