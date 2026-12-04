@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="i18n.js"></script>
 <title>Cheip OS · Recycle your old phone</title>
-<meta name="description" content="An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.">
-<meta name="theme-color" content="#0e1513">
+<meta name="description" content="Cheip OS brings abandoned phones and tablets back to life: mainline Linux underneath, a fast home screen written in Rust, updates that keep coming. Like ChromeOS Flex, for the devices in your drawer.">
+<meta name="theme-color" content="#e9efeb">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,1140 +15,357 @@
 <meta property="og:site_name" content="Cheip OS">
 <meta property="og:url" content="https://cheipstudio-cmyk.github.io/cheip-os/">
 <meta property="og:title" content="Cheip OS · Recycle your old phone">
-<meta property="og:description" content="An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.">
+<meta property="og:description" content="A current operating system for phones and tablets their makers stopped updating. Mainline Linux, a home screen in Rust, updates that keep coming.">
 <meta property="og:image" content="https://cheipstudio-cmyk.github.io/cheip-os/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Cheip OS on three Lumia phones: the home with the big clock, the lock screen and Messages">
+<meta property="og:image:alt" content="Cheip OS running on an old Lumia phone">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Cheip OS · Recycle your old phone">
-<meta name="twitter:description" content="An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.">
+<meta name="twitter:description" content="A current operating system for phones and tablets their makers stopped updating.">
 <meta name="twitter:image" content="https://cheipstudio-cmyk.github.io/cheip-os/og.jpg">
 <link rel="preload" as="image" href="img/first-home.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,300..800,0..100&display=swap" rel="stylesheet">
 <style>
-/* Material 3 Expressive, light tonal scheme from the Cheip teal seed */
+/* Cheip OS site. One family (the system's own, Google Sans Flex), the
+   phone's light-blue star as the only bright colour, a cool paper ground.
+   The memorable thing is the phone in the hero switching on. */
 :root {
-  --bg: #f5fbf8; --c1: #eef5f2; --c2: #e7efeb; --c3: #dbe5e1; --c4: #cfdad6; --line: #c3cdc9;
-  --on: #121a18; --on2: #3d4946; --on3: #6b7773;
-  --primary: #006b5f; --on-primary: #ffffff; --pc: #9ff2e2; --on-pc: #00201c;
-  --sc: #cde8e1; --on-sc: #06201b;
-  --pink: #ffd9e3; --on-pink: #3e0021; --pink-a: #b3266b;
-  --yellow: #ffe17d; --on-yellow: #231b00; --yellow-a: #7a5900;
-  --violet: #e8ddff; --on-violet: #21005e; --violet-a: #6a4fbf;
-  --orange: #ffdbca; --on-orange: #351000; --orange-a: #a1410f;
-  --sky: #d3e4ff; --on-sky: #001c38; --sky-a: #2b5ea7;
-  --mint: #b9f1c9; --on-mint: #002110; --mint-a: #1f6b3c;
-  --teal: #006b5f; --error: #ba1a1a;
-  --spring: cubic-bezier(.34,1.56,.64,1); --spring-soft: cubic-bezier(.22,1.3,.36,1); --ease: cubic-bezier(.2,0,0,1);
-  --font: "Google Sans Flex", "Google Sans", system-ui, sans-serif;
-  --l-green: #45b649; --l-orange: #f26b21; --l-white: #f4f6f5; --l-grey: #4a4f55;
+  --paper: #e9efeb;
+  --paper2: #dfe7e2;
+  --ink: #10201a;
+  --ink2: #4b5a54;
+  --line: #c3cec8;
+  --blue: #0b57d0;
+  --star: #a8c7fa;
+  --ok: #1b7a3d;
+  --wip: #9a5a00;
+  --plan: #5d6b65;
+  --bmc: #ffdd00;
+  --font: "Google Sans Flex", system-ui, sans-serif;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --w: 1180px;
 }
 html[data-theme="dark"] {
-  --bg: #0e1513; --c1: #161d1b; --c2: #1a2120; --c3: #252b2a; --c4: #2f3634; --line: #3f4947;
-  --on: #dde4e1; --on2: #bec9c5; --on3: #89938f;
-  --primary: #83d5c6; --on-primary: #003731; --pc: #005047; --on-pc: #9ff2e2;
-  --sc: #334b46; --on-sc: #cde8e1;
-  --pink: #5d1137; --on-pink: #ffd9e3; --pink-a: #ffb0c9;
-  --yellow: #574400; --on-yellow: #ffe17d; --yellow-a: #ecc248;
-  --violet: #4b3a8c; --on-violet: #e8ddff; --violet-a: #cdbdff;
-  --orange: #7a2f00; --on-orange: #ffdbca; --orange-a: #ffb68f;
-  --sky: #0a457f; --on-sky: #d3e4ff; --sky-a: #a2c9ff;
-  --mint: #00522b; --on-mint: #b9f1c9; --mint-a: #9ed4ae;
-  --teal: #83d5c6; --error: #ffb4ab;
-  color-scheme: dark;
+  --paper: #0d1714;
+  --paper2: #15211d;
+  --ink: #e3ebe7;
+  --ink2: #a3b2ab;
+  --line: #2c3a35;
+  --blue: #a8c7fa;
+  --ok: #7fd69a;
+  --wip: #f2b35b;
+  --plan: #8c9a94;
 }
-html[data-theme="dark"] .tile .tag { background: #00000040; }
-html[data-theme="dark"] header nav a.cta:hover { background: #a0eee0; }
-.site-tools { display: flex; gap: 6px; margin-left: 10px; }
-header .brand { white-space: nowrap; }
-@media (max-width: 520px) { .site-tools { margin-left: 4px; gap: 4px; } .site-tools .tool { height: 36px; min-width: 36px; padding: 0 8px; } header nav a[href="#shop"] { display: none !important; } }
-.site-tools .tool { height: 40px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 20px; background: var(--c2); color: var(--on); font: 700 14px var(--font); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: border-radius .4s var(--spring), background .2s; }
-.site-tools .tool:hover { border-radius: 12px; background: var(--c3); }
-.site-tools .tool svg.i { width: 20px; height: 20px; }
-body { transition: background .3s, color .3s; }
-* { box-sizing: border-box; margin: 0; }
-html { scroll-behavior: smooth; }
-html, body { overflow-x: clip; }
-body { background: var(--bg); color: var(--on); font: 400 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; font-variation-settings: "ROND" 60; }
-a { color: var(--primary); text-decoration: none; font-weight: 600; }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
-.round { font-variation-settings: "ROND" 100; }
-svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; }
-h2 { font-size: clamp(32px, 2.6vw + 22px, 68px); line-height: 1.04; font-weight: 600; letter-spacing: -.03em; margin-bottom: clamp(12px, 1.4vw, 18px); text-wrap: balance; font-variation-settings: "ROND" 100, "wdth" 105; }
-h2 em { font-style: normal; color: var(--primary); }
-.kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: .4px; color: var(--primary); background: var(--pc); padding: 6px 14px; border-radius: 20px; margin-bottom: 18px; }
-.lead { color: var(--on2); font-size: clamp(16px, .45vw + 14.4px, 20px); line-height: 1.55; max-width: 720px; margin-bottom: clamp(26px, 3.4vw, 48px); text-wrap: pretty; }
-section { position: relative; }
-section.wrap { padding-top: clamp(80px, 9vw, 150px); padding-bottom: 20px; }
-
-header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px) saturate(1.5); }
-header .wrap { display: flex; align-items: center; gap: 12px; height: 72px; }
-.logo { width: 38px; height: 38px; animation: spin 24s linear infinite; }
-.brand { font-weight: 700; font-size: 22px; letter-spacing: -.3px; }
-header nav { margin-left: auto; display: flex; gap: 2px; align-items: center; }
-header nav a { color: var(--on2); padding: 10px 16px; border-radius: 22px; font-size: 15px; font-weight: 600; transition: background .25s, color .2s, border-radius .4s var(--spring); }
-header nav a:hover { background: var(--c2); color: var(--on); border-radius: 12px; }
-header nav a.cta { background: var(--primary); color: var(--on-primary); margin-left: 8px; }
-header nav a.cta:hover { background: #00574d; }
-
-.btns { display: flex; gap: 12px; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px; border-radius: 30px; border: 0; font: 700 17px var(--font); cursor: pointer; text-decoration: none;
-  transition: border-radius .45s var(--spring), transform .45s var(--spring), background .25s, box-shadow .3s; }
-.btn:hover { border-radius: 18px; }
-.btn:active { border-radius: 12px; transform: scale(.96); }
-.btn.fill { background: var(--primary); color: var(--on-primary); }
-.btn.grad { background: var(--on); color: var(--bg); }
-.btn.tonal { background: var(--sc); color: var(--on-sc); }
-.btn.small { height: 46px; padding: 0 22px; font-size: 15px; }
-.btn[disabled] { opacity: .38; pointer-events: none; }
-.btn svg { width: 22px; height: 22px; fill: currentColor; }
-
-/* Lumia 735, drawn in CSS */
-.lumia { --c: var(--l-green); position: relative; width: 240px; aspect-ratio: 68.7 / 134.7; border-radius: 11% / 5.6%; background: var(--c);
-  padding: 6px; box-shadow: inset 0 0 0 1px #ffffff40, inset -6px -8px 18px #00000026, 0 30px 60px #00302a33, 0 8px 18px #00302a22; }
-.lumia.mini { width: 120px; padding: 3px; }
-main { overflow-x: clip; }
-.lumia.orange { --c: var(--l-orange); } .lumia.white { --c: var(--l-white); } .lumia.grey { --c: var(--l-grey); }
-/* Other models, same drawing with their own proportions and finish */
-.lumia.l550 { --c: #1c1d1f; aspect-ratio: 72 / 136.1; border-radius: 9% / 4.8%; }
-.lumia.l650 { --c: linear-gradient(90deg, #9da3a8, #e9ecee 12%, #c9cdd0 50%, #eef0f1 88%, #9da3a8); aspect-ratio: 70.9 / 142; border-radius: 10% / 5%; padding: 4px; }
-.lumia.l640 { --c: #1b1c1e; aspect-ratio: 72.2 / 141.3; border-radius: 8% / 4.2%; }
-.lumia.l830 { --c: var(--l-green); aspect-ratio: 70.7 / 139.4; border-radius: 6% / 3%; }
-.lumia.redmi { --c: linear-gradient(160deg, #d9c3a1, #b89c74); aspect-ratio: 70.4 / 139.5; border-radius: 13% / 6.6%; }
-.lumia.redmi .glass { background: linear-gradient(160deg, #f3f3f1, #dcdcd8 60%); }
-.lumia.redmi .screen { top: 12.5%; bottom: 12.5%; left: 5%; right: 5%; }
-.lumia.l650 .glass, .lumia.l550 .glass { border-radius: 8% / 4%; }
-.lumia .glass { position: relative; width: 100%; height: 100%; border-radius: 9.5% / 4.9%; background: linear-gradient(160deg, #1b1d1f, #050607 60%); overflow: hidden; }
-.lumia .glass::before { content: ""; position: absolute; left: 50%; top: 4.6%; width: 21%; height: 1%; transform: translateX(-50%); border-radius: 9px; background: #2a2d30; }
-.lumia .glass::after { content: ""; position: absolute; left: 70%; top: 4.1%; width: 3.6%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a5a, #0a0c0e 70%); }
-.lumia .screen { position: absolute; left: 4.6%; right: 4.6%; top: 11.2%; bottom: 10.2%; overflow: hidden; background: #000; border-radius: 2px; }
-.lumia .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .5s var(--ease); }
-.lumia .glass > .screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, #ffffff1c 0%, transparent 36%); pointer-events: none; }
-
-/* hero */
-.hero { padding: 56px 28px 30px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 30px; align-items: center; min-height: calc(100vh - 72px); }
-.pill { display: inline-flex; gap: 10px; align-items: center; padding: 6px 16px 6px 6px; border-radius: 24px; background: var(--c2); color: var(--on); font-size: 15px; font-weight: 600; margin-bottom: 28px; }
-.pill b { background: var(--primary); color: var(--on-primary); border-radius: 18px; padding: 4px 12px; font-size: 13px; }
-.hero h1 { font-size: clamp(60px, 9vw, 128px); line-height: .92; font-weight: 700; letter-spacing: -4px; font-variation-settings: "ROND" 100, "wdth" 110; }
-.hero h1 .w { display: inline-block; opacity: 0; transform: translateY(60%) rotate(4deg); animation: rise .9s var(--spring-soft) forwards; }
-.hero h1 em { font-style: normal; color: var(--primary); }
-@keyframes rise { to { opacity: 1; transform: none; } }
-.hero p { color: var(--on2); font-size: 21px; margin: 28px 0 38px; max-width: 500px; text-wrap: pretty; }
-.hero > div:first-child { position: relative; z-index: 2; }
-.stats { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
-.stats div { display: flex; flex-direction: column; padding: 16px 22px; border-radius: 26px; min-width: 130px; transition: border-radius .5s var(--spring), transform .5s var(--spring); }
-.stats div:nth-child(1) { background: var(--pink); color: var(--on-pink); }
-.stats div:nth-child(2) { background: var(--yellow); color: var(--on-yellow); }
-.stats div:nth-child(3) { background: var(--violet); color: var(--on-violet); }
-.stats div:hover { border-radius: 44px; transform: rotate(-2deg) scale(1.04); }
-.stats b { font-size: 32px; font-weight: 800; line-height: 1.1; }
-.stats span { font-size: 14px; opacity: .8; }
-.stage { position: relative; height: 680px; }
-.stage .morph { position: absolute; left: 50%; top: 50%; width: 820px; height: 820px; margin: -410px 0 0 -410px; z-index: 0; }
-.stage .morph.m2 { width: 210px; height: 210px; left: 8%; top: 74%; margin: 0; }
-.stage .morph.m3 { width: 150px; height: 150px; left: 80%; top: 6%; margin: 0; }
-.stage .lumia { position: absolute; z-index: 1; will-change: transform; }
-.stage .l1 { width: 214px; left: 2%; top: 150px; --r: -11deg; }
-.stage .l2 { width: 214px; right: 2%; top: 120px; --r: 10deg; }
-.stage .l3 { width: 280px; left: 50%; top: 50px; margin-left: -140px; z-index: 2; --r: 0deg; }
-.stage .lumia { transform: translateY(var(--py, 0px)) rotate(var(--r)); }
-
-/* marquee */
-.marquee { overflow: hidden; padding: 70px 0 10px; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.marquee .row { display: flex; gap: 26px; width: max-content; animation: slide 60s linear infinite; padding: 20px 0 40px; }
-.marquee:hover .row { animation-play-state: paused; }
-.marquee .lumia { width: 170px; transition: transform .5s var(--spring); }
-.marquee .lumia:hover { transform: translateY(-14px) rotate(-3deg) scale(1.04); }
-@keyframes slide { to { transform: translateX(-50%); } }
-
-/* why */
-.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.why > div { border-radius: 40px; padding: 30px; display: flex; flex-direction: column; gap: 8px; transition: border-radius .6s var(--spring), transform .6s var(--spring); }
-.why > div:hover { border-radius: 64px; transform: translateY(-6px); }
-.why b { font-size: 24px; font-weight: 700; letter-spacing: -.3px; margin-top: 10px; }
-.why span { font-size: 16px; opacity: .85; }
-.why .w1 { background: var(--sky); color: var(--on-sky); --a: var(--sky-a); }
-.why .w2 { background: var(--mint); color: var(--on-mint); --a: var(--mint-a); }
-.why .w3 { background: var(--yellow); color: var(--on-yellow); --a: var(--yellow-a); }
-.why .w4 { background: var(--violet); color: var(--on-violet); --a: var(--violet-a); }
-.why .w5 { background: var(--pc); color: var(--on-pc); --a: var(--primary); }
-.why .w6 { background: var(--pink); color: var(--on-pink); --a: var(--pink-a); }
-.ico { position: relative; width: 72px; height: 72px; display: grid; place-items: center; flex: none; }
-.ico > svg.sh { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--a, var(--primary)); transition: transform .8s var(--spring); }
-.ico > svg.i { position: relative; width: 34px; height: 34px; fill: #fff; }
-*:hover > .ico > svg.sh { transform: rotate(60deg) scale(1.08); }
-
-/* customize */
-.custom { display: grid; grid-template-columns: 420px 1fr; gap: 60px; align-items: center; background: var(--c1); border-radius: 48px; padding: 50px; }
-.custom .lumia { width: 320px; margin: 0 auto; }
-.picker h3 { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
-.picker p { color: var(--on2); margin-bottom: 18px; }
-.walls { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 40px; }
-.walls button { width: 84px; aspect-ratio: 9/16; border-radius: 42px; border: 4px solid transparent; padding: 0; cursor: pointer; overflow: hidden; background: #000; transition: border-radius .5s var(--spring), transform .5s var(--spring), border-color .2s; }
-.walls button img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.walls button:hover { transform: translateY(-5px); border-radius: 24px; }
-.walls button.on { border-color: var(--primary); border-radius: 18px; }
-.segs { display: inline-flex; background: var(--c3); border-radius: 30px; padding: 5px; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
-.segs button { border: 0; background: none; color: var(--on2); font: 700 15px var(--font); padding: 12px 20px; border-radius: 24px; cursor: pointer; transition: background .3s var(--ease), color .2s, border-radius .4s var(--spring); }
-.segs button.on { background: var(--primary); color: var(--on-primary); border-radius: 12px; }
-.wname { margin-top: 16px; color: var(--on3); font-size: 14px; }
-
-/* bento */
-.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
-.tile { position: relative; overflow: hidden; border-radius: 44px; padding: 34px; min-height: 360px; display: flex; flex-direction: column; transition: border-radius .6s var(--spring); }
-.tile:hover { border-radius: 28px; }
-.tile h3 { font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -.5px; position: relative; z-index: 1; }
-.tile p { opacity: .85; max-width: 420px; position: relative; z-index: 1; }
-.tile .tag { align-self: flex-start; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 12px; margin-bottom: 16px; background: #ffffff99; }
-.t-big { grid-column: span 4; } .t-sm { grid-column: span 2; } .t-md { grid-column: span 3; }
-.g1 { background: var(--violet); color: var(--on-violet); }
-.g2 { background: var(--pc); color: var(--on-pc); }
-.g3 { background: var(--pink); color: var(--on-pink); }
-.g4 { background: var(--yellow); color: var(--on-yellow); }
-.bars { display: flex; gap: 8px; align-items: flex-end; height: 90px; margin-top: auto; }
-.bars i { flex: 1; border-radius: 30px; background: var(--primary); animation: bar 1.4s var(--spring) infinite alternate; }
-.bars i:nth-child(2n) { animation-delay: -.5s; } .bars i:nth-child(3n) { animation-delay: -1s; }
-@keyframes bar { from { height: 30%; border-radius: 30px; } to { height: 100%; border-radius: 12px; } }
-
-/* status */
-.status { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.scol { background: var(--c1); border-radius: 36px; padding: 30px; }
-.scol h3 { display: flex; align-items: center; gap: 12px; font-size: 21px; margin-bottom: 14px; }
-.scol h3 i { width: 18px; height: 18px; border-radius: 6px; transform: rotate(45deg); }
-.scol.ok h3 i { background: var(--primary); }
-.scol.wip h3 i { background: var(--yellow-a); border-radius: 50%; }
-.scol.no h3 i { background: var(--violet-a); border-radius: 3px; }
-.scol ul { list-style: none; padding: 0; }
-.scol li { padding: 11px 0; border-top: 1px solid var(--line); color: var(--on2); font-size: 16px; }
-.scol li b { color: var(--on); font-weight: 700; }
-.updated { color: var(--on3); font-size: 14px; margin-top: 16px; }
-
-/* shop */
-.shop { --pc: #9ff2e2; --on-pc: #00201c; position: relative; overflow: hidden; border-radius: 56px; padding: 60px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; background: #121a18; color: #f5fbf8; }
-html[data-theme="dark"] .shop { background: #1b2523; box-shadow: inset 0 0 0 1px #ffffff14; }
-.shop .tag-offer { display: inline-block; margin-bottom: 12px; padding: 6px 14px; border-radius: 12px; background: #ffe17d; color: #231b00; font-size: 13px; font-weight: 700; }
-.shop .morph { position: absolute; width: 560px; height: 560px; left: -80px; top: -60px; opacity: 1; }
-.product { position: relative; height: 520px; }
-.product .lumia { position: absolute; width: 250px; left: 50%; margin-left: -150px; top: 10px; transform: rotate(-6deg); box-shadow: 0 40px 80px #0008; }
-.sd { position: absolute; right: 8%; bottom: 40px; width: 110px; aspect-ratio: 11/15; background: linear-gradient(160deg, #2b2f3a, #14161c); border-radius: 6px 26px 6px 6px; box-shadow: 0 30px 50px #000a, inset 0 0 0 1px #ffffff20; transform: rotate(10deg); display: flex; flex-direction: column; justify-content: center; align-items: center; color: #eef0f6; font-weight: 800; }
-.sd b { font-size: 34px; letter-spacing: -1px; }
-.sd span { font-size: 11px; color: #a3a9b8; letter-spacing: 2px; }
-.sd::before { content: ""; position: absolute; top: 8px; left: 12px; right: 30px; height: 26px; background: repeating-linear-gradient(90deg, #d4b45c 0 7px, transparent 7px 11px); opacity: .8; border-radius: 2px; }
-.price { display: flex; align-items: baseline; gap: 12px; margin: 18px 0 6px; flex-wrap: wrap; }
-.price b { font-size: 84px; font-weight: 800; letter-spacing: -3px; line-height: 1; color: var(--pc); }
-.price span { color: #c9d3cf; }
-.incl { list-style: none; padding: 0; margin: 22px 0 28px; display: grid; gap: 10px; }
-.incl li { display: flex; gap: 12px; align-items: flex-start; color: #c9d3cf; }
-.incl li::before { content: ""; flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 9px; background: var(--pc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m9.5 16.2-4-4 1.4-1.4 2.6 2.6 6.6-6.6 1.4 1.4z' fill='%2300201c'/%3E%3C/svg%3E") center/18px no-repeat; }
-.incl li b { color: #fff; }
-.shop .btn.grad { background: var(--pc); color: var(--on-pc); }
-.shop .btn.tonal { background: #ffffff1f; color: #fff; }
-.fine { font-size: 13px; color: #9aa6a2; margin-top: 18px; max-width: 520px; }
-.soon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
-.soonc { display: flex; gap: 16px; align-items: center; background: var(--c1); border-radius: 30px; padding: 16px; overflow: hidden; transition: border-radius .5s var(--spring), background .2s; }
-.soonc:hover { border-radius: 18px; background: var(--c2); }
-.soonc .lumia { width: 58px; flex: none; padding: 2px; box-shadow: 0 6px 14px #00302a33; }
-.soonc div:last-child, .soonc.ask { display: flex; flex-direction: column; }
-.soonc b { font-size: 16px; color: var(--on); }
-.soonc span { font-size: 13px; color: var(--on2); font-weight: 400; }
-.soonc em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--primary); margin-top: 2px; }
-.soonc.ask { justify-content: center; background: var(--pc); }
-
-/* devices and installer */
-.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 40px; }
-.dev { background: var(--c1); border: 3px solid transparent; border-radius: 32px; padding: 22px; cursor: pointer; transition: border-radius .5s var(--spring), background .2s, border-color .2s; }
-.dev:hover { background: var(--c2); border-radius: 20px; }
-.dev.sel { border-color: var(--primary); border-radius: 20px; background: var(--pc); }
-.dev.soon { cursor: default; }
-.dev .shape { width: 48px; height: 48px; margin-bottom: 12px; }
-.dev:hover .shape { animation: spin 3s linear infinite; }
-.dev h3 { font-size: 18px; font-weight: 700; }
-.dev .code { color: var(--on2); font-size: 13px; }
-.chip { display: inline-block; margin-top: 12px; padding: 4px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; }
-.chip.ok { background: var(--primary); color: var(--on-primary); }
-.chip.soon { background: var(--c3); color: var(--on2); }
-.installer { border-radius: 48px; padding: 44px; background: var(--c1); }
-.roadmap { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8px 0 10px; padding: 0; }
-.roadmap a { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 26px; background: var(--bg); color: var(--on); text-decoration: none; height: 100%; transition: border-radius .5s var(--spring), transform .5s var(--spring); }
-.roadmap a:hover { border-radius: 14px; transform: translateY(-3px); }
-.roadmap b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-size: 15px; }
-.roadmap span { font-weight: 700; font-size: 16px; }
-.roadmap em { font-style: normal; font-size: 13px; color: var(--on2); font-weight: 400; }
-.roadmap-note { color: var(--on2); margin: 0 0 18px; }
-.steps { display: flex; flex-direction: column; gap: 6px; }
-.step { scroll-margin-top: 190px; background: var(--bg); padding: 30px 32px; display: grid; grid-template-columns: 56px 1fr 150px; gap: 24px; border-radius: 12px; align-items: start; }
-.step:first-child { border-radius: 36px 36px 12px 12px; }
-.step:last-child { border-radius: 12px 12px 36px 36px; }
-.num { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--c3); font-weight: 700; font-size: 18px; transition: border-radius .5s var(--spring), background .3s, transform .5s var(--spring); }
-.step.done .num { background: var(--primary); color: var(--on-primary); border-radius: 16px; transform: rotate(45deg); }
-.step.done .num > * , .step.done .num { }
-.step h3 { font-size: 23px; font-weight: 700; margin-bottom: 8px; }
-.step p, .step li { color: var(--on2); }
-.step b { color: var(--on); }
-.step ul, .step ol { padding-left: 22px; margin: 8px 0 14px; }
-.step li { margin: 5px 0; }
-.step .note { font-size: 14px; margin-top: 12px; }
-.need { display: grid; gap: 8px; margin: 16px 0 6px; }
-.need > div { display: flex; gap: 14px; align-items: flex-start; background: var(--c1); border-radius: 22px; padding: 14px 16px; }
-.need > div > b { flex: none; width: 32px; height: 32px; border-radius: 12px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); }
-.need span { color: var(--on2); font-size: 14px; }
-.need strong { display: block; color: var(--on); font-size: 15px; }
-.art { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.art .cap { font-size: 13px; color: var(--on2); }
-.screen.sd2, .screen.pc { display: grid; place-content: center; justify-items: center; gap: 6px; background: #0e1513; color: #a9b8b4; font-size: 10px; text-align: center; line-height: 1.3; }
-.screen.sd2 svg, .screen.pc svg { width: 34px; height: 34px; fill: #9ff2e2; }
-.screen.flash { display: grid; place-items: center; background: #000; }
-.screen.flash svg { width: 46px; fill: #fff; }
-.screen.lk { background: #000; padding: 14% 10%; display: flex; flex-direction: column; gap: 7px; }
-.screen.lk i { display: block; height: 5px; width: 90%; border-radius: 3px; background: #c9d3d0; opacity: .75; }
-.screen.lk i.s { width: 55%; }
-.warn { background: var(--yellow); color: var(--on-yellow); border-radius: 20px; padding: 14px 18px; margin-top: 14px; font-size: 14px; }
-.check { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--on); cursor: pointer; user-select: none; font-weight: 600; }
-.check input { width: 22px; height: 22px; accent-color: var(--primary); }
-details { margin-top: 12px; font-size: 14px; }
-details summary { cursor: pointer; font-weight: 600; }
-details .check { margin-top: 10px; }
-details .btns { margin-top: 10px; }
-code { background: var(--c3); padding: 2px 8px; border-radius: 6px; font-size: 14px; }
-.phone-status { position: sticky; top: 80px; z-index: 5; display: flex; gap: 16px; align-items: center; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border: 2px solid var(--c3); border-radius: 30px; padding: 16px 22px; margin-bottom: 18px; box-shadow: 0 12px 30px #00302a1a; transition: border-radius .5s var(--spring), border-color .3s; }
-.phone-status .big-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--c4); transition: border-radius .5s var(--spring); }
-.phone-status[data-kind="ok"] { border-color: var(--primary); border-radius: 18px; }
-.phone-status[data-kind="ok"] .big-dot { background: var(--primary); border-radius: 6px; transform: rotate(45deg); }
-.phone-status[data-kind="busy"] .big-dot { background: var(--yellow-a); animation: spin 1.2s linear infinite; border-radius: 6px; }
-.phone-status[data-kind="error"] { border-color: var(--error); }
-.phone-status[data-kind="error"] .big-dot { background: var(--error); }
-.phone-status .t { font-weight: 700; font-size: 18px; }
-.phone-status .h { color: var(--on2); font-size: 14px; margin-top: 2px; }
-.phone-status .ps-text { flex: 1; min-width: 0; }
-.ps-bar { height: 10px; border-radius: 5px; background: var(--c3); overflow: hidden; margin-top: 10px; display: none; }
-.ps-bar > i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 5px; transition: width .3s var(--ease); }
-.ps-pct { font-size: 13px; color: var(--on2); margin-top: 4px; font-variant-numeric: tabular-nums; }
-.usb { background: var(--c1); border-radius: 24px; padding: 18px; margin-top: 16px; }
-.usb .state { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 12px; }
-.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c4); }
-.dot.on { background: var(--primary); border-radius: 4px; transform: rotate(45deg); }
-.bar { height: 10px; border-radius: 5px; background: var(--c3); overflow: hidden; margin-top: 12px; display: none; }
-.bar > i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 5px; transition: width .3s; }
-pre.log { margin-top: 12px; max-height: 160px; overflow: auto; font-size: 12px; color: var(--on2); white-space: pre-wrap; }
-pre.log:empty { display: none; }
-
-footer { color: var(--on2); font-size: 14px; padding: 60px 0 80px; margin-top: 80px; background: var(--c1); border-radius: 56px 56px 0 0; }
-footer p { margin-bottom: 8px; }
-footer .fb { display: flex; align-items: center; gap: 10px; color: var(--on); font-weight: 700; font-size: 20px; margin-bottom: 16px; }
-
-/* reveal: spring rise, staggered by --d */
-.reveal { opacity: 0; transform: translateY(60px) scale(.96); transition: opacity .7s var(--ease), transform 1s var(--spring-soft); transition-delay: var(--d, 0s); }
-.reveal.in { opacity: 1; transform: none; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-dialog#preorder { margin: auto; box-sizing: border-box; border: 0; border-radius: 40px; padding: 0; background: var(--bg); color: var(--on); width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 30px 80px #0005; }
-dialog#preorder[open] { animation: pop .6s var(--spring); }
-@keyframes pop { from { transform: scale(.85) translateY(30px); opacity: 0; border-radius: 80px; } }
-dialog#preorder::backdrop { background: #00302a55; backdrop-filter: blur(6px); }
-#po-form { padding: 30px; display: flex; flex-direction: column; gap: 12px; }
-#po-form h3 { font-size: 24px; }
-.po-sub { color: var(--on2); font-size: 15px; }
-.po-fine { font-size: 12.5px; color: var(--on3); }
-#po-form label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--on2); flex: 1; }
-#po-form input { width: 100%; min-width: 0; font: 16px var(--font); color: var(--on); background: var(--c2); border: 2px solid transparent; border-radius: 16px; padding: 12px 14px; outline: none; transition: border-color .2s, border-radius .4s var(--spring); }
-#po-form input:focus { border-color: var(--primary); border-radius: 10px; }
-.po-row { display: flex; gap: 10px; }
-.po-done { color: var(--primary); font-size: 14px; font-weight: 600; }
-#po-form .btn.grad { background: var(--primary); color: var(--on-primary); }
-
-@media (max-width: 900px) {
-  .hero { grid-template-columns: 1fr; min-height: 0; }
-  .stage .glow { width: 480px; height: 480px; margin: -240px 0 0 -240px; filter: none; }
-  .stage { height: 520px; overflow: hidden; }
-  .stage .l1, .stage .l2 { width: 160px; }
-  .stage .l3 { width: 220px; margin-left: -110px; }
-  .stage .morph { width: 420px; height: 420px; margin: -210px 0 0 -210px; }
-  header nav a:not(.cta) { display: none; }
-  .custom { grid-template-columns: 1fr; gap: 30px; }
-  .status { grid-template-columns: 1fr; }
-  .shop { grid-template-columns: 1fr; padding: 30px 22px; }
-  .soon-grid { grid-template-columns: 1fr 1fr; }
-  .roadmap { grid-template-columns: 1fr 1fr; }
-  .step { grid-template-columns: 1fr; padding: 24px; }
-  .art { display: none; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 18px/1.55 var(--font); font-variation-settings: "ROND" 30;
+  -webkit-font-smoothing: antialiased;
 }
-@media (max-width: 700px) {
-  body { font-size: 15px; line-height: 1.5; }
-  .wrap { padding: 0 14px; }
-  .kicker { font-size: 12px; padding: 4px 11px; margin-bottom: 10px; }
-  header .wrap { height: 58px; } .logo { width: 30px; height: 30px; } .brand { font-size: 18px; }
-  header nav a.cta { padding: 8px 16px; font-size: 14px; }
-  header nav a[href="#shop"] { display: inline-block; font-size: 14px; padding: 8px 10px; }
-  .hero { padding: 22px 14px 0; gap: 0; }
-  .pill { margin-bottom: 16px; font-size: 12.5px; }
-  .hero h1 { font-size: 56px; letter-spacing: -2px; }
-  .hero p { font-size: 15.5px; margin: 14px 0 20px; }
-  .btns { gap: 8px; }
-  .btn { height: 50px; padding: 0 20px; font-size: 15px; }
-  .hero .btns .btn { flex: 1; justify-content: center; padding: 0 10px; font-size: 14.5px; }
-  .hero .btns .btn svg { display: none; }
-  .stats { gap: 6px; margin-top: 16px; flex-wrap: nowrap; }
-  .stats div { min-width: 0; flex: 1; padding: 10px 12px; border-radius: 20px; }
-  .stats b { font-size: 21px; } .stats span { font-size: 11px; line-height: 1.25; }
-  .stage { height: 360px; margin-top: 10px; }
-  .stage .l1, .stage .l2 { width: 118px; top: 80px; }
-  .stage .l3 { width: 160px; margin-left: -80px; top: 24px; }
-  .stage .morph { width: 330px; height: 330px; margin: -165px 0 0 -165px; }
-  .stage .morph.m2 { width: 110px; height: 110px; } .stage .morph.m3 { width: 80px; height: 80px; }
-  .shop { grid-template-columns: 128px 1fr; gap: 14px; padding: 20px 18px; border-radius: 34px; align-items: start; }
-  .shop .morph { width: 300px; height: 300px; left: -90px; top: -70px; }
-  .product { height: 250px; grid-row: 1 / 3; }
-  .shop h3.round, .price { grid-column: 2; }
-  .shop .tag-offer { grid-column: 2; justify-self: start; margin-bottom: 0; align-self: end; }
-  .product .lumia { width: 118px; left: 0; margin-left: 0; top: 4px; transform: rotate(-4deg); }
-  .sd { width: 54px; right: -4px; bottom: 8px; border-radius: 4px 12px 4px 4px; }
-  .sd b { font-size: 18px; } .sd span { font-size: 6px; letter-spacing: 1px; }
-  .sd::before { top: 4px; left: 6px; right: 14px; height: 12px; background: repeating-linear-gradient(90deg, #d4b45c 0 3px, transparent 3px 5px); }
-  .shop h3.round { font-size: 21px !important; }
-  .price { margin: 6px 0 0; gap: 4px; flex-direction: column; }
-  .price b { font-size: 46px; letter-spacing: -1.5px; }
-  .price span { font-size: 12px; }
-  .incl { grid-column: 1 / -1; margin: 0; gap: 6px; font-size: 14px; }
-  .incl li::before { width: 20px; height: 20px; border-radius: 7px; background-size: 15px; }
-  .shop > div:last-child { display: contents; }
-  .shop > div:last-child > .btns { grid-column: 1 / -1; }
-  .shop > div:last-child > .btns .btn { flex: 1; justify-content: center; }
-  .fine { grid-column: 1 / -1; margin-top: 0; font-size: 12px; }
-  .soon-grid { gap: 8px; margin-top: 10px; } .soonc { padding: 10px; gap: 10px; border-radius: 22px; } .soonc .lumia { width: 38px; }
-  .soonc b { font-size: 13.5px; } .soonc span { font-size: 11.5px; }
-  .marquee { padding: 40px 0 0; }
-  .marquee .row { gap: 12px; animation-duration: 45s; padding: 10px 0 20px; }
-  .marquee .lumia { width: 104px; padding: 3px; }
-  .custom { grid-template-columns: 132px 1fr; gap: 16px; align-items: start; padding: 16px; border-radius: 32px; }
-  .custom .lumia { width: 132px; padding: 3px; }
-  .picker h3 { font-size: 15px; margin: 0 0 6px; }
-  .picker p { display: none; }
-  .walls { gap: 5px; margin-bottom: 16px; flex-wrap: nowrap; }
-  .walls button { width: 34px; border-radius: 17px; border-width: 2px; }
-  .walls button.on { border-radius: 10px; }
-  .segs { padding: 3px; border-radius: 18px; gap: 2px; display: flex; flex-wrap: nowrap; margin: 0 0 6px !important; }
-  .segs button { padding: 8px 3px; font-size: 11.5px; border-radius: 14px; flex: 1; }
-  .wname { margin-top: 6px; font-size: 12px; }
-  .bars { height: 50px; gap: 4px; }
-  .status { gap: 8px; }
-  .updated { font-size: 12px; }
-  .installer { padding: 10px; border-radius: 28px; }
-  .phone-status { top: 64px; padding: 12px 14px; gap: 12px; border-radius: 20px; }
-  .phone-status .t { font-size: 15px; } .phone-status .h { font-size: 12.5px; }
-  .roadmap a { flex-direction: row; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 20px; }
-  .roadmap b { width: 26px; height: 26px; font-size: 12px; }
-  .roadmap span { font-size: 13px; } .roadmap em { display: none; }
-  .roadmap-note { font-size: 13px; margin-bottom: 10px; }
-  .step { grid-template-columns: 36px 1fr; gap: 12px; padding: 16px 14px; }
-  .step:first-child { border-radius: 24px 24px 8px 8px; } .step:last-child { border-radius: 8px 8px 24px 24px; }
-  .num { width: 34px; height: 34px; font-size: 15px; }
-  .step.done .num { border-radius: 11px; }
-  .step h3 { font-size: 17px; margin: 4px 0 6px; }
-  .step p, .step li { font-size: 14px; }
-  .step ul, .step ol { padding-left: 18px; margin: 6px 0 10px; }
-  .step .note { font-size: 12.5px; }
-  .need > div { padding: 10px 12px; border-radius: 16px; gap: 10px; }
-  .need > div > b { width: 26px; height: 26px; border-radius: 9px; font-size: 13px; }
-  .need strong { font-size: 14px; } .need span { font-size: 12.5px; }
-  .usb { padding: 12px; border-radius: 18px; }
-  .btn.small { height: 44px; padding: 0 14px; font-size: 13px; }
-  .check { margin-top: 10px; font-size: 14px; }
-  .warn { font-size: 13px; padding: 10px 14px; }
-  footer { padding: 34px 0 44px; font-size: 12.5px; border-radius: 34px 34px 0 0; margin-top: 50px; }
-  #po-form { padding: 20px; gap: 9px; } #po-form .btns .btn { flex: 1; justify-content: center; }
-}
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } .hero h1 .w { opacity: 1; transform: none; } }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--blue); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+img { max-width: 100%; display: block; }
+.wrap { width: min(var(--w), 100% - 48px); margin-inline: auto; }
+h1, h2, h3 { font-weight: 700; font-variation-settings: "ROND" 100, "opsz" 144; margin: 0; letter-spacing: -0.02em; }
+h2 { font-size: clamp(36px, 5.2vw, 64px); line-height: 1.02; letter-spacing: -0.035em; max-width: 14ch; }
+h3 { font-size: 22px; line-height: 1.2; }
+p { margin: 0; }
+.lede { font-size: clamp(19px, 1.6vw, 22px); color: var(--ink2); max-width: 58ch; }
 
-/* Privacy: six big plain statements */
-.priv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; }
-.priv > div { display: flex; flex-direction: column; gap: 6px; padding-top: 22px; border-top: 2px solid var(--c3, #0002); }
-.priv b { font-size: 30px; font-weight: 700; letter-spacing: -.6px; font-variation-settings: "ROND" 100; color: var(--primary); }
-.priv span { color: var(--on2); font-size: 17px; }
-/* Shop: one row, swipe */
-.shoprow { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 2px 18px; scrollbar-width: none; }
-.shoprow::-webkit-scrollbar { display: none; }
-.pcard { flex: 0 0 240px; scroll-snap-align: start; border-radius: 36px; padding: 22px; background: var(--c1, #0000000a); display: flex; flex-direction: column; gap: 14px; color: var(--on); }
-.pcard .lumia { width: 120px; align-self: center; transform: rotate(-5deg); }
-.pcard.main { flex-basis: 520px; flex-direction: row; align-items: center; background: #121a18; color: #f5fbf8; }
-.pcard.main .lumia { width: 160px; }
-.pinfo { display: flex; flex-direction: column; gap: 8px; }
-.pname { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
-.psub { font-size: 14px; opacity: .75; }
-.pcard em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--primary); }
-.pcard.ask { justify-content: center; }
-.pcard.main .btn { background: #9df0dc; color: #00382d; align-self: flex-start; margin-top: 4px; }
-.sdpick { display: flex; gap: 6px; }
-.sdpick button { font: 600 13px var(--font); border: 0; border-radius: 14px; padding: 8px 12px; background: #ffffff1a; color: inherit; cursor: pointer; transition: border-radius .4s var(--spring), background .2s; }
-.sdpick button.on { background: #9ff2e2; color: #00201c; border-radius: 8px; }
-.pprice b { font-size: 30px; font-weight: 700; margin-right: 8px; }
-.pprice span { font-size: 13px; opacity: .75; }
-.tag-offer { align-self: flex-start; padding: 5px 12px; border-radius: 12px; background: #ffe17d; color: #231b00; font-size: 12px; font-weight: 700; }
-.shopfine { margin-top: 10px; font-size: 13px; color: var(--on3); max-width: 760px; }
-@media (max-width: 760px) {
-  .priv { grid-template-columns: 1fr 1fr; gap: 26px 20px; } .priv b { font-size: 22px; } .priv span { font-size: 14px; }
-  .pcard.main { flex-basis: 86vw; flex-direction: column; }
-}
+/* ---------- header ---------- */
+header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+header .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; font-variation-settings: "ROND" 100; }
+.brand svg { width: 28px; height: 28px; }
+header nav { display: flex; gap: 24px; margin-left: auto; font-size: 16px; }
+header nav a { text-decoration: none; color: var(--ink2); }
+header nav a:hover { color: var(--ink); }
+.site-tools { display: flex; gap: 6px; }
+.tool { font: 600 13px var(--font); color: var(--ink2); background: none; border: 1px solid var(--line); border-radius: 999px; height: 34px; min-width: 34px; padding: 0 10px; cursor: pointer; display: grid; place-items: center; }
+.tool .i { width: 16px; height: 16px; fill: currentColor; }
+@media (max-width: 760px) { header nav a:not(.go) { display: none; } header .wrap { gap: 14px; } }
 
-/* 3D coverflow of real screens */
-.cover { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; padding: 40px calc(50% - 130px) 30px; perspective: 1100px; scrollbar-width: none; }
-.cover::-webkit-scrollbar { display: none; }
-.cover figure { flex: 0 0 260px; margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; transform-style: preserve-3d; transition: transform .25s ease-out, opacity .25s; will-change: transform; }
-.cover .lumia { width: 210px; box-shadow: 0 40px 60px -24px #0007; }
-.cover figcaption { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
-.cover figcaption b { font-size: 20px; letter-spacing: -.3px; }
-.cover figcaption span { font-size: 14px; color: var(--on2); }
-.cover-dots { display: flex; justify-content: center; gap: 8px; }
-.cover-dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--on3, #0003); transition: width .3s var(--spring), background .3s; cursor: pointer; }
-.cover-dots i.on { width: 26px; background: var(--primary); }
-/* hero phones follow the pointer in 3D */
-.stage { perspective: 1200px; }
-.stage .tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.2,.9,.1,1); }
-/* installer: which phone */
-.model { margin: 26px 0 10px; padding: 22px; border-radius: 32px; background: var(--c1, #0000000a); }
-.model > b { font-size: 18px; }
-.model-pick { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
-.model-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 18px; border-radius: 22px; border: 2px solid transparent; background: var(--sc, #00000010); color: var(--on); font: 700 16px var(--font); cursor: pointer; transition: border-radius .4s var(--spring), background .2s, border-color .2s; }
-.model-pick button small { font-weight: 500; font-size: 12px; opacity: .7; }
-.model-pick button.on { border-color: var(--primary); background: var(--pc); color: var(--on-pc); border-radius: 14px; }
-.model-pick button[data-m="other"].on { border-color: #ba1a1a; background: #ffdad6; color: #410002; }
-.model-note { margin: 0; font-size: 14px; color: var(--on2); }
-.model-note[data-kind="ok"] { color: var(--primary); font-weight: 600; }
-.model-note[data-kind="no"] { color: #ba1a1a; font-weight: 600; }
-.model-note.shake { animation: shake .4s; }
-@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 999px; font: 600 17px var(--font); text-decoration: none; cursor: pointer; border: 0; transition: transform .2s var(--ease), background .2s; }
+.btn:active { transform: scale(.97); }
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn.solid:hover { background: var(--blue); color: #fff; }
+.btn.line { border: 1.5px solid var(--ink); color: var(--ink); background: none; }
+.btn.line:hover { background: var(--ink); color: var(--paper); }
+.btn.small { height: 40px; padding: 0 18px; font-size: 15px; }
+.btn.fill { background: var(--ink); color: var(--paper); }
+.btn.tonal { background: var(--paper2); color: var(--ink); border: 1px solid var(--line); }
 .btn.locked { opacity: .45; }
-/* shop cards keep their own height */
-.shoprow { align-items: flex-start; }
-@media (max-width: 760px) {
-  .cover { padding: 30px calc(50% - 110px) 20px; }
-  .cover figure { flex-basis: 220px; }
-  .cover .lumia { width: 170px; }
-}
+.btn[disabled] { opacity: .4; cursor: default; }
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
 
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; padding: 56px 0 96px; }
+.hero h1 { font-size: clamp(64px, 11.5vw, 172px); line-height: .9; letter-spacing: -0.055em; font-variation-settings: "ROND" 100, "opsz" 144, "wght" 760; }
+.hero h1 span { display: block; }
+.hero .lede { margin: 36px 0 36px; }
+.hero .fine { margin-top: 18px; font-size: 15px; color: var(--ink2); }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .device { justify-self: center; } }
 
-/* The story: pinned while you scroll, every part driven by one value (--p, 0 to 1) */
-.story { position: relative; height: 320vh; }
-.story-pin { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: minmax(280px, 1fr) 1.3fr; align-items: center; gap: 40px; max-width: 1240px; margin: 0 auto; padding: 0 28px; overflow: hidden; }
-.story-text { position: relative; height: 260px; }
-.st { position: absolute; inset: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; opacity: 0; transform: translateY(24px); transition: opacity .5s, transform .6s cubic-bezier(.2,.9,.1,1); }
-.st.on { opacity: 1; transform: none; }
-.st-k { font: 700 14px var(--font); color: var(--primary); letter-spacing: 2px; }
-.st b { font-size: clamp(34px, 4.6vw, 64px); line-height: 1; letter-spacing: -2px; font-variation-settings: "ROND" 100; }
-.st span:last-child { font-size: 19px; color: var(--on2); max-width: 420px; }
-.story-stage { position: relative; height: min(80vh, 640px); color: var(--on); }
-.st-laptop { position: absolute; left: 0; top: 50%; width: 62%; translate: 0 -50%; opacity: calc((var(--p) - .28) * 6); transform: translateX(calc((1 - min(1, max(0, (var(--p) - .28) * 5))) * -40px)); }
-.st-laptop { opacity: clamp(0, (var(--p) - .28) * 6, 1); }
-.story[data-phase="3"] .st-laptop { opacity: clamp(0, (.72 - var(--p)) * 6, 1); }
-.st-bar { transform-box: fill-box; transform-origin: left; transform: scaleX(clamp(0, (var(--p) - .36) / .26, 1)); }
-.st-cable { position: absolute; left: 44%; top: 46%; width: 26%; color: var(--on3, #0005); }
-.st-cable path { stroke-dasharray: 1; stroke-dashoffset: clamp(0, 1 - (var(--p) - .3) * 8, 1); }
-.story[data-phase="3"] .st-cable { opacity: clamp(0, (.7 - var(--p)) * 8, 1); }
-.st-phone { position: absolute; top: 50%; right: 11%; width: 240px; translate: 0 -50%; perspective: 1200px; transition: right .6s cubic-bezier(.2,.9,.1,1), top .6s cubic-bezier(.2,.9,.1,1); }
-.st-device { width: 240px; transition: filter .3s; transform: rotateY(calc(var(--turn) * 1deg)) rotateX(calc(var(--tilt) * 1deg)) scale(var(--zoom)); filter: grayscale(var(--grey)) brightness(calc(1 - var(--grey) * .45)); box-shadow: 0 50px 80px -30px #0008; }
-.st-ring { position: absolute; inset: -34px; opacity: clamp(0, (var(--p) - .34) * 8, 1); }
-.story[data-phase="3"] .st-ring { opacity: clamp(0, (.68 - var(--p)) * 10, 1); }
-.st-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.st-ring circle { fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, (var(--p) - .36) / .26, 1)); }
-.st-dead { position: absolute; inset: 0; background: #0b0d0c; display: grid; place-items: center; color: #6b7270; opacity: clamp(0, (.64 - var(--p)) * 12, 1); z-index: 2; }
-.st-dead svg { width: 38%; }
-.st-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
-.story[data-shot="1"] .s1, .story[data-shot="2"] .s2, .story[data-shot="3"] .s3 { opacity: 1; }
-@media (max-width: 860px) {
-  .story { height: 300vh; }
-  .story-pin { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 0; padding-top: 90px; }
-  .story-text { height: 170px; }
-  .st b { font-size: 34px; }
-  .st span:last-child { font-size: 15px; }
-  .story-stage { height: 60vh; }
-  .st-laptop { width: 74%; left: 2%; top: 22%; }
-  .st-cable { display: none; }
-  .st-phone, .st-device { width: 150px; }
-  .st-phone { right: calc(50% - 75px); top: 62%; }
-  .story[data-phase="2"] .st-phone { right: 6%; top: 66%; }
-}
+/* the phone: generic slab, no brand. Its screen switches on once */
+.device { width: clamp(240px, 26vw, 330px); aspect-ratio: 9 / 18.6; border-radius: 44px; background: #1c2421; padding: 12px; box-shadow: inset 0 0 0 2px #2e3935, 0 40px 80px -30px rgba(16, 32, 26, .45); position: relative; }
+.device::before { content: ""; position: absolute; top: 22px; left: 50%; width: 54px; height: 6px; margin-left: -27px; border-radius: 3px; background: #0c110f; z-index: 2; }
+.device .glass { position: relative; width: 100%; height: 100%; border-radius: 33px; overflow: hidden; background: #000; }
+.device .glass img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity .9s var(--ease), transform 1.2s var(--ease); }
+.device .boot { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .5s var(--ease); }
+.device .boot svg { width: 34%; fill: var(--star); transform: scale(0) rotate(-90deg); }
+.device.on .boot svg { animation: bloom 1.5s var(--ease) forwards; }
+.device.lit .boot { opacity: 0; }
+.device.lit .glass img { opacity: 1; transform: none; }
+@keyframes bloom { 0% { transform: scale(0) rotate(-90deg); } 45% { transform: scale(1) rotate(0); } 100% { transform: scale(.92) rotate(120deg); } }
+@media (prefers-reduced-motion: reduce) { .device .glass img { opacity: 1; transform: none; transition: none; } .device .boot { display: none; } }
 
-/* ---- Layout pass, December 2026: whole phones, no orphans, compact on phones ---- */
-.lumia .screen img { image-rendering: auto; }
+/* ---------- sections ---------- */
+section { padding: 104px 0; border-top: 1px solid var(--line); }
+.split { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; gap: 32px; } section { padding: 72px 0; } }
+.split .lede { margin-top: 24px; }
 
-.bento-hint { display: none; justify-content: center; gap: 6px; margin-top: 6px; }
-.bento-hint i { width: 6px; height: 6px; border-radius: 3px; background: var(--c4); transition: width .3s var(--ease), background .3s; }
-.bento-hint i.on { width: 20px; background: var(--primary); }
-/* Bento: text and a whole phone side by side, the card as tall as the phone */
-.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.tile, .tile:has(.shot) { min-height: 0; padding: clamp(26px, 3vw, 40px); border-radius: 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; overflow: hidden; }
-.tile:hover { border-radius: 30px; }
-.tile-t { align-self: start; display: flex; flex-direction: column; }
-.tile h3 { font-size: clamp(22px, 1vw + 14px, 28px); line-height: 1.15; letter-spacing: -.02em; margin-bottom: 10px; }
-.tile p { font-size: 16px; line-height: 1.5; max-width: 34ch; opacity: .85; }
-.tile .tag { margin-bottom: 14px; }
-.tile .shot { position: relative; width: clamp(170px, 15vw, 210px); padding: 5px; transform: rotate(0); transition: transform .7s var(--spring); box-shadow: inset 0 0 0 1px #ffffff40, 0 24px 40px -18px #0006; }
-.tile:hover .shot { transform: translateY(-6px) rotate(-2deg); }
-@media (max-width: 1000px) and (min-width: 641px) {
-  .bento { grid-template-columns: 1fr; }
-  .tile .shot { width: 190px; }
-}
-@media (max-width: 640px) {
-  .bento { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -14px; padding: 4px 14px 10px; scroll-padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .bento::-webkit-scrollbar { display: none; }
-  .tile, .tile:has(.shot) { flex: 0 0 min(84%, 330px); scroll-snap-align: start; grid-template-columns: 1fr; grid-template-rows: auto 1fr; padding: 22px 22px 24px; border-radius: 32px; gap: 18px; }
-  .tile h3 { font-size: 21px; margin-bottom: 6px; }
-  .tile p { font-size: 15px; line-height: 1.45; }
-  .tile .tag { font-size: 12px; padding: 4px 10px; margin-bottom: 10px; }
-  .tile .shot { width: 64%; justify-self: center; align-self: end; padding: 4px; }
-  .tile:hover .shot { transform: none; }
-  .bento-hint { display: flex; }
-}
+/* facts: a plain definition list */
+.facts { display: grid; gap: 0; margin: 0; }
+.facts div { display: grid; grid-template-columns: 200px 1fr; gap: 24px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.facts div:first-child { padding-top: 6px; }
+.facts dt { font-weight: 650; font-size: 19px; }
+.facts dd { margin: 0; color: var(--ink2); }
+@media (max-width: 600px) { .facts div { grid-template-columns: 1fr; gap: 4px; } }
 
-/* Why: three equal cards; one per row on phones */
-.why { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.why > div { padding: clamp(24px, 2.4vw, 32px); border-radius: 36px; }
-.why span { font-size: 16px; line-height: 1.5; }
-@media (max-width: 760px) {
-  .why { grid-template-columns: 1fr; gap: 10px; }
-  .why > div { display: grid; grid-template-columns: 52px 1fr; column-gap: 16px; row-gap: 2px; align-items: start; padding: 18px 20px; border-radius: 28px; }
-  .why > div .ico { grid-row: span 2; width: 52px; height: 52px; }
-  .ico > svg.i { width: 26px; height: 26px; }
-  .why b { font-size: 18px; margin-top: 2px; }
-  .why span { font-size: 14.5px; line-height: 1.45; }
-}
+/* devices: a table, the honest state of each one */
+.devtable { width: 100%; border-collapse: collapse; margin-top: 48px; font-size: 17px; }
+.devtable th { text-align: left; font-weight: 500; color: var(--ink2); font-size: 14px; padding: 0 0 12px; border-bottom: 1.5px solid var(--ink); }
+.devtable td { padding: 18px 16px 18px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.devtable td:first-child { font-weight: 650; font-size: 19px; }
+.devtable td:nth-child(2) { color: var(--ink2); }
+.devtable tr.ready td:first-child::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 10px; vertical-align: -1px; background: var(--star); clip-path: url(#cookie-clip); }
+.state { display: inline-block; font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.state.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.state.wip { color: var(--wip); background: color-mix(in srgb, var(--wip) 13%, transparent); }
+.state.plan { color: var(--plan); background: color-mix(in srgb, var(--plan) 12%, transparent); }
+.devnote { margin-top: 28px; color: var(--ink2); max-width: 64ch; }
+@media (max-width: 640px) { .devtable td:nth-child(2) { display: none; } .devtable th:nth-child(2) { display: none; } }
 
-/* The story: pinned on large screens, stacked on phones */
-.story { height: 260vh; }
-.story-list { display: none; }
-@media (max-width: 860px) {
-  .story { display: none; }
-  .story-list { display: grid; gap: 10px; padding-top: 34px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .story { display: none; }
-  .story-list { display: grid; gap: 12px; padding-top: 40px; }
-}
-.sl { display: grid; grid-template-columns: 92px 1fr; gap: 20px; align-items: center; background: var(--c1); border-radius: 30px; padding: 16px 20px 16px 16px; }
-.sl-art .lumia { width: 92px; padding: 3px; box-shadow: 0 12px 24px -10px #0006; }
-.sl-t { display: flex; flex-direction: column; gap: 4px; margin: 0; }
-.sl-t b { font-size: 21px; line-height: 1.15; letter-spacing: -.02em; font-variation-settings: "ROND" 100; }
-.sl-t span:last-child { color: var(--on2); font-size: 15px; line-height: 1.45; }
-.sl-t .st-k { font-size: 12px; }
-.sl-dead { display: grid; place-items: center; background: #0b0d0c; color: #6b7270; }
-.sl-dead svg { width: 42%; }
-.sl-inst { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; background: #0e1513; color: #a9b8b4; font-size: 8px; font-weight: 600; }
-.sl-inst i { width: 64%; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #9ff2e2 72%, #ffffff22 72%); }
+/* what works today */
+.works { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; }
+.works h3 { font-size: 17px; font-weight: 600; color: var(--ink2); margin-bottom: 12px; font-variation-settings: "ROND" 30; letter-spacing: 0; }
+.works ul { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 32px; }
+.works li { padding: 9px 0; break-inside: avoid; display: flex; gap: 10px; align-items: baseline; }
+.works .y li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transform: translateY(-1px); }
+.works .n li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--wip); transform: translateY(-1px); }
+@media (max-width: 760px) { .works { grid-template-columns: 1fr; gap: 28px; } }
 
-/* Status: four columns that fold */
-.status { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
-.scol.test h3 i { background: var(--sky-a); border-radius: 50% 50% 50% 4px; }
-.scol li { line-height: 1.45; }
-@media (max-width: 700px) {
-  .status { grid-template-columns: 1fr; gap: 10px; }
-  .scol { padding: 20px 22px; border-radius: 28px; }
-  .scol h3 { font-size: 18px; margin-bottom: 8px; }
-  .scol li { padding: 9px 0; font-size: 15px; }
-}
+/* screens: a strip that runs past the edge */
+.strip { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 48px max(24px, (100vw - var(--w)) / 2) 12px; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip figure { margin: 0; flex: none; width: clamp(200px, 22vw, 260px); scroll-snap-align: center; }
+.strip img { width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 26px; background: #000; }
+.strip figcaption { margin-top: 12px; font-size: 15px; color: var(--ink2); }
 
-/* Devices: tidy cards, one row each on phones */
-.devices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 32px; }
-@media (max-width: 1000px) { .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.dev { display: grid; grid-template-columns: 44px 1fr; grid-template-areas: "shape chip" "text text"; gap: 14px 12px; align-items: center; padding: 20px 22px 22px; border-radius: 28px; }
-.dev .shape { grid-area: shape; } .dev-t { grid-area: text; } .dev .chip { grid-area: chip; justify-self: end; }
-.dev .shape { width: 44px; height: 44px; margin: 0; }
-.dev-t { min-width: 0; }
-.dev h3 { font-size: 17px; line-height: 1.25; }
-.dev .code { font-size: 13px; line-height: 1.4; }
-.dev .chip { margin: 0; align-self: center; white-space: nowrap; font-size: 12px; padding: 5px 12px; }
-@media (max-width: 700px) {
-  .devices { grid-template-columns: 1fr; gap: 8px; margin-bottom: 24px; }
-  .dev { grid-template-columns: 36px 1fr auto; grid-template-areas: "shape text chip"; gap: 12px; padding: 14px 16px; border-radius: 22px; }
-  .dev .shape { width: 36px; height: 36px; }
-  .dev h3 { font-size: 16px; } .dev .code { font-size: 12.5px; }
-  /* the installer status sits in the flow on phones (it needs a PC anyway) */
-  .phone-status { position: relative; top: auto; }
-  .installer { padding: 14px; }
-  .roadmap { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
-  .roadmap li { flex: 0 0 auto; }
-  .roadmap a { min-height: 44px; }
-}
+/* shop, coffee */
+.shop { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; }
+.price { font-size: clamp(48px, 6vw, 80px); font-weight: 700; letter-spacing: -0.04em; font-variation-settings: "ROND" 100; line-height: 1; }
+.sdpick { display: flex; gap: 8px; margin: 22px 0; }
+.sdpick button { font: 600 15px var(--font); padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+.sdpick button.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+@media (max-width: 760px) { .shop { grid-template-columns: 1fr; } }
+.coffee { background: var(--bmc); color: #1b1b1b; border: 0; text-align: center; padding: 120px 0; }
+.coffee h2 { margin: 0 auto; max-width: 18ch; }
+.coffee p { margin: 20px auto 40px; max-width: 46ch; font-size: 19px; }
+.bmc { display: inline-flex; align-items: center; gap: 14px; background: #1b1b1b; color: #fff; text-decoration: none; font: 700 24px var(--font); padding: 22px 40px; border-radius: 999px; font-variation-settings: "ROND" 100; transition: transform .2s var(--ease); }
+.bmc:hover { color: #fff; transform: scale(1.04); }
+.bmc svg { width: 30px; height: 30px; fill: var(--bmc); }
 
-/* Tap targets */
-@media (max-width: 520px) {
-  .site-tools .tool { height: 44px; min-width: 44px; border-radius: 22px; }
-  header nav a.cta { min-height: 44px; display: inline-flex; align-items: center; }
-}
-.segs button { min-height: 44px; }
-.sdpick button { min-height: 44px; padding: 8px 14px; }
-.cover-dots { gap: 0; }
-.cover-dots i { position: relative; width: 20px; height: 44px; background: none !important; border-radius: 0; }
-.cover-dots i::before { content: ""; position: absolute; left: 6px; right: 6px; top: 18px; height: 8px; border-radius: 4px; background: var(--on3); transition: background .3s; }
-.cover-dots i.on { width: 38px; }
-.cover-dots i.on::before { background: var(--primary); }
-@media (max-width: 760px) { .pcard.main .lumia { width: 140px; } }
+footer { padding: 56px 0 72px; font-size: 15px; color: var(--ink2); }
+footer p + p { margin-top: 10px; }
+footer .brand { margin-bottom: 18px; color: var(--ink); }
 
-/* Hero phones: bigger on phones */
-@media (max-width: 700px) {
-  .stage { height: min(118vw, 470px); margin-top: 18px; }
-  .stage .l3 { width: min(52vw, 210px); margin-left: calc(min(52vw, 210px) / -2); top: 8px; }
-  .stage .l1, .stage .l2 { width: min(37vw, 150px); top: 64px; }
-  .stage .l1 { left: -2%; } .stage .l2 { right: -2%; }
-  .stage .morph { width: 360px; height: 360px; margin: -180px 0 0 -180px; }
-  .hero h1 { font-size: clamp(48px, 14.5vw, 64px); }
-  .hero p { font-size: 16px; }
-  .stage .lumia { transform: rotate(var(--r)); }
-  .stats b { font-size: 22px; } .stats span { font-size: 12px; }
-}
+/* ---------- installer (markup driven by app.js) ---------- */
+#install h2 { max-width: 16ch; }
+#install .lede { margin-top: 24px; }
+.installer { margin-top: 48px; }
+.phone-status { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 24px; background: var(--paper2); border: 1px solid var(--line); position: sticky; top: 80px; z-index: 5; }
+.phone-status .big-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; background: var(--plan); }
+.phone-status[data-kind="ok"] .big-dot, .phone-status[data-kind="done"] .big-dot { background: var(--ok); }
+.phone-status[data-kind="busy"] .big-dot, .phone-status[data-kind="work"] .big-dot { background: var(--blue); animation: pulse 1.2s infinite; }
+.phone-status[data-kind="err"] .big-dot, .phone-status[data-kind="error"] .big-dot { background: #c5221f; }
+@keyframes pulse { 50% { opacity: .35; } }
+.ps-text { flex: 1; min-width: 0; }
+.ps-text .t { font-weight: 650; font-size: 19px; }
+.ps-text .h { color: var(--ink2); font-size: 15px; margin-top: 2px; }
+.ps-bar, .bar { display: none; height: 6px; border-radius: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
+.ps-bar i, .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+.ps-pct { font-size: 13px; color: var(--ink2); margin-top: 4px; }
+.model { margin: 32px 0; }
+.model-pick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.model-pick button { font: 600 16px var(--font); text-align: left; padding: 14px 20px; border-radius: 18px; border: 1.5px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+.model-pick button small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
+.model-pick button.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.model-note { margin-top: 12px; font-size: 15px; color: var(--ink2); }
+.model-note[data-kind="ok"] { color: var(--ok); }
+.model-note[data-kind="no"] { color: #c5221f; }
+.shake { animation: shake .4s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.roadmap { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 8px; }
+.roadmap a { display: flex; gap: 10px; align-items: baseline; text-decoration: none; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); font-size: 15px; }
+.roadmap b { font-weight: 700; }
+.roadmap em { font-style: normal; color: var(--ink2); font-size: 13px; }
+.roadmap-note { font-size: 15px; color: var(--ink2); margin: 10px 0 0; }
+.steps { margin-top: 40px; }
+.step { display: grid; grid-template-columns: 56px 1fr; gap: 24px; padding: 40px 0; border-top: 1px solid var(--line); }
+.step .num { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 19px; background: var(--ink); color: var(--paper); }
+.step.done .num { background: var(--ok); }
+.step .art { display: none; }
+.step h3 { margin-bottom: 14px; }
+.step ul, .step ol { padding-left: 20px; margin: 10px 0; }
+.step li { margin: 6px 0; max-width: 70ch; }
+.step p { margin: 10px 0; max-width: 70ch; }
+.need { display: grid; gap: 10px; margin: 16px 0; }
+.need > div { display: flex; gap: 12px; }
+.need b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; border: 1.5px solid var(--ink); }
+.need strong { display: block; }
+.note { font-size: 15px; color: var(--ink2); }
+.warn { padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--wip) 13%, transparent); color: var(--ink); font-size: 15px; margin: 14px 0; }
+.check { display: flex; gap: 10px; align-items: center; margin-top: 16px; font-weight: 600; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.usb { margin: 18px 0; padding: 20px; border-radius: 20px; background: var(--paper2); border: 1px solid var(--line); }
+.usb .state { padding: 0; background: none; display: flex; gap: 10px; align-items: center; font-weight: 600; margin-bottom: 14px; }
+.usb .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--plan); }
+.usb .dot.on, .usb .dot.ok { background: var(--ok); }
+.log { white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; max-height: 220px; overflow: auto; margin: 12px 0 0; color: var(--ink2); }
+.log:empty { display: none; }
+details { margin-top: 16px; }
+summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+#devlist { display: none; }
+@media (max-width: 600px) { .step { grid-template-columns: 1fr; gap: 12px; } .phone-status { top: 72px; } }
 
-/* Make it yours: phone on top, picker below on phones */
-@media (max-width: 700px) {
-  .custom { grid-template-columns: 1fr; gap: 20px; padding: 22px 18px; justify-items: center; }
-  .custom .lumia { width: min(56vw, 210px); padding: 4px; }
-  .picker { width: 100%; }
-  .picker h3 { font-size: 16px; margin: 0 0 8px; }
-  .walls { gap: 8px; justify-content: space-between; }
-  .walls button { width: calc((100% - 32px) / 5); max-width: 56px; border-radius: 20px; }
-  .segs { width: 100%; }
-  .segs button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
-  #themes { margin-left: 0 !important; margin-top: 6px !important; }
-}
-/* ---------- Hero, December 2026: "Recycle your old phone." ---------- */
-.hero { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); padding-top: 28px; padding-bottom: 8px; min-height: 0; }
-@media (min-width: 901px) { .stage { height: min(660px, calc(100svh - 190px)); min-height: 560px; } .stage .l3 { width: min(290px, calc((100svh - 260px) * .5)); margin-left: calc(min(290px, calc((100svh - 260px) * .5)) / -2); } }
-.hero h1 { font-size: clamp(54px, 6.6vw, 108px); line-height: .95; letter-spacing: -.045em; }
-.hero h1 .w { transform: translateY(40%); }
-.hero p { font-size: clamp(17px, .5vw + 14px, 20px); margin: 26px 0 32px; max-width: 540px; }
-.hero .btn.fill { box-shadow: 0 10px 30px color-mix(in srgb, var(--primary) 35%, transparent); }
-.proof { list-style: none; padding: 0; margin: 26px 0 0; display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--on2); font-size: 14.5px; font-weight: 600; }
-.proof li { display: inline-flex; align-items: center; gap: 6px; }
-.proof svg.i { width: 18px; height: 18px; color: var(--primary); }
-.stage .glow { position: absolute; left: 50%; top: 46%; width: 620px; height: 620px; margin: -310px 0 0 -310px; border-radius: 50%; z-index: 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 30%, transparent), transparent 72%); filter: blur(10px); pointer-events: none; }
-.stage .l1, .stage .l2 { opacity: .9; filter: saturate(.9) brightness(.92); }
-html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filter: none; }
-.stage .l1 { width: 200px; left: 4%; top: 170px; --r: -9deg; }
-.stage .l2 { width: 200px; right: 4%; top: 140px; --r: 8deg; }
-.stage .l3 { width: 290px; margin-left: -145px; top: 30px; box-shadow: inset 0 0 0 1px #ffffff40, inset -6px -8px 18px #00000026, 0 50px 90px #00000055, 0 12px 24px #00000033; }
-.lumia .screen.reel img { opacity: 0; transition: opacity .55s var(--ease), transform .75s var(--ease); transform-origin: var(--ox, 50%) var(--oy, 50%); }
-.lumia .screen.reel img.on { opacity: 1; transform: none; }
-.lumia .screen.reel img.pre.t-up { transform: translateY(14%); }
-.lumia .screen.reel img.pre.t-open { transform: scale(.55); }
-.lumia .screen.reel img.pre.t-back { transform: scale(1.06); }
-.lumia .screen.reel img.pre.t-left { transform: translateX(18%); }
-.lumia .screen.reel img.out.t-open { transform: scale(1.05); }
-.lumia .screen.reel img.out.t-back { transform: scale(.9); }
-.lumia .screen.reel img.out.t-left { transform: translateX(-18%); }
-.reel-cap { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 3; width: max-content; max-width: min(92%, 400px);
-  display: flex; flex-direction: column; gap: 0; overflow: hidden; border-radius: 16px; background: color-mix(in srgb, var(--c2) 88%, transparent); backdrop-filter: blur(14px);
-  color: var(--on); font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px #0003; }
-.reel-cap span { padding: 9px 16px 10px; text-align: center; transition: opacity .3s; }
-.reel-cap span.fade { opacity: 0; }
-.reel-cap i { display: block; height: 3px; width: 100%; background: var(--primary); transform-origin: 0 50%; transform: scaleX(0); }
-/* What works today, right under the hero */
-.proofbar { padding-top: 8px; padding-bottom: 10px; }
-.pb-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
-.pb-head b { font-size: 15px; letter-spacing: .2px; color: var(--on); }
-.pb-head a { font-size: 14px; }
-.pb { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.pb li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 18px; background: var(--c1); border: 1px solid var(--c3); font-size: 14px; font-weight: 600; color: var(--on2); }
-.pb li i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #3fb27f; }
-.pb li.wip i { background: #e0a526; } .pb li.test i { background: #5b8def; } .pb li.no i { background: #8a8f8d; }
-.pb li.no { color: var(--on3); }
-@media (max-width: 900px) {
-  .hero { grid-template-columns: 1fr; min-height: 0; }
-  .stage .glow { width: 480px; height: 480px; margin: -240px 0 0 -240px; filter: none; }
-  .stage { height: 600px; }
-  .stage .l3 { width: 260px; margin-left: -130px; }
-}
-@media (max-width: 700px) {
-  .hero { padding: 18px 14px 0; }
-  .pill { margin-bottom: 14px; }
-  .hero h1 { font-size: clamp(46px, 13.4vw, 60px); letter-spacing: -.04em; }
-  .hero p { font-size: 15.5px; margin: 14px 0 18px; }
-  .hero .btns { flex-direction: column; gap: 8px; }
-  .hero .btns .btn { flex: none; width: 100%; height: 52px; font-size: 16px; }
-  .hero .btns .btn svg { display: inline; width: 20px; height: 20px; }
-  .proof { margin-top: 14px; gap: 4px 14px; font-size: 13px; }
-  .proof svg.i { width: 16px; height: 16px; }
-  .stage { height: min(128vw, 540px); margin-top: 12px; }
-  .stage .glow { width: 320px; height: 320px; margin: -160px 0 0 -160px; filter: none; }
-  .stage .l3 { width: min(58vw, 236px); margin-left: calc(min(58vw, 236px) / -2); top: 6px; }
-  .stage .l1, .stage .l2 { width: min(36vw, 150px); top: 70px; }
-  .stage .l1 { left: -3%; } .stage .l2 { right: -3%; }
-  .reel-cap { font-size: 12.5px; bottom: 0; }
-  .reel-cap span { padding: 7px 12px 8px; }
-  .pb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 4px; }
-  .pb::-webkit-scrollbar { display: none; }
-  .pb li { white-space: nowrap; font-size: 13px; padding: 7px 12px; }
-}
-@media (prefers-reduced-motion: reduce) { .reel-cap i { display: none; } }
-/* Try it in your browser */
-.try { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: center; padding: clamp(28px, 4vw, 56px); border-radius: 48px; background: var(--c1); border: 1px solid var(--c3); overflow: hidden; }
-.try .lead { margin-bottom: 26px; }
-.try-n { margin-top: 14px; font-size: 14px; color: var(--on3); }
-.try-phone { position: relative; justify-self: center; display: block; }
-.try-phone .lumia { width: 230px; transform: rotate(4deg); transition: transform .6s var(--spring); }
-.try-phone:hover .lumia { transform: rotate(0) scale(1.03); }
-.try-play { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--primary); color: var(--on-primary); box-shadow: 0 16px 40px #0006; transition: transform .4s var(--spring); }
-.try-play svg { width: 44px; height: 44px; fill: currentColor; margin-left: 4px; }
-.try-phone:hover .try-play { transform: scale(1.1); }
-/* Questions */
-.faq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
-.faq details { border-radius: 26px; background: var(--c1); border: 1px solid var(--c3); padding: 0; transition: border-radius .4s var(--spring); }
-.faq details[open] { border-radius: 18px; }
-.faq summary { cursor: pointer; list-style: none; padding: 20px 24px; font-weight: 700; font-size: 17px; display: flex; justify-content: space-between; gap: 12px; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; color: var(--primary); font-size: 22px; line-height: 1; transition: transform .3s; }
-.faq details[open] summary::after { transform: rotate(45deg); }
-.faq details p { padding: 0 24px 20px; color: var(--on2); font-size: 15.5px; }
-@media (max-width: 760px) {
-  .try { grid-template-columns: 1fr; border-radius: 32px; gap: 24px; padding: 26px 20px; }
-  .try-phone .lumia { width: min(52vw, 200px); }
-  .faq { grid-template-columns: 1fr; }
-  .faq summary { padding: 16px 18px; font-size: 16px; }
-  .faq details p { padding: 0 18px 16px; font-size: 14.5px; }
-}
-
-/* Support the project: a big Buy me a coffee button above the footer */
-.coffee { padding: 72px 0 24px; text-align: center; }
-.coffee h2 { font-size: clamp(28px, 5vw, 44px); margin: 0 0 10px; }
-.coffee p { margin: 0 auto 28px; max-width: 560px; color: var(--muted, inherit); opacity: .85; }
-.bmc { display: inline-flex; align-items: center; gap: 14px; min-height: 72px; padding: 0 40px; border-radius: 36px; background: #ffdd00; color: #1a1a1a; font: 800 21px var(--font); text-decoration: none; box-shadow: 0 10px 30px rgba(255, 221, 0, .28); transition: border-radius .25s, transform .15s; }
-.bmc:hover { border-radius: 22px; }
-.bmc:active { transform: scale(.96); border-radius: 16px; }
-.bmc svg { width: 30px; height: 30px; }
-@media (max-width: 480px) { .bmc { width: 100%; justify-content: center; padding: 0 20px; font-size: 19px; } }
+dialog { border: 0; border-radius: 28px; padding: 28px; max-width: 460px; width: calc(100% - 32px); background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgba(10, 20, 16, .5); }
+dialog h3 { margin-bottom: 8px; }
+dialog label { display: block; font-size: 14px; font-weight: 600; margin-top: 12px; }
+dialog input { display: block; width: 100%; margin-top: 6px; font: 16px var(--font); padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper2); color: var(--ink); }
+.po-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.po-sub, .po-fine, .po-done { font-size: 14px; color: var(--ink2); margin: 8px 0; }
+dialog .btns { margin-top: 18px; }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <path id="cookie" d="M100.00 50.00 L99.70 52.17 L98.86 54.27 L97.57 56.26 L96.02 58.11 L94.40 59.84 L92.90 61.50 L91.68 63.14 L90.84 64.86 L90.38 66.73 L90.25 68.77 L90.34 71.00 L90.47 73.36 L90.47 75.78 L90.17 78.13 L89.47 80.29 L88.30 82.14 L86.68 83.61 L84.68 84.68 L82.42 85.38 L80.04 85.80 L77.68 86.08 L75.48 86.38 L73.48 86.86 L71.73 87.64 L70.18 88.77 L68.77 90.25 L67.40 92.02 L65.98 93.91 L64.43 95.76 L62.69 97.37 L60.77 98.57 L58.68 99.24 L56.49 99.33 L54.27 98.86 L52.09 97.94 L50.00 96.73 L48.02 95.43 L46.13 94.25 L44.30 93.33 L42.45 92.80 L40.54 92.67 L38.50 92.90 L36.32 93.37 L34.02 93.91 L31.64 94.33 L29.27 94.45 L27.03 94.13 L25.00 93.30 L23.27 91.96 L21.87 90.17 L20.79 88.07 L19.96 85.80 L19.28 83.53 L18.59 81.41 L17.78 79.53 L16.71 77.93 L15.32 76.61 L13.62 75.48 L11.64 74.43 L9.53 73.36 L7.44 72.16 L5.55 70.73 L4.04 69.04 L3.02 67.10 L2.55 64.96 L2.63 62.69 L3.16 60.38 L3.98 58.11 L4.91 55.94 L5.75 53.87 L6.33 51.91 L6.54 50.00 L6.33 48.09 L5.75 46.13 L4.91 44.06 L3.98 41.89 L3.16 39.62 L2.63 37.31 L2.55 35.04 L3.02 32.90 L4.04 30.96 L5.55 29.27 L7.44 27.84 L9.53 26.64 L11.64 25.57 L13.62 24.52 L15.32 23.39 L16.71 22.07 L17.78 20.47 L18.59 18.59 L19.28 16.47 L19.96 14.20 L20.79 11.93 L21.87 9.83 L23.27 8.04 L25.00 6.70 L27.03 5.87 L29.27 5.55 L31.64 5.67 L34.02 6.09 L36.32 6.63 L38.50 7.10 L40.54 7.33 L42.45 7.20 L44.30 6.67 L46.13 5.75 L48.02 4.57 L50.00 3.27 L52.09 2.06 L54.27 1.14 L56.49 0.67 L58.68 0.76 L60.77 1.43 L62.69 2.63 L64.43 4.24 L65.98 6.09 L67.40 7.98 L68.77 9.75 L70.18 11.23 L71.73 12.36 L73.48 13.14 L75.48 13.62 L77.68 13.92 L80.04 14.20 L82.42 14.62 L84.68 15.32 L86.68 16.39 L88.30 17.86 L89.47 19.71 L90.17 21.87 L90.47 24.22 L90.47 26.64 L90.34 29.00 L90.25 31.23 L90.38 33.27 L90.84 35.14 L91.68 36.86 L92.90 38.50 L94.40 40.16 L96.02 41.89 L97.57 43.74 L98.86 45.73 L99.70 47.83 Z"/>
+    <clipPath id="cookie-clip" clipPathUnits="objectBoundingBox"><use href="#cookie" transform="scale(.01)"/></clipPath>
   </defs>
 </svg>
 
 <header>
   <div class="wrap">
-    <svg class="logo" viewBox="0 0 100 100"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fb8"/><stop offset=".5" stop-color="#ffb35c"/><stop offset="1" stop-color="#5fe0c8"/></linearGradient></defs><use href="#cookie" fill="#006b5f"/></svg>
-    <span class="brand round">Cheip OS</span>
+    <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
     <nav>
-      <a href="#new">New</a><a href="#privacy">Privacy</a>
-      <a href="#detox">Detox</a>
-      <a href="#apps">Apps</a>
-      <a href="#look">Design</a>
-      <a href="#status">Status</a>
+      <a href="#devices">Devices</a>
+      <a href="#today">What works</a>
       <a href="demo/">Live demo</a>
-      <a href="#shop">Shop</a>
-      <a href="#install" class="cta">Install</a>
+      <a href="https://github.com/cheipstudio-cmyk/cheip-os">GitHub</a>
+      <a href="#install" class="go">Install</a>
     </nav>
   </div>
 </header>
 
-
-<main>
+<main id="top">
   <div class="wrap hero">
-    <div class="hero-copy">
-      <span class="pill"><b>0.6.16</b> Free and open source</span>
-      <h1 class="round"><span class="w" style="animation-delay:.05s">Recycle</span><br><em><span class="w" style="animation-delay:.2s">your old phone.</span></em></h1>
-      <p>An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.</p>
+    <div>
+      <h1><span>Recycle</span><span>your old</span><span>phone.</span></h1>
+      <p class="lede">An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.</p>
       <div class="btns">
-        <a class="btn fill" href="demo/"><svg viewBox="0 -960 960 960"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg>Try it in your browser</a>
-        <a class="btn tonal" href="#install"><svg viewBox="0 -960 960 960"><path d="M480-337q-8 0-15-2.5t-13-8.5L308-492q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T365-549l75 75v-286q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v286l75-75q12-12 28.5-11.5T652-548q11 12 11.5 28T652-492L508-348q-6 6-13 8.5t-15 2.5ZM240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Z"/></svg>Install on Lumia 735</a>
+        <a class="btn solid" href="#install">Install it</a>
+        <a class="btn line" href="demo/">Try it in your browser</a>
       </div>
-      <ul class="proof">
-        <li><svg class="i" viewBox="0 -960 960 960"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg>Dual boot: Windows Phone stays</li>
-        <li><svg class="i" viewBox="0 -960 960 960"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg>No account, no ads, no tracking</li>
-        <li><svg class="i" viewBox="0 -960 960 960"><path d="m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z"/></svg>Every line on GitHub</li>
-      </ul>
+      <p class="fine">Free and open source. Version <span id="ver">0.6.21</span>.</p>
     </div>
-    <div class="stage" aria-label="Cheip OS on a Lumia 735: real screens, one after the other">
-      <div class="glow" aria-hidden="true"></div>
-      <div class="lumia orange l1" aria-hidden="true"><div class="glass"><div class="screen"><img src="img/lock.webp" alt="" width="720" height="1280" decoding="async"></div></div></div>
-      <div class="lumia white l2" aria-hidden="true"><div class="glass"><div class="screen"><img src="img/first-widgets.webp" alt="" width="720" height="1280" decoding="async"></div></div></div>
-      <div class="lumia grey l3"><div class="glass"><div class="screen reel" id="hero-screen"><img class="on" src="img/first-home.webp" alt="Cheip OS home on first start: the big clock, Settings, Files, Browser and Store, the dock with Phone, Messages and Camera" width="720" height="1280" fetchpriority="high"></div></div></div>
-      <div class="reel-cap" aria-live="off"><i id="reel-bar"></i><span id="reel-cap">First start: the big clock and four apps</span></div>
+    <div class="device" id="device" aria-label="An old phone switching on with Cheip OS" role="img">
+      <div class="glass">
+        <div class="boot"><svg viewBox="0 0 100 100"><use href="#cookie"/></svg></div>
+        <img src="img/first-home.webp" alt="" width="720" height="1280" fetchpriority="high">
+      </div>
     </div>
   </div>
 
-  <!-- What works today, honestly: right under the hero -->
-  <section class="proofbar wrap" aria-label="What works today">
-    <div class="pb-head"><b>On a real Lumia 735 today</b><a href="#status">Full status</a></div>
-    <ul class="pb">
-      <li class="ok"><i></i>Screen, touch, GPU</li>
-      <li class="ok"><i></i>Wi-Fi and Bluetooth</li>
-      <li class="ok"><i></i>Charging, real battery level</li>
-      <li class="ok"><i></i>Lock screen, PIN or pattern</li>
-      <li class="ok"><i></i>Updates over the air</li>
-      <li class="ok"><i></i>Dual boot with Windows Phone</li>
-      <li class="wip"><i></i>Android apps, slow to start</li>
-      <li class="test"><i></i>Audio and auto-rotate, in testing</li>
-      <li class="no"><i></i>Calls, SMS, camera: not yet</li>
-    </ul>
-  </section>
-
-  <!-- The story, told with the real phone and real screens while you scroll -->
-  <section id="story" class="story" aria-label="A forgotten Lumia, plugged into a PC, brought back by Cheip OS">
-    <div class="story-pin">
-      <div class="story-text">
-        <p class="st st1"><span class="st-k">01</span><b>Forgotten in a drawer.</b><span>Slow, no apps, no updates. The hardware still works.</span></p>
-        <p class="st st2"><span class="st-k">02</span><b>Plug it into a PC.</b><span>Cheip OS installs from the browser. No tools, no accounts.</span></p>
-        <p class="st st3"><span class="st-k">03</span><b>It flies again.</b><span>Smooth, private, with the apps you need.</span></p>
+  <section id="flex">
+    <div class="wrap split">
+      <div>
+        <h2>ChromeOS Flex, for the phones in your drawer.</h2>
+        <p class="lede">Phones and tablets stop getting updates years before they stop working. Cheip OS replaces the abandoned system with a current one, and keeps it current.</p>
       </div>
-      <div class="story-stage">
-        <svg class="st-laptop" viewBox="0 0 520 340" aria-hidden="true">
-          <rect x="40" y="10" width="440" height="280" rx="18" fill="none" stroke="currentColor" stroke-width="3"/>
-          <rect x="60" y="30" width="400" height="240" rx="8" fill="currentColor" opacity=".06"/>
-          <path d="M10 300h500l-24 24H34Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-          <text x="260" y="128" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">Installing Cheip OS</text>
-          <rect x="140" y="148" width="240" height="10" rx="5" fill="currentColor" opacity=".15"/>
-          <rect class="st-bar" x="140" y="148" width="240" height="10" rx="5" fill="var(--primary)"/>
-          <text class="st-pct" x="260" y="190" text-anchor="middle" font-size="15" fill="currentColor" opacity=".7">0%</text>
-        </svg>
-        <svg class="st-cable" viewBox="0 0 400 200" aria-hidden="true"><path d="M10 100 C120 100 150 30 260 60 S360 120 390 110" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" pathLength="1"/></svg>
-        <div class="st-phone">
-          <div class="st-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" pathLength="1"/></svg></div>
-          <div class="lumia grey st-device"><div class="glass"><div class="screen">
-            <div class="st-dead"><svg viewBox="0 0 24 24"><path d="M5 8h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm14 3h1v2h-1Z" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="9.5" width="2" height="5" rx=".4" fill="#ff6b5c"/></svg></div>
-            <img class="st-shot s1" src="img/first-home.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
-            <img class="st-shot s2" src="img/new-switcher.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
-            <img class="st-shot s3" src="img/new-folder-open.webp" alt="" width="720" height="1280" loading="lazy" decoding="async">
-          </div></div></div>
-        </div>
-      </div>
+      <dl class="facts">
+        <div><dt>A real Linux</dt><dd>The mainline kernel, the same one a PC runs, instead of a vendor kernel frozen in 2015.</dd></div>
+        <div><dt>Fast on 1 GB</dt><dd>The home screen and the everyday apps are written in Rust and drawn on the phone's GPU.</dd></div>
+        <div><dt>Updates that keep coming</dt><dd>New versions install from Settings, over Wi-Fi or over the USB cable.</dd></div>
+        <div><dt>More apps when you need them</dt><dd>Linux apps from the Store, and Android apps through Waydroid.</dd></div>
+        <div><dt>Nothing leaves the phone</dt><dd>No account, no ads, no analytics. A Detox mode turns the home quiet when you want less phone.</dd></div>
+      </dl>
     </div>
   </section>
 
-  <!-- The same story, stacked, for phones and reduced motion -->
-  <section class="story-list wrap" aria-label="A forgotten Lumia, plugged into a PC, brought back by Cheip OS">
-    <div class="sl">
-      <div class="sl-art"><div class="lumia grey"><div class="glass"><div class="screen sl-dead"><svg viewBox="0 0 24 24"><path d="M5 8h12a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm14 3h1v2h-1Z" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="9.5" width="2" height="5" rx=".4" fill="#ff6b5c"/></svg></div></div></div></div>
-      <p class="sl-t"><span class="st-k">01</span><b>Forgotten in a drawer.</b><span>Slow, no apps, no updates. The hardware still works.</span></p>
-    </div>
-    <div class="sl">
-      <div class="sl-art"><div class="lumia orange"><div class="glass"><div class="screen sl-inst"><i></i><span>Installing</span></div></div></div></div>
-      <p class="sl-t"><span class="st-k">02</span><b>Plug it into a PC.</b><span>Cheip OS installs from the browser. No tools, no accounts.</span></p>
-    </div>
-    <div class="sl">
-      <div class="sl-art"><div class="lumia white"><div class="glass"><div class="screen"><img src="img/first-home.webp" alt="Cheip OS home on the Lumia" width="720" height="1280" loading="lazy" decoding="async"></div></div></div></div>
-      <p class="sl-t"><span class="st-k">03</span><b>It flies again.</b><span>Smooth, private, with the apps you need.</span></p>
-    </div>
-  </section>
-
-  <section id="new" class="wrap">
-    <span class="kicker">New in 0.6.15</span>
-    <h2 class="round">A home that starts simple. <em>Then becomes yours.</em></h2>
-    <p class="lead">A new phone opens on one big clock, four apps and the dock. Hold anything to change it. Real screens, drawn by the same code that runs on the Lumia. Swipe through.</p>
-    <div class="cover" id="cover">
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/first-home.webp" alt="First start home" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>First start</b><span>A big clock, four apps, the dock</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/first-hold.webp" alt="Editing the big clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Hold to edit</b><span>Remove it or change it</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/first-glass.webp" alt="Customize the big clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Glass or solid</b><span>Colour, size, three readings</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/first-picker.webp" alt="Widget picker" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Widgets</b><span>Pick from live previews</span></figcaption></figure>
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/first-widgets.webp" alt="Big clock with small widgets" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Together</b><span>Small widgets next to the clock</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/first-grid3.webp" alt="Home grid with three columns" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Your grid</b><span>4, 3 or 2 columns</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/first-event.webp" alt="New calendar event" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Calendar</b><span>New events in a sheet</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-switcher.webp" alt="Recent apps with memory" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Memory you can see</b><span>MB per app, freed at once</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-folder-open.webp" alt="Folder" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Folders</b><span>Drop an app on another</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-volume-two.webp" alt="Two volumes" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Two volumes</b><span>Ring and media, like Android</span></figcaption></figure>
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-lock-detox.webp" alt="Detox lock screen" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Detox, everywhere</b><span>Even on the lock screen</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-hero-sheet.webp" alt="Customize" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Yours</b><span>Weather, alarm, memory, battery, events</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-notes.webp" alt="Checklist notes" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Checklists</b><span>Notes that tick off</span></figcaption></figure>
-      <figure><div class="lumia grey"><div class="glass"><div class="screen"><img src="img/new-files.webp" alt="Files" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Files, for real</b><span>Select, copy, move, rename</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-phone.webp" alt="Phone" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Phone</b><span>Recents by day, call back in one tap</span></figcaption></figure>
-      <figure><div class="lumia white"><div class="glass"><div class="screen"><img src="img/new-messages.webp" alt="Messages" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Messages</b><span>Clean threads, search, resend</span></figcaption></figure>
-      <figure><div class="lumia green"><div class="glass"><div class="screen"><img src="img/new-storage.webp" alt="Storage" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Storage</b><span>What takes the space</span></figcaption></figure>
-      <figure><div class="lumia orange"><div class="glass"><div class="screen"><img src="img/new-battery.webp" alt="Battery" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><figcaption><b>Battery, honest</b><span>Screen time and the apps that use it</span></figcaption></figure>
-    </div>
-    <div class="cover-dots" id="cover-dots"></div>
-  </section>
-
-  <section id="try" class="wrap">
-    <div class="try">
-      <div class="try-t">
-        <span class="kicker">Live demo</span>
-        <h2 class="round">Try it <em>before you install.</em></h2>
-        <p class="lead">The real interface runs in your browser, compiled to WebAssembly: the same code as on the phone, with sample contacts, notes and messages. No download, no account.</p>
-        <div class="btns"><a class="btn fill" href="demo/"><svg viewBox="0 -960 960 960"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg>Open the live demo</a></div>
-        <p class="try-n">Works in recent Chrome, Edge, Firefox and Safari. Best on a computer: drag with the mouse like a finger.</p>
-      </div>
-      <a class="try-phone" href="demo/" aria-label="Open the live demo">
-        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/first-home.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-        <span class="try-play"><svg viewBox="0 -960 960 960"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg></span>
-      </a>
+  <section id="devices">
+    <div class="wrap">
+      <h2>One system, many old devices.</h2>
+      <p class="lede" style="margin-top:24px">The Lumia 735 runs it today. Each new device gets its own firmware: the kernel and bootloader built for it, so the installer can put Cheip OS on it from your browser.</p>
+      <table class="devtable">
+        <thead><tr><th>Device</th><th>Made for</th><th>Cheip OS</th></tr></thead>
+        <tbody>
+          <tr class="ready"><td>Lumia 735</td><td>Windows Phone 8.1 / 10, kept alongside</td><td><span class="state ok">Ready</span></td></tr>
+          <tr><td>Lumia 830</td><td>Windows Phone 8.1 / 10</td><td><span class="state wip">Next</span></td></tr>
+          <tr><td>Lumia 640 and 640 XL</td><td>Windows Phone 8.1 / 10</td><td><span class="state wip">Next</span></td></tr>
+          <tr><td>Lumia 550 and 650</td><td>Windows 10 Mobile</td><td><span class="state plan">Planned</span></td></tr>
+          <tr><td>Moto G (2013, 2014, 4G)</td><td>Android 4 to 6</td><td><span class="state plan">Planned</span></td></tr>
+          <tr><td>Galaxy S3 Neo, Galaxy Grand 2</td><td>Android 4 and 5</td><td><span class="state plan">Planned</span></td></tr>
+          <tr><td>HTC One mini 2</td><td>Android 4 and 5</td><td><span class="state plan">Planned</span></td></tr>
+          <tr><td>Galaxy Tab 4 (8.0, 10.1)</td><td>Android tablets</td><td><span class="state plan">Planned</span></td></tr>
+        </tbody>
+      </table>
+      <p class="devnote">Another phone or tablet lying around? <a href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request">Tell us which one</a>. The devices people ask for most get their firmware first.</p>
     </div>
   </section>
 
-  <section id="why" class="wrap">
-    <span class="kicker">Why Cheip OS</span>
-    <h2 class="round">Your old phone isn't slow. <em>Its software is.</em></h2>
-    <p class="lead">Millions of phones sit in drawers, crushed by bloated updates, ads and apps they can't run anymore. The hardware is fine. Cheip OS gives it a light, private, calm system again.</p>
-    <div class="why">
-      <div class="w1"><span class="ico"><svg class="sh" viewBox="0 0 100 100"><path d="M50.00 4.00 L51.60 4.19 L53.17 4.72 L54.67 5.57 L56.09 6.64 L57.43 7.86 L58.69 9.11 L59.90 10.31 L61.08 11.36 L62.28 12.21 L63.54 12.81 L64.89 13.16 L66.35 13.28 L67.93 13.24 L69.62 13.09 L71.40 12.94 L73.20 12.87 L74.98 12.96 L76.68 13.28 L78.22 13.88 L79.57 14.76 L80.67 15.93 L81.53 17.35 L82.14 18.96 L82.54 20.70 L82.78 22.49 L82.94 24.27 L83.09 25.96 L83.32 27.52 L83.70 28.94 L84.28 30.21 L85.09 31.34 L86.13 32.38 L87.37 33.36 L88.76 34.34 L90.21 35.36 L91.64 36.47 L92.95 37.69 L94.04 39.02 L94.84 40.47 L95.30 42.01 L95.40 43.62 L95.14 45.26 L94.57 46.88 L93.76 48.47 L92.79 50.00 L91.77 51.46 L90.80 52.85 L89.97 54.20 L89.35 55.53 L88.98 56.87 L88.87 58.26 L89.00 59.72 L89.32 61.27 L89.75 62.92 L90.21 64.64 L90.59 66.40 L90.81 68.17 L90.79 69.90 L90.48 71.52 L89.84 73.00 L88.88 74.29 L87.63 75.38 L86.14 76.26 L84.50 76.96 L82.78 77.51 L81.06 77.97 L79.42 78.41 L77.92 78.91 L76.59 79.53 L75.44 80.32 L74.47 81.31 L73.63 82.52 L72.87 83.91 L72.15 85.45 L71.40 87.06 L70.55 88.66 L69.59 90.16 L68.46 91.46 L67.17 92.50 L65.73 93.23 L64.17 93.60 L62.51 93.63 L60.81 93.35 L59.10 92.83 L57.43 92.14 L55.82 91.39 L54.28 90.68 L52.80 90.10 L51.39 89.71 L50.00 89.58 L48.61 89.71 L47.20 90.10 L45.72 90.68 L44.18 91.39 L42.57 92.14 L40.90 92.83 L39.19 93.35 L37.49 93.63 L35.83 93.60 L34.27 93.23 L32.83 92.50 L31.54 91.46 L30.41 90.16 L29.45 88.66 L28.60 87.06 L27.85 85.45 L27.13 83.91 L26.37 82.52 L25.53 81.31 L24.56 80.32 L23.41 79.53 L22.08 78.91 L20.58 78.41 L18.94 77.97 L17.22 77.51 L15.50 76.96 L13.86 76.26 L12.37 75.38 L11.12 74.29 L10.16 73.00 L9.52 71.52 L9.21 69.90 L9.19 68.17 L9.41 66.40 L9.79 64.64 L10.25 62.92 L10.68 61.27 L11.00 59.72 L11.13 58.26 L11.02 56.87 L10.65 55.53 L10.03 54.20 L9.20 52.85 L8.23 51.46 L7.21 50.00 L6.24 48.47 L5.43 46.88 L4.86 45.26 L4.60 43.62 L4.70 42.01 L5.16 40.47 L5.96 39.02 L7.05 37.69 L8.36 36.47 L9.79 35.36 L11.24 34.34 L12.63 33.36 L13.87 32.38 L14.91 31.34 L15.72 30.21 L16.30 28.94 L16.68 27.52 L16.91 25.96 L17.06 24.27 L17.22 22.49 L17.46 20.70 L17.86 18.96 L18.47 17.35 L19.33 15.93 L20.43 14.76 L21.78 13.88 L23.32 13.28 L25.02 12.96 L26.80 12.87 L28.60 12.94 L30.38 13.09 L32.07 13.24 L33.65 13.28 L35.11 13.16 L36.46 12.81 L37.72 12.21 L38.92 11.36 L40.10 10.31 L41.31 9.11 L42.57 7.86 L43.91 6.64 L45.33 5.57 L46.83 4.72 L48.40 4.19 Z"/></svg><svg class="i" viewBox="0 -960 960 960"><path d="M480-280q17 0 28.5-11.5T520-320v-160q0-17-11.5-28.5T480-520q-17 0-28.5 11.5T440-480v160q0 17 11.5 28.5T480-280Zm0-320q17 0 28.5-11.5T520-640q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640q0 17 11.5 28.5T480-600Zm0 516q-7 0-13-1t-12-3q-135-45-215-166.5T160-516v-189q0-25 14.5-45t37.5-29l240-90q14-5 28-5t28 5l240 90q23 9 37.5 29t14.5 45v189q0 140-80 261.5T505-88q-6 2-12 3t-13 1Z"/></svg></span><b>Private by design</b><span>No account, no ads, no trackers, no data sent anywhere. Your phone works for you, not for someone else.</span></div>
-      <div class="w2"><span class="ico"><svg class="sh" viewBox="0 0 100 100"><path d="M50.00 4.00 L51.60 4.11 L53.19 4.43 L54.73 4.97 L56.23 5.70 L57.65 6.61 L58.99 7.69 L60.24 8.91 L61.40 10.26 L62.44 11.70 L63.39 13.22 L64.23 14.77 L64.98 16.35 L65.65 17.91 L66.24 19.45 L66.78 20.94 L67.27 22.36 L67.75 23.69 L68.22 24.93 L68.70 26.06 L69.23 27.09 L69.80 28.01 L70.44 28.83 L71.17 29.56 L71.99 30.20 L72.91 30.77 L73.94 31.30 L75.07 31.78 L76.31 32.25 L77.64 32.73 L79.06 33.22 L80.55 33.76 L82.09 34.35 L83.65 35.02 L85.23 35.77 L86.78 36.61 L88.30 37.56 L89.74 38.60 L91.09 39.76 L92.31 41.01 L93.39 42.35 L94.30 43.77 L95.03 45.27 L95.57 46.81 L95.89 48.40 L96.00 50.00 L95.89 51.60 L95.57 53.19 L95.03 54.73 L94.30 56.23 L93.39 57.65 L92.31 58.99 L91.09 60.24 L89.74 61.40 L88.30 62.44 L86.78 63.39 L85.23 64.23 L83.65 64.98 L82.09 65.65 L80.55 66.24 L79.06 66.78 L77.64 67.27 L76.31 67.75 L75.07 68.22 L73.94 68.70 L72.91 69.23 L71.99 69.80 L71.17 70.44 L70.44 71.17 L69.80 71.99 L69.23 72.91 L68.70 73.94 L68.22 75.07 L67.75 76.31 L67.27 77.64 L66.78 79.06 L66.24 80.55 L65.65 82.09 L64.98 83.65 L64.23 85.23 L63.39 86.78 L62.44 88.30 L61.40 89.74 L60.24 91.09 L58.99 92.31 L57.65 93.39 L56.23 94.30 L54.73 95.03 L53.19 95.57 L51.60 95.89 L50.00 96.00 L48.40 95.89 L46.81 95.57 L45.27 95.03 L43.77 94.30 L42.35 93.39 L41.01 92.31 L39.76 91.09 L38.60 89.74 L37.56 88.30 L36.61 86.78 L35.77 85.23 L35.02 83.65 L34.35 82.09 L33.76 80.55 L33.22 79.06 L32.73 77.64 L32.25 76.31 L31.78 75.07 L31.30 73.94 L30.77 72.91 L30.20 71.99 L29.56 71.17 L28.83 70.44 L28.01 69.80 L27.09 69.23 L26.06 68.70 L24.93 68.22 L23.69 67.75 L22.36 67.27 L20.94 66.78 L19.45 66.24 L17.91 65.65 L16.35 64.98 L14.77 64.23 L13.22 63.39 L11.70 62.44 L10.26 61.40 L8.91 60.24 L7.69 58.99 L6.61 57.65 L5.70 56.23 L4.97 54.73 L4.43 53.19 L4.11 51.60 L4.00 50.00 L4.11 48.40 L4.43 46.81 L4.97 45.27 L5.70 43.77 L6.61 42.35 L7.69 41.01 L8.91 39.76 L10.26 38.60 L11.70 37.56 L13.22 36.61 L14.77 35.77 L16.35 35.02 L17.91 34.35 L19.45 33.76 L20.94 33.22 L22.36 32.73 L23.69 32.25 L24.93 31.78 L26.06 31.30 L27.09 30.77 L28.01 30.20 L28.83 29.56 L29.56 28.83 L30.20 28.01 L30.77 27.09 L31.30 26.06 L31.78 24.93 L32.25 23.69 L32.73 22.36 L33.22 20.94 L33.76 19.45 L34.35 17.91 L35.02 16.35 L35.77 14.77 L36.61 13.22 L37.56 11.70 L38.60 10.26 L39.76 8.91 L41.01 7.69 L42.35 6.61 L43.77 5.70 L45.27 4.97 L46.81 4.43 L48.40 4.11 Z"/></svg><svg class="i" viewBox="0 -960 960 960"><path d="M524-40q-84 0-157.5-32t-128-86.5Q184-213 152-286.5T120-444q0-128 72-232t193-146q22-8 41 5.5t18 36.5q-3 85 27 162t90 137q60 60 137 90t162 27q26-1 38.5 17.5T903-305q-44 120-147.5 192.5T524-40Z"/></svg></span><b>Digital detox</b><span>A calm home with only what you need. No endless feeds, no notification storms, no apps fighting for your attention.</span></div>
-      <div class="w3"><span class="ico"><svg class="sh" viewBox="0 0 100 100"><path d="M50.00 4.00 L51.60 4.20 L53.16 4.80 L54.65 5.75 L56.05 6.98 L57.33 8.41 L58.52 9.93 L59.61 11.45 L60.65 12.86 L61.67 14.09 L62.71 15.08 L63.82 15.79 L65.04 16.21 L66.40 16.37 L67.92 16.30 L69.58 16.08 L71.38 15.79 L73.26 15.51 L75.19 15.33 L77.08 15.33 L78.88 15.58 L80.52 16.11 L81.92 16.94 L83.06 18.08 L83.89 19.48 L84.42 21.12 L84.67 22.92 L84.67 24.81 L84.49 26.74 L84.21 28.62 L83.92 30.42 L83.70 32.08 L83.63 33.60 L83.79 34.96 L84.21 36.18 L84.92 37.29 L85.91 38.33 L87.14 39.35 L88.55 40.39 L90.07 41.48 L91.59 42.67 L93.02 43.95 L94.25 45.35 L95.20 46.84 L95.80 48.40 L96.00 50.00 L95.80 51.60 L95.20 53.16 L94.25 54.65 L93.02 56.05 L91.59 57.33 L90.07 58.52 L88.55 59.61 L87.14 60.65 L85.91 61.67 L84.92 62.71 L84.21 63.82 L83.79 65.04 L83.63 66.40 L83.70 67.92 L83.92 69.58 L84.21 71.38 L84.49 73.26 L84.67 75.19 L84.67 77.08 L84.42 78.88 L83.89 80.52 L83.06 81.92 L81.92 83.06 L80.52 83.89 L78.88 84.42 L77.08 84.67 L75.19 84.67 L73.26 84.49 L71.38 84.21 L69.58 83.92 L67.92 83.70 L66.40 83.63 L65.04 83.79 L63.82 84.21 L62.71 84.92 L61.67 85.91 L60.65 87.14 L59.61 88.55 L58.52 90.07 L57.33 91.59 L56.05 93.02 L54.65 94.25 L53.16 95.20 L51.60 95.80 L50.00 96.00 L48.40 95.80 L46.84 95.20 L45.35 94.25 L43.95 93.02 L42.67 91.59 L41.48 90.07 L40.39 88.55 L39.35 87.14 L38.33 85.91 L37.29 84.92 L36.18 84.21 L34.96 83.79 L33.60 83.63 L32.08 83.70 L30.42 83.92 L28.62 84.21 L26.74 84.49 L24.81 84.67 L22.92 84.67 L21.12 84.42 L19.48 83.89 L18.08 83.06 L16.94 81.92 L16.11 80.52 L15.58 78.88 L15.33 77.08 L15.33 75.19 L15.51 73.26 L15.79 71.38 L16.08 69.58 L16.30 67.92 L16.37 66.40 L16.21 65.04 L15.79 63.82 L15.08 62.71 L14.09 61.67 L12.86 60.65 L11.45 59.61 L9.93 58.52 L8.41 57.33 L6.98 56.05 L5.75 54.65 L4.80 53.16 L4.20 51.60 L4.00 50.00 L4.20 48.40 L4.80 46.84 L5.75 45.35 L6.98 43.95 L8.41 42.67 L9.93 41.48 L11.45 40.39 L12.86 39.35 L14.09 38.33 L15.08 37.29 L15.79 36.18 L16.21 34.96 L16.37 33.60 L16.30 32.08 L16.08 30.42 L15.79 28.62 L15.51 26.74 L15.33 24.81 L15.33 22.92 L15.58 21.12 L16.11 19.48 L16.94 18.08 L18.08 16.94 L19.48 16.11 L21.12 15.58 L22.92 15.33 L24.81 15.33 L26.74 15.51 L28.62 15.79 L30.42 16.08 L32.08 16.30 L33.60 16.37 L34.96 16.21 L36.18 15.79 L37.29 15.08 L38.33 14.09 L39.35 12.86 L40.39 11.45 L41.48 9.93 L42.67 8.41 L43.95 6.98 L45.35 5.75 L46.84 4.80 L48.40 4.20 Z"/></svg><svg class="i" viewBox="0 -960 960 960"><path d="M360-360H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.5 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Z"/></svg></span><b>Smooth on old hardware</b><span>Mainline Linux, a native interface in Rust and the GPU doing the drawing. Built to fly on 1 GB of RAM.</span></div>
-      
-      
-      
-    </div>
-  </section>
-
-  <div class="marquee" aria-hidden="true"><div class="row" id="marquee"></div></div>
-
-  <section id="privacy" class="wrap">
-    <span class="kicker">Privacy</span>
-    <h2 class="round">Nothing leaves your phone. <em>Nothing.</em></h2>
-    <p class="lead">No account to make, no analytics, no ads, no tracking. Cheip OS does not phone home: what you do stays on the device.</p>
-    <div class="priv reveal">
-      <div><b>0</b><span>trackers, ads or analytics in the system</span></div>
-      <div><b>No account</b><span>to set up the phone or use any app</span></div>
-      <div><b>Local first</b><span>notes, calendar, photos and settings stay on the phone</span></div>
-      <div><b>Lite browsing</b><span>the browser blocks ads and trackers by default</span></div>
-      <div><b>Open source</b><span>every line on GitHub, signed updates</span></div>
-      <div><b>Your rules</b><span>uninstall any app but Phone, Messages and Clock</span></div>
-    </div>
-  </section>
-
-  <section id="detox" class="wrap">
-    <span class="kicker">Detox</span>
-    <h2 class="round">One big clock. <em>Three apps. Nothing else.</em></h2>
-    <p class="lead">Turn the phone into a calm one in a tap. Calls and messages still reach you, everything else waits.</p>
-    <div class="bento">
-      <div class="tile g3">
-        <div class="tile-t"><span class="tag">Detox</span><h3>Twelve clock styles</h3><p>Stack, bold, slim, outline, shapes, analog, words, neon, split, ring, mono and more, each in the colour you choose. A spark of neon light opens Detox.</p></div>
-        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/detox-shapes.webp" alt="Detox with the shapes clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g1">
-        <div class="tile-t"><span class="tag">Detox</span><h3>Your three apps</h3><p>Pick them from a list. Phone and Messages always work.</p></div>
-        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/detox-pick.webp" alt="Choosing the apps for Detox" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g4">
-        <div class="tile-t"><span class="tag">Detox</span><h3>Night clock</h3><p>Dim on black with the date and your next alarm, moving a little every minute so nothing burns in. Sideways for the bedside.</p></div>
-        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/detox-night.webp" alt="Detox night clock" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g2">
-        <div class="tile-t"><span class="tag">Detox</span><h3>Hard to leave</h3><p>Hold the moon to go back to the full phone. A tap shows the night clock.</p></div>
-        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/detox-home.webp" alt="Detox home with the moon button" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-    </div>
-    <div class="bento-hint" aria-hidden="true"></div>
-  </section>
-
-  <section id="apps" class="wrap">
-    <span class="kicker">Apps</span>
-    <h2 class="round">Native apps, fast. <em>Android and Linux too.</em></h2>
-    <p class="lead">The everyday apps are written for Cheip OS in Rust: they open at once and stay smooth on 1 GB of RAM. When you need more, the Store has Android and Linux apps.</p>
-    <div class="bento">
-      <div class="tile g1">
-        <div class="tile-t"><span class="tag">Built in</span><h3>Everything you use daily</h3><p>Phone, messages, clock, calendar, notes, calculator, weather, music, radio, files, camera and Detox. Quick settings you arrange yourself.</p></div>
-        <div class="lumia grey shot"><div class="glass"><div class="screen"><img src="img/qs-edit.webp" alt="Editing quick settings" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g3">
-        <div class="tile-t"><span class="tag">Store</span><h3>Android apps</h3><p>From the Store, in their own space. Start or pause Android from quick settings.</p></div>
-        <div class="lumia white shot"><div class="glass"><div class="screen"><img src="img/store-android.webp" alt="Android apps in the Store" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g4">
-        <div class="tile-t"><span class="tag">Store</span><h3>Linux apps</h3><p>Real desktop Linux apps, scaled for the phone.</p></div>
-        <div class="lumia green shot"><div class="glass"><div class="screen"><img src="img/store-linux.webp" alt="Linux apps in the Store" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-      <div class="tile g2">
-        <div class="tile-t"><span class="tag">New</span><h3>A lock screen like a modern phone</h3><p>Notification icons with a preview, the player, your two shortcuts, PIN or pattern over a blurred wallpaper.</p></div>
-        <div class="lumia orange shot"><div class="glass"><div class="screen"><img src="img/lock-icons.webp" alt="Lock screen" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-      </div>
-    </div>
-    <div class="bento-hint" aria-hidden="true"></div>
-  </section>
-
-  <section id="look" class="wrap">
-    <span class="kicker">Make it yours</span>
-    <h2 class="round">Twelve wallpapers. <em>Four icon styles.</em></h2>
-    <p class="lead">Colors follow your wallpaper, Material You style. Pick a look below: these are real screens rendered by the same code that runs on the phone.</p>
-    <div class="custom reveal">
-      <div class="lumia grey"><div class="glass"><div class="screen" id="look-screen"><img src="img/wp1.webp" alt="Cheip OS home" width="720" height="1280"></div></div></div>
-      <div class="picker">
-        <h3>Wallpaper</h3>
-        <p>Petal, Lagoon, Dune, Bloom and Graphite.</p>
-        <div class="walls" id="walls"></div>
-        <h3>Icons</h3>
-        <p>Themed, colorful, monochrome or outline.</p>
-        <div class="segs" id="packs">
-          <button data-pack="0" class="on">Themed</button>
-          <button data-pack="1">Colorful</button>
-          <button data-pack="2">Mono</button>
-          <button data-pack="3">Outline</button>
-        </div>
-        <div class="segs" id="themes" style="margin-left:8px">
-          <button data-theme="dark" class="on">Dark</button>
-          <button data-theme="light">Light</button>
-        </div>
-        <p class="wname" id="wname">Lagoon · Themed icons · Dark</p>
+  <section id="today">
+    <div class="wrap">
+      <h2>What works today, on the Lumia 735.</h2>
+      <p class="lede" style="margin-top:24px">Cheip OS is young. This list is kept honest and changes with every update.</p>
+      <div class="works">
+        <div class="y"><h3>Works</h3><ul><li>Touch and the home screen</li><li>Wi-Fi</li><li>Bluetooth</li><li>Charging and battery</li><li>Graphics on the GPU</li><li>Auto-rotation</li><li>Files to and from a PC</li><li>Updates over the air</li><li>Vibration</li><li>Browser</li></ul></div>
+        <div class="n"><h3>Not yet</h3><ul><li>Sound</li><li>Calls and SMS</li><li>Camera</li><li>Deep sleep</li><li>Android apps (in testing)</li></ul></div>
       </div>
     </div>
   </section>
 
-  <section id="status" class="wrap">
-    <span class="kicker">Honest status</span>
-    <h2 class="round">What works <em>today.</em></h2>
-    <p class="lead">Tested on the Lumia 735, the first supported phone. Only what we have seen on real hardware counts as working.</p>
-    <div class="status">
-      <div class="scol ok">
-        <h3><i></i>Working</h3>
-        <ul>
-          <li><b>Screen, touch</b>, keyboard, vibration, GPU interface</li>
-          <li><b>Charging</b> and a real battery level</li>
-          <li><b>Wi-Fi</b> and <b>Bluetooth</b></li>
-          <li><b>Built-in apps</b>, widgets, quick settings you arrange</li>
-          <li><b>Lock screen</b> with PIN or pattern</li>
-          <li><b>Detox</b> and the night clock</li>
-          <li><b>Updates over the air</b>, keeping your data</li>
-          <li><b>Dual boot</b> with Windows Phone</li>
-        </ul>
-      </div>
-      <div class="scol wip">
-        <h3><i></i>Working, still slow</h3>
-        <ul>
-          <li><b>Android apps</b>: Android takes a while to start</li>
-          <li><b>Browser</b>: fine for reading, heavy pages lag</li>
-          <li><b>Bluetooth audio</b></li>
-          <li><b>Battery life</b>: deep sleep is now an opt-in switch in Settings</li>
-          <li><b>Overclock</b> to 1.6 GHz: opt-in, off by itself after a crash</li>
-        </ul>
-      </div>
-      <div class="scol test">
-        <h3><i></i>In testing</h3>
-        <ul>
-          <li><b>Audio</b>: speaker, earpiece, headphones and microphones. The sound chip is found since 0.6.14; in 0.6.15 it starts after the bus settles</li>
-          <li><b>Auto-rotate</b> with the accelerometer, new in 0.6.15</li>
-        </ul>
-      </div>
-      <div class="scol no">
-        <h3><i></i>Not yet</h3>
-        <ul>
-          <li><b>Calls</b>, SMS, mobile data</li>
-          <li><b>Camera</b></li>
-          <li><b>GPS</b></li>
-        </ul>
-      </div>
+  <section id="screens">
+    <div class="wrap">
+      <h2>It looks like this.</h2>
     </div>
-    <p class="updated">Updated for Cheip OS 0.6.15, December 3, 2026.</p>
-  </section>
-
-
-  <section id="faq" class="wrap">
-    <span class="kicker">Questions</span>
-    <h2 class="round">Before you <em>unlock anything.</em></h2>
-    <div class="faq">
-      <details><summary>Do I lose Windows Phone?</summary><p>No. Cheip OS lives on the microSD card and is added to the phone's boot menu. Windows Phone stays on the phone and you choose which one starts.</p></details>
-      <details><summary>Is it Android or Windows?</summary><p>Neither. It is postmarketOS and mainline Linux underneath, with an interface written from scratch in Rust. Android apps run in their own space if you want them.</p></details>
-      <details><summary>Can I use it as my daily phone?</summary><p>Not yet. Calls, SMS, mobile data and the camera don't work today. Wi-Fi, Bluetooth, apps, updates and the battery level do. The status above is kept honest.</p></details>
-      <details><summary>Which Lumias work?</summary><p>The Lumia 735 only, for now. The installer refuses other models, because the 735's boot files can stop another Lumia from starting. The 830 and 640 are next.</p></details>
-      <details><summary>What do I need?</summary><p>A Windows PC with Chrome or Edge, a USB data cable, a microSD of 8 GB or more, and the phone unlocked once with WPInternals. About 20 minutes the first time.</p></details>
-      <details><summary>Is it free?</summary><p>Yes, and open source under GPL-3.0. No account, no ads, no tracking. If you want one ready to go, there is a preorder in the shop.</p></details>
+    <div class="strip">
+      <figure><img src="img/first-home.webp" alt="Home screen with the big clock" width="720" height="1280" loading="lazy"><figcaption>Home, with the big clock</figcaption></figure>
+      <figure><img src="img/lock.webp" alt="Lock screen" width="720" height="1280" loading="lazy"><figcaption>Lock screen</figcaption></figure>
+      <figure><img src="img/new-switcher.webp" alt="Recent apps with memory in use" width="720" height="1280" loading="lazy"><figcaption>Recent apps and memory</figcaption></figure>
+      <figure><img src="img/controls.webp" alt="Quick settings" width="720" height="1280" loading="lazy"><figcaption>Quick settings</figcaption></figure>
+      <figure><img src="img/new-files.webp" alt="Files app" width="720" height="1280" loading="lazy"><figcaption>Files</figcaption></figure>
+      <figure><img src="img/new-messages.webp" alt="Messages app" width="720" height="1280" loading="lazy"><figcaption>Messages</figcaption></figure>
+      <figure><img src="img/detox-home.webp" alt="The quiet Detox home" width="720" height="1280" loading="lazy"><figcaption>Detox, the quiet home</figcaption></figure>
+      <figure><img src="img/light-settings.webp" alt="Settings in the light theme" width="720" height="1280" loading="lazy"><figcaption>Settings, light theme</figcaption></figure>
     </div>
   </section>
 
-  <section id="install" class="wrap">
-    <span class="kicker">Devices and installer</span>
-    <h2 class="round">One system, <em>many devices.</em></h2>
-    <p class="lead">Today the installer runs on the Lumia 735 only, with Windows Phone kept alongside. The Lumia 830 and 640 come next, then the 650. It runs in Chrome or Edge on a Windows PC: about 20 minutes the first time.</p>
-    <div class="devices" id="devlist"></div>
+  <section id="install">
+    <div class="wrap">
+      <h2>Install it from your browser.</h2>
+      <p class="lede">For the Lumia 735, with Windows Phone kept alongside. You need a Windows PC with Chrome or Edge, a USB cable and a microSD card. About 20 minutes the first time, five for each update.</p>
+      <div class="devices" id="devlist"></div>
     <div class="installer">
       <div class="phone-status" id="phone-status" data-kind="idle">
       <div class="big-dot"></div>
@@ -1291,55 +508,44 @@ html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filte
       </div>
     </div>
       </div>
-  </section>
-  <section id="shop" class="wrap">
-    <span class="kicker">Shop</span>
-    <h2 class="round">Get one <em>ready to go.</em></h2>
-    <p class="lead">Cheip OS already installed, free updates forever. Swipe for the devices.</p>
-    <div class="shoprow">
-      <div class="pcard main">
-        <div class="lumia grey"><div class="glass"><div class="screen"><img src="img/first-home.webp" alt="Lumia 735 with Cheip OS" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>
-        <div class="pinfo">
-          <span class="tag-offer">Preorder</span>
-          <b class="pname">Lumia 735 · Cheip Edition</b>
-          <span class="psub">Like new, bootloader unlocked, Windows Phone still on board. Shipping included.</span>
-          <div class="sdpick" role="radiogroup" aria-label="microSD">
-            <button data-gb="16" data-eur="89">16 GB</button><button data-gb="32" data-eur="99" class="on">32 GB</button><button data-gb="64" data-eur="109">64 GB</button>
-          </div>
-          <div class="pprice"><b id="price">€99</b><span>with a <span id="sdgb">32</span> GB microSD</span></div>
-          <button class="btn grad small" id="preorder-btn" type="button">Preorder</button>
-        </div>
-      </div>
-      <div class="pcard"><div class="lumia l640"><div class="glass"><div class="screen"><img src="img/wp0.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 640</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
-      <div class="pcard"><div class="lumia l650"><div class="glass"><div class="screen"><img src="img/wp2.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 650</b><span class="psub">Snapdragon 212</span><em>Coming soon</em></div></div>
-      <div class="pcard"><div class="lumia l830"><div class="glass"><div class="screen"><img src="img/wp1.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div><div class="pinfo"><b class="pname">Lumia 830</b><span class="psub">Snapdragon 400</span><em>Coming soon</em></div></div>
-      <a class="pcard ask" href="mailto:cheipstudio@gmail.com?subject=Cheip%20OS%20device%20request"><b class="pname">Another device?</b><span class="psub">Tell us which one, we write when it is ready.</span></a>
-    </div>
-    <p class="fine shopfine">Cheip OS is young: Wi-Fi, Bluetooth and charging work; audio is in testing, calls and camera don't work yet (see the status). Limited units. After the preorder we email you the payment details; the phone ships about 15 days after payment.</p>
+  
   </section>
 
+  <section id="shop">
+    <div class="wrap shop">
+      <div>
+        <h2>Or get one ready to go.</h2>
+        <p class="lede" style="margin-top:24px">A Lumia 735 in good shape, bootloader unlocked, Cheip OS installed, Windows Phone still on board. Free updates for as long as it lives.</p>
+        <div class="sdpick" role="radiogroup" aria-label="microSD">
+          <button type="button" data-gb="16" data-eur="89">16 GB</button><button type="button" data-gb="32" data-eur="99" class="on">32 GB</button><button type="button" data-gb="64" data-eur="109">64 GB</button>
+        </div>
+        <button class="btn solid" id="preorder-btn" type="button">Preorder</button>
+      </div>
+      <div><div class="price" id="price">€99</div><p class="note">with a <span id="sdgb">32</span> GB microSD, shipping included</p></div>
+    </div>
+  </section>
+
+  <section class="coffee" id="coffee">
+    <div class="wrap">
+      <h2>Keep the old phones going.</h2>
+      <p>Cheip OS is made by one developer in his spare time. A coffee pays for test devices and the hours it takes to bring each one back.</p>
+      <a class="bmc" href="https://buymeacoffee.com/M12oPyJwty" target="_blank" rel="noopener"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M200-120q-33 0-56.5-23.5T120-200v-440h560v440q0 33-23.5 56.5T600-120H200Zm560-200v-280h40q33 0 56.5 23.5T880-520v120q0 33-23.5 56.5T800-320h-40ZM160-700v-80h560v80H160Z"/></svg>Buy me a coffee</a>
+    </div>
+  </section>
 </main>
 
-<section class="coffee">
-  <div class="wrap">
-    <h2>Keep old phones alive.</h2>
-    <p>Cheip OS is free and made by one person. A coffee pays for test devices and more hours on drivers.</p>
-    <a class="bmc" href="https://buymeacoffee.com/M12oPyJwty" target="_blank" rel="noopener"><svg viewBox="0 -960 960 960" fill="currentColor"><path d="M280-80q-50 0-85-35t-35-85v-400q0-17 11.5-28.5T200-640h480q50 0 85 35t35 85v80q0 50-35 85t-85 35h-40v120q0 50-35 85t-85 35H280Zm360-320h40q17 0 28.5-11.5T720-440v-80q0-17-11.5-28.5T680-560h-40v160ZM360-720q-17 0-28.5-11.5T320-760v-80q0-17 11.5-28.5T360-880q17 0 28.5 11.5T400-840v80q0 17-11.5 28.5T360-720Zm120 0q-17 0-28.5-11.5T440-760v-80q0-17 11.5-28.5T480-880q17 0 28.5 11.5T520-840v80q0 17-11.5 28.5T480-720Zm120 0q-17 0-28.5-11.5T560-760v-80q0-17 11.5-28.5T600-880q17 0 28.5 11.5T640-840v80q0 17-11.5 28.5T600-720Z"/></svg>Buy me a coffee</a>
-  </div>
-</section>
 <footer>
   <div class="wrap">
-    <div class="fb"><svg class="logo" viewBox="0 0 100 100"><use href="#cookie" fill="#006b5f"/></svg>Cheip OS</div>
-    <p>Made by <a href="https://cheipstudio.org">Cheip Studio</a> · <a href="https://github.com/cheipstudio-cmyk/cheip-os">Source on GitHub</a> · GPL-3.0-or-later · <a href="mailto:cheipstudio@gmail.com">cheipstudio@gmail.com</a></p>
-    <p>Built on postmarketOS and mainline Linux. Boot chain: <a href="https://github.com/imbushuo/boot-shim">BootShim</a> and <a href="https://github.com/msm8916-mainline/lk2nd">lk2nd</a>. Unlock: <a href="https://github.com/ReneLergner/WPinternals">WPInternals</a>. USB: <a href="https://github.com/kdrag0n/fastboot.js">fastboot.js</a> (MIT).</p>
-    <p>Not affiliated with Microsoft or Nokia. Lumia is a trademark of its owner. Experimental software, use it at your own risk.</p>
+    <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
+    <p>Made by <a href="https://cheipstudio.org">Cheip Studio</a>. <a href="https://github.com/cheipstudio-cmyk/cheip-os">Source on GitHub</a>, GPL-3.0-or-later. <a href="mailto:cheipstudio@gmail.com">cheipstudio@gmail.com</a></p>
+    <p>Built on postmarketOS and mainline Linux. Boot chain: <a href="https://github.com/imbushuo/boot-shim">BootShim</a> and <a href="https://github.com/msm8916-mainline/lk2nd">lk2nd</a>. Unlock: <a href="https://github.com/ReneLergner/WPinternals">WPinternals</a>.</p>
+    <p>Not affiliated with Microsoft, Nokia, Motorola, Samsung or HTC; their names are trademarks of their owners. Experimental software, use it at your own risk.</p>
   </div>
 </footer>
 
-
 <dialog id="preorder">
   <form id="po-form" method="dialog">
-    <h3 class="round">Preorder · Lumia 735 Cheip Edition</h3>
+    <h3>Preorder a Lumia 735 with Cheip OS</h3>
     <p class="po-sub">€99, shipping included. We email you the payment details, then it ships within about 15 days.</p>
     <label>Full name<input name="name" required autocomplete="name"></label>
     <label>Email<input name="email" type="email" required autocomplete="email"></label>
@@ -1349,125 +555,23 @@ html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filte
       <label>Postal code<input name="zip" required autocomplete="postal-code"></label>
     </div>
     <label>Country<input name="country" required autocomplete="country-name"></label>
-    <p class="po-fine">Your details are used only for this order. Submitting opens your email app with the preorder ready to send to cheipstudio@gmail.com.</p>
+    <p class="po-fine">Your details are used only for this order. Sending opens your email app with the preorder ready to send to cheipstudio@gmail.com.</p>
     <div class="btns">
-      <button class="btn grad" type="submit" value="send">Send preorder</button>
-      <button class="btn tonal" type="button" id="po-cancel">Cancel</button>
+      <button class="btn solid small" type="submit" value="send">Send preorder</button>
+      <button class="btn tonal small" type="button" id="po-cancel">Cancel</button>
     </div>
     <p class="po-done" id="po-done" hidden>Your email app should be open with the preorder. Press send there to confirm.</p>
   </form>
 </dialog>
 <script>
 (() => {
-  const W = ["Petal", "Lagoon", "Dune", "Bloom", "Graphite"];
-  const files = { petal: "petal", lagoon: "lagoon", dune: "dune", bloom: "bloom", graphite: "graphite" };
-  // Real renders: themed icons on every wallpaper, other packs on one wallpaper each
-  const PACK_SHOT = { 1: [4, "pack1-wp4"], 2: [2, "pack2-wp2"], 3: [3, "pack3-wp3"] };
-  let wp = 1, pack = 0, theme = "dark";
-  const screen = document.getElementById("look-screen");
-  const swap = (src) => {
-    const old = screen.querySelector("img");
-    if (old.getAttribute("src") === src) return;
-    const img = new Image(); img.src = src; img.alt = "Cheip OS home"; img.style.opacity = 0;
-    screen.appendChild(img);
-    img.onload = () => { requestAnimationFrame(() => { img.style.opacity = 1; setTimeout(() => old.remove(), 500); }); };
-  };
-  const walls = document.getElementById("walls");
-  W.forEach((n, i) => {
-    const b = document.createElement("button");
-    b.innerHTML = `<img src="img/wall-${n.toLowerCase()}.webp" alt="${n} wallpaper" width="720" height="1280">`;
-    b.title = n;
-    b.onclick = () => { wp = i; theme = "dark"; if (pack && PACK_SHOT[pack][0] !== i) pack = 0; render(); };
-    walls.appendChild(b);
-  });
-  document.querySelectorAll("#packs button").forEach((b) => b.onclick = () => { pack = +b.dataset.pack; theme = "dark"; if (pack) wp = PACK_SHOT[pack][0]; render(); });
-  document.querySelectorAll("#themes button").forEach((b) => b.onclick = () => { theme = b.dataset.theme; if (theme === "light") { wp = 0; pack = 0; } render(); });
-  function render() {
-    const src = theme === "light" ? "img/light-home.webp" : pack ? `img/${PACK_SHOT[pack][1]}.webp` : `img/wp${wp}.webp`;
-    swap(src);
-    [...walls.children].forEach((b, i) => b.classList.toggle("on", i === wp));
-    document.querySelectorAll("#packs button").forEach((b) => b.classList.toggle("on", +b.dataset.pack === pack));
-    document.querySelectorAll("#themes button").forEach((b) => b.classList.toggle("on", b.dataset.theme === theme));
-    document.getElementById("wname").textContent = `${W[wp]} · ${["Themed", "Colorful", "Mono", "Outline"][pack]} icons · ${theme === "light" ? "Light" : "Dark"}`;
-  }
-  render();
-
-  // Hero phone: a short loop of real screens with the phone's own motion
-  // (a sheet rises, an app opens from its icon, back to the home)
-  (() => {
-    const hero = document.getElementById("hero-screen");
-    const cap = document.getElementById("reel-cap"), bar = document.getElementById("reel-bar");
-    if (!hero) return;
-    const R = [
-      ["first-home", "fade", 3200, "First start: the big clock and four apps"],
-      ["first-hold", "fade", 1600, "Hold the big clock to change it"],
-      ["first-custom", "up", 2200, "Glass or solid, in your colour"],
-      ["first-glass", "fade", 2000, "Glass or solid, in your colour"],
-      ["first-widgets", "back", 2600, "Small widgets next to it"],
-      ["first-grid3", "fade", 2200, "4, 3 or 2 columns, icons always fit"],
-      ["new-phone", "open", 2400, "Native apps: Phone, Messages", "18%", "88%"],
-      ["new-messages", "left", 2200, "Native apps: Phone, Messages"],
-      ["new-switcher", "back", 2400, "Recent apps, memory per app"],
-      ["lock", "fade", 2400, "Lock screen, PIN or pattern"],
-    ];
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    let k = 0, timer = 0, visible = true, started = false;
-    const loaded = {};
-    const preload = (n) => { if (!loaded[n]) { const i = new Image(); i.decoding = "async"; i.src = `img/${n}.webp`; loaded[n] = i; } return loaded[n]; };
-    const runBar = (ms) => {
-      bar.style.transition = "none"; bar.style.transform = "scaleX(0)";
-      requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = `transform ${ms}ms linear`; bar.style.transform = "scaleX(1)"; }));
-    };
-    let lastCap = R[0][3];
-    const setCap = (t) => {
-      if (t === lastCap) return;
-      lastCap = t;
-      cap.classList.add("fade");
-      setTimeout(() => { cap.firstChild.nodeValue = t; cap.classList.remove("fade"); }, 250);
-    };
-    const step = () => {
-      if (!visible) { timer = 0; return; }
-      k = (k + 1) % R.length;
-      const [name, t, ms, text, ox, oy] = R[k];
-      const next = R[(k + 1) % R.length][0];
-      preload(next);
-      const old = hero.querySelector("img.on");
-      const img = new Image();
-      img.src = `img/${name}.webp`; img.alt = ""; img.width = 720; img.height = 1280;
-      img.className = `pre t-${t}`;
-      if (ox) { img.style.setProperty("--ox", ox); img.style.setProperty("--oy", oy); }
-      hero.appendChild(img);
-      const go = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-        img.classList.remove("pre"); img.classList.add("on");
-        if (old) { old.classList.remove("on"); old.className = `out t-${t}`; setTimeout(() => old.remove(), 800); }
-      }));
-      (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(go);
-      setCap(text);
-      runBar(ms);
-      timer = setTimeout(step, ms);
-    };
-    const start = () => {
-      if (started) return; started = true;
-      R.forEach((r) => preload(r[0]));
-      runBar(R[0][2]);
-      timer = setTimeout(step, R[0][2]);
-    };
-    new IntersectionObserver((es) => {
-      visible = es[0].isIntersecting;
-      if (visible && started && !timer) timer = setTimeout(step, 600);
-    }).observe(hero);
-    if (document.readyState === "complete") setTimeout(start, 400); else addEventListener("load", () => setTimeout(start, 400));
-  })();
-
-  // Endless strip of screens
-  const shots = ["wp0", "controls", "pack1-wp4", "settings", "gallery", "wp3", "calendar", "notes", "pack2-wp2", "calculator", "light-settings", "clock", "pack3-wp0", "wp4"];
-  const colors = ["green", "orange", "white", "grey"];
-  const row = document.getElementById("marquee");
-  const html = shots.map((s, i) => `<div class="lumia ${colors[i % 4]}"><div class="glass"><div class="screen"><img src="img/${s}.webp" alt="" width="720" height="1280" loading="lazy" decoding="async"></div></div></div>`).join("");
-  row.innerHTML = html + html;
-
-
+  // The phone in the hero switches on once: the Cheip star blooms, then the home
+  const d = document.getElementById("device");
+  if (d && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const go = () => { d.classList.add("on"); setTimeout(() => d.classList.add("lit"), 1250); };
+    const img = d.querySelector("img");
+    if (img.complete) setTimeout(go, 350); else img.addEventListener("load", () => setTimeout(go, 350), { once: true });
+  } else if (d) d.classList.add("lit");
   // Preorder: the form becomes a ready-to-send email (no data stored on this site)
   const dlg = document.getElementById("preorder");
   let sd = { gb: 32, eur: 99 };
@@ -1492,134 +596,7 @@ html[data-theme="light"] .stage .l1, html[data-theme="light"] .stage .l2 { filte
   });
 
 
-  // Material 3 Expressive shape morphing: every shape has the same 180 points,
-  // so one can flow into the next with a spring and a slow turn
-  const SH = {"cookie": "M50.00 4.00 L51.60 4.19 L53.17 4.72 L54.67 5.57 L56.09 6.64 L57.43 7.86 L58.69 9.11 L59.90 10.31 L61.08 11.36 L62.28 12.21 L63.54 12.81 L64.89 13.16 L66.35 13.28 L67.93 13.24 L69.62 13.09 L71.40 12.94 L73.20 12.87 L74.98 12.96 L76.68 13.28 L78.22 13.88 L79.57 14.76 L80.67 15.93 L81.53 17.35 L82.14 18.96 L82.54 20.70 L82.78 22.49 L82.94 24.27 L83.09 25.96 L83.32 27.52 L83.70 28.94 L84.28 30.21 L85.09 31.34 L86.13 32.38 L87.37 33.36 L88.76 34.34 L90.21 35.36 L91.64 36.47 L92.95 37.69 L94.04 39.02 L94.84 40.47 L95.30 42.01 L95.40 43.62 L95.14 45.26 L94.57 46.88 L93.76 48.47 L92.79 50.00 L91.77 51.46 L90.80 52.85 L89.97 54.20 L89.35 55.53 L88.98 56.87 L88.87 58.26 L89.00 59.72 L89.32 61.27 L89.75 62.92 L90.21 64.64 L90.59 66.40 L90.81 68.17 L90.79 69.90 L90.48 71.52 L89.84 73.00 L88.88 74.29 L87.63 75.38 L86.14 76.26 L84.50 76.96 L82.78 77.51 L81.06 77.97 L79.42 78.41 L77.92 78.91 L76.59 79.53 L75.44 80.32 L74.47 81.31 L73.63 82.52 L72.87 83.91 L72.15 85.45 L71.40 87.06 L70.55 88.66 L69.59 90.16 L68.46 91.46 L67.17 92.50 L65.73 93.23 L64.17 93.60 L62.51 93.63 L60.81 93.35 L59.10 92.83 L57.43 92.14 L55.82 91.39 L54.28 90.68 L52.80 90.10 L51.39 89.71 L50.00 89.58 L48.61 89.71 L47.20 90.10 L45.72 90.68 L44.18 91.39 L42.57 92.14 L40.90 92.83 L39.19 93.35 L37.49 93.63 L35.83 93.60 L34.27 93.23 L32.83 92.50 L31.54 91.46 L30.41 90.16 L29.45 88.66 L28.60 87.06 L27.85 85.45 L27.13 83.91 L26.37 82.52 L25.53 81.31 L24.56 80.32 L23.41 79.53 L22.08 78.91 L20.58 78.41 L18.94 77.97 L17.22 77.51 L15.50 76.96 L13.86 76.26 L12.37 75.38 L11.12 74.29 L10.16 73.00 L9.52 71.52 L9.21 69.90 L9.19 68.17 L9.41 66.40 L9.79 64.64 L10.25 62.92 L10.68 61.27 L11.00 59.72 L11.13 58.26 L11.02 56.87 L10.65 55.53 L10.03 54.20 L9.20 52.85 L8.23 51.46 L7.21 50.00 L6.24 48.47 L5.43 46.88 L4.86 45.26 L4.60 43.62 L4.70 42.01 L5.16 40.47 L5.96 39.02 L7.05 37.69 L8.36 36.47 L9.79 35.36 L11.24 34.34 L12.63 33.36 L13.87 32.38 L14.91 31.34 L15.72 30.21 L16.30 28.94 L16.68 27.52 L16.91 25.96 L17.06 24.27 L17.22 22.49 L17.46 20.70 L17.86 18.96 L18.47 17.35 L19.33 15.93 L20.43 14.76 L21.78 13.88 L23.32 13.28 L25.02 12.96 L26.80 12.87 L28.60 12.94 L30.38 13.09 L32.07 13.24 L33.65 13.28 L35.11 13.16 L36.46 12.81 L37.72 12.21 L38.92 11.36 L40.10 10.31 L41.31 9.11 L42.57 7.86 L43.91 6.64 L45.33 5.57 L46.83 4.72 L48.40 4.19 Z", "clover": "M50.00 4.00 L51.60 4.11 L53.19 4.43 L54.73 4.97 L56.23 5.70 L57.65 6.61 L58.99 7.69 L60.24 8.91 L61.40 10.26 L62.44 11.70 L63.39 13.22 L64.23 14.77 L64.98 16.35 L65.65 17.91 L66.24 19.45 L66.78 20.94 L67.27 22.36 L67.75 23.69 L68.22 24.93 L68.70 26.06 L69.23 27.09 L69.80 28.01 L70.44 28.83 L71.17 29.56 L71.99 30.20 L72.91 30.77 L73.94 31.30 L75.07 31.78 L76.31 32.25 L77.64 32.73 L79.06 33.22 L80.55 33.76 L82.09 34.35 L83.65 35.02 L85.23 35.77 L86.78 36.61 L88.30 37.56 L89.74 38.60 L91.09 39.76 L92.31 41.01 L93.39 42.35 L94.30 43.77 L95.03 45.27 L95.57 46.81 L95.89 48.40 L96.00 50.00 L95.89 51.60 L95.57 53.19 L95.03 54.73 L94.30 56.23 L93.39 57.65 L92.31 58.99 L91.09 60.24 L89.74 61.40 L88.30 62.44 L86.78 63.39 L85.23 64.23 L83.65 64.98 L82.09 65.65 L80.55 66.24 L79.06 66.78 L77.64 67.27 L76.31 67.75 L75.07 68.22 L73.94 68.70 L72.91 69.23 L71.99 69.80 L71.17 70.44 L70.44 71.17 L69.80 71.99 L69.23 72.91 L68.70 73.94 L68.22 75.07 L67.75 76.31 L67.27 77.64 L66.78 79.06 L66.24 80.55 L65.65 82.09 L64.98 83.65 L64.23 85.23 L63.39 86.78 L62.44 88.30 L61.40 89.74 L60.24 91.09 L58.99 92.31 L57.65 93.39 L56.23 94.30 L54.73 95.03 L53.19 95.57 L51.60 95.89 L50.00 96.00 L48.40 95.89 L46.81 95.57 L45.27 95.03 L43.77 94.30 L42.35 93.39 L41.01 92.31 L39.76 91.09 L38.60 89.74 L37.56 88.30 L36.61 86.78 L35.77 85.23 L35.02 83.65 L34.35 82.09 L33.76 80.55 L33.22 79.06 L32.73 77.64 L32.25 76.31 L31.78 75.07 L31.30 73.94 L30.77 72.91 L30.20 71.99 L29.56 71.17 L28.83 70.44 L28.01 69.80 L27.09 69.23 L26.06 68.70 L24.93 68.22 L23.69 67.75 L22.36 67.27 L20.94 66.78 L19.45 66.24 L17.91 65.65 L16.35 64.98 L14.77 64.23 L13.22 63.39 L11.70 62.44 L10.26 61.40 L8.91 60.24 L7.69 58.99 L6.61 57.65 L5.70 56.23 L4.97 54.73 L4.43 53.19 L4.11 51.60 L4.00 50.00 L4.11 48.40 L4.43 46.81 L4.97 45.27 L5.70 43.77 L6.61 42.35 L7.69 41.01 L8.91 39.76 L10.26 38.60 L11.70 37.56 L13.22 36.61 L14.77 35.77 L16.35 35.02 L17.91 34.35 L19.45 33.76 L20.94 33.22 L22.36 32.73 L23.69 32.25 L24.93 31.78 L26.06 31.30 L27.09 30.77 L28.01 30.20 L28.83 29.56 L29.56 28.83 L30.20 28.01 L30.77 27.09 L31.30 26.06 L31.78 24.93 L32.25 23.69 L32.73 22.36 L33.22 20.94 L33.76 19.45 L34.35 17.91 L35.02 16.35 L35.77 14.77 L36.61 13.22 L37.56 11.70 L38.60 10.26 L39.76 8.91 L41.01 7.69 L42.35 6.61 L43.77 5.70 L45.27 4.97 L46.81 4.43 L48.40 4.11 Z", "sunny": "M50.00 4.00 L51.60 4.20 L53.16 4.80 L54.65 5.75 L56.05 6.98 L57.33 8.41 L58.52 9.93 L59.61 11.45 L60.65 12.86 L61.67 14.09 L62.71 15.08 L63.82 15.79 L65.04 16.21 L66.40 16.37 L67.92 16.30 L69.58 16.08 L71.38 15.79 L73.26 15.51 L75.19 15.33 L77.08 15.33 L78.88 15.58 L80.52 16.11 L81.92 16.94 L83.06 18.08 L83.89 19.48 L84.42 21.12 L84.67 22.92 L84.67 24.81 L84.49 26.74 L84.21 28.62 L83.92 30.42 L83.70 32.08 L83.63 33.60 L83.79 34.96 L84.21 36.18 L84.92 37.29 L85.91 38.33 L87.14 39.35 L88.55 40.39 L90.07 41.48 L91.59 42.67 L93.02 43.95 L94.25 45.35 L95.20 46.84 L95.80 48.40 L96.00 50.00 L95.80 51.60 L95.20 53.16 L94.25 54.65 L93.02 56.05 L91.59 57.33 L90.07 58.52 L88.55 59.61 L87.14 60.65 L85.91 61.67 L84.92 62.71 L84.21 63.82 L83.79 65.04 L83.63 66.40 L83.70 67.92 L83.92 69.58 L84.21 71.38 L84.49 73.26 L84.67 75.19 L84.67 77.08 L84.42 78.88 L83.89 80.52 L83.06 81.92 L81.92 83.06 L80.52 83.89 L78.88 84.42 L77.08 84.67 L75.19 84.67 L73.26 84.49 L71.38 84.21 L69.58 83.92 L67.92 83.70 L66.40 83.63 L65.04 83.79 L63.82 84.21 L62.71 84.92 L61.67 85.91 L60.65 87.14 L59.61 88.55 L58.52 90.07 L57.33 91.59 L56.05 93.02 L54.65 94.25 L53.16 95.20 L51.60 95.80 L50.00 96.00 L48.40 95.80 L46.84 95.20 L45.35 94.25 L43.95 93.02 L42.67 91.59 L41.48 90.07 L40.39 88.55 L39.35 87.14 L38.33 85.91 L37.29 84.92 L36.18 84.21 L34.96 83.79 L33.60 83.63 L32.08 83.70 L30.42 83.92 L28.62 84.21 L26.74 84.49 L24.81 84.67 L22.92 84.67 L21.12 84.42 L19.48 83.89 L18.08 83.06 L16.94 81.92 L16.11 80.52 L15.58 78.88 L15.33 77.08 L15.33 75.19 L15.51 73.26 L15.79 71.38 L16.08 69.58 L16.30 67.92 L16.37 66.40 L16.21 65.04 L15.79 63.82 L15.08 62.71 L14.09 61.67 L12.86 60.65 L11.45 59.61 L9.93 58.52 L8.41 57.33 L6.98 56.05 L5.75 54.65 L4.80 53.16 L4.20 51.60 L4.00 50.00 L4.20 48.40 L4.80 46.84 L5.75 45.35 L6.98 43.95 L8.41 42.67 L9.93 41.48 L11.45 40.39 L12.86 39.35 L14.09 38.33 L15.08 37.29 L15.79 36.18 L16.21 34.96 L16.37 33.60 L16.30 32.08 L16.08 30.42 L15.79 28.62 L15.51 26.74 L15.33 24.81 L15.33 22.92 L15.58 21.12 L16.11 19.48 L16.94 18.08 L18.08 16.94 L19.48 16.11 L21.12 15.58 L22.92 15.33 L24.81 15.33 L26.74 15.51 L28.62 15.79 L30.42 16.08 L32.08 16.30 L33.60 16.37 L34.96 16.21 L36.18 15.79 L37.29 15.08 L38.33 14.09 L39.35 12.86 L40.39 11.45 L41.48 9.93 L42.67 8.41 L43.95 6.98 L45.35 5.75 L46.84 4.80 L48.40 4.20 Z", "flower": "M50.00 4.00 L51.60 4.17 L53.17 4.66 L54.68 5.46 L56.11 6.53 L57.44 7.82 L58.65 9.29 L59.75 10.88 L60.75 12.52 L61.65 14.15 L62.48 15.72 L63.26 17.17 L64.04 18.46 L64.84 19.57 L65.70 20.47 L66.66 21.15 L67.73 21.63 L68.93 21.93 L70.29 22.07 L71.80 22.10 L73.45 22.05 L75.22 21.99 L77.09 21.95 L79.00 21.99 L80.93 22.15 L82.81 22.47 L84.59 22.97 L86.23 23.67 L87.68 24.58 L88.89 25.70 L89.84 27.00 L90.49 28.47 L90.85 30.08 L90.92 31.78 L90.70 33.55 L90.24 35.35 L89.58 37.14 L88.76 38.89 L87.83 40.57 L86.87 42.16 L85.93 43.66 L85.07 45.07 L84.33 46.39 L83.78 47.64 L83.43 48.83 L83.31 50.00 L83.43 51.17 L83.78 52.36 L84.33 53.61 L85.07 54.93 L85.93 56.34 L86.87 57.84 L87.83 59.43 L88.76 61.11 L89.58 62.86 L90.24 64.65 L90.70 66.45 L90.92 68.22 L90.85 69.92 L90.49 71.53 L89.84 73.00 L88.89 74.30 L87.68 75.42 L86.23 76.33 L84.59 77.03 L82.81 77.53 L80.93 77.85 L79.00 78.01 L77.09 78.05 L75.22 78.01 L73.45 77.95 L71.80 77.90 L70.29 77.93 L68.93 78.07 L67.73 78.37 L66.66 78.85 L65.70 79.53 L64.84 80.43 L64.04 81.54 L63.26 82.83 L62.48 84.28 L61.65 85.85 L60.75 87.48 L59.75 89.12 L58.65 90.71 L57.44 92.18 L56.11 93.47 L54.68 94.54 L53.17 95.34 L51.60 95.83 L50.00 96.00 L48.40 95.83 L46.83 95.34 L45.32 94.54 L43.89 93.47 L42.56 92.18 L41.35 90.71 L40.25 89.12 L39.25 87.48 L38.35 85.85 L37.52 84.28 L36.74 82.83 L35.96 81.54 L35.16 80.43 L34.30 79.53 L33.34 78.85 L32.27 78.37 L31.07 78.07 L29.71 77.93 L28.20 77.90 L26.55 77.95 L24.78 78.01 L22.91 78.05 L21.00 78.01 L19.07 77.85 L17.19 77.53 L15.41 77.03 L13.77 76.33 L12.32 75.42 L11.11 74.30 L10.16 73.00 L9.51 71.53 L9.15 69.92 L9.08 68.22 L9.30 66.45 L9.76 64.65 L10.42 62.86 L11.24 61.11 L12.17 59.43 L13.13 57.84 L14.07 56.34 L14.93 54.93 L15.67 53.61 L16.22 52.36 L16.57 51.17 L16.69 50.00 L16.57 48.83 L16.22 47.64 L15.67 46.39 L14.93 45.07 L14.07 43.66 L13.13 42.16 L12.17 40.57 L11.24 38.89 L10.42 37.14 L9.76 35.35 L9.30 33.55 L9.08 31.78 L9.15 30.08 L9.51 28.47 L10.16 27.00 L11.11 25.70 L12.32 24.58 L13.77 23.67 L15.41 22.97 L17.19 22.47 L19.07 22.15 L21.00 21.99 L22.91 21.95 L24.78 21.99 L26.55 22.05 L28.20 22.10 L29.71 22.07 L31.07 21.93 L32.27 21.63 L33.34 21.15 L34.30 20.47 L35.16 19.57 L35.96 18.46 L36.74 17.17 L37.52 15.72 L38.35 14.15 L39.25 12.52 L40.25 10.88 L41.35 9.29 L42.56 7.82 L43.89 6.53 L45.32 5.46 L46.83 4.66 L48.40 4.17 Z", "puffy": "M50.00 4.00 L51.60 4.10 L53.19 4.41 L54.74 4.91 L56.24 5.59 L57.68 6.43 L59.05 7.42 L60.34 8.51 L61.56 9.70 L62.69 10.94 L63.75 12.21 L64.75 13.48 L65.70 14.73 L66.62 15.93 L67.51 17.07 L68.40 18.13 L69.31 19.10 L70.25 19.97 L71.24 20.76 L72.30 21.46 L73.42 22.09 L74.63 22.65 L75.91 23.17 L77.27 23.67 L78.69 24.17 L80.17 24.68 L81.69 25.24 L83.23 25.86 L84.76 26.55 L86.26 27.34 L87.70 28.23 L89.06 29.23 L90.31 30.34 L91.42 31.56 L92.37 32.88 L93.16 34.29 L93.75 35.79 L94.15 37.34 L94.35 38.94 L94.35 40.57 L94.17 42.21 L93.81 43.84 L93.30 45.45 L92.65 47.02 L91.90 48.54 L91.07 50.00 L90.19 51.40 L89.29 52.75 L88.40 54.04 L87.53 55.28 L86.73 56.48 L86.00 57.65 L85.36 58.82 L84.81 59.98 L84.37 61.17 L84.03 62.39 L83.79 63.65 L83.62 64.97 L83.52 66.35 L83.47 67.79 L83.43 69.30 L83.40 70.87 L83.34 72.49 L83.23 74.14 L83.04 75.81 L82.75 77.48 L82.35 79.13 L81.82 80.73 L81.15 82.26 L80.34 83.69 L79.38 85.01 L78.27 86.19 L77.04 87.21 L75.68 88.07 L74.22 88.76 L72.67 89.27 L71.05 89.60 L69.39 89.76 L67.71 89.77 L66.02 89.64 L64.34 89.40 L62.69 89.06 L61.08 88.66 L59.53 88.22 L58.03 87.76 L56.58 87.33 L55.19 86.93 L53.85 86.60 L52.54 86.35 L51.26 86.20 L50.00 86.14 L48.74 86.20 L47.46 86.35 L46.15 86.60 L44.81 86.93 L43.42 87.33 L41.97 87.76 L40.47 88.22 L38.92 88.66 L37.31 89.06 L35.66 89.40 L33.98 89.64 L32.29 89.77 L30.61 89.76 L28.95 89.60 L27.33 89.27 L25.78 88.76 L24.32 88.07 L22.96 87.21 L21.73 86.19 L20.62 85.01 L19.66 83.69 L18.85 82.26 L18.18 80.73 L17.65 79.13 L17.25 77.48 L16.96 75.81 L16.77 74.14 L16.66 72.49 L16.60 70.87 L16.57 69.30 L16.53 67.79 L16.48 66.35 L16.38 64.97 L16.21 63.65 L15.97 62.39 L15.63 61.17 L15.19 59.98 L14.64 58.82 L14.00 57.65 L13.27 56.48 L12.47 55.28 L11.60 54.04 L10.71 52.75 L9.81 51.40 L8.93 50.00 L8.10 48.54 L7.35 47.02 L6.70 45.45 L6.19 43.84 L5.83 42.21 L5.65 40.57 L5.65 38.94 L5.85 37.34 L6.25 35.79 L6.84 34.29 L7.63 32.88 L8.58 31.56 L9.69 30.34 L10.94 29.23 L12.30 28.23 L13.74 27.34 L15.24 26.55 L16.77 25.86 L18.31 25.24 L19.83 24.68 L21.31 24.17 L22.73 23.67 L24.09 23.17 L25.37 22.65 L26.58 22.09 L27.70 21.46 L28.76 20.76 L29.75 19.97 L30.69 19.10 L31.60 18.13 L32.49 17.07 L33.38 15.93 L34.30 14.73 L35.25 13.48 L36.25 12.21 L37.31 10.94 L38.44 9.70 L39.66 8.51 L40.95 7.42 L42.32 6.43 L43.76 5.59 L45.26 4.91 L46.81 4.41 L48.40 4.10 Z", "circle": "M50.00 4.00 L51.61 4.03 L53.21 4.11 L54.81 4.25 L56.40 4.45 L57.99 4.70 L59.56 5.01 L61.13 5.37 L62.68 5.78 L64.21 6.25 L65.73 6.77 L67.23 7.35 L68.71 7.98 L70.17 8.66 L71.60 9.38 L73.00 10.16 L74.38 10.99 L75.72 11.86 L77.04 12.79 L78.32 13.75 L79.57 14.76 L80.78 15.82 L81.95 16.91 L83.09 18.05 L84.18 19.22 L85.24 20.43 L86.25 21.68 L87.21 22.96 L88.14 24.28 L89.01 25.62 L89.84 27.00 L90.62 28.40 L91.34 29.83 L92.02 31.29 L92.65 32.77 L93.23 34.27 L93.75 35.79 L94.22 37.32 L94.63 38.87 L94.99 40.44 L95.30 42.01 L95.55 43.60 L95.75 45.19 L95.89 46.79 L95.97 48.39 L96.00 50.00 L95.97 51.61 L95.89 53.21 L95.75 54.81 L95.55 56.40 L95.30 57.99 L94.99 59.56 L94.63 61.13 L94.22 62.68 L93.75 64.21 L93.23 65.73 L92.65 67.23 L92.02 68.71 L91.34 70.17 L90.62 71.60 L89.84 73.00 L89.01 74.38 L88.14 75.72 L87.21 77.04 L86.25 78.32 L85.24 79.57 L84.18 80.78 L83.09 81.95 L81.95 83.09 L80.78 84.18 L79.57 85.24 L78.32 86.25 L77.04 87.21 L75.72 88.14 L74.38 89.01 L73.00 89.84 L71.60 90.62 L70.17 91.34 L68.71 92.02 L67.23 92.65 L65.73 93.23 L64.21 93.75 L62.68 94.22 L61.13 94.63 L59.56 94.99 L57.99 95.30 L56.40 95.55 L54.81 95.75 L53.21 95.89 L51.61 95.97 L50.00 96.00 L48.39 95.97 L46.79 95.89 L45.19 95.75 L43.60 95.55 L42.01 95.30 L40.44 94.99 L38.87 94.63 L37.32 94.22 L35.79 93.75 L34.27 93.23 L32.77 92.65 L31.29 92.02 L29.83 91.34 L28.40 90.62 L27.00 89.84 L25.62 89.01 L24.28 88.14 L22.96 87.21 L21.68 86.25 L20.43 85.24 L19.22 84.18 L18.05 83.09 L16.91 81.95 L15.82 80.78 L14.76 79.57 L13.75 78.32 L12.79 77.04 L11.86 75.72 L10.99 74.38 L10.16 73.00 L9.38 71.60 L8.66 70.17 L7.98 68.71 L7.35 67.23 L6.77 65.73 L6.25 64.21 L5.78 62.68 L5.37 61.13 L5.01 59.56 L4.70 57.99 L4.45 56.40 L4.25 54.81 L4.11 53.21 L4.03 51.61 L4.00 50.00 L4.03 48.39 L4.11 46.79 L4.25 45.19 L4.45 43.60 L4.70 42.01 L5.01 40.44 L5.37 38.87 L5.78 37.32 L6.25 35.79 L6.77 34.27 L7.35 32.77 L7.98 31.29 L8.66 29.83 L9.38 28.40 L10.16 27.00 L10.99 25.62 L11.86 24.28 L12.79 22.96 L13.75 21.68 L14.76 20.43 L15.82 19.22 L16.91 18.05 L18.05 16.91 L19.22 15.82 L20.43 14.76 L21.68 13.75 L22.96 12.79 L24.28 11.86 L25.62 10.99 L27.00 10.16 L28.40 9.38 L29.83 8.66 L31.29 7.98 L32.77 7.35 L34.27 6.77 L35.79 6.25 L37.32 5.78 L38.87 5.37 L40.44 5.01 L42.01 4.70 L43.60 4.45 L45.19 4.25 L46.79 4.11 L48.39 4.03 Z"};
-  const pts = (d) => d.replace(/[MZ]/g, "").split(" L").map((p) => p.trim().split(" ").map(Number));
-  const P = Object.fromEntries(Object.entries(SH).map(([k, v]) => [k, pts(v)]));
-  const spring = (t) => 1 - Math.cos(t * Math.PI * 1.2) * Math.exp(-5 * t);
-  document.querySelectorAll("path[data-seq]").forEach((path, n) => {
-    const seq = path.dataset.seq.split(",");
-    let i = 0, t0 = performance.now() + n * 700;
-    const dur = 1400, hold = 2200;
-    const svg = path.ownerSVGElement;
-    const frame = (now) => {
-      const e = now - t0;
-      const a = P[seq[i % seq.length]], b = P[seq[(i + 1) % seq.length]];
-      let k = Math.max(0, Math.min(1, (e - hold) / dur));
-      if (e > hold) {
-        const s2 = spring(k);
-        path.setAttribute("d", "M" + a.map((p, j) => (p[0] + (b[j][0] - p[0]) * s2).toFixed(2) + " " + (p[1] + (b[j][1] - p[1]) * s2).toFixed(2)).join(" L") + " Z");
-      }
-      if (e > hold + dur) { i++; t0 = now; }
-      svg.style.transform = `rotate(${(now / 90 + n * 40) % 360}deg)`;
-      requestAnimationFrame(frame);
-    };
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(frame);
-  });
 
-  // Hero phones drift with the scroll, each at its own speed
-  const ph = [...document.querySelectorAll(".stage .lumia")];
-  const sp = [0.18, 0.1, -0.06];
-  addEventListener("scroll", () => { const y = scrollY; ph.forEach((el, i) => el.style.setProperty("--py", (y * sp[i]).toFixed(1) + "px")); }, { passive: true });
-
-
-  // Bento cards swipe on phones: dots follow the scroll
-  document.querySelectorAll(".bento").forEach((b) => {
-    const hint = b.nextElementSibling; if (!hint || !hint.classList.contains("bento-hint")) return;
-    const tiles = [...b.children];
-    hint.innerHTML = tiles.map(() => "<i></i>").join("");
-    const mark = () => {
-      const i = Math.round(b.scrollLeft / Math.max(1, (b.scrollWidth - b.clientWidth)) * (tiles.length - 1));
-      [...hint.children].forEach((d, k) => d.classList.toggle("on", k === (isFinite(i) ? i : 0)));
-    };
-    b.addEventListener("scroll", () => requestAnimationFrame(mark), { passive: true });
-    mark();
-  });
-
-  // Staggered reveal inside grids
-  document.querySelectorAll(".why > div, .bento > .tile, .status > .scol, .soon-grid > *").forEach((el) => {
-    const i = [...el.parentElement.children].indexOf(el);
-    el.classList.add("reveal"); el.style.setProperty("--d", (i % 6) * 0.08 + "s");
-  });
-
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
-  document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
-})();
-</script>
-<script>
-// 3D coverflow: each phone turns and steps back as it leaves the centre
-(() => {
-  const c = document.getElementById("cover"); if (!c) return;
-  const figs = [...c.querySelectorAll("figure")];
-  const dots = document.getElementById("cover-dots");
-  figs.forEach((f, i) => { const d = document.createElement("i"); d.onclick = () => f.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); dots.appendChild(d); });
-  let raf = 0;
-  const paint = () => {
-    raf = 0;
-    const mid = c.scrollLeft + c.clientWidth / 2;
-    let best = 0, bd = 1e9;
-    figs.forEach((f, i) => {
-      const fx = f.offsetLeft + f.offsetWidth / 2;
-      const d = (fx - mid) / f.offsetWidth;
-      const a = Math.max(-1.6, Math.min(1.6, d));
-      f.style.transform = `rotateY(${-a * 38}deg) translateZ(${-Math.abs(a) * 140}px) scale(${1 - Math.min(1, Math.abs(a)) * 0.1})`;
-      f.style.opacity = String(1 - Math.min(0.55, Math.abs(a) * 0.35));
-      f.style.zIndex = String(100 - Math.round(Math.abs(a) * 10));
-      if (Math.abs(d) < bd) { bd = Math.abs(d); best = i; }
-    });
-    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === best));
-  };
-  c.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
-  addEventListener("resize", paint);
-  // start on the second phone so both sides show
-  requestAnimationFrame(() => { c.scrollLeft = figs[1].offsetLeft + figs[1].offsetWidth / 2 - c.clientWidth / 2; paint(); });
-})();
-// Hero: the phones tilt towards the pointer (and the phone's own tilt on mobile)
-(() => {
-  const st = document.querySelector(".hero .stage"); if (!st || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const set = (x, y) => { st.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 8}deg)`; };
-  st.style.transition = "transform .6s cubic-bezier(.2,.9,.1,1)";
-  st.style.transformStyle = "preserve-3d";
-  document.querySelector(".hero").addEventListener("pointermove", (e) => {
-    const r = st.getBoundingClientRect();
-    set((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
-  });
-  document.querySelector(".hero").addEventListener("pointerleave", () => set(0, 0));
-  addEventListener("deviceorientation", (e) => { if (e.gamma == null) return; set(Math.max(-1, Math.min(1, e.gamma / 30)) * 0.5, Math.max(-1, Math.min(1, (e.beta - 45) / 30)) * 0.5); });
-})();
-</script>
-<script>
-// The story: one progress value from the scroll position drives everything
-(() => {
-  const s = document.getElementById("story"); if (!s) return;
-  const steps = [...s.querySelectorAll(".st")];
-  const pct = s.querySelector(".st-pct");
-  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
-  let raf = 0;
-  const paint = () => {
-    raf = 0;
-    const r = s.getBoundingClientRect();
-    const p = Math.max(0, Math.min(1, -r.top / (r.height - innerHeight)));
-    const phase = p < 0.3 ? 1 : p < 0.66 ? 2 : 3;
-    s.style.setProperty("--p", p.toFixed(4));
-    s.dataset.phase = phase;
-    steps.forEach((el, i) => el.classList.toggle("on", i + 1 === phase));
-    // the phone: grey and still, turns towards the PC, then faces you lit up
-    const grey = p < 0.6 ? 1 : lerp(1, 0, (p - 0.6) / 0.08);
-    const turn = p < 0.3 ? lerp(-18, -18, 0) : p < 0.62 ? lerp(-18, -32, (p - 0.3) / 0.1) : lerp(-32, 0, (p - 0.62) / 0.1);
-    const tilt = p < 0.62 ? 6 : lerp(6, 0, (p - 0.62) / 0.1);
-    const zoom = p < 0.66 ? 0.92 : lerp(0.92, 1.08, (p - 0.66) / 0.1);
-    s.style.setProperty("--grey", grey.toFixed(3));
-    s.style.setProperty("--turn", turn.toFixed(2));
-    s.style.setProperty("--tilt", tilt.toFixed(2));
-    s.style.setProperty("--zoom", zoom.toFixed(3));
-    s.dataset.shot = p < 0.66 ? "1" : p < 0.8 ? "1" : p < 0.9 ? "2" : "3";
-    if (pct) pct.textContent = Math.round(Math.max(0, Math.min(1, (p - 0.36) / 0.26)) * 100) + "%";
-  };
-  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
-  addEventListener("resize", paint);
-  paint();
 })();
 </script>
 <script type="module" src="app.js"></script>
