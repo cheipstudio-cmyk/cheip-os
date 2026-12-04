@@ -184,7 +184,11 @@ export component AppWindow inherits Window {
         // closing is quicker (the window was already moving with the finger)
         // 330 ms in, 300 ms out: long enough to read as one movement, short
         // enough that the Adreno 305 never drops a visible run of frames
-        animate t { duration: Theme.lite ? 220ms : (Shell.app-open ? 330ms : 300ms); easing: cubic-bezier(0.05, 0.7, 0.1, 1.0); }
+        // 0.6.21: longer and softer (430 ms in, 380 ms out). At 30 to 50
+        // fps a 300 ms move showed six or seven frames and read as a jump.
+        // Closing eases in and out (it starts from rest when the back key
+        // or the home button closes it), opening decelerates
+        animate t { duration: Theme.lite ? 260ms : (Shell.app-open ? 430ms : 380ms); easing: Shell.app-open ? cubic-bezier(0.05, 0.7, 0.1, 1.0) : cubic-bezier(0.3, 0.0, 0.0, 1.0); }
         // Closing gesture: follows the finger 1:1, and on release everything
         // (size and height) glides from where the finger left it: no jump
         property <float> dp: root.drag-p;
@@ -240,7 +244,15 @@ export component AppWindow inherits Window {
             x: 0; y: 0; width: parent.width; height: 28px * parent.width / root.width;
             background: Theme.surface;
         }
-        Rectangle {
+        // The app itself is built only once the window has grown: building
+        // Settings or Files took a whole frame or more at the first frame
+        // of the opening, and the window jumped half way (0.6.20). The
+        // picture or the splash covers the window until then. Kept while
+        // it closes (destroying it would cost a frame at the start too)
+        property <bool> built: Shell.app-open && !self.moving;
+        changed moving => { if (!self.moving && Shell.app-open) { self.built = true; } }
+        changed t => { if (self.t < 0.002) { self.built = false; } }
+        if host.built: Rectangle {
             x: 0; y: 0;
             width: root.width; height: root.height - root.bottom-h;
             visible: !host.moving;

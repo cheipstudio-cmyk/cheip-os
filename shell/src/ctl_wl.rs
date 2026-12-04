@@ -159,6 +159,12 @@ fn prewarm_android() {
                 return;
             }
         }
+        // never came up: a container left booting in a loop kept the CPU
+        // busy all night with the screen off (80% to 10% in 3 hours, 0.6.19)
+        if !android_pending() && !ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("android: did not start in 7 min, stopped");
+            crate::system::helper(&["android", "stop"]);
+        }
     });
 }
 

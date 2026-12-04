@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Sys, Shell, Settings, AppEntry, RecentItem, ScreenId, NotifItem, Style, Clock, Weather, Audio, Cal, Notes, DetoxG } from "data.slint";
-import { Icon, Icons, StatusBar, Badge, AppIcon, Dot, RoundButton, PillButton, Card, Title, Slider, Segmented, BottomSheet } from "components.slint";
+import { Icon, Icons, StatusBar, Badge, AppIcon, Dot, RoundButton, PillButton, Card, Title, Slider, Segmented, BottomSheet, Switch } from "components.slint";
 
 // Sfondo con velo leggero per la leggibilita
 export component Wallpaper inherits Rectangle {
@@ -941,6 +941,9 @@ export component HomeScreen inherits Rectangle {
                         root.asking = true;
                     } else if (!root.long-fired && !root.moved-far && ev.kind == PointerEventKind.up) {
                         if (root.press-index >= 0 && Shell.apps[root.press-index].folder) {
+                            // the card grows out of this icon
+                            root.fox = grid.absolute-position.x - root.absolute-position.x + root.slot-x(root.press-index) + root.icon / 2;
+                            root.foy = grid.absolute-position.y - root.absolute-position.y + root.slot-y(root.press-index) + root.icon / 2;
                             Shell.open-folder(Shell.apps[root.press-index].id);
                         } else if (root.press-index >= 0 && !Shell.edit-mode) {
                             Shell.open-app(Shell.apps[root.press-index].id,
@@ -1133,7 +1136,7 @@ export component HomeScreen inherits Rectangle {
                     clicked => {
                         if (self.long || self.slid) { return; }
                         // edit mode: a tap opens the look of the small widgets
-                        if (Shell.edit-mode) { Sys.w-style-sheet = true; } else { Shell.widget-open(w); }
+                        if (Shell.edit-mode) { root.wedit = w; Sys.w-style-sheet = true; } else { Shell.widget-open(w); }
                     }
                 }
                 Timer {
@@ -1149,7 +1152,7 @@ export component HomeScreen inherits Rectangle {
                 if Shell.edit-mode && root.wdrag < 0: Rectangle {
                     x: parent.width - 68px; y: 6px; width: 28px; height: 28px; border-radius: 14px; background: Theme.primary;
                     Icon { d: Icons.edit-f; size: 15px; tint: Theme.on-primary; }
-                    TouchArea { clicked => { Sys.w-style-sheet = true; } }
+                    TouchArea { clicked => { root.wedit = w; Sys.w-style-sheet = true; } }
                 }
                 if Shell.edit-mode && root.wdrag < 0: Rectangle {
                     x: parent.width - 34px; y: 6px; width: 28px; height: 28px; border-radius: 14px; background: Theme.error;
@@ -1399,18 +1402,20 @@ export component HomeScreen inherits Rectangle {
         }
     }
 
-    // Customize the small widgets: the same sheet as the big clock. One look
-    // for all of them (glass or solid, colour, text size), and what each
-    // kind shows
-    property <[{key: string, name: string, icon: string}]> wshow: [
-        { key: "w_sub_weather", name: "Weather: description", icon: Icons.sun-f },
-        { key: "w_sub_calendar", name: "Event: time", icon: Icons.calendar-f },
-        { key: "w_sub_music", name: "Music: artist", icon: Icons.music-f },
-        { key: "w_sub_ram", name: "Memory: details", icon: Icons.chip-f },
-        { key: "w_bar_ram", name: "Memory: bar", icon: Icons.chip-f },
-        { key: "w_bar_bat", name: "Battery: bar", icon: Icons.battery-f },
-        { key: "w_bar_disk", name: "Storage: bar", icon: Icons.storage-f },
-    ];
+    // Customize one small widget (the one whose pencil was tapped): the same
+    // sheet as the big clock. Its look, and only its own options
+    property <string> wedit: "weather";
+    property <string> wedit-name: root.wedit == "ram" ? "Memory" : root.wedit == "bat" ? "Battery" : root.wedit == "disk" ? "Storage"
+        : root.wedit == "weather" ? "Weather" : root.wedit == "music" ? "Music" : root.wedit == "calendar" ? "Calendar"
+        : root.wedit == "alarm" ? "Alarm" : "Notes";
+    property <[{key: string, name: string, icon: string}]> wshow:
+        root.wedit == "weather" ? [{ key: "w_sub_weather", name: "Show the description", icon: Icons.sun-f }]
+        : root.wedit == "calendar" ? [{ key: "w_sub_calendar", name: "Show the time of the event", icon: Icons.calendar-f }]
+        : root.wedit == "music" ? [{ key: "w_sub_music", name: "Show the artist", icon: Icons.music-f }]
+        : root.wedit == "ram" ? [{ key: "w_sub_ram", name: "Show system, Android and swap", icon: Icons.chip-f }, { key: "w_bar_ram", name: "Show the bar", icon: Icons.chip-f }]
+        : root.wedit == "bat" ? [{ key: "w_bar_bat", name: "Show the bar", icon: Icons.battery-f }]
+        : root.wedit == "disk" ? [{ key: "w_bar_disk", name: "Show the bar", icon: Icons.storage-f }]
+        : [];
     pure function wshow-on(k: string) -> bool {
         return k == "w_sub_weather" ? Sys.w-sub-weather : k == "w_sub_calendar" ? Sys.w-sub-calendar : k == "w_sub_music" ? Sys.w-sub-music
             : k == "w_sub_ram" ? Sys.w-sub-ram : k == "w_bar_ram" ? Sys.w-bar-ram : k == "w_bar_bat" ? Sys.w-bar-bat : Sys.w-bar-disk;
@@ -1420,17 +1425,16 @@ export component HomeScreen inherits Rectangle {
         open: Sys.w-style-sheet;
         sheet-height: root.height * 0.9;
         closed => { Sys.w-style-sheet = false; }
-        Text { x: 24px; y: 26px; text: "Customize widgets"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
+        Text { x: 24px; y: 26px; text: "Customize " + root.wedit-name; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; }
         Flickable {
             y: 64px; height: parent.height - 64px;
             // room under the buttons for the navigation bar and the gesture handle
-            content-height: 520px + root.wshow.length * 52px + 150px;
+            content-height: 500px + root.wshow.length * 56px + 150px;
             // live preview on the wallpaper
             Rectangle {
                 x: 16px; y: 4px; width: parent.width - 32px; height: 128px; border-radius: 28px; clip: true;
                 Image { width: parent.width; height: parent.height; source: Style.wallpapers[Style.wallpaper]; image-fit: cover; }
-                WidgetTile { x: 12px; y: 16px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 0 ? Shell.widgets[0] : "weather"; }
-                WidgetTile { x: 24px + (parent.width - 36px) / 2; y: 16px; width: (parent.width - 36px) / 2; height: 96px; kind: Shell.widgets.length > 1 ? Shell.widgets[1] : "bat"; }
+                WidgetTile { x: (parent.width - self.width) / 2; y: 16px; width: (parent.width - 36px) / 2; height: 96px; kind: root.wedit; }
             }
             Text { x: 24px; y: 148px; text: "Background"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
             Text { x: 24px; y: 172px; text: "Glass"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; }
@@ -1459,27 +1463,24 @@ export component HomeScreen inherits Rectangle {
                 selected: Sys.w-text;
                 picked(i) => { Sys.pref("w_text", i); }
             }
-            Text { x: 24px; y: 420px; text: "Shows"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
-            Text { x: 24px; y: 442px; width: parent.width - 48px; text: "The same for every small widget"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+            if root.wshow.length > 0: Text { x: 24px; y: 420px; text: "Shows"; color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
             for k[i] in root.wshow: Rectangle {
                 property <bool> on: root.wshow-on(k.key);
-                x: 12px; y: 468px + i * 52px; width: parent.width - 24px; height: 50px; border-radius: 18px;
+                x: 12px; y: 446px + i * 56px; width: parent.width - 24px; height: 54px; border-radius: 18px;
                 background: wk.pressed ? Theme.state-pressed : transparent;
                 Rectangle {
                     x: 12px; width: 36px; height: 36px; border-radius: 18px; background: Theme.primary-container;
                     Icon { d: k.icon; size: 20px; tint: Theme.on-primary-container; }
                 }
-                Text { x: 60px; width: parent.width - 116px; text: k.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; overflow: elide; }
-                Rectangle {
-                    x: parent.width - 44px; width: 24px; height: 24px; border-radius: 6px;
-                    border-width: parent.on ? 0px : 2px; border-color: Theme.outline;
-                    background: parent.on ? Theme.primary : transparent;
-                    if parent.on: Icon { d: Icons.check; size: 18px; tint: Theme.on-primary; }
-                }
+                Text { x: 60px; width: parent.width - 140px; text: k.name; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; vertical-alignment: center; wrap: word-wrap; }
                 wk := TouchArea { clicked => { Shell.haptic(); Sys.pref(k.key, parent.on ? 0 : 1); } }
+                Switch {
+                    x: parent.width - 68px; on: parent.on;
+                    toggled(v) => { Shell.haptic(); Sys.pref(k.key, v ? 1 : 0); }
+                }
             }
             HorizontalLayout {
-                y: 468px + root.wshow.length * 52px + 14px; height: 40px; padding-left: 16px; padding-right: 16px; spacing: 12px; alignment: end;
+                y: (root.wshow.length > 0 ? 446px + root.wshow.length * 56px : 420px) + 14px; height: 40px; padding-left: 16px; padding-right: 16px; spacing: 12px; alignment: end;
                 PillButton { label: "Done"; solid: true; clicked => { Sys.w-style-sheet = false; } }
             }
         }
@@ -1576,7 +1577,15 @@ export component HomeScreen inherits Rectangle {
     // one value drives the opening: the blurred wallpaper and the dim fade
     // as plain leaves (no layer for the whole screen), the card grows
     property <float> ft: root.fopen ? 1 : 0;
-    animate ft { duration: 260ms; easing: Theme.decel; }
+    // Pixel-like: the card grows out of the folder icon and folds back into
+    // it. Opening decelerates (380 ms), closing eases in and out (320 ms)
+    animate ft { duration: root.fopen ? 380ms : 320ms; easing: root.fopen ? Theme.decel : cubic-bezier(0.3, 0.0, 0.0, 1.0); }
+    // centre of the folder icon that was tapped (the middle of the screen
+    // when opened another way)
+    property <length> fox: root.width / 2;
+    property <length> foy: root.height / 2;
+    // the apps inside appear in the second half of the movement
+    property <float> fin: max(0, min(1, (root.ft - 0.45) / 0.55));
     // an app held outside the card: the card steps back, letting go puts
     // the app on the home
     property <bool> fout: false;
@@ -1588,18 +1597,23 @@ export component HomeScreen inherits Rectangle {
         property <int> cols: 4;
         property <int> frows: max(1, ceil(Shell.folder-apps.length / 4));
         fcard := Rectangle {
-            x: 16px; width: root.width - 32px;
+            property <length> rest-y: (root.height - self.height) / 2 - 20px;
+            // from the icon (its centre, its size) to the card in the middle
+            property <float> s0: root.icon / max(1px, self.width);
+            x: 16px + (root.fox - 16px - self.width / 2) * (1 - root.ft);
+            width: root.width - 32px;
             height: 84px + fov.frows * 96px + 12px;
-            y: (root.height - self.height) / 2 - 20px;
-            transform-scale: root.fout ? 0.92 : 0.85 + 0.15 * root.ft;
-            animate transform-scale { duration: 200ms; easing: Theme.decel; }
-            border-radius: 32px;
+            y: self.rest-y + (root.foy - self.rest-y - self.height / 2) * (1 - root.ft);
+            transform-scale: root.fout ? 0.92 : self.s0 + (1 - self.s0) * root.ft;
+            // rounder while it is small, like the folder icon it came from
+            border-radius: 32px + 40px * (1 - root.ft);
             // the card fades with its own colour, not with an opacity layer
-            background: Theme.surface-bright.with-alpha((root.fout ? 0.35 : 0.92) * root.ft);
+            background: Theme.surface-bright.with-alpha((root.fout ? 0.35 : 0.92) * min(1, root.ft * 2.5));
             border-width: 1px; border-color: Style.wp-ink.with-alpha(0.08);
             TouchArea { }
             fname := TextInput {
                 x: 24px; y: 22px; width: parent.width - 48px; height: 40px;
+                opacity: root.fin;
                 text: Shell.folder-name;
                 color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 500;
                 horizontal-alignment: center; vertical-alignment: center;
@@ -1616,8 +1630,10 @@ export component HomeScreen inherits Rectangle {
                 x: 8px + mod(i, fov.cols) * self.cw + (self.cw - root.icon) / 2 + (self.held ? root.fdx : 0px);
                 y: 84px + floor(i / fov.cols) * 96px + (self.held ? root.fdy : 0px);
                 width: root.icon; height: root.icon;
-                transform-scale: self.held ? 1.12 : 1;
-                animate transform-scale { duration: 160ms; easing: Theme.decel; }
+                // each icon comes in a few ms after the one before
+                property <float> k: max(0, min(1, (root.ft - 0.45 - i * 0.03) / 0.5));
+                opacity: self.k;
+                transform-scale: self.held ? 1.12 : 0.7 + 0.3 * self.k;
                 AppIcon { app: a; size: root.icon; interactive: false; pressed: fa.pressed && !fa.long; }
                 Dot { x: root.icon - 16px; y: -2px; count: a.badge; }
                 Text {
@@ -1669,6 +1685,7 @@ export component HomeScreen inherits Rectangle {
         }
         Text {
             y: fcard.y + fcard.height + 14px; width: root.width;
+            opacity: root.fin;
             text: root.fout ? "Let go to put it on the home" : "Hold an app and drag it out";
             color: #ffffffcc; font-family: Theme.body; font-size: 13px; horizontal-alignment: center;
         }

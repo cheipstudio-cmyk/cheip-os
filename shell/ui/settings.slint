@@ -77,7 +77,7 @@ component GenRow inherits GroupItem {
     if root.item.key != "" && root.item.key == Settings.busy-key: Rectangle {
         x: parent.width - (root.item.kind == 2 ? 104px : 44px); y: root.item.kind == 4 ? 14px : (parent.height - 26px) / 2;
         width: 26px; height: 26px;
-        Icon { d: Icons.sync-f; size: 22px; tint: Theme.primary; transform-rotation: (animation-tick() / 1ms) * 0.36deg; }
+        CheipLoader { size: 22px; }
     }
     if root.item.kind == 2: Switch {
         x: parent.width - 68px; on: root.item.on;
@@ -582,7 +582,7 @@ export component SettingsApp inherits Rectangle {
             // loading: a turning wheel, then the list fades in
             if !Sys.bat-ready: Rectangle {
                 x: (parent.width - 32px) / 2; y: 90px; width: 32px; height: 32px;
-                Icon { d: Icons.sync-f; size: 28px; tint: Theme.primary; transform-rotation: (animation-tick() / 1ms) * 0.36deg; }
+                CheipLoader { size: 28px; }
             }
             if Sys.bat-ready && Sys.bat-apps.length == 0: Text { x: 20px; y: 70px; width: parent.width - 40px; text: "Use the phone on battery for a while to see the apps here"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; wrap: word-wrap; }
             for b[i] in Sys.bat-apps: Rectangle {
