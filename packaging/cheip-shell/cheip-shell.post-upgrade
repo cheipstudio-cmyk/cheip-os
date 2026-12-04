@@ -26,6 +26,11 @@ fi
 # 0.6.18 by hand: the audio codec module was kept from loading (it crashed
 # the kernel). The kernel that leaves the codec alone makes that unneeded
 modinfo -p snd_soc_wcd9306 2>/dev/null | grep -q bringup && rm -f /etc/modprobe.d/cheip-no-wcd9306.conf
+# Lighter system (0.6.22 battery audit): no syslog daemon writing to the card
+# all day (the shell and the services keep their own logs), no login
+# prompts on the five hidden consoles, Android's memory settings rewritten
+rc-update del logbookd default >/dev/null 2>&1 && rc-service logbookd stop >/dev/null 2>&1
+sed -i 's/^\(tty[2-6]::\)/#\1/' /etc/inittab 2>/dev/null
 # A new initramfs makes postmarketOS rewrite /boot: put the Lumia files back
 [ -x /usr/libexec/cheip/cheip-bootfix ] && /usr/libexec/cheip/cheip-bootfix >/dev/null 2>&1
 exit 0

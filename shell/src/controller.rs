@@ -722,6 +722,14 @@ pub fn on_key(k: crate::keys::Key) {
             // outside apps stop drawing while the screen is off
             #[cfg(feature = "native")]
             crate::ctl_wl::screen(&ui, !s.screen_off);
+            #[cfg(feature = "native")]
+            if s.screen_off && s.live {
+                let keep = standby_keep(&s);
+                let keep_android = s.recents.iter().any(|r| r.android && keep.contains(&r.id));
+                crate::ctl_wl::standby_enter(&keep, keep_android);
+            } else {
+                crate::ctl_wl::standby_leave();
+            }
             // standby: a minute later, close every app but the two kept
             if s.screen_off && s.live {
                 let t = slint::Timer::default();
@@ -736,6 +744,28 @@ pub fn on_key(k: crate::keys::Key) {
 
 thread_local! {
     static STANDBY: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
+
+/// The other Android apps open in the recent apps, not kept awake: with
+/// 738 MB only one Android app runs at a time
+pub fn other_android_apps(app: &str) -> Vec<String> {
+    let Some(st) = shared() else { return Vec::new() };
+    let Ok(s) = st.try_borrow() else { return Vec::new() };
+    let keep = standby_keep(&s);
+    s.recents.iter().filter(|r| r.android && r.id != app && !keep.contains(&r.id)).map(|r| r.id.clone()).collect()
+}
+
+/// An Android app is kept awake in Settings > Battery (and is open)
+pub fn kept_android() -> bool {
+    let Some(st) = shared() else { return false };
+    let Ok(s) = st.try_borrow() else { return false };
+    let keep = standby_keep(&s);
+    s.recents.iter().any(|r| r.android && keep.contains(&r.id))
+}
+
+/// The apps kept awake in standby (Settings > Battery), for other modules
+pub fn standby_kept() -> Vec<String> {
+    shared().and_then(|st| st.try_borrow().ok().map(|s| standby_keep(&s))).unwrap_or_default()
 }
 
 fn standby_keep(st: &State) -> Vec<String> {
@@ -1626,6 +1656,8 @@ fn push_hw(ui: &AppWindow) {
     s.set_mem_used(hw.mem.0);
     s.set_mem_total(hw.mem.1);
     crate::ctl_mem::pressure(hw.mem.0, hw.mem.1);
+    #[cfg(feature = "native")]
+    crate::ctl_wl::gpu_pressure();
     s.set_mem_android(hw.mem_android);
     {
         // swap counted with the RAM on the recent apps bar and the widgets
@@ -2968,6 +3000,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         crate::ctl_wl::hide(&ui);
         push_recents(&ui, &s);
     }));
+    shell.on_rotate_screen({
+        let weak = ui.as_weak();
+        move || {
+            if let Some(ui) = weak.upgrade() {
+                crate::ctl_rotate::rotate_by_hand(&ui);
+            }
+        }
+    });
     shell.on_capture_app({
         let weak = ui.as_weak();
         move || {

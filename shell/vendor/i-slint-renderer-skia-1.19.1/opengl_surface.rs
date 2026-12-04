@@ -299,8 +299,9 @@ impl OpenGLSurface {
                 "Skia Renderer: Internal Error: Could not create Skia Direct Context from GL interface".to_string()
             })?;
         // Cheip OS: GPU memory on the phone comes from a small CMA pool; keep
-        // Skia's texture cache well under it (CHEIP_SKIA_CACHE_MB, default 48)
-        let mb: usize = std::env::var("CHEIP_SKIA_CACHE_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(48);
+        // Skia's texture cache well under it (CHEIP_SKIA_CACHE_MB, default 32:
+        // 48 left too little of the carveout for Android, 04/12)
+        let mb: usize = std::env::var("CHEIP_SKIA_CACHE_MB").ok().and_then(|v| v.parse().ok()).unwrap_or(32);
         gr_context.set_resource_cache_limit(mb << 20);
 
         let width: i32 = size.width.try_into().map_err(|e| {

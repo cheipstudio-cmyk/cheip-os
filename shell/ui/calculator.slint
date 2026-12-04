@@ -19,23 +19,28 @@ component CKey inherits Rectangle {
             : root.kind == 2 ? Theme.on-tertiary-container
             : Theme.on-surface;
         font-family: Theme.display; font-weight: 500;
-        font-size: root.kind == 0 ? 30px : 28px;
+        font-size: min(root.kind == 0 ? 30px : 28px, root.height * 0.6);
     }
     ta := TouchArea { clicked => { Calc.key(root.label); } }
 }
 
 export component CalculatorApp inherits Rectangle {
     background: Theme.surface;
-    property <length> gap: 10px;
-    property <length> pad-top: root.height - 5 * root.key-h - 4 * root.gap - 24px;
-    property <length> key-w: (root.width - 32px - 3 * root.gap) / 4;
-    property <length> key-h: min(root.key-w * 0.86, (root.height - 230px) / 5);
+    property <length> gap: root.land ? 8px : 10px;
+    // landscape: the display on the left, the keys on the right
+    property <bool> land: root.width > root.height;
+    property <length> disp-w: root.land ? (root.width - 32px) * 0.42 : root.width - 32px;
+    property <length> keys-x: root.land ? 16px + root.disp-w + 16px : 16px;
+    property <length> keys-w: root.land ? root.width - root.keys-x - 16px : root.width - 32px;
+    property <length> key-w: (root.keys-w - 3 * root.gap) / 4;
+    property <length> key-h: root.land ? (root.height - 44px - 16px - 4 * root.gap) / 5 : min(root.key-w * 0.86, (root.height - 230px) / 5);
+    property <length> pad-top: root.land ? 44px : root.height - 5 * root.key-h - 4 * root.gap - 24px;
 
     StatusBar { y: 0; width: parent.width; }
 
     // Display: espressione grande, anteprima del risultato sotto
     Rectangle {
-        x: 16px; y: 44px; width: parent.width - 32px; height: root.pad-top - 60px;
+        x: 16px; y: 44px; width: root.disp-w; height: root.land ? root.height - 44px - 16px : root.pad-top - 60px;
         border-radius: 28px; background: Theme.container;
         AppGear { x: parent.width - 52px; y: 8px; app: "calculator"; }
         Text {
@@ -61,7 +66,7 @@ export component CalculatorApp inherits Rectangle {
         {l: "1", t: 0}, {l: "2", t: 0}, {l: "3", t: 0}, {l: "+", t: 1},
         {l: "±", t: 0}, {l: "0", t: 0}, {l: ".", t: 0}, {l: "=", t: 3}
     ]: CKey {
-        x: 16px + mod(i, 4) * (root.key-w + root.gap);
+        x: root.keys-x + mod(i, 4) * (root.key-w + root.gap);
         y: root.pad-top + floor(i / 4) * (root.key-h + root.gap);
         width: root.key-w; height: root.key-h;
         label: k.l; kind: k.t;

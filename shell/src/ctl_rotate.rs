@@ -163,13 +163,43 @@ fn allowed(ui: &AppWindow) -> bool {
     sh.get_app_open() && sh.get_screen() == crate::ScreenId::Home && !sh.get_screen_off() && !ui.global::<crate::DetoxG>().get_active()
 }
 
+/// Turned by hand (the viewers' rotate button): wins over the sensor until
+/// the app closes. u32::MAX = not set
+static MANUAL: AtomicU32 = AtomicU32::new(u32::MAX);
+
 /// Called often on the UI thread: follow the sensor when allowed
 fn tick() {
     let Some(ui) = ui_handle() else { return };
     let on = ui.global::<Sys>().get_auto_rotate();
     SCREEN_ON.store(!ui.global::<Shell>().get_screen_off(), Ordering::Relaxed);
-    let want = if on && allowed(&ui) { WANTED.load(Ordering::Relaxed) } else { 0 };
+    let ok = allowed(&ui);
+    let manual = MANUAL.load(Ordering::Relaxed);
+    if manual != u32::MAX && !ok {
+        // the app closed: upright again, the hand turn is over
+        MANUAL.store(u32::MAX, Ordering::Relaxed);
+        if !on {
+            TIMER.with(|t| *t.borrow_mut() = None);
+        }
+    }
+    let want = if !ok { 0 } else if manual != u32::MAX { manual } else if on { WANTED.load(Ordering::Relaxed) } else { 0 };
     turn(&ui, want);
+}
+
+/// The rotate button: portrait to landscape and back, whatever the sensor says
+pub fn rotate_by_hand(ui: &AppWindow) {
+    let now = NOW.with(|n| n.get());
+    let next = if now == 0 { 90 } else { 0 };
+    MANUAL.store(next, Ordering::Relaxed);
+    turn(ui, next);
+    // the tick that ends it when the app closes, also with auto-rotate off
+    TIMER.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.is_none() {
+            let timer = slint::Timer::default();
+            timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(150), tick);
+            *t = Some(timer);
+        }
+    });
 }
 
 /// Switch auto-rotate on or off (quick settings tile, Display settings)

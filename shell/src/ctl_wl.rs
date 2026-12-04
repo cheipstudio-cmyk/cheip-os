@@ -106,7 +106,7 @@ pub fn android_session() -> bool {
 pub fn ensure_android() {
     // Android sleeps (container frozen) after a while with no apps: wake it
     // first, or an install waits forever on a frozen container
-    crate::system::helper(&["android", "unfreeze"]);
+    android_freeze(false);
     if android_session() {
         return;
     }
@@ -154,7 +154,7 @@ fn prewarm_android() {
             if crate::system::helper(&["android", "booted"]) {
                 eprintln!("android: ready, sleeping until an app opens");
                 if !android_pending() && !ANDROID_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
-                    crate::system::helper(&["android", "freeze"]);
+                    android_freeze(true);
                 }
                 return;
             }
@@ -218,7 +218,7 @@ fn android_launch(socket: String, pkg: String) {
         if !booted {
             status("Starting Android. The first time today takes a minute or two");
         }
-        while !booted && t.elapsed() < std::time::Duration::from_secs(300) {
+        while !booted && t.elapsed() < std::time::Duration::from_secs(480) {
             if WAITING.with_pending(|p| p.as_deref() != Some(pkg.as_str())) {
                 return;
             }
@@ -320,6 +320,9 @@ pub fn start(ui: &AppWindow) {
     preload_browser(45);
     let g = ui.global::<Shell>();
     g.on_wl_touch(|kind, slot, x, y| {
+        if kind == 2 {
+            LAST_TAP.with(|t| t.set(Some(std::time::Instant::now())));
+        }
         send_shown(|id| ToWl::Touch { id, kind: kind as u8, slot, x: x as f64, y: y as f64 });
     });
     g.on_wl_back(|| {
@@ -525,8 +528,12 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
         }
         ToUi::Title { .. } => {}
         // a text field in the app got focus: the keyboard opens by itself
+        // Only after a tap in the app: a page that puts the cursor in a field
+        // by itself (YouTube, search pages) opened the keyboard over half the
+        // screen as soon as the browser opened (04/12)
         ToUi::Keyboard(on) => {
-            if g.get_wl_app() && g.get_app_open() {
+            let tapped = LAST_TAP.with(|t| t.get().map(|t| t.elapsed() < std::time::Duration::from_millis(3000)).unwrap_or(false));
+            if g.get_wl_app() && g.get_app_open() && (!on || tapped) {
                 g.set_wl_kb(on);
             }
         }
@@ -602,6 +609,23 @@ pub fn open(ui: &AppWindow, app: &str, android: bool) {
         g.set_wl_app(false);
         return;
     };
+    // One Android app at a time: the others stop (their memory back). Two
+    // or three at once filled the 738 MB and Android stopped answering
+    // touches (04/12)
+    // a window kept from before while Android sleeps: wake it, or the app
+    // shows its last picture and never answers a touch
+    if android && ANDROID_FROZEN.load(Ordering::Relaxed) {
+        std::thread::spawn(|| android_freeze(false));
+    }
+    if android {
+        let others = crate::controller::other_android_apps(app);
+        if !others.is_empty() {
+            for o in &others {
+                crate::ctl_mem::mark_killed(o);
+            }
+            stop_android_apps(others, false);
+        }
+    }
     g.set_wl_app(true);
     g.set_wl_has_frame(false);
     g.set_wl_status(if android && !android_session() { "Starting Android. The first time today takes a minute or two".into() } else { "Opening…".into() });
@@ -651,11 +675,136 @@ static PRELOAD: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(N
 /// The next browser start is a standby one (CHEIP_WEB_STANDBY)
 static BROWSER_STANDBY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+thread_local! {
+    /// The last finger lifted in an outside app (the keyboard may open after it)
+    static LAST_TAP: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// Android frozen (lxc freezer): no CPU at all, memory free to go to swap
+static ANDROID_FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn android_freeze(freeze: bool) {
+    ANDROID_FROZEN.store(freeze, Ordering::Relaxed);
+    crate::system::helper(&["android", if freeze { "freeze" } else { "unfreeze" }]);
+}
+
+/// The screen is off (locked): nothing new starts
+static SCREEN_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// A browser preload skipped while the screen was off, done at the unlock
+static PRELOAD_AFTER_UNLOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// What the screen going off paused, given back when it comes on
+static STANDBY_PAUSED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static STANDBY_ANDROID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Screen off: every app with a process of its own stops (no CPU, no
+/// battery) except the ones kept awake in Settings > Battery; Android
+/// freezes unless one of its apps is kept. Calls and messages live in the
+/// shell and keep working. All of it is back the moment the screen is on
+pub fn standby_enter(keep: &[String], keep_android: bool) {
+    SCREEN_OFF.store(true, Ordering::Relaxed);
+    let apps: Vec<String> = {
+        let p = PIDS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut v: Vec<String> = p.iter().map(|(a, _)| a.clone()).collect();
+        v.dedup();
+        v
+    };
+    let mut paused = STANDBY_PAUSED.lock().unwrap_or_else(|e| e.into_inner());
+    for a in apps {
+        if keep.contains(&a) || paused.contains(&a) {
+            continue;
+        }
+        pause_app(&a, true);
+        paused.push(a);
+    }
+    if !keep_android && !android_pending() && !ANDROID_FROZEN.load(Ordering::Relaxed) {
+        STANDBY_ANDROID.store(true, Ordering::Relaxed);
+        std::thread::spawn(|| {
+            if android_session() {
+                android_freeze(true);
+            } else {
+                STANDBY_ANDROID.store(false, Ordering::Relaxed);
+            }
+        });
+    }
+}
+
+/// Screen on: what standby paused goes on. Only the app on screen runs;
+/// apps in the background stay paused as before
+pub fn standby_leave() {
+    if !SCREEN_OFF.swap(false, Ordering::Relaxed) {
+        return;
+    }
+    let paused: Vec<String> = std::mem::take(&mut *STANDBY_PAUSED.lock().unwrap_or_else(|e| e.into_inner()));
+    let shown_app: Option<String> = crate::controller::ui_handle().and_then(|ui| {
+        let g = ui.global::<Shell>();
+        (g.get_app_open() && g.get_wl_app()).then(|| g.get_app_id().to_string())
+    });
+    for a in paused {
+        if shown_app.as_deref() == Some(a.as_str()) {
+            pause_app(&a, false);
+        }
+    }
+    let android_shown = ANDROID_SHOWN.load(Ordering::Relaxed);
+    if STANDBY_ANDROID.swap(false, Ordering::Relaxed) && android_shown {
+        std::thread::spawn(|| android_freeze(false));
+    } else if android_shown && ANDROID_FROZEN.load(Ordering::Relaxed) {
+        std::thread::spawn(|| android_freeze(false));
+    }
+    if PRELOAD_AFTER_UNLOCK.swap(false, Ordering::Relaxed) {
+        preload_browser(15);
+    }
+}
+
+/// Graphics memory (the GPU carveout, msm.vram) nearly gone while
+/// no Android app is on screen: Android is shut down, the shell's own
+/// drawing comes first. Called by the hardware poll
+pub fn gpu_pressure() {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ANDROID_SHOWN.load(Ordering::Relaxed) || android_pending() || BUSY.load(Ordering::Relaxed) {
+        return;
+    }
+    // the carveout's size (cheip-gpu.conf) and what the GPU holds (debugfs)
+    let vram_mb = std::fs::read_to_string("/etc/modprobe.d/cheip-gpu.conf")
+        .ok()
+        .and_then(|c| c.split_whitespace().find_map(|w| w.strip_prefix("vram=")?.trim_end_matches(['m', 'M']).parse::<u64>().ok()))
+        .unwrap_or(64);
+    let used_mb = std::fs::read_dir("/sys/kernel/debug/dri")
+        .ok()
+        .and_then(|rd| {
+            rd.flatten().find_map(|e| {
+                let g = std::fs::read_to_string(e.path().join("gem")).ok()?;
+                let l = g.lines().find(|l| l.trim_start().starts_with("Resident:"))?;
+                l.split(',').nth(1)?.split_whitespace().next()?.parse::<u64>().ok()
+            })
+        })
+        .map(|b| b >> 20);
+    let Some(used_mb) = used_mb else { return };
+    let free_mb = vram_mb.saturating_sub(used_mb);
+    if free_mb >= 16 {
+        return;
+    }
+    BUSY.store(true, Ordering::Relaxed);
+    std::thread::spawn(move || {
+        if android_session() {
+            eprintln!("android: graphics memory down to {free_mb} MB, Android shut down");
+            crate::system::helper(&["android", "stop"]);
+            ANDROID_FROZEN.store(false, Ordering::Relaxed);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        BUSY.store(false, Ordering::Relaxed);
+    });
+}
+
 /// Start Cheip Web in standby `delay` seconds from now, if it is not running,
 /// Android is not starting and there is memory to spare
 fn preload_browser(delay: u64) {
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(delay));
+        // with the screen off nothing starts: it waits for the unlock
+        if SCREEN_OFF.load(Ordering::Relaxed) {
+            PRELOAD_AFTER_UNLOCK.store(true, Ordering::Relaxed);
+            return;
+        }
         if android_session() || android_pending() || mem_available_mb() < 200 {
             return;
         }
@@ -833,8 +982,9 @@ pub fn kill_app(app: &str) {
 
 /// An Android app is being opened (Android may still be starting)
 pub fn android_pending() -> bool {
-    // at most 5 minutes: a launch that never ends keeps nothing awake
-    WAITING.with_pending(|p| p.is_some()) && WAITING_SINCE.lock().map(|t| t.map(|t| t.elapsed().as_secs() < 300).unwrap_or(false)).unwrap_or(false)
+    // at most 8 minutes (a cold start takes about 4): a launch that never
+    // ends keeps nothing awake
+    WAITING.with_pending(|p| p.is_some()) && WAITING_SINCE.lock().map(|t| t.map(|t| t.elapsed().as_secs() < 480).unwrap_or(false)).unwrap_or(false)
 }
 
 static WAITING_SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
@@ -849,7 +999,7 @@ pub fn stop_android_apps(pkgs: Vec<String>, sleep_android: bool) {
             crate::system::helper(&["android", "force-stop", p]);
         }
         if sleep_android && !android_pending() && android_session() {
-            crate::system::helper(&["android", "freeze"]);
+            android_freeze(true);
         }
     });
 }
@@ -860,7 +1010,9 @@ pub fn hide(ui: &AppWindow) {
     if !g.get_wl_app() {
         return;
     }
-    // the app that goes to the background (not Android: it freezes itself)
+    // the app that goes to the background (Android: the whole of Android
+    // sleeps a little later, below)
+    let android_left = WL.with(|w| w.borrow().shown.is_some() && w.borrow().android_shown);
     let gone: Option<String> = WL.with(|w| {
         let w = w.borrow();
         let id = w.shown?;
@@ -869,6 +1021,39 @@ pub fn hide(ui: &AppWindow) {
         }
         w.windows.iter().find(|(_, v)| **v == id).map(|(k, _)| k.clone())
     });
+    if android_left {
+        // 20 seconds out of Android (no app of it on screen, none being
+        // opened, none kept awake): Android freezes, no CPU and its memory
+        // free to go to swap. It never did before: Android kept running
+        // behind the browser and the native apps (04/12)
+        WL.with(|w| w.borrow_mut().android_shown = false);
+        ANDROID_SHOWN.store(false, Ordering::Relaxed);
+        let kept = crate::controller::kept_android();
+        // its apps stop first: each one held its own graphics buffers, and a
+        // frozen Android still held 120 MB of graphics memory, the shell ran
+        // out and the home lost its icons (04/12)
+        let apps = crate::controller::other_android_apps("");
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            if !ANDROID_SHOWN.load(Ordering::Relaxed) && !android_pending() && android_session() && !ANDROID_FROZEN.load(Ordering::Relaxed) {
+                for p in &apps {
+                    crate::system::helper(&["android", "force-stop", p]);
+                }
+                let _ = slint::invoke_from_event_loop(move || {
+                    for p in &apps {
+                        crate::ctl_mem::mark_killed(p);
+                    }
+                });
+                if !kept {
+                    eprintln!("android: nothing on screen for 20 s, apps stopped and Android frozen");
+                    android_freeze(true);
+                }
+            }
+        });
+    }
+    // an app kept awake in Settings > Battery (music, a download) goes on
+    // playing in the background
+    let gone = gone.filter(|a| !crate::controller::standby_kept().contains(a));
     if let Some(app) = gone {
         pause_app(&app, true);
         // three minutes in the background: closed, its memory back

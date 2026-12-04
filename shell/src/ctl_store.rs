@@ -685,6 +685,18 @@ fn install_blocking(app: App) {
             with_ui(|ui| ui.global::<StoreG>().set_state("Android did not take the app: try again in a minute".into()));
         } else {
             read_codes();
+            // the home icon comes from the .desktop file Waydroid writes a
+            // few seconds after the install: wait for it, or the app was
+            // installed with no icon anywhere (04/12, Aurora)
+            if let Some(home) = std::env::var_os("HOME") {
+                let f = std::path::Path::new(&home).join(format!(".local/share/applications/waydroid.{}.desktop", app.id));
+                for _ in 0..30 {
+                    if f.exists() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
+            }
             if updating {
                 note("Updated", None);
                 controller::toast_any(&format!("{name} updated"));

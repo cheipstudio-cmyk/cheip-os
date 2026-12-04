@@ -25,6 +25,16 @@ else
 	fi
 	rm -f /tmp/cheip-dtb.new
 fi
+# Accelerometer by the name its driver knows (0.6.22): trees patched before
+# kept "kionix,kx022-1020" first and auto-rotate never found the sensor
+if [ -s "$B/$DTB" ] && patched "$B/$DTB" && grep -q "kionix,kx022-1020" "$B/$DTB"; then
+	if dtc -q -I dtb -O dts "$B/$DTB" 2>/dev/null \
+		| sed 's/compatible = "kionix,kx022-1020", "kionix,kx023-1025";/compatible = "kionix,kx023-1025";/; s/compatible = "kionix,kx022-1020";/compatible = "kionix,kx023-1025";/' \
+		| dtc -q -I dts -O dtb -o /tmp/cheip-dtb.acc - 2>/dev/null && patched /tmp/cheip-dtb.acc; then
+		cp /tmp/cheip-dtb.acc "$B/$DTB" && cp /tmp/cheip-dtb.acc "$SAVE" && echo "cheip-bootfix: accelerometer name fixed"
+	fi
+	rm -f /tmp/cheip-dtb.acc
+fi
 E="$B/extlinux/extlinux.conf"
 if [ -f "$E" ] && grep -q "fdtdir" "$E"; then
 	sed -i -e "s|^\(\s*\)fdtdir .*|\1fdt /$DTB|" "$E"

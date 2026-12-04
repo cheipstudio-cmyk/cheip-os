@@ -76,7 +76,8 @@ while :; do
 		sleep 6
 	else
 		[ "$was" != off ] && log "cable out: vbat=$(vbat)mV"
+		# unplugged: nothing to pet, a look every 10 s is enough
 		was=off; kicks=0
-		sleep 3
+		sleep 10
 	fi
 done

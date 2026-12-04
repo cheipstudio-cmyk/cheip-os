@@ -175,7 +175,8 @@ component AlarmsTab inherits Rectangle {
         }
     }
     Fab {
-        x: (parent.width - self.width) / 2; y: parent.height - 112px; large: true; icon: Icons.plus;
+        // landscape: in the corner, off the alarm cards
+        x: parent.width > parent.height ? parent.width - self.width - 24px : (parent.width - self.width) / 2; y: parent.height - 112px; large: true; icon: Icons.plus;
         clicked => { root.picking = true; tp.picking-min = false; }
     }
     if root.picking: Rectangle {

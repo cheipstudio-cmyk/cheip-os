@@ -2,6 +2,19 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.22
+- Android starts in about 4 minutes the first time and then stays ready: no boot animation (it alone took 400 MB and a core), graphics on the GPU again, and its memory manager works, so Android closes its own background apps like an Android Go phone
+- One Android app at a time on 1 GB: opening one stops the others. Out of Android for 20 seconds, its apps stop and Android sleeps. If graphics memory runs low, Android is shut down before the home screen loses its icons
+- Twice the graphics memory for apps (128 MB)
+- Installing an APK from Files or the Store waits until Android is really up, and the app's icon is on the home screen when it says installed
+- Standby: with the screen off every app stops except the ones kept awake in Settings > Battery, and Android sleeps. All back the moment you unlock
+- Lighter system: no system log written to the card all day, no debug reports every few seconds, no accessibility services nobody uses
+- Auto-rotate: the accelerometer is found (it had the wrong name and never started)
+- Photos and PDF pages: pinch or double tap to zoom, drag to move. A rotate button in every viewer
+- Browser: the keyboard opens only when you tap a text field, and sites see a normal phone browser
+- Folders: an app opened from a folder closes back into the folder
+- Landscape: Camera, Calculator, Calendar, Phone keypad and Clock rearranged
+
 ## 0.6.21
 - Browser, Linux apps and Android start again. The home screen's window system locked up as soon as an app connected (a check added for the browser's GPU option waited on itself), so every outside app waited for ever with the wheel turning
 - Browser opens instantly: its engine is ready in standby a minute after start, with no page loaded and no CPU used, until you open it

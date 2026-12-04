@@ -820,8 +820,10 @@ fn show_apk(ui: &AppWindow, st: &mut State, path: &Path) {
             f.set_apk_note(
                 if !ok {
                     "This app only ships 64-bit code. This phone has a 32-bit processor, so it will not start."
+                } else if std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() {
+                    ""
                 } else {
-                    "Android apps run in the Android layer. The first start downloads Android once, so keep Wi-Fi on."
+                    "Android is set up the first time you install an app: keep Wi-Fi on."
                 }
                 .into(),
             );
@@ -873,6 +875,9 @@ pub fn wire_apk(ui: &AppWindow, st: &Shared) {
             });
             std::mem::forget(t);
             return;
+        }
+        if !crate::system::android_booted() {
+            f.set_apk_msg("Starting Android, then installing. This can take a few minutes".into());
         }
         let label = info.label.clone();
         std::thread::spawn(move || {

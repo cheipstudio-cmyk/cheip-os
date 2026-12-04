@@ -192,7 +192,9 @@ option subnet 255.255.255.0
 CONF
 udhcpd -f /run/cheip-udhcpd.conf &
 
-# Every 15 s: what the phone is doing, on the serial port
+# What the phone is doing, on the serial port: only when debugging
+# (/var/lib/cheip/debug). It ran every 15 s for good and kept the phone awake
+[ -e /var/lib/cheip/debug ] || { wait; exit 0; }
 while true; do
 	{
 		echo "===== Cheip OS $(cat /etc/cheip-version 2>/dev/null) $(date) ====="

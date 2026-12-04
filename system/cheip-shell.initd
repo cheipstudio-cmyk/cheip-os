@@ -172,7 +172,9 @@ start_pre() {
 			swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset
 		  fi
 		  if [ -e /sys/block/zram0 ] && ! grep -q zram0 /proc/swaps; then
-			for a in zstd lz4 lzo-rle lzo; do echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break; done
+			# lz4: a fifth of zstd's CPU on the Cortex-A7 (04/12: kswapd at 19%
+			# with zstd while Android started)
+			for a in lz4 lzo-rle zstd lzo; do echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break; done
 			# size chosen in Settings > System > Extra RAM (MB, 0 = off)
 			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-512}
 			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0

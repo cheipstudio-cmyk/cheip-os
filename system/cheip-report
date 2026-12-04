@@ -7,7 +7,11 @@ mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/de
 mkdir -p /run/cheip-www/files
 cp /lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin /run/cheip-www/files/ 2>/dev/null
 cp /var/lib/cheip/wlan-mac.provision /run/cheip-www/files/ 2>/dev/null
+# Only while a PC is on the cable and the screen is on: on battery it woke
+# the phone every 20 s for nothing (04/12, battery audit)
+pc() { [ "$(cat /sys/class/power_supply/smbb-usbin/online 2>/dev/null)" = 1 ] && [ ! -e /run/cheip-screen-off ]; }
 while :; do
+	if ! pc; then sleep 60; continue; fi
 	{
 		echo "== $(grep -m1 '^cheip-shell' /lib/apk/db/installed 2>/dev/null) $(uname -r) $(date)"
 		for f in /var/log/cheip-*.txt; do echo; echo "== $f"; timeout 3 cat "$f"; done
@@ -23,5 +27,5 @@ while :; do
 		echo; echo "== dmesg"; timeout 5 dmesg
 	} > "$OUT.tmp" 2>&1
 	mv -f "$OUT.tmp" "$OUT"
-	sleep 20
+	sleep 30
 done

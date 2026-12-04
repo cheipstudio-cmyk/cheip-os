@@ -108,7 +108,10 @@ export component PhoneApp inherits Rectangle {
     property <ContactRow> sheet;
     property <bool> sheet-known: false;
     property <bool> confirm-delete: false;
-    property <length> body-h: root.height - 96px - 80px;
+    // landscape: a shorter header, the keypad beside the number (not under it)
+    property <bool> land: root.width > root.height;
+    property <length> top-h: root.land ? 72px : 96px;
+    property <length> body-h: root.height - root.top-h - (root.land ? 64px : 80px);
 
     function open-sheet(c: ContactRow, known: bool) {
         root.sheet = c;
@@ -131,11 +134,11 @@ export component PhoneApp inherits Rectangle {
 
     StatusBar { y: 0; width: parent.width; }
     Text {
-        x: 24px; y: 40px; width: root.width - 24px - 68px - (Phone.modem-ok ? 0px : warn.width + 8px);
+        x: 24px; y: root.land ? 30px : 40px; width: root.width - 24px - 68px - (Phone.modem-ok ? 0px : warn.width + 8px);
         text: Phone.tab == 0 ? "Phone" : Phone.tab == 1 ? "Recents" : "Contacts"; overflow: elide;
-        color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
+        color: Theme.on-surface; font-family: Theme.display; font-size: root.land ? 24px : 30px; font-weight: 500;
     }
-    AppGear { x: parent.width - 60px; y: 38px; app: "phone"; }
+    AppGear { x: parent.width - 60px; y: root.land ? 26px : 38px; app: "phone"; }
     warn := Rectangle {
         visible: !Phone.modem-ok;
         x: parent.width - self.width - 68px; y: 46px; height: 28px;
@@ -146,22 +149,26 @@ export component PhoneApp inherits Rectangle {
 
     // Tastierino
     if Phone.tab == 0: kp := Rectangle {
-        y: 96px; height: root.body-h;
+        y: root.top-h; height: root.body-h;
+        // landscape: number, match and call on the left, keys on the right
+        property <length> lw: root.land ? self.width * 0.45 : self.width;
+        property <length> kx: root.land ? self.lw + 8px : 24px;
+        property <length> kw: root.land ? self.width - self.lw - 24px : self.width - 48px;
         // short screens: a lower number field and call button, the match inside the field
         property <bool> compact: self.height < 440px;
         property <length> gap: self.compact ? 8px : 10px;
         property <length> disp-h: self.compact ? 56px : 72px;
         property <length> call-h: self.compact ? 56px : 68px;
-        property <length> match-h: Phone.matches.length > 0 && !self.compact ? 60px : 0px;
-        property <length> key-w: (self.width - 48px - 2 * self.gap) / 3;
-        property <length> key-h: max(30px, min(60px, (self.height - kp.disp-h - 12px - kp.match-h - kp.call-h - 20px - 3 * self.gap) / 4));
+        property <length> match-h: Phone.matches.length > 0 && (!self.compact || root.land) ? 60px : 0px;
+        property <length> key-w: (self.kw - 2 * self.gap) / 3;
+        property <length> key-h: root.land ? (self.height - 8px - 3 * self.gap) / 4 : max(30px, min(60px, (self.height - kp.disp-h - 12px - kp.match-h - kp.call-h - 20px - 3 * self.gap) / 4));
         // Numero composto
         Rectangle {
-            x: 16px; y: 0px; width: kp.width - 32px; height: kp.disp-h; border-radius: kp.disp-h * 0.4;
+            x: 16px; y: 0px; width: kp.lw - 32px; height: kp.disp-h; border-radius: kp.disp-h * 0.4;
             background: Theme.container;
             Text {
                 x: 20px; width: parent.width - 84px;
-                height: kp.compact && Phone.matches.length > 0 ? parent.height - 16px : parent.height;
+                height: kp.compact && !root.land && Phone.matches.length > 0 ? parent.height - 16px : parent.height;
                 text: Phone.dial != "" ? Phone.dial : "Enter a number";
                 color: Phone.dial != "" ? Theme.on-surface : Theme.on-surface-variant;
                 font-family: Phone.dial != "" ? Theme.display : Theme.body;
@@ -171,7 +178,7 @@ export component PhoneApp inherits Rectangle {
                 vertical-alignment: center; overflow: elide;
             }
             // backspace: tap removes a digit, long press clears
-            if kp.compact && Phone.matches.length > 0: Text {
+            if kp.compact && !root.land && Phone.matches.length > 0: Text {
                 x: 20px; y: parent.height - 20px; width: parent.width - 84px; horizontal-alignment: center; overflow: elide;
                 text: Phone.matches[0].name; color: Theme.primary; font-family: Theme.body; font-size: 11px; font-weight: 600;
             }
@@ -195,8 +202,8 @@ export component PhoneApp inherits Rectangle {
             }
         }
         // the best matching contact while typing, tap to use its number
-        if Phone.matches.length > 0 && !kp.compact: Rectangle {
-            x: 16px; y: kp.disp-h + 6px; width: kp.width - 32px; height: 52px; border-radius: 20px;
+        if Phone.matches.length > 0 && (!kp.compact || root.land): Rectangle {
+            x: 16px; y: kp.disp-h + 6px; width: kp.lw - 32px; height: 52px; border-radius: 20px;
             background: mta.pressed ? Theme.container-highest : Theme.secondary-container;
             Avatar { x: 8px; y: 6px; size: 40px; initial: Phone.matches[0].initial; }
             VerticalLayout {
@@ -215,8 +222,8 @@ export component PhoneApp inherits Rectangle {
             {d: "7", l: "PQRS"}, {d: "8", l: "TUV"}, {d: "9", l: "WXYZ"},
             {d: "*", l: ""}, {d: "0", l: "+"}, {d: "#", l: ""}
         ]: Key {
-            x: 24px + mod(i, 3) * (kp.key-w + kp.gap);
-            y: kp.disp-h + 12px + kp.match-h + floor(i / 3) * (kp.key-h + kp.gap);
+            x: kp.kx + mod(i, 3) * (kp.key-w + kp.gap);
+            y: (root.land ? 4px : kp.disp-h + 12px + kp.match-h) + floor(i / 3) * (kp.key-h + kp.gap);
             width: kp.key-w; height: kp.key-h;
             digit: k.d; letters: k.l;
             pressed-key(d) => { root.type(d); }
@@ -225,7 +232,7 @@ export component PhoneApp inherits Rectangle {
         // Chiama: grande pulsante squadrato come quello dell'Orologio
         Rectangle {
             property <bool> ready: Phone.dial != "";
-            x: (kp.width - self.width) / 2; y: kp.height - kp.call-h - 10px;
+            x: (kp.lw - self.width) / 2; y: kp.height - kp.call-h - 10px;
             width: kp.call-h * 2; height: kp.call-h;
             border-radius: cta.pressed ? 20px : 36px;
             background: ready ? Theme.primary : Theme.container-high;
@@ -239,7 +246,7 @@ export component PhoneApp inherits Rectangle {
 
     // Recenti, per giorno
     if Phone.tab == 1: Rectangle {
-        y: 96px; height: root.body-h;
+        y: root.top-h; height: root.body-h;
         rf := Flickable {
             x: 16px; width: parent.width - 32px; height: parent.height;
             content-height: rl.preferred-height + 16px;
@@ -277,7 +284,7 @@ export component PhoneApp inherits Rectangle {
 
     // Contatti: preferiti, poi dalla A alla Z
     if Phone.tab == 2: Rectangle {
-        y: 96px; height: root.body-h;
+        y: root.top-h; height: root.body-h;
         cf := Flickable {
             x: 16px; width: parent.width - 32px; height: parent.height;
             content-height: cl.preferred-height + 96px;

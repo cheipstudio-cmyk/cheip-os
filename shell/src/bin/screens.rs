@@ -714,6 +714,19 @@ fn main() {
         }
         return;
     }
+    // CHEIP_ALLAPPS: every system app's first screen (with CHEIP_W/CHEIP_H for
+    // landscape and tablet layouts)
+    if let Ok(list) = std::env::var("CHEIP_ALLAPPS") {
+        let all = ["settings", "files", "store", "weather", "phone", "messages", "browser", "clock", "calendar", "notes", "calculator", "camera", "music", "radio", "detox", "2048", "tower"];
+        for a in all.iter().filter(|a| list.is_empty() || list == "1" || list.split(',').any(|x| x == **a)) {
+            open(a);
+            ctx.advance(900);
+            ctx.shot(&format!("all-{a}"));
+            shell.invoke_close_app();
+            ctx.advance(700);
+        }
+        return;
+    }
     // CHEIP_APPS: the built-in apps' newer screens (notes checklists, files
     // selection, phone, messages, storage), quickly, for a layout check
     if std::env::var("CHEIP_APPS").is_ok() {

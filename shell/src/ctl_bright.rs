@@ -117,4 +117,6 @@ pub fn apply(_ui: &AppWindow, on: bool) {
 /// The screen came back on: catch up at once
 pub fn screen_on() {
     adjust();
+    #[cfg(feature = "native")]
+    crate::ctl_wl::standby_leave();
 }

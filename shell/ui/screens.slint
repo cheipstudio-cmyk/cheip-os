@@ -1673,7 +1673,11 @@ export component HomeScreen inherits Rectangle {
                     clicked => {
                         if (!self.long) {
                             Shell.folder-open = false;
-                            Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, root.icon);
+                            // from the folder's own icon on the home, the way
+                            // it goes back when closed (it went back to the
+                            // spot in the closed card: the app on the left of
+                            // the folder seemed to take it, 04/12)
+                            Shell.open-app(a.id, root.absolute-position.x + root.fox - root.icon / 2, root.absolute-position.y + root.foy - root.icon / 2, root.icon);
                         }
                     }
                 }

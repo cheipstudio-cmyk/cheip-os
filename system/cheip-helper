@@ -207,6 +207,24 @@ case "${1:-}" in
 					sed -i '/^\[properties\]/a ro.config.low_ram = true\ndalvik.vm.heapgrowthlimit = 96m\ndalvik.vm.heapsize = 192m\nro.lmk.critical_upgrade = true' $C
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
+				# Android's memory killer: in the container its per-app memory
+				# groups are missing ("Querying MemSoftLimit path failed"), so it
+				# never closed a background app and Android filled the phone.
+				# The kernel's memory pressure (PSI) and the free memory levels
+				# work without them, as on an Android Go phone (04/12)
+				if [ -f $C ] && ! grep -q "^ro.lmk.use_psi" $C; then
+					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+					sed -i '/^ro.lmk.use_psi/d; /^ro.lmk.use_minfree_levels/d; /^ro.lmk.low/d; /^ro.lmk.medium/d; /^ro.lmk.kill_heaviest_task/d' $C
+					sed -i '/^\[properties\]/a ro.lmk.use_psi = true\nro.lmk.use_minfree_levels = true\nro.lmk.low = 1001\nro.lmk.medium = 800\nro.lmk.kill_heaviest_task = true' $C
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
+				# No boot animation: it never ends on a slow start and alone took
+				# 400 MB and a core (04/12: 15 minutes of bootanimation)
+				if [ -f $C ] && ! grep -q "^debug.sf.nobootanimation" $C; then
+					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+					sed -i '/^\[properties\]/a debug.sf.nobootanimation = 1' $C
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
 				rc-service waydroid-container start
 				# Android below the shell: lower CPU priority for the container
 				# manager (lxc-start and all of Android are its children), so a
@@ -216,11 +234,11 @@ case "${1:-}" in
 				done
 				# if memory runs out, Android goes first, never the shell
 				for p in $(pidof lxc-start); do echo 600 > /proc/$p/oom_score_adj 2>/dev/null; done
-				# GPU start watched: not up in 6 minutes, back to the CPU
+				# GPU start watched: not up in 10 minutes, back to the CPU
 				if [ ! -e /var/lib/cheip/android-soft ]; then
 					(
 						i=0
-						while [ $i -lt 72 ]; do
+						while [ $i -lt 120 ]; do
 							sleep 5; i=$((i+1))
 							[ "$(timeout 8 lxc-attach -P /var/lib/waydroid/lxc -n waydroid --clear-env -- /system/bin/getprop sys.boot_completed 2>/dev/null | tr -d '\r\n ')" = 1 ] && exit 0
 						done
@@ -328,8 +346,12 @@ case "${1:-}" in
 				# Once per Android: the system apps nobody uses here are turned
 				# off (each idle one kept 20-40 MB and woke up the CPU; 02/12
 				# Android filled the 738 MB and the phone swapped for minutes)
-				F=/var/lib/waydroid/.cheip-slim-1
+				F=/var/lib/waydroid/.cheip-slim-2
 				[ -e $F ] && exit 0
+				# no "not responding" dialogs: on this phone a slow system app
+				# raised one that took the touch away from the app on screen,
+				# and the dialog itself is not shown (04/12, NewPipe)
+				acmd 15 settings put global hide_error_dialogs 1 >/dev/null 2>&1
 				for p in org.lineageos.updater org.lineageos.recorder org.lineageos.eleven \
 					org.lineageos.etar org.lineageos.jelly org.lineageos.snap org.lineageos.aperture \
 					org.lineageos.audiofx com.android.musicfx com.android.printspooler com.android.bips \

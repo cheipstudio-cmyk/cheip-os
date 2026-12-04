@@ -104,9 +104,12 @@ except (ImportError, ValueError) as e:
 HOME = "https://html.duckduckgo.com/html/"
 SEARCH_LITE = "https://html.duckduckgo.com/html/?q="
 SEARCH_FULL = "https://duckduckgo.com/?q="
+# The user agent of Chrome on an Android phone, word for word: sites check
+# for it to send their phone pages (an unknown name got desktop pages and
+# "browser not supported", 04/12)
 UA = (
-    "Mozilla/5.0 (Linux; Android 13; Lumia 735) AppleWebKit/605.1.15 "
-    "(KHTML, like Gecko) Version/17.0 Mobile Safari/605.1.15 CheipWeb/2.0"
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 )
 DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
 CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")

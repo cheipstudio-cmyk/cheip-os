@@ -279,6 +279,9 @@ export global Shell {
     in property <[RecentItem]> recents;
     callback open-app(string, length, length, length);
     callback close-app();
+    // turn the screen by hand (the viewers' rotate button); back upright when
+    // the app closes
+    callback rotate-screen();
     // picture of the open app for the switcher (taken while it is still full screen)
     callback capture-app();
     // that picture, drawn instead of the live app while the window moves (one texture: smooth)

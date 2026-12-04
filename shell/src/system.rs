@@ -1429,9 +1429,11 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
         }
         // container and session, the session drawing in the shell's compositor
         crate::ctl_wl::ensure_android();
+        // booted, not only running: an install sent while Android was
+        // still starting was lost (04/12, Aurora from Files)
         let mut ready = false;
-        for _ in 0..90 {
-            if waydroid_running() {
+        for _ in 0..210 {
+            if waydroid_running() && android_booted() {
                 ready = true;
                 break;
             }
@@ -1443,6 +1445,16 @@ pub fn install_apk(path: &Path) -> Result<(), String> {
     }
     let out = Command::new("waydroid").args(["app", "install"]).arg(path).output().map_err(|e| e.to_string())?;
     if out.status.success() {
+        // its home icon: the .desktop file Waydroid writes a moment later
+        if let (Some(home), Some(pkg)) = (std::env::var_os("HOME"), crate::apk::read(path).ok().map(|i| i.package)) {
+            let f = Path::new(&home).join(format!(".local/share/applications/waydroid.{pkg}.desktop"));
+            for _ in 0..30 {
+                if f.exists() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(1));
+            }
+        }
         Ok(())
     } else {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
