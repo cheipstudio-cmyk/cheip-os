@@ -381,7 +381,7 @@ dialog .btns { margin-top: 18px; }
           <a class="btn foam" href="#install">Install it</a>
           <a class="btn ghost" href="demo/">Try it in your browser</a>
         </div>
-        <p class="fine">Free and open source. Version 0.6.21.</p>
+        <p class="fine">Free and open source. <span id="ver-line">Version <span id="ver">0.6</span>, the one the installer gives you.</span></p>
       </div>
       <div class="c3 c-hero"><canvas id="c-hero" aria-label="A Lumia 735 and two Moto G running Cheip OS" role="img"></canvas></div>
     </div>
@@ -632,10 +632,7 @@ dialog .btns { margin-top: 18px; }
       <div class="c3 c-shop"><canvas id="c-shop" aria-label="Lumia 735 with Cheip OS, drag to turn it" role="img"></canvas><p class="drag-hint">Drag to turn it</p></div>
       <div>
         <h2>Get one ready to go.</h2>
-        <p class="lede">A Lumia 735 in good shape, bootloader unlocked, Cheip OS installed and Windows Phone still on board. Free updates for as long as it lives.</p>
-        <div class="colors" role="radiogroup" aria-label="Colour">
-          <button type="button" class="on" style="--sw:#45b649" data-c="#45b649" aria-label="Green"></button><button type="button" style="--sw:#f26b21" data-c="#f26b21" aria-label="Orange"></button><button type="button" style="--sw:#f4f6f5" data-c="#f4f6f5" aria-label="White"></button><button type="button" style="--sw:#4a4f55" data-c="#4a4f55" aria-label="Grey"></button>
-        </div>
+        <p class="lede">A grey Lumia 735 in good shape, bootloader unlocked, Cheip OS installed and Windows Phone still on board. Free updates for as long as it lives.</p>
         <div class="sdpick" role="radiogroup" aria-label="microSD">
           <button type="button" data-gb="16" data-eur="89">16 GB</button><button type="button" data-gb="32" data-eur="99" class="on">32 GB</button><button type="button" data-gb="64" data-eur="109">64 GB</button>
         </div>
@@ -687,13 +684,15 @@ dialog .btns { margin-top: 18px; }
 <script>
 (() => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // the version shown is the one the installer below writes (the stable one)
+  fetch("os/manifest.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => { if (m.version) document.getElementById("ver").textContent = m.version; }).catch(() => {});
   // The tour: the phone stays, its screen follows the chapter in view
   const io = new IntersectionObserver((es) => {
     for (const e of es) if (e.isIntersecting) window.dispatchEvent(new CustomEvent("cheip-chapter", { detail: +e.target.dataset.shot }));
   }, { rootMargin: "-45% 0px -45% 0px" });
   document.querySelectorAll(".chapter").forEach((c) => io.observe(c));
   // Shop: the turning phone takes the colour you pick
-  let colour = "green";
+  let colour = "Grey";
   document.querySelectorAll(".colors button").forEach((b) => b.onclick = () => {
     document.querySelectorAll(".colors button").forEach((x) => x.classList.toggle("on", x === b));
     colour = b.getAttribute("aria-label");

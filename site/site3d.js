@@ -60,9 +60,8 @@ if (ok) {
   if ($("c-shop")) {
     const s = scene($("c-shop"), {
       tilt: 0.06, drag: true, spin: 0.35, float: true,
-      phones: [{ model: "lumia735", colour: "#45b649", screen: "img/first-home.webp", rot: [0, -20 * R, 0] }],
+      phones: [{ model: "lumia735", colour: "#3e4247", screen: "img/first-home.webp", rot: [0, -20 * R, 0] }],
     });
-    addEventListener("cheip-colour", (e) => s.setColour(0, e.detail));
   }
 } else {
   document.documentElement.classList.add("no3d");
