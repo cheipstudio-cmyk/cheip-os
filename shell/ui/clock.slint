@@ -391,15 +391,20 @@ component StopwatchTab inherits Rectangle {
 
 export component ClockApp inherits Rectangle {
     background: Theme.surface;
+    // landscape: the tabs as a rail on the left, a shorter header
+    property <bool> land: root.width > root.height;
+    property <length> cx: root.land ? 88px : 0px;
+    property <length> top: root.land ? 72px : 96px;
     StatusBar { y: 0; width: parent.width; }
     Text {
-        x: 24px; y: 40px;
+        x: 24px + root.cx; y: root.land ? 30px : 40px;
         text: Clock.tab == 0 ? "Alarm" : Clock.tab == 1 ? "Clock" : Clock.tab == 2 ? "Timer" : "Stopwatch";
-        color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500;
+        color: Theme.on-surface; font-family: Theme.display; font-size: root.land ? 24px : 30px; font-weight: 500;
     }
-    AppGear { x: parent.width - 60px; y: 38px; app: "clock"; }
+    AppGear { x: parent.width - 60px; y: root.land ? 26px : 38px; app: "clock"; }
     Rectangle {
-        y: 96px; height: parent.height - 96px - 80px;
+        x: root.cx; width: parent.width - root.cx;
+        y: root.top; height: parent.height - root.top - (root.land ? 0px : 80px);
         clip: true;
         if Clock.tab == 0: AlarmsTab { }
         if Clock.tab == 1: ClockTab { }
@@ -449,7 +454,11 @@ export component ClockApp inherits Rectangle {
     }
     NavBar {
         visible: !Clock.city-picking;
-        y: parent.height - 80px; width: parent.width;
+        rail: root.land;
+        x: 0;
+        y: root.land ? 28px : parent.height - 80px;
+        height: root.land ? parent.height - 28px : 80px;
+        width: root.land ? 88px : parent.width;
         selected <=> Clock.tab;
         items: [
             { label: "Alarm", icon: Icons.alarm, icon-f: Icons.alarm-f },

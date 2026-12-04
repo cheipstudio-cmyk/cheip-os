@@ -648,10 +648,12 @@ export component TopBar inherits Rectangle {
 export component NavBar inherits Rectangle {
     in property <[{label: string, icon: string, icon-f: string}]> items;
     in-out property <int> selected;
+    // landscape and tablets: a navigation rail down the left side
+    in property <bool> rail: false;
     callback picked(int);
     height: 80px;
     background: Theme.container;
-    HorizontalLayout {
+    if !root.rail: HorizontalLayout {
         for it[i] in root.items: Rectangle {
             property <bool> sel: i == root.selected;
             Rectangle {
@@ -662,6 +664,24 @@ export component NavBar inherits Rectangle {
             }
             Text {
                 y: 50px; text: it.label;
+                color: sel ? Theme.on-surface : Theme.on-surface-variant;
+                font-family: Theme.body; font-size: 12px; font-weight: sel ? 700 : 500;
+            }
+            TouchArea { clicked => { root.selected = i; root.picked(i); } }
+        }
+    }
+    if root.rail: VerticalLayout {
+        alignment: center; spacing: 12px;
+        for it[i] in root.items: Rectangle {
+            property <bool> sel: i == root.selected;
+            height: 60px;
+            Rectangle {
+                y: 4px; width: 56px; height: sel ? 32px : 32px; border-radius: 16px;
+                background: sel ? Theme.secondary-container : transparent;
+                Icon { d: sel ? it.icon-f : it.icon; size: 24px; tint: sel ? Theme.on-secondary-container : Theme.on-surface-variant; }
+            }
+            Text {
+                y: 40px; text: it.label;
                 color: sel ? Theme.on-surface : Theme.on-surface-variant;
                 font-family: Theme.body; font-size: 12px; font-weight: sel ? 700 : 500;
             }

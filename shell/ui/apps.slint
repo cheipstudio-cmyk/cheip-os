@@ -288,7 +288,9 @@ export component NotesApp inherits Rectangle {
     property <bool> menu: false;
     // the checklist line being typed in (its index in the note), -1 none
     property <int> edit-idx: -1;
-    property <length> card-w: (root.width - 40px) / 2;
+    // two columns on a phone, more on a turned phone or a tablet
+    property <int> cols: max(2, floor((root.width - 32px) / 200px));
+    property <length> card-w: (root.width - 32px - (root.cols - 1) * 8px) / root.cols;
     property <bool> list-open: root.editing >= 0 && Notes.cur-checklist;
 
     function open-note(n: NoteItem) {
@@ -327,10 +329,10 @@ export component NotesApp inherits Rectangle {
 
     Flickable {
         x: 16px; y: 140px; width: parent.width - 32px; height: parent.height - 140px;
-        content-height: Notes.rows * 148px + 96px;
-        for n in Notes.notes: Rectangle {
-            x: n.col * (root.card-w + 8px);
-            y: n.row * 148px;
+        content-height: ceil(Notes.notes.length / root.cols) * 148px + 96px;
+        for n[i] in Notes.notes: Rectangle {
+            x: mod(i, root.cols) * (root.card-w + 8px);
+            y: floor(i / root.cols) * 148px;
             width: root.card-w; height: 140px;
             border-radius: nta.pressed ? 18px : 28px;
             background: n.pinned ? Theme.primary-container.mix(Theme.container-high, 0.4) : Theme.container-high;

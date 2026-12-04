@@ -317,7 +317,11 @@ pub fn start(ui: &AppWindow) {
     // about 370 MB and a quarter of a core all the time (0.4.x): standby
     // has neither
     let _ = socket_now;
-    preload_browser(45);
+    // only for people who use the browser: it costs about 90 MB kept ready
+    let used = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local/share/cheip-web/tabs.json").exists()).unwrap_or(false);
+    if used {
+        preload_browser(45);
+    }
     let g = ui.global::<Shell>();
     g.on_wl_touch(|kind, slot, x, y| {
         if kind == 2 {
@@ -764,9 +768,9 @@ pub fn gpu_pressure() {
         return;
     }
     // the carveout's size (cheip-gpu.conf) and what the GPU holds (debugfs)
-    let vram_mb = std::fs::read_to_string("/etc/modprobe.d/cheip-gpu.conf")
+    let vram_mb = std::fs::read_to_string("/run/cheip-vram")
         .ok()
-        .and_then(|c| c.split_whitespace().find_map(|w| w.strip_prefix("vram=")?.trim_end_matches(['m', 'M']).parse::<u64>().ok()))
+        .and_then(|v| v.trim().parse::<u64>().ok())
         .unwrap_or(64);
     let used_mb = std::fs::read_dir("/sys/kernel/debug/dri")
         .ok()
@@ -805,7 +809,7 @@ fn preload_browser(delay: u64) {
             PRELOAD_AFTER_UNLOCK.store(true, Ordering::Relaxed);
             return;
         }
-        if android_session() || android_pending() || mem_available_mb() < 200 {
+        if android_session() || android_pending() || mem_available_mb() < 300 {
             return;
         }
         let _ = slint::invoke_from_event_loop(|| {

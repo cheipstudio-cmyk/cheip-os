@@ -65,11 +65,22 @@ export component MessagesApp inherits Rectangle {
     property <string> confirm-name;
 
     StatusBar { y: 0; width: parent.width; }
+    // landscape and tablets: conversations on the left, the open one beside
+    property <bool> wide: root.width >= 600px && root.width > root.height * 1.05;
+    property <length> lw: min(380px, root.width * 0.42);
+
+    if root.wide && !root.in-thread: Rectangle {
+        x: root.lw; width: root.width - root.lw;
+        Icon { y: parent.height / 2 - 60px; d: Icons.message-f; size: 56px; tint: Theme.container-highest; }
+        Text { y: parent.height / 2 + 10px; width: parent.width; text: "Pick a conversation"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; horizontal-alignment: center; }
+    }
+    if root.wide: Rectangle { x: root.lw - 1px; y: 28px; width: 1px; height: parent.height - 28px; background: Theme.container-high; }
 
     // Elenco conversazioni
     list := Rectangle {
-        x: root.in-thread ? -root.width * 0.25 : 0px;
-        opacity: root.in-thread ? 0 : 1;
+        width: root.wide ? root.lw : root.width;
+        x: root.in-thread && !root.wide ? -root.width * 0.25 : 0px;
+        opacity: root.in-thread && !root.wide ? 0 : 1;
         animate x { duration: 380ms; easing: Theme.ease; }
         animate opacity { duration: 240ms; }
         if !root.searching: Text {
@@ -128,7 +139,8 @@ export component MessagesApp inherits Rectangle {
 
     // Conversazione: entra da destra
     th := Rectangle {
-        x: root.in-thread ? 0px : root.width;
+        width: root.wide ? root.width - root.lw : root.width;
+        x: root.in-thread ? (root.wide ? root.lw : 0px) : root.width;
         visible: self.x < root.width;
         background: Theme.surface;
         animate x { duration: 380ms; easing: Theme.ease; }

@@ -113,21 +113,23 @@ component GenRow inherits GroupItem {
 
 component Page inherits Rectangle {
     in property <string> title;
+    // landscape and tablets: the page sits beside the list, no back button
+    in property <bool> pane: false;
     background: Theme.surface;
     // Taps on the page that hit nothing of its own stop here: they used to
     // fall through to the list below (tapping "Memory" opened another entry)
     TouchArea { }
     StatusBar { y: 0; width: parent.width; }
-    RoundButton { x: 8px; y: 30px; icon: Icons.back; tint: Theme.on-surface; clicked => { Settings.back(); } }
+    if !root.pane: RoundButton { x: 8px; y: 30px; icon: Icons.back; tint: Theme.on-surface; clicked => { Settings.back(); } }
     Text {
-        x: 20px; y: 80px;
+        x: 20px; y: root.pane ? 40px : 80px;
         // long titles get smaller instead of losing their end at 480 px
         text: root.title; color: Theme.on-surface; font-family: Theme.display; font-weight: 500;
         font-size: max(22px, min(34px, (parent.width - 40px) / max(1, root.title.character-count) / 0.62));
         width: parent.width - 40px; overflow: elide;
     }
     Flickable {
-        x: 12px; y: 132px; width: parent.width - 24px; height: parent.height - 132px - 20px;
+        x: 12px; y: root.pane ? 92px : 132px; width: parent.width - 24px; height: parent.height - self.y - 20px;
         content-height: body.preferred-height + 24px;
         body := VerticalLayout {
             width: parent.width;
@@ -249,11 +251,25 @@ export component SettingsApp inherits Rectangle {
     property <string> pw-ssid;
     property <string> pw;
     property <bool> main: Settings.page == "";
+    // landscape and tablets: the list stays on the left, pages open beside it
+    property <bool> wide: root.width >= 600px && root.width > root.height * 1.05;
+    property <length> lw: min(400px, root.width * 0.46);
+    property <length> pane-x: root.wide ? root.lw : 0px;
+    property <length> pane-w: root.wide ? root.width - root.lw : root.width;
+
+    // nothing picked yet on a wide screen: a quiet hint on the right
+    if root.wide && root.main: Rectangle {
+        x: root.lw; width: root.pane-w;
+        Icon { y: parent.height / 2 - 60px; d: Icons.gear-f; size: 56px; tint: Theme.container-highest; }
+        Text { y: parent.height / 2 + 10px; width: parent.width; text: "Pick a setting on the left"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px; horizontal-alignment: center; }
+    }
+    if root.wide: Rectangle { x: root.lw - 1px; width: 1px; background: Theme.container-high; }
 
     // Elenco principale: arretra quando entra una sottopagina
     Rectangle {
-        x: root.main ? 0px : -root.width * 0.2;
-        opacity: root.main ? 1 : 0;
+        width: root.wide ? root.lw : root.width;
+        x: root.main || root.wide ? 0px : -root.width * 0.2;
+        opacity: root.main || root.wide ? 1 : 0;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         animate opacity { duration: 220ms; }
         StatusBar { y: 0; width: parent.width; }
@@ -262,7 +278,7 @@ export component SettingsApp inherits Rectangle {
             content-height: list.preferred-height + 24px;
             list := VerticalLayout {
                 padding-left: 12px; padding-right: 12px; alignment: start; spacing: 2px;
-                Text { height: 96px; text: "Settings"; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 40px; vertical-alignment: center; horizontal-alignment: center; }
+                Text { height: root.wide ? 64px : 96px; text: "Settings"; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: root.wide ? 28px : 40px; vertical-alignment: center; horizontal-alignment: root.wide ? left : center; }
                 // Search: every setting, also inside the sub pages (results from Rust)
                 Rectangle {
                     height: 56px; border-radius: 28px; background: Theme.container-high;
@@ -327,7 +343,9 @@ export component SettingsApp inherits Rectangle {
 
     // Pagina generica: elenco calcolato da Rust
     Page {
-        x: Settings.page == "gen" ? 0px : root.width;
+        x: Settings.page == "gen" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: Settings.title;
@@ -345,7 +363,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "wifi" ? 0px : root.width;
+        x: Settings.page == "wifi" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Internet";
@@ -405,7 +425,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "sound" ? 0px : root.width;
+        x: Settings.page == "sound" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Sound & vibration";
@@ -463,7 +485,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "keyboard" ? 0px : root.width;
+        x: Settings.page == "keyboard" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Keyboard";
@@ -473,7 +497,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "display" ? 0px : root.width;
+        x: Settings.page == "display" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Display & touch";
@@ -513,7 +539,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "datetime" ? 0px : root.width;
+        x: Settings.page == "datetime" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Date & time";
@@ -545,7 +573,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "battery" ? 0px : root.width;
+        x: Settings.page == "battery" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Battery";
@@ -658,7 +688,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "storage" ? 0px : root.width;
+        x: Settings.page == "storage" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Storage";
@@ -707,7 +739,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     ap := Page {
-        x: Settings.page == "android" ? 0px : root.width;
+        x: Settings.page == "android" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Android apps";
@@ -747,7 +781,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "update" ? 0px : root.width;
+        x: Settings.page == "update" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "System update";
@@ -785,7 +821,9 @@ export component SettingsApp inherits Rectangle {
     }
 
     Page {
-        x: Settings.page == "appinfo" ? 0px : root.width;
+        x: Settings.page == "appinfo" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "App info";
@@ -811,7 +849,9 @@ export component SettingsApp inherits Rectangle {
 
     // Sfondo e stile, come sui Pixel
     Page {
-        x: Settings.page == "style" ? 0px : root.width;
+        x: Settings.page == "style" ? root.pane-x : root.width;
+
+        width: root.pane-w; pane: root.wide;
         visible: self.x < root.width;
         animate x { duration: Theme.spatial; easing: Theme.ease; }
         title: "Wallpaper & home";

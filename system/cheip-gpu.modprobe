@@ -2,7 +2,7 @@
 # shell is up, never during boot (a GPU problem must not stop the phone booting)
 blacklist msm
 # MSM8x26 has no GPU IOMMU upstream: every GPU buffer comes from one
-# contiguous carveout. 64 MB ran out with Android on the GPU next to the shell
-# (04/12: "could not get pages", the home lost its icons): 128 MB, and the
-# shell shuts Android down before it runs out (ctl_wl::gpu_pressure)
-options msm allow_vram_carveout=1 vram=128m
+# contiguous carveout, taken out of RAM. 64 MB for the shell; with Android set
+# up, cheip-gpu loads the driver with 128 MB (Android on the GPU ran out of 64
+# on 04/12 and the home lost its icons)
+options msm allow_vram_carveout=1 vram=64m

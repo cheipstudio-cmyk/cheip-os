@@ -644,7 +644,14 @@ component WidgetTile inherits Rectangle {
 
 export component HomeScreen inherits Rectangle {
     in property <bool> shown: true;
-    property <length> col-w: (root.width - 24px) / root.cols;
+    // Landscape (tablets, a turned screen): the big clock becomes a panel on
+    // the left, the apps fill the right with more columns, the dock is a
+    // centred pill sized to its icons, like a tablet home
+    property <bool> land: root.width > root.height;
+    property <length> lw: root.land && root.hero ? floor(root.width * 0.4 / 1px) * 1px : 0px;
+    property <length> gx: 12px + root.lw;
+    property <length> gw: root.width - 24px - root.lw;
+    property <length> col-w: root.gw / root.cols;
     property <length> row-h: max(96px, root.base-icon + 40px);
     // fewer columns, bigger icons
     property <length> base-icon: (root.cols == 2 ? 84px : root.cols == 3 ? 66px : 56px) * (Style.icon-size == 0 ? 0.9 : Style.icon-size == 2 ? 1.1 : 1);
@@ -669,11 +676,11 @@ export component HomeScreen inherits Rectangle {
     property <int> srows: root.widget ? min(ceil(root.wn / 2), root.rows - (root.hero ? 1 : 0)) : 0;
     // alone, the big clock takes all but one row (apps right under it, like
     // a fresh Pixel); with small widgets it keeps two rows
-    property <int> hrows: !root.hero ? 0 : root.srows == 0 ? max(1, root.rows - 1) : max(1, min(2, root.rows - root.srows));
+    property <int> hrows: !root.hero || root.land ? 0 : root.srows == 0 ? max(1, root.rows - 1) : max(1, min(2, root.rows - root.srows));
     // widget rows take the place of app rows on the first page; with many
     // widgets they can fill it and the apps start on the next page
     property <int> wrows: min(root.rows, root.hrows + root.srows);
-    property <length> wtile-w: (root.width - 24px - 8px) / 2;
+    property <length> wtile-w: (root.gw - 8px) / 2;
     // as tall as the row allows, never into the next one
     property <length> wtile-h: min(96px, root.row-step - 8px);
     property <length> grid-y: root.hero ? 48px : 128px;
@@ -716,7 +723,8 @@ export component HomeScreen inherits Rectangle {
     // The rows share the whole height down to the dock: no empty band above it
     property <length> row-step: (root.dock-y - root.grid-y - 8px) / root.rows;
     // columns: 4, or 5 (Settings, Wallpaper & home)
-    property <int> cols: Style.grid-cols == 2 ? 2 : Style.grid-cols == 3 ? 3 : 4;
+    property <int> pcols: Style.grid-cols == 2 ? 2 : Style.grid-cols == 3 ? 3 : 4;
+    property <int> cols: root.land ? max(root.pcols, min(7, floor(root.gw / 104px))) : root.pcols;
     property <int> per-page: root.rows * root.cols;
     // apps on the first page (below the widgets)
     property <int> first: (root.rows - root.wrows) * root.cols;
@@ -750,7 +758,7 @@ export component HomeScreen inherits Rectangle {
         return i < root.n ? i : -1;
     }
     pure function slot-x(s: int) -> length {
-        return (root.page-of(s) - root.page) * (root.width - 24px) + mod(root.local-of(s), root.cols) * root.col-w + (root.col-w - root.icon) / 2;
+        return (root.page-of(s) - root.page) * root.gw + mod(root.local-of(s), root.cols) * root.col-w + (root.col-w - root.icon) / 2;
     }
     pure function slot-y(s: int) -> length {
         // icon and label centred in the row, whatever its height
@@ -847,9 +855,23 @@ export component HomeScreen inherits Rectangle {
         animate opacity { duration: Theme.fast; }
     }
 
+    // Landscape: the big clock as a panel on the left, always there while
+    // the apps on the right turn their pages
+    if root.land && root.hero: Rectangle {
+        x: 12px; y: root.grid-y + 6px + root.wrise;
+        width: root.lw - 12px; height: root.dock-y - root.grid-y - 20px;
+        opacity: Shell.searching ? 0 : 1;
+        HeroWidget { width: parent.width; height: min(parent.height, parent.width * 0.95); y: (parent.height - self.height) / 2; }
+        TouchArea {
+            property <bool> long: false;
+            pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { self.long = false; } }
+            clicked => { if (!self.long && !Shell.edit-mode) { Shell.open-app("clock", self.absolute-position.x, self.absolute-position.y, 56px); } }
+        }
+    }
+
     grid := Rectangle {
-        x: 12px; y: root.grid-y;
-        width: parent.width - 24px;
+        x: root.gx; y: root.grid-y;
+        width: root.gw;
         height: root.dock-y - root.grid-y - 8px;
         clip: true;
         property <length> content-height: self.height;
@@ -1044,7 +1066,7 @@ export component HomeScreen inherits Rectangle {
         // The big widget, on the first page. Tap: the Clock (or Customize
         // in edit mode); hold: edit mode, with its remove and edit buttons
         if root.hero && root.hrows > 0: hero-box := Rectangle {
-            x: (root.wp - root.page) * (root.width - 24px); y: 6px + root.wrise; width: root.width - 24px; height: root.hrows * root.row-step - 12px;
+            x: (root.wp - root.page) * root.gw; y: 6px + root.wrise; width: root.gw; height: root.hrows * root.row-step - 12px;
             animate x { duration: 380ms; easing: spring(0.3); }
             transform-rotation: Shell.edit-mode && !Shell.widget-picker && !Sys.hero-sheet ? sin((animation-tick() / 1ms) * 0.012rad) * 0.6deg : 0deg;
             transform-scale: root.wblock ? 1.04 : ht.pressed && !Shell.edit-mode ? 0.97 : 1;
@@ -1090,7 +1112,7 @@ export component HomeScreen inherits Rectangle {
         // Widgets: same size each, two per row, under the big one; in edit
         // mode they wiggle, move with a long press and drag, close with the x
         if root.widget && root.srows > 0: wbox := Rectangle {
-            x: (root.wp - root.page) * (root.width - 24px); y: root.hrows * root.row-step + root.wrise; width: root.width - 24px; height: root.srows * root.row-step;
+            x: (root.wp - root.page) * root.gw; y: root.hrows * root.row-step + root.wrise; width: root.gw; height: root.srows * root.row-step;
             animate x { duration: 380ms; easing: spring(0.3); }
             for w[i] in Shell.widgets: Rectangle {
                 visible: i < root.srows * 2;
@@ -1196,8 +1218,8 @@ export component HomeScreen inherits Rectangle {
     // the pill fits the apps: one centred, two close together, three and
     // four across; no pill at all when the dock is empty
     property <int> dn: Shell.dock.length;
-    property <length> dock-cw: root.dn <= 2 ? root.dicon + 22px : (root.width - 32px - 16px) / root.dn;
-    property <length> dock-w: root.dn <= 2 ? root.dn * root.dock-cw + 40px : root.width - 32px;
+    property <length> dock-cw: root.dn <= 2 || root.land ? root.dicon + (root.land ? 36px : 22px) : (root.width - 32px - 16px) / root.dn;
+    property <length> dock-w: root.dn <= 2 || root.land ? min(root.width - 32px, root.dn * root.dock-cw + 40px) : root.width - 32px;
     // the dock hops into place when the home comes back (unlock, app closed):
     // the pill rises, then each icon pops in a little after the one before
     property <bool> hop: false;

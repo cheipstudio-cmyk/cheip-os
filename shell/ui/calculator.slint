@@ -32,9 +32,11 @@ export component CalculatorApp inherits Rectangle {
     property <length> disp-w: root.land ? (root.width - 32px) * 0.42 : root.width - 32px;
     property <length> keys-x: root.land ? 16px + root.disp-w + 16px : 16px;
     property <length> keys-w: root.land ? root.width - root.keys-x - 16px : root.width - 32px;
-    property <length> key-w: (root.keys-w - 3 * root.gap) / 4;
-    property <length> key-h: root.land ? (root.height - 44px - 16px - 4 * root.gap) / 5 : min(root.key-w * 0.86, (root.height - 230px) / 5);
-    property <length> pad-top: root.land ? 44px : root.height - 5 * root.key-h - 4 * root.gap - 24px;
+    // keys never bigger than a thumb wants on a tablet; the block centred
+    property <length> key-w: min(108px, (root.keys-w - 3 * root.gap) / 4);
+    property <length> key-h: min(84px, root.land ? (root.height - 44px - 16px - 4 * root.gap) / 5 : min(root.key-w * 0.86, (root.height - 230px) / 5));
+    property <length> keys-x0: root.keys-x + (root.keys-w - 4 * root.key-w - 3 * root.gap) / 2;
+    property <length> pad-top: root.land ? 44px + max(0px, (root.height - 60px - 5 * root.key-h - 4 * root.gap) / 2) : root.height - 5 * root.key-h - 4 * root.gap - 24px;
 
     StatusBar { y: 0; width: parent.width; }
 
@@ -66,7 +68,7 @@ export component CalculatorApp inherits Rectangle {
         {l: "1", t: 0}, {l: "2", t: 0}, {l: "3", t: 0}, {l: "+", t: 1},
         {l: "±", t: 0}, {l: "0", t: 0}, {l: ".", t: 0}, {l: "=", t: 3}
     ]: CKey {
-        x: root.keys-x + mod(i, 4) * (root.key-w + root.gap);
+        x: root.keys-x0 + mod(i, 4) * (root.key-w + root.gap);
         y: root.pad-top + floor(i / 4) * (root.key-h + root.gap);
         width: root.key-w; height: root.key-h;
         label: k.l; kind: k.t;
