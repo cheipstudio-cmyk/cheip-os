@@ -3,747 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="i18n.js"></script>
 <title>Cheip OS · Recycle your old phone</title>
-<meta name="description" content="Cheip OS brings abandoned phones and tablets back to life: mainline Linux underneath, a fast home screen written in Rust, updates that keep coming. Any phone or tablet with an unlockable bootloader.">
+<meta name="description" content="A new operating system for phones and tablets their makers stopped updating: mainline Linux, a home screen in Rust, updates that keep coming.">
 <meta name="theme-color" content="#062126">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="canonical" href="https://cheipstudio-cmyk.github.io/cheip-os/">
+<link rel="alternate" hreflang="en" href="https://cheipstudio-cmyk.github.io/cheip-os/">
+<link rel="alternate" hreflang="it" href="https://cheipstudio-cmyk.github.io/cheip-os/it/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Cheip OS">
-<meta property="og:url" content="https://cheipstudio-cmyk.github.io/cheip-os/">
 <meta property="og:title" content="Cheip OS · Recycle your old phone">
-<meta property="og:description" content="A current operating system for phones and tablets their makers stopped updating. Mainline Linux, a home screen in Rust, updates that keep coming.">
+<meta property="og:description" content="A new operating system for phones and tablets their makers stopped updating: mainline Linux, a home screen in Rust, updates that keep coming.">
 <meta property="og:image" content="https://cheipstudio-cmyk.github.io/cheip-os/og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Cheip OS running on an old Lumia phone">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Cheip OS · Recycle your old phone">
-<meta name="twitter:description" content="A current operating system for phones and tablets their makers stopped updating.">
-<meta name="twitter:image" content="https://cheipstudio-cmyk.github.io/cheip-os/og.jpg">
-<link rel="preload" as="image" href="img/first-home.webp" fetchpriority="high">
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght,ROND@6..144,300..800,0..100&display=swap" rel="stylesheet">
-<style>
-/* Cheip OS site. The page is the phone's own wallpaper: the teal waves of
-   the Cheip home flow out of the phone and fill the screen. One family (the
-   system's font, Google Sans Flex). Dark and immersive at the top, light
-   where there is reading to do (devices, installer). */
-:root {
-  --deep: #062126;
-  --deep2: #0b3135;
-  --sea: #1d5a55;
-  --wave: #3e8f80;
-  --foam: #9fe0cf;
-  --mist: #d9efe8;
-  --star: #a8c7fa;
-  --paper: #eaf3ef;
-  --paper2: #dde9e4;
-  --ink: #0b2420;
-  --ink2: #48605a;
-  --line: #c2d4cd;
-  --ok: #17803f;
-  --wip: #9a5a00;
-  --plan: #5a6c66;
-  --bmc: #ffdd00;
-  --font: "Google Sans Flex", system-ui, sans-serif;
-  --ease: cubic-bezier(.2, 0, 0, 1);
-  --w: 1200px;
-}
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--deep); }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; color: var(--ink); background: var(--paper); font: 400 18px/1.55 var(--font); font-variation-settings: "ROND" 40; -webkit-font-smoothing: antialiased; }
-a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid var(--star); outline-offset: 3px; border-radius: 8px; }
-img { max-width: 100%; display: block; }
-.wrap { width: min(var(--w), 100% - 48px); margin-inline: auto; }
-h1, h2, h3 { margin: 0; font-weight: 700; font-variation-settings: "ROND" 100, "opsz" 144; letter-spacing: -0.03em; }
-h2 { font-size: clamp(38px, 5.4vw, 72px); line-height: 1; letter-spacing: -0.04em; }
-h3 { font-size: 22px; line-height: 1.2; }
-p { margin: 0; }
-
-/* ---------- header, over the waves ---------- */
-header { position: absolute; top: 0; left: 0; right: 0; z-index: 20; color: var(--mist); }
-header .wrap { display: flex; align-items: center; gap: 28px; height: 76px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; font-variation-settings: "ROND" 100; }
-.brand svg { width: 28px; height: 28px; }
-header nav { display: flex; gap: 26px; margin-left: auto; font-size: 16px; }
-header nav a { text-decoration: none; opacity: .8; }
-header nav a:hover { opacity: 1; }
-.site-tools { display: flex; gap: 6px; }
-.tool { font: 600 13px var(--font); color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; height: 34px; min-width: 34px; padding: 0 10px; cursor: pointer; display: grid; place-items: center; opacity: .75; }
-.tool .i { width: 16px; height: 16px; fill: currentColor; }
-@media (max-width: 760px) { header nav a:not(.go) { display: none; } header .wrap { gap: 14px; } }
-
-/* ---------- buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; height: 56px; padding: 0 28px; border-radius: 999px; font: 650 17px var(--font); text-decoration: none; cursor: pointer; border: 0; transition: transform .2s var(--ease), background .2s, color .2s; }
-.btn:active { transform: scale(.97); }
-.btn.foam { background: var(--foam); color: var(--deep); }
-.btn.foam:hover { background: #fff; }
-.btn.ghost { color: var(--mist); box-shadow: inset 0 0 0 1.5px rgba(217, 239, 232, .55); background: none; }
-.btn.ghost:hover { box-shadow: inset 0 0 0 1.5px var(--mist); }
-.btn.solid, .btn.fill { background: var(--ink); color: var(--paper); }
-.btn.solid:hover, .btn.fill:hover { background: var(--sea); }
-.btn.tonal { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
-.btn.small { height: 40px; padding: 0 18px; font-size: 15px; }
-.btn.locked { opacity: .45; }
-.btn[disabled] { opacity: .4; cursor: default; }
-.btns { display: flex; flex-wrap: wrap; gap: 12px; }
-
-/* ---------- hero: the wallpaper, full screen ---------- */
-.hero { position: relative; min-height: 100svh; background: linear-gradient(180deg, var(--deep) 0%, var(--deep2) 55%, var(--sea) 100%); color: var(--mist); overflow: hidden; display: flex; align-items: center; }
-.hero .waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46vh; min-height: 300px; }
-.hero .inner { position: relative; z-index: 2; display: grid; grid-template-columns: 1.15fr .85fr; gap: 48px; align-items: center; padding: 120px 0 80px; }
-.hero h1 { font-size: clamp(60px, 10.4vw, 168px); line-height: .9; letter-spacing: -0.055em; font-variation-settings: "ROND" 100, "opsz" 144, "wght" 760; color: #e9fbf5; }
-.hero h1 span { display: block; }
-.hero .sub { margin: 34px 0 36px; font-size: clamp(19px, 1.5vw, 22px); line-height: 1.5; max-width: 50ch; color: rgba(217, 239, 232, .85); }
-.hero .fine { margin-top: 20px; font-size: 15px; color: rgba(217, 239, 232, .6); }
-@media (max-width: 900px) { .hero .inner { grid-template-columns: 1fr; padding-top: 104px; } }
-
-
- /* the Lumia 735 as it is: a polycarbonate shell in its colour wrapping a
-   black glass front (only a thin band of colour shows at the sides), the
-   earpiece slit, the front camera on the right; where the maker's name was
-   there is a small Cheip star */
-.lumia { --c: #45b649; position: relative; width: 240px; aspect-ratio: 68.7 / 134.7; border-radius: 9% / 4.6%; background: var(--c); padding: 2.1%; box-shadow: inset 0 0 0 1px #ffffff40, inset -4px -6px 14px #00000022, 0 40px 70px -20px rgba(0, 0, 0, .55); }
-.lumia.orange { --c: #f26b21; } .lumia.white { --c: #f4f6f5; } .lumia.grey { --c: #3e4247; }
-.lumia .glass { position: relative; width: 100%; height: 100%; border-radius: 8% / 4.1%; background: linear-gradient(160deg, #26282b, #0b0c0d 55%); overflow: hidden; }
-.lumia .glass::before { content: ""; position: absolute; left: 50%; top: 4.2%; width: 24%; height: .9%; transform: translateX(-50%); border-radius: 9px; background: #3a3d41; box-shadow: inset 0 1px 1px #000; }
-.lumia .glass::after { content: ""; position: absolute; left: 78%; top: 3.6%; width: 3.4%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3a4a5a, #0a0c0e 70%); }
-.lumia .logo { position: absolute; left: 50%; top: 7.4%; width: 6%; transform: translateX(-50%); fill: #6d7378; }
-.lumia .screen { position: absolute; left: 4.4%; right: 4.4%; top: 11.6%; bottom: 10.4%; overflow: hidden; background: #000; border-radius: 1px; }
-.lumia .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: opacity .6s var(--ease); }
-.lumia .screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, #ffffff1c 0%, transparent 36%); pointer-events: none; z-index: 3; }
-.lumia .boot { position: absolute; inset: 0; display: grid; place-items: center; background: #000; transition: opacity .6s var(--ease); z-index: 2; }
-.lumia .boot svg { width: 34%; fill: var(--star); transform: scale(0); }
-.lumia.on .boot svg { animation: bloom 1.4s var(--ease) forwards; }
-.lumia.lit .boot { opacity: 0; pointer-events: none; }
-@keyframes bloom { 0% { transform: scale(0) rotate(-90deg); } 50% { transform: scale(1) rotate(0); } 100% { transform: scale(.9) rotate(110deg); } }
-@media (prefers-reduced-motion: reduce) { .lumia .boot { display: none; } }
-/* three Lumias in the hero, the green one in front switching on */
-.trio { position: relative; width: clamp(300px, 34vw, 470px); aspect-ratio: 1 / 1.25; }
-.trio .lumia { position: absolute; width: 56%; }
-.trio .lumia.white { left: 0; top: 10%; transform: rotate(-9deg); }
-.trio .lumia.orange { right: 0; top: 6%; transform: rotate(8deg); }
-.trio .lumia.green { left: 22%; top: 0; z-index: 2; }
-@media (max-width: 900px) { .trio { justify-self: center; width: min(86vw, 380px); } }
-
-/* ---------- the tour: the phone stays, the screen changes ---------- */
-.tour { background: var(--sea); color: var(--mist); position: relative; }
-.tour .grid { display: grid; grid-template-columns: 1fr auto; gap: 64px; }
-.tour .chapters { padding: 10vh 0 20vh; }
-.chapter { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; max-width: 30ch; }
-.chapter h2 { color: #e9fbf5; }
-.chapter p { margin-top: 22px; font-size: 20px; line-height: 1.5; color: rgba(217, 239, 232, .82); max-width: 40ch; }
-.tour .stick { position: sticky; top: 0; align-self: start; height: 100vh; display: flex; align-items: center; }
-.tour .lumia { width: clamp(240px, 22vw, 300px); }
-.tour .lumia .screen img { opacity: 0; }
-.tour .lumia .screen img.on, .tour .lumia .screen img:first-child { opacity: 1; }
-@media (max-width: 860px) {
-  .tour .grid { grid-template-columns: 1fr; gap: 0; }
-  .tour .stick { display: none; }
-  .chapter { min-height: 0; padding: 56px 0; max-width: none; }
-  .chapter .pic { display: block; }
-  .chapter p { font-size: 18px; }
-}
-.chapter .pic { display: none; width: 62%; max-width: 280px; margin-top: 32px; border-radius: 30px; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .6); }
-.tour-end { display: block; width: 100%; height: 120px; background: var(--sea); }
-
-/* ---------- light part ---------- */
-section { padding: 112px 0; }
-section + section { border-top: 1px solid var(--line); }
-.lede { margin-top: 22px; font-size: clamp(19px, 1.5vw, 21px); color: var(--ink2); max-width: 58ch; }
-@media (max-width: 860px) { section { padding: 76px 0; } }
-
-/* devices: names and where each one is */
-.devs { list-style: none; padding: 0; margin: 48px 0 0; border-top: 1.5px solid var(--ink); }
-.devs li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); font-size: clamp(20px, 2vw, 26px); font-weight: 650; font-variation-settings: "ROND" 100; letter-spacing: -0.01em; }
-.devs li.ready::before { content: ""; width: 18px; height: 18px; margin-right: 14px; flex: none; background: var(--wave); -webkit-mask: url("img/star.svg") center / contain no-repeat; mask: url("img/star.svg") center / contain no-repeat; }
-.devs li span.name { flex: 1; }
-.state { flex: none; font-size: 14px; font-weight: 650; letter-spacing: 0; padding: 5px 13px; border-radius: 999px; white-space: nowrap; font-variation-settings: "ROND" 40; }
-.state.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
-.state.wip { color: var(--wip); background: color-mix(in srgb, var(--wip) 13%, transparent); }
-.state.plan { color: var(--plan); background: color-mix(in srgb, var(--plan) 12%, transparent); }
-.devnote { margin-top: 28px; color: var(--ink2); max-width: 62ch; }
-.ways { list-style: none; padding: 0; margin: 48px 0 0; border-top: 1.5px solid var(--ink); }
-.ways a { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 8px 32px; padding: 22px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
-.ways b { font-size: clamp(20px, 2vw, 26px); font-weight: 650; font-variation-settings: "ROND" 100; letter-spacing: -0.01em; }
-.ways span { color: var(--ink2); align-self: center; }
-.ways a:hover b, .ways a:focus-visible b { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
-@media (max-width: 640px) { .ways a { grid-template-columns: 1fr; } }
-
-/* what works today */
-.works { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; }
-.works h3 { font-size: 17px; font-weight: 650; color: var(--ink2); margin-bottom: 12px; font-variation-settings: "ROND" 40; letter-spacing: 0; }
-.works ul { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: 32px; }
-.works li { padding: 9px 0; break-inside: avoid; display: flex; gap: 10px; align-items: baseline; }
-.works .y li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); transform: translateY(-1px); }
-.works .n li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--wip); transform: translateY(-1px); }
-@media (max-width: 760px) { .works { grid-template-columns: 1fr; gap: 28px; } }
-
-/* shop, coffee, footer */
-.shop { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; }
-.price { font-size: clamp(56px, 7vw, 96px); font-weight: 700; letter-spacing: -0.05em; font-variation-settings: "ROND" 100; line-height: 1; }
-.sdpick { display: flex; gap: 8px; margin: 26px 0; }
-.sdpick button { font: 650 15px var(--font); padding: 10px 16px; border-radius: 999px; border: 0; box-shadow: inset 0 0 0 1.5px var(--line); background: none; color: var(--ink); cursor: pointer; }
-.sdpick button.on { box-shadow: none; background: var(--ink); color: var(--paper); }
-@media (max-width: 760px) { .shop { grid-template-columns: 1fr; } }
-.coffee { background: var(--bmc); color: #1b1b1b; text-align: center; padding: 128px 0; border: 0 !important; }
-.coffee h2 { margin: 0 auto; max-width: 16ch; }
-.coffee p { margin: 22px auto 42px; max-width: 46ch; font-size: 19px; }
-.bmc { display: inline-flex; align-items: center; gap: 14px; background: #1b1b1b; color: #fff; text-decoration: none; font: 700 25px var(--font); padding: 24px 44px; border-radius: 999px; font-variation-settings: "ROND" 100; transition: transform .2s var(--ease); }
-.bmc:hover { transform: scale(1.04); }
-.bmc svg { width: 32px; height: 32px; fill: var(--bmc); }
-footer { background: var(--deep); color: rgba(217, 239, 232, .7); padding: 64px 0 80px; font-size: 15px; }
-footer p + p { margin-top: 10px; }
-footer .brand { color: var(--mist); margin-bottom: 20px; }
-
-/* ---------- installer (markup driven by app.js) ---------- */
-.installer { margin-top: 48px; }
-.phone-status { display: flex; gap: 18px; align-items: flex-start; padding: 22px 24px; border-radius: 26px; background: var(--paper2); position: sticky; top: 14px; z-index: 5; }
-.phone-status .big-dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: 6px; background: var(--plan); }
-.phone-status[data-kind="ok"] .big-dot { background: var(--ok); }
-.phone-status[data-kind="busy"] .big-dot { background: var(--wave); animation: pulse 1.2s infinite; }
-.phone-status[data-kind="error"] .big-dot { background: #c5221f; }
-@keyframes pulse { 50% { opacity: .35; } }
-.ps-text { flex: 1; min-width: 0; }
-.ps-text .t { font-weight: 650; font-size: 19px; }
-.ps-text .h { color: var(--ink2); font-size: 15px; margin-top: 2px; }
-.ps-bar, .bar { display: none; height: 6px; border-radius: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
-.ps-bar i, .bar i { display: block; height: 100%; width: 0; background: var(--sea); transition: width .3s; }
-.ps-pct { font-size: 13px; color: var(--ink2); margin-top: 4px; }
-.model { margin: 32px 0; }
-.model-pick { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.model-pick button { font: 650 16px var(--font); text-align: left; padding: 14px 20px; border-radius: 18px; border: 0; box-shadow: inset 0 0 0 1.5px var(--line); background: none; color: var(--ink); cursor: pointer; }
-.model-pick button small { display: block; font-weight: 400; font-size: 13px; color: var(--ink2); }
-.model-pick button.on { box-shadow: inset 0 0 0 2px var(--ink); }
-.model-note { margin-top: 12px; font-size: 15px; color: var(--ink2); }
-.model-note[data-kind="ok"] { color: var(--ok); }
-.model-note[data-kind="no"] { color: #c5221f; }
-.shake { animation: shake .4s; }
-@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.roadmap { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0 0 8px; }
-.roadmap a { display: flex; gap: 10px; align-items: baseline; text-decoration: none; padding: 10px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
-.roadmap b { font-weight: 700; }
-.roadmap em { font-style: normal; color: var(--ink2); font-size: 13px; }
-.roadmap-note { font-size: 15px; color: var(--ink2); margin: 10px 0 0; }
-.steps { margin-top: 40px; }
-.step { display: grid; grid-template-columns: 56px 1fr; gap: 24px; padding: 40px 0; border-top: 1px solid var(--line); }
-.step .num { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 19px; background: var(--ink); color: var(--paper); }
-.step.done .num { background: var(--ok); }
-.step .art { display: none; }
-.step h3 { margin-bottom: 14px; }
-.step ul, .step ol { padding-left: 20px; margin: 10px 0; }
-.step li, .step p { max-width: 70ch; }
-.step li { margin: 6px 0; }
-.step p { margin: 10px 0; }
-.need { display: grid; gap: 10px; margin: 16px 0; }
-.need > div { display: flex; gap: 12px; }
-.need b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; box-shadow: inset 0 0 0 1.5px var(--ink); }
-.need strong { display: block; }
-.note { font-size: 15px; color: var(--ink2); }
-.warn { padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--wip) 13%, transparent); font-size: 15px; margin: 14px 0; }
-.check { display: flex; gap: 10px; align-items: center; margin-top: 16px; font-weight: 650; cursor: pointer; }
-.check input { width: 20px; height: 20px; accent-color: var(--ink); }
-.usb { margin: 18px 0; padding: 20px; border-radius: 22px; background: var(--paper2); }
-.usb .state { padding: 0; background: none; display: flex; gap: 10px; align-items: center; font-size: 16px; margin-bottom: 14px; color: var(--ink); }
-.usb .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--plan); }
-.usb .dot.on { background: var(--ok); }
-.log { white-space: pre-wrap; font: 13px/1.5 ui-monospace, monospace; max-height: 220px; overflow: auto; margin: 12px 0 0; color: var(--ink2); }
-.log:empty { display: none; }
-details { margin-top: 16px; }
-summary { cursor: pointer; font-weight: 650; font-size: 15px; }
-#devlist { display: none; }
-@media (max-width: 600px) { .step { grid-template-columns: 1fr; gap: 12px; } }
-
-dialog { border: 0; border-radius: 28px; padding: 28px; max-width: 460px; width: calc(100% - 32px); background: var(--paper); color: var(--ink); }
-dialog::backdrop { background: rgba(6, 33, 38, .6); }
-dialog h3 { margin-bottom: 8px; }
-dialog label { display: block; font-size: 14px; font-weight: 650; margin-top: 12px; }
-dialog input { display: block; width: 100%; margin-top: 6px; font: 16px var(--font); padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
-.po-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.po-sub, .po-fine, .po-done { font-size: 14px; color: var(--ink2); margin: 8px 0; }
-dialog .btns { margin-top: 18px; }
-
-/* ---------- depth: phones with a real edge, tilted in space ---------- */
-.lumia { --edge: color-mix(in srgb, var(--c) 70%, #000); }
-.lumia.orange { --edge: #b44a12; } .lumia.white { --edge: #b9c0bd; } .lumia.grey { --edge: #2c3034; }
-.deep { box-shadow: inset 0 0 0 1px #ffffff40, inset -6px -8px 18px #00000026, 1px 1px 0 var(--edge), 2px 2px 0 var(--edge), 3px 3px 0 var(--edge), 4px 4px 0 var(--edge), 5px 5px 0 var(--edge), 6px 6px 0 var(--edge), 7px 7px 0 var(--edge), 30px 50px 70px -20px rgba(0, 0, 0, .6); }
-.trio { perspective: 1400px; --rx: 0deg; --ry: 0deg; }
-.trio .stage3 { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(8deg + var(--rx))) rotateY(calc(-16deg + var(--ry))); transition: transform .5s var(--ease); }
-.trio .lumia.white { transform: translateZ(-90px) rotate(-9deg); }
-.trio .lumia.orange { transform: translateZ(-60px) rotate(8deg); }
-.trio .lumia.green { transform: translateZ(40px); }
-
-/* ---------- wallpapers: a ring of phones turning slowly ---------- */
-.walls { background: linear-gradient(180deg, var(--sea), var(--deep) 70%); color: var(--mist); padding: 120px 0 140px; overflow: hidden; text-align: center; border: 0 !important; }
-.walls h2 { color: #e9fbf5; margin: 0 auto; max-width: 18ch; }
-.walls .lede { color: rgba(217, 239, 232, .8); margin: 22px auto 0; }
-.ring-wrap { perspective: 1600px; height: clamp(420px, 46vw, 600px); margin-top: 56px; position: relative; }
-.ring { position: absolute; left: 50%; top: 8%; width: 0; height: 0; transform-style: preserve-3d; animation: spin 46s linear infinite; }
-.ring .lumia { position: absolute; width: clamp(150px, 15vw, 210px); left: calc(clamp(150px, 15vw, 210px) / -2); transform: rotateY(calc(var(--i) * 360deg / 9)) translateZ(clamp(320px, 34vw, 520px)); backface-visibility: hidden; }
-.ring-wrap:hover .ring { animation-play-state: paused; }
-@keyframes spin { to { transform: rotateY(-360deg); } }
-@media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
-@media (max-width: 700px) { .ring .lumia { transform: rotateY(calc(var(--i) * 360deg / 9)) translateZ(260px); } }
-
-/* ---------- apps: Android and Linux, side by side, tilted ---------- */
-.apps { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-.apps .pair { position: relative; height: clamp(440px, 44vw, 560px); perspective: 1400px; }
-.apps .pair .lumia { position: absolute; width: clamp(190px, 19vw, 250px); top: 0; }
-.apps .pair .lumia:first-child { left: 4%; transform: rotateY(22deg) rotateZ(-4deg); }
-.apps .pair .lumia:last-child { right: 4%; top: 12%; transform: rotateY(-22deg) rotateZ(4deg); }
-.apps ul { list-style: none; padding: 0; margin: 28px 0 0; }
-.apps li { padding: 14px 0; border-bottom: 1px solid var(--line); }
-.apps li b { display: block; font-size: 19px; font-variation-settings: "ROND" 100; }
-.apps li span { color: var(--ink2); }
-@media (max-width: 860px) { .apps { grid-template-columns: 1fr; } .apps .pair { order: -1; height: 420px; } .apps .pair .lumia { width: 170px; } }
-
-/* ---------- shop: the phone itself, turning, in the colour you pick ---------- */
-.shop3 { background: radial-gradient(120% 90% at 70% 40%, #17463f 0%, var(--deep) 65%); color: var(--mist); border: 0 !important; overflow: hidden; }
-.shop3 .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
-.shop3 h2 { color: #e9fbf5; }
-.shop3 .lede { color: rgba(217, 239, 232, .8); }
-.spin3 { perspective: 1500px; height: clamp(460px, 48vw, 620px); display: grid; place-items: center; }
-.phone3 { --c: #45b649; position: relative; width: clamp(220px, 21vw, 290px); aspect-ratio: 68.7 / 134.7; transform-style: preserve-3d; animation: turn 14s cubic-bezier(.45, 0, .55, 1) infinite; }
-.spin3:hover .phone3 { animation-play-state: paused; }
-.phone3 .face { position: absolute; inset: 0; backface-visibility: hidden; }
-.phone3 .face.front { transform: translateZ(5px); }
-.phone3 .face.front.lumia { width: 100%; padding: 2.1%; }
-.phone3 .face.back { transform: rotateY(180deg) translateZ(5px); border-radius: 9% / 4.6%; background: var(--c); box-shadow: inset 0 0 0 1px #ffffff40, inset 14px 10px 30px rgba(255, 255, 255, .16), inset -10px -14px 30px rgba(0, 0, 0, .16); transition: background .4s; }
-.phone3 .cam { position: absolute; left: 50%; top: 13%; width: 21%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, #24323b 22%, #0c1013 38%, #1d2124 44%, #050607 62%, #2c3034 66%, #111 72%); box-shadow: 0 0 0 2px rgba(0, 0, 0, .25); }
-.phone3 .flash { position: absolute; left: 31%; top: 16.6%; width: 6%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fffbe6, #cfc7a0 70%); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .2); }
-.phone3 .mic { position: absolute; left: 21%; top: 17.4%; width: 2.2%; aspect-ratio: 1; border-radius: 50%; background: rgba(0, 0, 0, .45); }
-.phone3 .zeiss { position: absolute; left: 66%; top: 14%; font: 700 7px/1 var(--font); letter-spacing: .5px; color: rgba(0, 0, 0, .35); writing-mode: vertical-rl; transform: rotate(180deg); }
-.phone3 .face.back .mark { position: absolute; left: 50%; top: 46%; width: 9%; transform: translateX(-50%); fill: rgba(0, 0, 0, .22); }
-.phone3 .grille { position: absolute; left: 76%; top: 86%; width: 9%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, .45) 28%, transparent 32%) 0 0 / 22% 22%; opacity: .8; }
-.phone3 .side { position: absolute; top: 3%; bottom: 3%; width: 10px; left: calc(50% - 5px); background: var(--c); filter: brightness(.75); transition: background .4s; }
-.phone3 .side.l { transform: rotateY(90deg) translateZ(calc(clamp(220px, 21vw, 290px) / -2 + 3px)); }
-.phone3 .side.r { transform: rotateY(90deg) translateZ(calc(clamp(220px, 21vw, 290px) / 2 - 3px)); }
-@keyframes turn { 0%, 12% { transform: rotateY(-24deg) rotateX(6deg); } 50%, 62% { transform: rotateY(204deg) rotateX(6deg); } 100% { transform: rotateY(336deg) rotateX(6deg); } }
-@media (prefers-reduced-motion: reduce) { .phone3 { animation: none; transform: rotateY(-20deg); } }
-.colors { display: flex; gap: 12px; margin-top: 26px; }
-.colors button { width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
-.colors button.on { box-shadow: 0 0 0 3px var(--deep), 0 0 0 5px var(--foam); }
-.shop3 .sdpick button { color: var(--mist); box-shadow: inset 0 0 0 1.5px rgba(217, 239, 232, .4); }
-.shop3 .sdpick button.on { background: var(--foam); color: var(--deep); box-shadow: none; }
-.shop3 .price { color: #e9fbf5; margin-top: 30px; }
-.shop3 .note { color: rgba(217, 239, 232, .7); }
-.shop3 .btn.solid { background: var(--foam); color: var(--deep); margin-top: 26px; }
-@media (max-width: 860px) { .shop3 .wrap { grid-template-columns: 1fr; } .spin3 { order: -1; height: 460px; } }
-
-/* ---------- 3D phones (phones3d.js) ---------- */
-.c3 { position: relative; }
-.c3 canvas { display: block; width: 100%; height: 100%; }
-.c-hero { width: 100%; height: min(78vh, 720px); min-height: 460px; }
-.c-tour { width: min(34vw, 460px); height: 92vh; }
-.c-ring { width: 100%; height: clamp(420px, 52vw, 640px); margin-top: 24px; }
-.c-apps { height: clamp(460px, 46vw, 620px); }
-.c-shop { height: clamp(480px, 50vw, 660px); cursor: grab; }
-.c-shop:active { cursor: grabbing; }
-.drag-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 14px; color: rgba(217, 239, 232, .55); }
-@media (min-width: 901px) { .hero .inner { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 900px) { .c-hero { height: 520px; min-height: 0; } .c-apps { order: -1; height: 440px; } .c-shop { height: 480px; order: -1; } .c-ring { height: 440px; } }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <path id="cookie" d="M100.00 50.00 L99.70 52.17 L98.86 54.27 L97.57 56.26 L96.02 58.11 L94.40 59.84 L92.90 61.50 L91.68 63.14 L90.84 64.86 L90.38 66.73 L90.25 68.77 L90.34 71.00 L90.47 73.36 L90.47 75.78 L90.17 78.13 L89.47 80.29 L88.30 82.14 L86.68 83.61 L84.68 84.68 L82.42 85.38 L80.04 85.80 L77.68 86.08 L75.48 86.38 L73.48 86.86 L71.73 87.64 L70.18 88.77 L68.77 90.25 L67.40 92.02 L65.98 93.91 L64.43 95.76 L62.69 97.37 L60.77 98.57 L58.68 99.24 L56.49 99.33 L54.27 98.86 L52.09 97.94 L50.00 96.73 L48.02 95.43 L46.13 94.25 L44.30 93.33 L42.45 92.80 L40.54 92.67 L38.50 92.90 L36.32 93.37 L34.02 93.91 L31.64 94.33 L29.27 94.45 L27.03 94.13 L25.00 93.30 L23.27 91.96 L21.87 90.17 L20.79 88.07 L19.96 85.80 L19.28 83.53 L18.59 81.41 L17.78 79.53 L16.71 77.93 L15.32 76.61 L13.62 75.48 L11.64 74.43 L9.53 73.36 L7.44 72.16 L5.55 70.73 L4.04 69.04 L3.02 67.10 L2.55 64.96 L2.63 62.69 L3.16 60.38 L3.98 58.11 L4.91 55.94 L5.75 53.87 L6.33 51.91 L6.54 50.00 L6.33 48.09 L5.75 46.13 L4.91 44.06 L3.98 41.89 L3.16 39.62 L2.63 37.31 L2.55 35.04 L3.02 32.90 L4.04 30.96 L5.55 29.27 L7.44 27.84 L9.53 26.64 L11.64 25.57 L13.62 24.52 L15.32 23.39 L16.71 22.07 L17.78 20.47 L18.59 18.59 L19.28 16.47 L19.96 14.20 L20.79 11.93 L21.87 9.83 L23.27 8.04 L25.00 6.70 L27.03 5.87 L29.27 5.55 L31.64 5.67 L34.02 6.09 L36.32 6.63 L38.50 7.10 L40.54 7.33 L42.45 7.20 L44.30 6.67 L46.13 5.75 L48.02 4.57 L50.00 3.27 L52.09 2.06 L54.27 1.14 L56.49 0.67 L58.68 0.76 L60.77 1.43 L62.69 2.63 L64.43 4.24 L65.98 6.09 L67.40 7.98 L68.77 9.75 L70.18 11.23 L71.73 12.36 L73.48 13.14 L75.48 13.62 L77.68 13.92 L80.04 14.20 L82.42 14.62 L84.68 15.32 L86.68 16.39 L88.30 17.86 L89.47 19.71 L90.17 21.87 L90.47 24.22 L90.47 26.64 L90.34 29.00 L90.25 31.23 L90.38 33.27 L90.84 35.14 L91.68 36.86 L92.90 38.50 L94.40 40.16 L96.02 41.89 L97.57 43.74 L98.86 45.73 L99.70 47.83 Z"/>
-</defs></svg>
-
-<header>
+<script>
+// first visit from an Italian browser: the Italian page
+try {
+  const pick = localStorage.getItem("cheip-lang");
+  if (!pick && (navigator.language || "").toLowerCase().startsWith("it")) location.replace("it/" + location.pathname.split("/").pop() + location.hash);
+} catch (e) {}
+</script>
+<header class="top"><div class="wrap">
+  <a class="brand" href="index.html"><svg viewBox='0 0 100 100' aria-hidden='true'><path fill='#9fe0cf' d='M100.00 50.00 L99.70 52.17 L98.86 54.27 L97.57 56.26 L96.02 58.11 L94.40 59.84 L92.90 61.50 L91.68 63.14 L90.84 64.86 L90.38 66.73 L90.25 68.77 L90.34 71.00 L90.47 73.36 L90.47 75.78 L90.17 78.13 L89.47 80.29 L88.30 82.14 L86.68 83.61 L84.68 84.68 L82.42 85.38 L80.04 85.80 L77.68 86.08 L75.48 86.38 L73.48 86.86 L71.73 87.64 L70.18 88.77 L68.77 90.25 L67.40 92.02 L65.98 93.91 L64.43 95.76 L62.69 97.37 L60.77 98.57 L58.68 99.24 L56.49 99.33 L54.27 98.86 L52.09 97.94 L50.00 96.73 L48.02 95.43 L46.13 94.25 L44.30 93.33 L42.45 92.80 L40.54 92.67 L38.50 92.90 L36.32 93.37 L34.02 93.91 L31.64 94.33 L29.27 94.45 L27.03 94.13 L25.00 93.30 L23.27 91.96 L21.87 90.17 L20.79 88.07 L19.96 85.80 L19.28 83.53 L18.59 81.41 L17.78 79.53 L16.71 77.93 L15.32 76.61 L13.62 75.48 L11.64 74.43 L9.53 73.36 L7.44 72.16 L5.55 70.73 L4.04 69.04 L3.02 67.10 L2.55 64.96 L2.63 62.69 L3.16 60.38 L3.98 58.11 L4.91 55.94 L5.75 53.87 L6.33 51.91 L6.54 50.00 L6.33 48.09 L5.75 46.13 L4.91 44.06 L3.98 41.89 L3.16 39.62 L2.63 37.31 L2.55 35.04 L3.02 32.90 L4.04 30.96 L5.55 29.27 L7.44 27.84 L9.53 26.64 L11.64 25.57 L13.62 24.52 L15.32 23.39 L16.71 22.07 L17.78 20.47 L18.59 18.59 L19.28 16.47 L19.96 14.20 L20.79 11.93 L21.87 9.83 L23.27 8.04 L25.00 6.70 L27.03 5.87 L29.27 5.55 L31.64 5.67 L34.02 6.09 L36.32 6.63 L38.50 7.10 L40.54 7.33 L42.45 7.20 L44.30 6.67 L46.13 5.75 L48.02 4.57 L50.00 3.27 L52.09 2.06 L54.27 1.14 L56.49 0.67 L58.68 0.76 L60.77 1.43 L62.69 2.63 L64.43 4.24 L65.98 6.09 L67.40 7.98 L68.77 9.75 L70.18 11.23 L71.73 12.36 L73.48 13.14 L75.48 13.62 L77.68 13.92 L80.04 14.20 L82.42 14.62 L84.68 15.32 L86.68 16.39 L88.30 17.86 L89.47 19.71 L90.17 21.87 L90.47 24.22 L90.47 26.64 L90.34 29.00 L90.25 31.23 L90.38 33.27 L90.84 35.14 L91.68 36.86 L92.90 38.50 L94.40 40.16 L96.02 41.89 L97.57 43.74 L98.86 45.73 L99.70 47.83 Z'/></svg>Cheip OS</a>
+  <nav>
+    <a class="opt" href="#devices">Devices</a>
+    <a href="install.html">Install</a>
+    <a class="opt" href="#build">Build with us</a>
+    <a class="opt" href="https://github.com/cheipstudio-cmyk/cheip-os">GitHub</a>
+    <a class="lang" href="it/index.html" hreflang="it" onclick="try{localStorage.setItem('cheip-lang','it')}catch(e){}">Italiano</a>
+  </nav>
+</div></header>
+<main>
+<section class="hero dark">
   <div class="wrap">
-    <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
-    <nav>
-      <a href="#devices">Devices</a>
-      <a href="#apps">Apps</a>
-      <a href="#today">What works</a>
-      <a href="demo/">Live demo</a>
-      <a href="https://github.com/cheipstudio-cmyk/cheip-os">GitHub</a>
-      <a href="#install" class="go">Install</a>
-    </nav>
-  </div>
-</header>
-
-<main id="top">
-  <div class="hero">
-    <svg class="waves" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true">
-      <path fill="#0f3d3f" d="M0 120 C 220 40 420 60 620 130 S 1040 230 1440 110 V520 H0Z"/>
-      <path fill="#1a5753" d="M0 210 C 260 140 470 170 700 240 S 1120 320 1440 220 V520 H0Z"/>
-      <path fill="#2b7366" d="M0 300 C 240 250 520 270 760 330 S 1180 400 1440 320 V520 H0Z"/>
-      <path fill="#1d5a55" d="M0 410 C 300 370 560 380 820 420 S 1220 470 1440 420 V520 H0Z"/>
-    </svg>
-    <div class="wrap inner">
-      <div>
-        <h1><span>Recycle</span><span>your old</span><span>phone.</span></h1>
-        <p class="sub">An operating system written in Rust on mainline Linux and postmarketOS, tuned to bring end-of-life devices back to life. A healthy detox, a beautiful system, no more e-waste.</p>
-        <div class="btns">
-          <a class="btn foam" href="#install">Install it</a>
-          <a class="btn ghost" href="demo/">Try it in your browser</a>
-        </div>
-        <p class="fine">Free and open source. <span id="ver-line">Version <span id="ver">0.6</span>, the one the installer gives you.</span></p>
+    <div>
+      <h1><span>Recycle</span><span>your old</span><span>phone.</span></h1>
+      <p class="lede">A new system for phones their makers stopped updating. Fast on 1 GB, private, updated over the air.</p>
+      <div class="btns">
+        <a class="btn solid" href="install.html">Install it</a>
+        <a class="btn ghost" href="demo/">Try it in your browser</a>
       </div>
-      <div class="c3 c-hero"><canvas id="c-hero" aria-label="A Lumia 735 and two Moto G running Cheip OS" role="img"></canvas></div>
+      <p class="meta">Free and open source. Version <span id="ver">0.4.88</span>.</p>
+    </div>
+    <div class="pair">
+      <img class="back" src="img/r/out-back.webp" alt="" width="1000" height="1700">
+      <img class="front" src="img/r/out-hero.webp" alt="A grey Lumia 735 running Cheip OS" width="1000" height="1700" fetchpriority="high">
     </div>
   </div>
+</section>
 
-  <div class="tour" id="tour">
-    <div class="wrap grid">
-      <div class="chapters">
-        <div class="chapter" data-shot="0">
-          <h2>Ready from the first start.</h2>
-          <p>A big clock with the weather and your next alarm, the apps you use most, and Phone, Messages and Camera in the dock.</p>
-          <img class="pic" src="img/first-home.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-        <div class="chapter" data-shot="1">
-          <h2>Make it yours.</h2>
-          <p>Glass or solid, colours taken from your wallpaper, the clock as big as you want it. Every widget has its own settings.</p>
-          <img class="pic" src="img/first-custom.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-        <div class="chapter" data-shot="2">
-          <h2>Widgets that tell you something.</h2>
-          <p>Weather, battery, memory, music and your next event. Move them between pages like apps.</p>
-          <img class="pic" src="img/first-widgets.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-        <div class="chapter" data-shot="3">
-          <h2>A calm lock screen.</h2>
-          <p>The time, the date, your alarm. Nothing else asking for your attention.</p>
-          <img class="pic" src="img/lock.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-        <div class="chapter" data-shot="4">
-          <h2>See where your memory goes.</h2>
-          <p>Recent apps show how much memory the system, Android and swap are using, and closing an app gives it back at once.</p>
-          <img class="pic" src="img/new-switcher.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-        <div class="chapter" data-shot="5">
-          <h2>Less phone, when you want it.</h2>
-          <p>Detox turns the home quiet: a few apps, no badges, a calm screen. And never an account, an ad or a tracker.</p>
-          <img class="pic" src="img/detox-home.webp" alt="" width="720" height="1280" loading="lazy">
-        </div>
-      </div>
-      <div class="stick"><div class="c3 c-tour"><canvas id="c-tour" aria-hidden="true"></canvas></div></div>
-    </div>
+<section class="looks dark" id="looks">
+  <div class="wrap">
+    <h2>It looks like this.</h2>
+    <p class="lede">Real screens from a Lumia 735. Eleven wallpapers, four icon styles, light and dark.</p>
   </div>
+  <div class="strip">
+      <figure><img src="img/r/out-front-lock.webp" alt="Lock screen" loading="lazy" width="700" height="1300"><figcaption>Lock screen</figcaption></figure>
+      <figure><img src="img/r/out-front-first-widgets.webp" alt="Widgets you move like apps" loading="lazy" width="700" height="1300"><figcaption>Widgets you move like apps</figcaption></figure>
+      <figure><img src="img/r/out-front-pack1-wp4.webp" alt="Your wallpaper, your colours" loading="lazy" width="700" height="1300"><figcaption>Your wallpaper, your colours</figcaption></figure>
+      <figure><img src="img/r/out-front-new-switcher.webp" alt="Recent apps and memory" loading="lazy" width="700" height="1300"><figcaption>Recent apps and memory</figcaption></figure>
+      <figure><img src="img/r/out-front-light-settings.webp" alt="Light or dark" loading="lazy" width="700" height="1300"><figcaption>Light or dark</figcaption></figure>
+  </div>
+</section>
 
-  <section class="walls" id="looks">
-    <div class="wrap">
-      <h2>Every phone looks like its owner.</h2>
-      <p class="lede">Eleven wallpapers, four icon styles, light and dark. The colours of the whole system follow the wallpaper you pick.</p>
-    </div>
-    <div class="c3 c-ring"><canvas id="c-ring" aria-hidden="true"></canvas></div>
-  </section>
-
-  <section id="apps">
-    <div class="wrap apps">
-      <div>
-        <h2>Android and Linux apps, from one Store.</h2>
-        <p class="lede">The everyday apps are built in. For everything else the Store has three shelves.</p>
-        <ul>
-          <li><b>Android</b><span>Through Waydroid: Aurora Store for Google Play apps, F-Droid, VLC, NewPipe and more.</span></li>
-          <li><b>Linux</b><span>Phone-sized Linux apps: Tuba for Mastodon, Dialect, Console, Chess, a text editor.</span></li>
-          <li><b>System</b><span>Cheip OS's own apps and updates, installed and removed like any other app.</span></li>
-        </ul>
-      </div>
-      <div class="c3 c-apps"><canvas id="c-apps" aria-hidden="true"></canvas></div>
-    </div>
-  </section>
-
-  <section id="devices">
-    <div class="wrap">
-      <h2>One system for many old devices.</h2>
-      <p class="lede">Any phone or tablet whose bootloader can be unlocked can run Cheip OS. Each one gets its own firmware, and the installer here puts it on from your browser.</p>
-      <ul class="devs">
-        <li class="ready"><span class="name">Lumia 735</span><span class="state ok">Ready</span></li>
-        <li><span class="name">Lumia 830</span><span class="state wip">Next</span></li>
-        <li><span class="name">Lumia 640 and 640 XL</span><span class="state wip">Next</span></li>
-        <li><span class="name">Lumia 550 and 650</span><span class="state plan">Planned</span></li>
-        <li><span class="name">Moto G (2013, 2014, 4G)</span><span class="state plan">Planned</span></li>
-        <li><span class="name">Galaxy S3 Neo and Grand 2</span><span class="state plan">Planned</span></li>
-        <li><span class="name">HTC One mini 2</span><span class="state plan">Planned</span></li>
-        <li><span class="name">Galaxy Tab 4</span><span class="state plan">Planned</span></li>
-      </ul>
-      <p class="devnote">Something else in a drawer? <a href="https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml">Ask for it</a>. The devices people ask for most get their firmware first.</p>
-    </div>
-  </section>
-
-  <section id="today">
-    <div class="wrap">
-      <h2>What works today on the Lumia 735.</h2>
-      <p class="lede">Cheip OS is young. This list is kept honest and changes with every update.</p>
-      <div class="works">
-        <div class="y"><h3>Works</h3><ul><li>Touch and the home screen</li><li>Wi-Fi</li><li>Bluetooth</li><li>Charging and battery</li><li>Graphics on the GPU</li><li>Auto-rotation</li><li>Files to and from a PC</li><li>Updates over the air</li><li>Vibration</li></ul></div>
-        <div class="n"><h3>Not yet</h3><ul><li>Sound</li><li>Calls and SMS</li><li>Camera</li><li>Deep sleep</li><li>Browser, Android and Linux apps: fixed in 0.6.21, in testing</li></ul></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="build">
-    <div class="wrap">
-      <h2>Build it with us.</h2>
-      <p class="lede">The code is open. A new phone needs its kernel, and nothing else: the system on top is the same everywhere.</p>
-      <ul class="ways">
-        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/PORTING.md"><b>Port a device</b><span>Another Lumia, an Android phone or a tablet. From an unlocked bootloader to Cheip OS on screen.</span></a></li>
-        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/CONTRIBUTING.md"><b>Write a driver</b><span>Calls and SMS, sound, deep sleep, camera, NFC, wireless charging. Where each one starts and how to test it.</span></a></li>
-        <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/OTA.md"><b>Updates and forks</b><span>How every device gets its own updates, and how a fork publishes its own builds.</span></a></li>
+<section class="apps" id="apps">
+  <div class="wrap">
+    <div>
+      <h2>Android and Linux apps, from one Store.</h2>
+      <ul class="facts">
+        <li><b>Its own apps</b><span>Phone, messages, files, music, weather, notes and the rest, written in Rust. They open at once.</span></li>
+        <li><b>Android apps</b><span>Aurora Store, F-Droid, NewPipe, K-9 Mail and more, through Waydroid.</span></li>
+        <li><b>Linux apps</b><span>Real desktop apps made for phones: Tuba, Dialect, Console, Chess.</span></li>
       </ul>
     </div>
-  </section>
-
-  <section id="install">
-    <div class="wrap">
-      <h2>Install it from your browser.</h2>
-      <p class="lede">For the Lumia 735, with Windows Phone kept alongside. You need a Windows PC with Chrome or Edge, a USB cable and a microSD card. About 20 minutes the first time. After that, updates arrive on the phone by themselves.</p>
-      <div class="devices" id="devlist"></div>
-    <div class="installer">
-      <div class="phone-status" id="phone-status" data-kind="idle">
-      <div class="big-dot"></div>
-      <div class="ps-text"><div class="t" id="ps-title">Phone not detected</div><div class="h" id="ps-hint">This box always says what the phone is doing and what to do next.</div><div class="ps-bar" id="ps-bar"><i></i></div><div class="ps-pct" id="ps-pct"></div></div>
+    <div class="duo">
+      <img src="img/r/out-front-store-android.webp" alt="Store, Android apps" loading="lazy" width="700" height="1300">
+      <img src="img/r/out-front-store-linux.webp" alt="Store, Linux apps" loading="lazy" width="700" height="1300">
     </div>
+  </div>
+</section>
 
-    <div class="model" id="model">
-      <b>Which phone do you have?</b>
-      <div class="model-pick" id="model-pick">
-        <button data-m="735" type="button">Lumia 735<small>RM-1038 · RM-1039</small></button>
-        <button data-m="other" type="button">Another Lumia<small>730, 640, 830, 650…</small></button>
+<section id="devices">
+  <div class="wrap">
+    <h2>One system for many old devices.</h2>
+    <p class="lede">Any phone or tablet with an unlockable bootloader can run Cheip OS. Each one gets its own build, and the installer finds yours on the cable.</p>
+    <ul class="devs">
+        <li>Lumia 735 <span class="m">Microsoft / Nokia</span><span class="st ready">Ready</span></li>
+        <li>Lumia 830 <span class="m">Microsoft / Nokia</span><span class="st next">Next</span></li>
+        <li>Lumia 640 <span class="m">Microsoft</span><span class="st next">Next</span></li>
+        <li>Lumia 640 XL <span class="m">Microsoft</span><span class="st next">Next</span></li>
+        <li>Lumia 550 <span class="m">Microsoft</span><span class="st planned">Planned</span></li>
+        <li>Lumia 650 <span class="m">Microsoft</span><span class="st planned">Planned</span></li>
+        <li>Moto G (2013) <span class="m">Motorola</span><span class="st planned">Planned</span></li>
+        <li>Moto G (2014) <span class="m">Motorola</span><span class="st planned">Planned</span></li>
+        <li>Moto G 4G <span class="m">Motorola</span><span class="st planned">Planned</span></li>
+        <li>Galaxy S3 Neo <span class="m">Samsung</span><span class="st planned">Planned</span></li>
+        <li>Galaxy Grand 2 <span class="m">Samsung</span><span class="st planned">Planned</span></li>
+        <li>HTC One mini 2 <span class="m">HTC</span><span class="st planned">Planned</span></li>
+        <li>Galaxy Tab 4 <span class="m">Samsung</span><span class="st planned">Planned</span></li>
+    </ul>
+    <p class="devnote">Yours is not here? <a href="https://github.com/cheipstudio-cmyk/cheip-os/issues/new?template=device.yml">Ask for it</a>, or <a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/PORTING.md">port it yourself</a>.</p>
+  </div>
+</section>
+
+<section class="shop dark" id="shop">
+  <div class="wrap">
+    <img src="img/r/out-back.webp" alt="The back of a grey Lumia 735" loading="lazy" width="1000" height="1700">
+    <div>
+      <h2>Get one ready to go.</h2>
+      <p class="lede">A grey Lumia 735 in good shape, bootloader unlocked, Cheip OS installed and Windows Phone still on board. Free updates for as long as it lives.</p>
+      <div class="sd" role="group" aria-label="microSD">
+        <button type="button" data-gb="16" data-eur="89">16 GB</button><button type="button" data-gb="32" data-eur="99" class="on">32 GB</button><button type="button" data-gb="64" data-eur="109">64 GB</button>
       </div>
-      <p class="model-note" id="model-note" data-kind="idle">Pick your phone first: the installer only runs on the models Cheip OS supports today.</p>
+      <p class="price">€<span id="price">99</span><small>with a <span id="sdgb">32</span> GB microSD, shipping included</small></p>
+      <div class="btns"><button class="btn solid" id="preorder-btn" type="button">Preorder</button></div>
+      <p class="fine">Wi-Fi, Bluetooth and charging work; sound, calls and camera do not yet. Limited units. After the preorder we email you the payment details; it ships about 15 days after payment.</p>
     </div>
+  </div>
+</section>
 
-    <ol class="roadmap">
-      <li><a href="#s1"><b>1</b><span>Get ready</span><em>2 min</em></a></li>
-      <li><a href="#s2"><b>2</b><span>Unlock</span><em>once, 10 min</em></a></li>
-      <li><a href="#s3"><b>3</b><span>Boot menu</span><em>once, 2 min</em></a></li>
-      <li><a href="#s4"><b>4</b><span>Install</span><em>every update, 5 min</em></a></li>
-      <li><a href="#s5"><b>5</b><span>Use it</span><em></em></a></li>
-    </ol>
-    <p class="roadmap-note"><b>Updating?</b> Steps 2 and 3 are done once. Go straight to <a href="#s4">step 4</a>.</p>
-
-    <div class="steps">
-      <div class="step" data-step="1" id="s1">
-        <div class="num">1</div>
-        <div class="body">
-          <h3>Get ready</h3>
-          <ul>
-            <li>Charge the phone above 50%.</li>
-            <li>A microSD card of 8 GB or more inside the phone. It will be erased. You don't need to take it out.</li>
-            <li>A Windows PC with Chrome or Edge, and a USB data cable.</li>
-            <li>Copy your photos and files somewhere safe.</li>
-          </ul>
-          <label class="check"><input type="checkbox"> I'm ready</label>
-        </div>
-        <div class="art"><div class="lumia mini green"><div class="glass"><div class="screen sd2"><svg viewBox="0 0 24 24"><path d="M7 2h8l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 3v4h2V5h-2Zm3 0v4h2V5h-2Zm3 1v3h2V7l-2-1Zm-9-1v4h2V5H7Z"/></svg><span>microSD 8 GB+</span></div></div></div></div>
-      </div>
-
-      <div class="step" data-step="2" id="s2">
-        <div class="num">2</div>
-        <div class="body">
-          <h3>Unlock the bootloader</h3>
-          <p>A Lumia only starts systems signed by Microsoft until it is unlocked. You do this once, with <a href="https://github.com/ReneLergner/WPinternals/releases" target="_blank" rel="noopener">WPInternals</a> on the PC.</p>
-          <div class="need">
-            <div><b>1</b><span><strong>Your own firmware (FFU)</strong>The FFU of your exact model and region. For an Italian Lumia 735: RM-1038, Italy variant.</span></div>
-            <div><b>2</b><span><strong>Emergency programmer</strong>A small file for your model that WPInternals uses to talk to the phone in emergency mode.</span></div>
-            <div><b>3</b><span><strong>Donor FFU</strong>The firmware of another Lumia that WPInternals borrows parts from. For the 735, a Lumia 550 FFU works.</span></div>
-          </div>
-          <p class="note">All three are on <a href="https://lumiadb.com/?model=RM-1038" target="_blank" rel="noopener">LumiaDB (RM-1038)</a>. Download them before you start: without the right files the unlock can't finish. Our test phone was unlocked with its Italian FFU and a Lumia 550 donor.</p>
-          <ul>
-            <li>Run WPInternals as administrator and connect the phone.</li>
-            <li>Open <b>Unlock &gt; Unlock bootloader</b> and give it the three files above.</li>
-            <li>Press Unlock and keep the cable connected until it's done.</li>
-          </ul>
-          <div class="warn">This is the only risky step. If it's interrupted the phone may not start; flashing the FFU again usually recovers it.</div>
-          <label class="check"><input type="checkbox"> Bootloader unlocked</label>
-        </div>
-        <div class="art"><div class="lumia mini orange"><div class="glass"><div class="screen pc"><svg viewBox="0 -960 960 960"><path d="M240-280q-33 0-56.5-23.5T160-360v-360q0-33 23.5-56.5T240-800h480q33 0 56.5 23.5T800-720v360q0 33-23.5 56.5T720-280H240Zm-80 160q-17 0-28.5-11.5T120-160q0-17 11.5-28.5T160-200h640q17 0 28.5 11.5T840-160q0 17-11.5 28.5T800-120H160Z"/></svg><span>WPInternals<br>on the PC</span></div></div></div></div>
-      </div>
-
-      <div class="step" data-step="3" id="s3">
-        <div class="num">3</div>
-        <div class="body">
-          <h3>Add Cheip OS to the boot menu</h3>
-          <ol>
-            <li>Start the phone in <b>Windows Phone</b> as usual and connect the cable. Mass Storage mode only works from a running Windows Phone: in flash mode (the lightning bolt) WPInternals doesn't see the phone.</li>
-            <li>In WPInternals choose <b>Switch to Mass Storage mode</b>. The phone restarts and its drives appear on the PC.</li>
-            <li>Press <b>Start Cheip OS by default</b> and pick the <b>EFIESP</b> folder inside the <b>MainOS</b> drive (or the EFIESP drive, if your phone shows one).</li>
-          </ol>
-          <div class="usb">
-            <div class="state"><span class="dot" id="esp-dot"></span><span id="esp-state">Waiting for the EFIESP drive</span></div>
-            <div class="btns">
-              <button class="btn fill small" id="esp-default">Start Cheip OS by default</button>
-              <button class="btn tonal small" id="esp-install">Start Windows Phone by default</button>
-              <button class="btn tonal small" id="esp-remove">Remove Cheip OS from the menu</button>
-            </div>
-            <pre class="log" id="esp-out"></pre>
-          </div>
-          <p class="note">The volume keys can't move inside the Lumia boot menu, so the phone starts the default system. Come back here to switch between Cheip OS and Windows Phone. A backup of the boot configuration is kept on the phone (BCD.cheipbak) and in your Downloads.</p>
-          <label class="check"><input type="checkbox"> Boot menu installed</label>
-        </div>
-        <div class="art"><div class="lumia mini green"><div class="glass"><div class="screen flash"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></div></div></div><span class="cap">Flash mode</span></div>
-      </div>
-
-      <div class="step" data-step="4" id="s4">
-        <div class="num">4</div>
-        <div class="body">
-          <h3>Install Cheip OS</h3>
-          <ol>
-            <li>Press <b>Install Cheip OS</b>.</li>
-            <li>Restart the phone: hold <b>Power + Volume down</b> until it vibrates, then let go. Keep the cable connected.</li>
-            <li>For a few seconds the phone shows text on a black screen: that's the Cheip bootloader. The site finds it and writes Cheip OS to the microSD. The bar shows the progress, then the phone restarts by itself.</li>
-          </ol>
-          <p class="note">The first time, Chrome must be allowed to talk to the phone: while the bootloader text is on screen, press <b>Pair phone</b> and pick it in the list. The bootloader waits only a few seconds, so if you miss it, just restart the phone again.</p>
-          <div class="usb">
-            <div class="state"><span class="dot" id="usb-dot"></span><span id="usb-state">Not connected</span></div>
-            <div class="btns">
-              <button class="btn fill small" id="usb-install">Install Cheip OS</button>
-              <button class="btn tonal small" id="usb-connect">Pair phone</button>
-              <button class="btn tonal small" id="usb-reboot" disabled>Restart phone</button>
-            </div>
-            <p id="img-info" class="note"></p>
-            <div class="bar" id="usb-bar"><i></i></div>
-            <pre class="log" id="usb-out"></pre>
-            <details>
-              <summary>Phone tools: logs and Windows data</summary>
-              <p class="note">For troubleshooting only. Turn on Debug, restart the phone (Power + Volume down): the site keeps it in the bootloader and saves its logs to Downloads. Then the buttons below work. Turn Debug off afterwards, or the phone never starts Cheip OS.</p>
-              <label class="check"><input type="checkbox" id="usb-watch"> Debug: when the phone appears, keep it in the bootloader and read its logs</label>
-              <label class="check"><input type="checkbox" id="auto-install"> Install by itself as soon as the phone appears (with Debug on)</label>
-              <div class="note">Debug test image (booted right after the logs): <input type="file" id="test-img" accept=".img"></div>
-              <div class="btns"><button class="btn tonal small" id="serial-btn">Linux console (USB serial)</button></div>
-              <div class="btns">
-                <button class="btn tonal small" id="usb-boot" disabled>Boot a boot.img from RAM</button>
-                <input type="file" id="boot-file" accept=".img" hidden>
-                <button class="btn tonal small" id="usb-info" disabled>Device info</button>
-                <button class="btn tonal small" id="usb-log" disabled>Bootloader log</button>
-                <button class="btn tonal small" id="usb-klog" disabled>Last Linux log</button>
-                <button class="btn tonal small" id="usb-windows" disabled>Windows data (read only)</button>
-                <a class="btn tonal small dl" data-asset="boot.img" href="#">boot.img</a>
-              </div>
-            </details>
-          </div>
-          <label class="check"><input type="checkbox"> Cheip OS installed</label>
-        </div>
-        <div class="art"><div class="lumia mini white"><div class="glass"><div class="screen lk"><i></i><i></i><i class="s"></i><i></i><i class="s"></i></div></div></div><span class="cap">Cheip bootloader</span></div>
-      </div>
-
-      <div class="step" data-step="5" id="s5">
-        <div class="num">5</div>
-        <div class="body">
-          <h3>Start Cheip OS</h3>
-          <p>The phone starts Cheip OS by itself. The first start takes a little longer while the system grows to fill the microSD.</p>
-          <p><b>Logs from the PC:</b> with Cheip OS running and the cable connected, the PC sees the phone as a network card. Open <a href="http://172.16.42.1" target="_blank" rel="noopener">http://172.16.42.1</a> and press <b>Download the full log</b>.</p>
-          <p>To use Windows Phone again, repeat step 3 and press <b>Start Windows Phone by default</b>.</p>
-          <label class="check"><input type="checkbox"> Cheip OS is running</label>
-        </div>
-        <div class="art"><div class="lumia mini green"><div class="glass"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie"/></svg><div class="screen"><img src="img/lock.webp" alt="Cheip OS lock screen" width="720" height="1280"></div></div></div></div>
-      </div>
-    </div>
-      </div>
-  
-  </section>
-
-  <section id="shop" class="shop3">
-    <div class="wrap">
-      <div class="c3 c-shop"><canvas id="c-shop" aria-label="Lumia 735 with Cheip OS, drag to turn it" role="img"></canvas><p class="drag-hint">Drag to turn it</p></div>
-      <div>
-        <h2>Get one ready to go.</h2>
-        <p class="lede">A grey Lumia 735 in good shape, bootloader unlocked, Cheip OS installed and Windows Phone still on board. Free updates for as long as it lives.</p>
-        <div class="sdpick" role="radiogroup" aria-label="microSD">
-          <button type="button" data-gb="16" data-eur="89">16 GB</button><button type="button" data-gb="32" data-eur="99" class="on">32 GB</button><button type="button" data-gb="64" data-eur="109">64 GB</button>
-        </div>
-        <div class="price" id="price">€99</div>
-        <p class="note">with a <span id="sdgb">32</span> GB microSD, shipping included</p>
-        <button class="btn solid" id="preorder-btn" type="button">Preorder</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="coffee" id="coffee">
-    <div class="wrap">
-      <h2>Keep the old phones going.</h2>
-      <p>Cheip OS is made by one developer in his spare time. A coffee pays for test devices and the hours it takes to bring each one back.</p>
-      <a class="bmc" href="https://buymeacoffee.com/M12oPyJwty" target="_blank" rel="noopener"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M200-120q-33 0-56.5-23.5T120-200v-440h560v440q0 33-23.5 56.5T600-120H200Zm560-200v-280h40q33 0 56.5 23.5T880-520v120q0 33-23.5 56.5T800-320h-40ZM160-700v-80h560v80H160Z"/></svg>Buy me a coffee</a>
-    </div>
-  </section>
+<section id="build">
+  <div class="wrap">
+    <h2>Build it with us.</h2>
+    <p class="lede">The code is open. A new phone needs its kernel and nothing else: the system on top is the same everywhere.</p>
+    <ul class="ways">
+      <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/PORTING.md"><b>Port a device</b><span>Another Lumia, an Android phone or a tablet. From an unlocked bootloader to Cheip OS on screen.</span></a></li>
+      <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/CONTRIBUTING.md"><b>Write a driver</b><span>Calls and SMS, sound, deep sleep, camera, NFC, wireless charging. Where each one starts and how to test it.</span></a></li>
+      <li><a href="https://github.com/cheipstudio-cmyk/cheip-os/blob/main/docs/OTA.md"><b>Updates and forks</b><span>How every device gets its own updates, and how a port becomes official.</span></a></li>
+    </ul>
+    <div class="coffee"><a class="btn" href="https://buymeacoffee.com/M12oPyJwty">Buy me a coffee</a><span class="m">One developer, spare time. A coffee pays for test devices.</span></div>
+  </div>
+</section>
 </main>
-
-<footer>
-  <div class="wrap">
-    <a class="brand" href="#top"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#cookie" fill="currentColor"/></svg>Cheip OS</a>
-    <p>Made by <a href="https://cheipstudio.org">Cheip Studio</a>. <a href="https://github.com/cheipstudio-cmyk/cheip-os">Source on GitHub</a>, GPL-3.0-or-later. <a href="mailto:cheipstudio@gmail.com">cheipstudio@gmail.com</a></p>
-    <p>Built on postmarketOS and mainline Linux. Boot chain: <a href="https://github.com/imbushuo/boot-shim">BootShim</a> and <a href="https://github.com/msm8916-mainline/lk2nd">lk2nd</a>. Unlock: <a href="https://github.com/ReneLergner/WPinternals">WPinternals</a>.</p>
-    <p>Not affiliated with any phone maker; device names are trademarks of their owners. Experimental software, use it at your own risk.</p>
-  </div>
-</footer>
-
+<footer><div class="wrap">
+  <p>Made by <a href="https://cheipstudio.org">Cheip Studio</a>. <a href="https://github.com/cheipstudio-cmyk/cheip-os">Source on GitHub</a>, GPL-3.0-or-later. <a href="mailto:cheipstudio@gmail.com">cheipstudio@gmail.com</a></p>
+  <p>Not affiliated with any phone maker; device names are trademarks of their owners. Experimental software, use it at your own risk.</p>
+</div></footer>
 <dialog id="preorder">
   <form id="po-form" method="dialog">
     <h3>Preorder a Lumia 735 with Cheip OS</h3>
-    <p class="po-sub">€99, shipping included. We email you the payment details, then it ships within about 15 days.</p>
+    <p class="small" id="po-sub"></p>
     <label>Full name<input name="name" required autocomplete="name"></label>
     <label>Email<input name="email" type="email" required autocomplete="email"></label>
     <label>Address<input name="address" required autocomplete="street-address"></label>
-    <div class="po-row">
+    <div class="row">
       <label>City<input name="city" required autocomplete="address-level2"></label>
       <label>Postal code<input name="zip" required autocomplete="postal-code"></label>
     </div>
     <label>Country<input name="country" required autocomplete="country-name"></label>
-    <p class="po-fine">Your details are used only for this order. Sending opens your email app with the preorder ready to send to cheipstudio@gmail.com.</p>
+    <p class="small">Your details are used only for this order. Sending opens your email app with the preorder ready to send to cheipstudio@gmail.com.</p>
     <div class="btns">
-      <button class="btn solid small" type="submit" value="send">Send preorder</button>
-      <button class="btn tonal small" type="button" id="po-cancel">Cancel</button>
+      <button class="btn solid" type="submit">Send preorder</button>
+      <button class="btn ghost" type="button" id="po-cancel">Cancel</button>
     </div>
-    <p class="po-done" id="po-done" hidden>Your email app should be open with the preorder. Press send there to confirm.</p>
+    <p class="small" id="po-done" hidden>Your email app should be open with the preorder. Press send there to confirm.</p>
   </form>
 </dialog>
 <script>
 (() => {
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // the version shown is the one the installer below writes (the stable one)
   fetch("os/manifest.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => { if (m.version) document.getElementById("ver").textContent = m.version; }).catch(() => {});
-  // The tour: the phone stays, its screen follows the chapter in view
-  const io = new IntersectionObserver((es) => {
-    for (const e of es) if (e.isIntersecting) window.dispatchEvent(new CustomEvent("cheip-chapter", { detail: +e.target.dataset.shot }));
-  }, { rootMargin: "-45% 0px -45% 0px" });
-  document.querySelectorAll(".chapter").forEach((c) => io.observe(c));
-  // Shop: the turning phone takes the colour you pick
-  let colour = "Grey";
-  document.querySelectorAll(".colors button").forEach((b) => b.onclick = () => {
-    document.querySelectorAll(".colors button").forEach((x) => x.classList.toggle("on", x === b));
-    colour = b.getAttribute("aria-label");
-    window.dispatchEvent(new CustomEvent("cheip-colour", { detail: b.dataset.c }));
-  });
-  // Preorder: the form becomes a ready-to-send email (no data stored on this site)
-  const dlg = document.getElementById("preorder");
   let sd = { gb: 32, eur: 99 };
-  document.querySelectorAll(".sdpick button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".sd button").forEach((b) => b.onclick = () => {
     sd = { gb: +b.dataset.gb, eur: +b.dataset.eur };
-    document.querySelectorAll(".sdpick button").forEach((x) => x.classList.toggle("on", x === b));
-    document.getElementById("price").textContent = "€" + sd.eur;
+    document.querySelectorAll(".sd button").forEach((x) => x.classList.toggle("on", x === b));
+    document.getElementById("price").textContent = sd.eur;
     document.getElementById("sdgb").textContent = sd.gb;
   });
+  const dlg = document.getElementById("preorder");
   document.getElementById("preorder-btn").onclick = () => {
     document.getElementById("po-done").hidden = true;
-    document.querySelector(".po-sub").textContent = `€${sd.eur} with a ${sd.gb} GB microSD, shipping included. We email you the payment details, then it ships within about 15 days.`;
+    document.getElementById("po-sub").textContent = "\u20ac{e} with a {g} GB microSD, shipping included. We email you the payment details, then it ships within about 15 days.".replace("{e}", sd.eur).replace("{g}", sd.gb);
     dlg.showModal();
   };
   document.getElementById("po-cancel").onclick = () => dlg.close();
   document.getElementById("po-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const body = `Preorder: Lumia 735 Cheip Edition, ${colour}, ${sd.gb} GB microSD (EUR ${sd.eur}, shipping included)\n\nName: ${f.get("name")}\nEmail: ${f.get("email")}\nAddress: ${f.get("address")}\nCity: ${f.get("city")}\nPostal code: ${f.get("zip")}\nCountry: ${f.get("country")}\n`;
+    const body = `Preorder: Lumia 735 Cheip Edition, grey, ${sd.gb} GB microSD (EUR ${sd.eur}, shipping included)\n\nName: ${f.get("name")}\nEmail: ${f.get("email")}\nAddress: ${f.get("address")}\nCity: ${f.get("city")}\nPostal code: ${f.get("zip")}\nCountry: ${f.get("country")}\n`;
     location.href = "mailto:cheipstudio@gmail.com?subject=" + encodeURIComponent("Preorder Lumia 735 Cheip Edition") + "&body=" + encodeURIComponent(body);
     document.getElementById("po-done").hidden = false;
   });
-
-
-
 })();
 </script>
-<script type="module" src="app.js"></script>
-<script type="module" src="site3d.js"></script>
 </body>
 </html>

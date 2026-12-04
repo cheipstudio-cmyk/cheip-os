@@ -14,6 +14,65 @@ const DEVICES = [
   { id: "tablet", name: "Android tablets", code: "tablet interface", soc: "Snapdragon 400 / 410 / 210 / 212", status: "soon", label: "Later", fill: "#2b5ea7" },
 ];
 
+// The Italian pages (it/) get these messages in Italian
+const IT_MSG = {
+"Pick your phone first: the installer only runs on the models Cheip OS supports today.": "Prima scegli il telefono: l'installer funziona solo sui modelli che Cheip OS supporta oggi.",
+"Good: Cheip OS is made for this phone.": "Bene: Cheip OS è fatto per questo telefono.",
+"Not yet. Cheip OS for the 735 can stop another Lumia from starting, so the installer stays locked. Ask in the shop to hear when yours is ready.": "Non ancora. Cheip OS per il 735 può impedire a un altro Lumia di avviarsi, quindi l'installer resta bloccato. Chiedi il tuo telefono e ti avvisiamo quando è pronto.",
+"The first public build is on its way.": "La prima build pubblica sta arrivando.",
+"This browser can't write to the phone. Use Chrome or Edge on the PC.": "Questo browser non può scrivere sul telefono. Usa Chrome o Edge sul PC.",
+"Backup saved on the phone and in Downloads.": "Backup salvato sul telefono e in Download.",
+"Bootloader copied.": "Bootloader copiato.",
+"Boot menu installed": "Menu di avvio installato",
+"Boot menu written · Cheip OS starts by default": "Menu di avvio scritto: parte Cheip OS",
+"Boot menu written · Windows Phone starts by default": "Menu di avvio scritto: parte Windows Phone",
+"Now restart the phone: hold Power + Volume down until it vibrates. In about 10 seconds this box turns green.": "Ora riavvia il telefono: tieni premuti Accensione e Volume giù finché vibra. In circa 10 secondi questo riquadro diventa verde.",
+"Restart the phone (Power + Volume down): Windows Phone starts and charges as usual.": "Riavvia il telefono (Accensione e Volume giù): parte Windows Phone e si ricarica come sempre.",
+"Not installed": "Non installato",
+"Couldn't write the boot menu": "Impossibile scrivere il menu di avvio",
+"The phone must be in Mass Storage (WPInternals > Manual mode > Mass Storage). Then pick the EFIESP folder inside the MainOS drive.": "Il telefono deve essere in Mass Storage (WPInternals > Manual mode > Mass Storage). Poi scegli la cartella EFIESP dentro l'unità MainOS.",
+"No backup on this phone: Cheip OS was never added here.": "Nessun backup su questo telefono: Cheip OS non è mai stato aggiunto qui.",
+"Original boot menu restored. The microSD keeps Cheip OS until you format it.": "Menu di avvio originale ripristinato. La microSD tiene Cheip OS finché non la formatti.",
+"This browser has no WebUSB. Open the page in Chrome or Edge on a PC.": "Questo browser non ha WebUSB. Apri la pagina in Chrome o Edge su un PC.",
+"Bootloader found, but it can't see a microSD or it's an older bootloader. Repeat step 3, then put a card in the phone.": "Bootloader trovato, ma non vede la microSD oppure è un bootloader vecchio. Ripeti il passaggio 3, poi metti una scheda nel telefono.",
+"Ready. Press Install Cheip OS in step 4.": "Pronto. Premi Installa Cheip OS nel passaggio 4.",
+"Connected. The system image is not on the site yet.": "Collegato. L'immagine del sistema non è ancora sul sito.",
+"Not connected": "Non collegato",
+"Connection failed: ": "Connessione non riuscita: ",
+"Can't reach the phone": "Il telefono non risponde",
+"The phone must be in the Cheip bootloader. Restart it (Power + Volume down until it vibrates) and wait 10 seconds: this box turns green by itself.": "Il telefono deve essere nel bootloader di Cheip. Riavvialo (Accensione e Volume giù finché vibra) e aspetta 10 secondi: questo riquadro diventa verde da solo.",
+"Pair the phone first": "Prima abbina il telefono",
+"Restart the phone (Power + Volume down). While the bootloader text is on its screen, press Pair phone and pick it in the list. Then press Install again.": "Riavvia il telefono (Accensione e Volume giù). Mentre sullo schermo c'è il testo del bootloader, premi Abbina telefono e sceglilo nella lista. Poi premi di nuovo Installa.",
+"Everything on the microSD inside the phone will be erased and replaced by Cheip OS. Continue?": "Tutto quello che c'è sulla microSD del telefono verrà cancellato e sostituito da Cheip OS. Continuare?",
+"Install armed. Restart the phone now.": "Installazione pronta. Riavvia il telefono ora.",
+"Restart it now: hold Power + Volume down until it vibrates, then let go. The install starts by itself when the bootloader appears.": "Riavvialo ora: tieni premuti Accensione e Volume giù finché vibra, poi lascia. L'installazione parte da sola quando compare il bootloader.",
+"Keep the cable connected and don't touch the phone.": "Tieni il cavo collegato e non toccare il telefono.",
+"Install could not start: ": "L'installazione non è partita: ",
+"Install could not start": "L'installazione non è partita",
+"Press Install Cheip OS and restart the phone again (Power + Volume down).": "Premi Installa Cheip OS e riavvia di nuovo il telefono (Accensione e Volume giù).",
+"The microSD is too small for Cheip OS.": "La microSD è troppo piccola per Cheip OS.",
+"Repair: only the boot files of Cheip OS are rewritten (kernel, device tree, boot menu). Your apps and data stay. Continue?": "Riparazione: vengono riscritti solo i file di avvio di Cheip OS (kernel, device tree, menu di avvio). App e dati restano. Continuare?",
+"Installing…": "Installazione…",
+"Installed": "Installato",
+"Restarting into Cheip OS…": "Riavvio in Cheip OS…",
+"Cheip OS starts by itself. Wait a couple of minutes and look at its screen.": "Cheip OS parte da solo. Aspetta un paio di minuti e guarda lo schermo.",
+"Restarting": "Riavvio",
+"Install stopped": "Installazione interrotta",
+"Install stopped: ": "Installazione interrotta: ",
+"Nothing is broken. Restart the phone (Power + Volume down), wait for this box to turn green, then press Install again.": "Non si è rotto niente. Riavvia il telefono (Accensione e Volume giù), aspetta che questo riquadro diventi verde, poi premi di nuovo Installa.",
+"Cheip bootloader detected": "Bootloader di Cheip rilevato",
+"Cheip OS starts in a few seconds. To reinstall or update instead, press Connect phone now.": "Cheip OS parte tra pochi secondi. Per reinstallare o aggiornare, premi Collega telefono ora.",
+"Phone found · connecting…": "Telefono trovato, collegamento…",
+"Started from RAM: the phone disconnects now.": "Avviato dalla RAM: il telefono ora si scollega.",
+"Test image started: watch the phone screen.": "Immagine di prova avviata: guarda lo schermo del telefono.",
+"Reading logs…": "Lettura dei log…",
+"Connected": "Collegato",
+"Cheip OS bootloader ready. microSD:": "Bootloader di Cheip OS pronto. microSD:",
+"Phone connected, Cheip bootloader, microSD": "Telefono collegato, bootloader di Cheip, microSD",
+"The card is too small: Cheip OS needs": "La scheda è troppo piccola: Cheip OS ha bisogno di",
+"Installing Cheip OS…": "Installazione di Cheip OS…"
+};
+const L = (s) => (document.documentElement.lang === "it" && IT_MSG[s]) || s;
 const $ = (s) => document.querySelector(s);
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -51,9 +110,9 @@ function renderModel() {
   const note = $("#model-note");
   if (note) {
     note.dataset.kind = m === "" ? "idle" : modelOk() ? "ok" : "no";
-    note.textContent = m === "" ? "Pick your phone first: the installer only runs on the models Cheip OS supports today."
-      : modelOk() ? "Good: Cheip OS is made for this phone."
-      : "Not yet. Cheip OS for the 735 can stop another Lumia from starting, so the installer stays locked. Ask in the shop to hear when yours is ready.";
+    note.textContent = m === "" ? L("Pick your phone first: the installer only runs on the models Cheip OS supports today.")
+      : modelOk() ? L("Good: Cheip OS is made for this phone.")
+      : L("Not yet. Cheip OS for the 735 can stop another Lumia from starting, so the installer stays locked. Ask in the shop to hear when yours is ready.");
   }
   document.querySelectorAll("#esp-default, #usb-install").forEach((b) => b.classList.toggle("locked", !modelOk()));
 }
@@ -113,7 +172,8 @@ async function loadRelease() {
 // ?os=rescue: a repair image that rewrites only the boot files (kernel,
 // device tree, boot menu) of a Cheip OS that no longer starts; the system
 // and the user's data are left alone
-const OS = new URLSearchParams(location.search).get("os") === "rescue" ? "rescue/" : "os/";
+// relative to this script, so the Italian pages (it/) find the same files
+const OS = new URL(new URLSearchParams(location.search).get("os") === "rescue" ? "./rescue/" : "./os/", import.meta.url).href;
 let manifest = null;
 async function loadManifest() {
   try {
@@ -121,8 +181,8 @@ async function loadManifest() {
     if (r.ok) manifest = await r.json();
   } catch {}
   $("#img-info").textContent = manifest
-    ? `Cheip OS ${manifest.version} · ${human(manifest.download)} to download, ${human(manifest.data)} written`
-    : "The first public build is on its way.";
+    ? (document.documentElement.lang === "it" ? `Cheip OS ${manifest.version}: ${human(manifest.download)} da scaricare, ${human(manifest.data)} scritti` : `Cheip OS ${manifest.version}: ${human(manifest.download)} to download, ${human(manifest.data)} written`)
+    : L("The first public build is on its way.");
   return manifest;
 }
 
@@ -165,7 +225,7 @@ async function fetchBin(path) {
 }
 
 async function pickEsp() {
-  if (!("showDirectoryPicker" in window)) throw new Error("This browser can't write to the phone. Use Chrome or Edge on the PC.");
+  if (!("showDirectoryPicker" in window)) throw new Error(L("This browser can't write to the phone. Use Chrome or Edge on the PC."));
   let root = await window.showDirectoryPicker({ id: "efiesp", mode: "readwrite" });
   // Picked MainOS instead of its EFIESP folder: step inside
   const inner = await dirPath(root, ["EFIESP"]);
@@ -194,11 +254,11 @@ async function installMenu(makeDefault) {
     if (!(await fileIn(esp.bootDir, "BCD.cheipbak"))) {
       await writeFile(esp.bootDir, "BCD.cheipbak", original);
       saveCopy("BCD-lumia-backup", original);
-      espLog("Backup saved on the phone and in Downloads.");
+      espLog(L("Backup saved on the phone and in Downloads."));
     }
     await writeFile(esp.sysBoot, "cheipshim.efi", shim);
     await writeFile(esp.root, "emmc_appsboot.mbn", lk);
-    espLog("Bootloader copied.");
+    espLog(L("Bootloader copied."));
     // Both menus, for "Restart into Windows" in Cheip OS: it copies the
     // Windows-first one over BCD; the Cheip-first one brings Cheip OS back
     const variants = {};
@@ -217,14 +277,14 @@ async function installMenu(makeDefault) {
     await writeFile(esp.bootDir, "BCD", bcd);
     espLog(`Boot menu ready: ${bcdEntries(hive).filter((e) => e.desc).map((e) => e.desc).join(", ")}.`);
     espLog(`Cheip OS entry ${id}. Starts by default: ${makeDefault ? "Cheip OS" : "Windows Phone"}. Go to step 4.`);
-    espState(true, "Boot menu installed");
-    phone("ok", makeDefault ? "Boot menu written · Cheip OS starts by default" : "Boot menu written · Windows Phone starts by default", makeDefault ? "Now restart the phone: hold Power + Volume down until it vibrates. In about 10 seconds this box turns green." : "Restart the phone (Power + Volume down): Windows Phone starts and charges as usual.");
+    espState(true, L("Boot menu installed"));
+    phone("ok", makeDefault ? L("Boot menu written · Cheip OS starts by default") : L("Boot menu written · Windows Phone starts by default"), makeDefault ? L("Now restart the phone: hold Power + Volume down until it vibrates. In about 10 seconds this box turns green.") : L("Restart the phone (Power + Volume down): Windows Phone starts and charges as usual."));
     markStep(3);
   } catch (e) {
     if (e.name === "AbortError") return;
     espLog("Error: " + (e.message || e));
-    espState(false, "Not installed");
-    phone("error", "Couldn't write the boot menu", "The phone must be in Mass Storage (WPInternals > Manual mode > Mass Storage). Then pick the EFIESP folder inside the MainOS drive.");
+    espState(false, L("Not installed"));
+    phone("error", L("Couldn't write the boot menu"), L("The phone must be in Mass Storage (WPInternals > Manual mode > Mass Storage). Then pick the EFIESP folder inside the MainOS drive."));
   }
 }
 
@@ -232,11 +292,11 @@ $("#esp-remove").addEventListener("click", async () => {
   try {
     const esp = await pickEsp();
     const bak = await fileIn(esp.bootDir, "BCD.cheipbak");
-    if (!bak) throw new Error("No backup on this phone: Cheip OS was never added here.");
+    if (!bak) throw new Error(L("No backup on this phone: Cheip OS was never added here."));
     await writeFile(esp.bootDir, "BCD", new Uint8Array(await (await bak.getFile()).arrayBuffer()));
     for (const [dir, n] of [[esp.sysBoot, "cheipshim.efi"], [esp.root, "emmc_appsboot.mbn"], [esp.bootDir, "BCD.cheipbak"], [esp.bootDir, "BCD.cheipos"], [esp.bootDir, "BCD.cheipwin"]])
       if (await fileIn(dir, n)) await dir.removeEntry(n);
-    espLog("Original boot menu restored. The microSD keeps Cheip OS until you format it.");
+    espLog(L("Original boot menu restored. The microSD keeps Cheip OS until you format it."));
     espState(false, "Removed");
   } catch (e) {
     if (e.name !== "AbortError") espLog("Error: " + (e.message || e));
@@ -298,7 +358,7 @@ function setConnected(ok, label) {
 $("#usb-connect").addEventListener("click", () => connectPhone());
 async function connectPhone(auto = false) {
   if (busy) return;
-  if (!("usb" in navigator)) return log("This browser has no WebUSB. Open the page in Chrome or Edge on a PC.");
+  if (!("usb" in navigator)) return log(L("This browser has no WebUSB. Open the page in Chrome or Edge on a PC."));
   try {
     setDebugLevel(0);
     dev = new FastbootDevice();
@@ -311,20 +371,20 @@ async function connectPhone(auto = false) {
       if (blocks && bs) sd = { blocks, bs, bytes: blocks * bs };
     } catch {}
     if (!sd) {
-      setConnected(true, `Connected${product ? " · " + product : ""}`);
-      log("Bootloader found, but it can't see a microSD or it's an older bootloader. Repeat step 3, then put a card in the phone.");
+      setConnected(true, (L("Connected") + (product ? " · " + product : "")));
+      log(L("Bootloader found, but it can't see a microSD or it's an older bootloader. Repeat step 3, then put a card in the phone."));
       return;
     }
     await loadManifest();
-    setConnected(true, `Connected · microSD ${human(sd.bytes)}`);
-    log(`Cheip OS bootloader ready. microSD: ${human(sd.bytes)}.`);
-    phone("ok", `Phone connected · Cheip bootloader · microSD ${human(sd.bytes)}`, manifest ? "Ready. Press Install Cheip OS in step 4." : "Connected. The system image is not on the site yet.");
-    if (manifest && manifest.size > sd.bytes) log(`The card is too small: Cheip OS needs ${human(manifest.size)}.`);
+    setConnected(true, `${L("Connected")} · microSD ${human(sd.bytes)}`);
+    log(`${L("Cheip OS bootloader ready. microSD:")} ${human(sd.bytes)}.`);
+    phone("ok", `${L("Phone connected, Cheip bootloader, microSD")} ${human(sd.bytes)}`, manifest ? L("Ready. Press Install Cheip OS in step 4.") : L("Connected. The system image is not on the site yet."));
+    if (manifest && manifest.size > sd.bytes) log(`${L("The card is too small: Cheip OS needs")} ${human(manifest.size)}.`);
   } catch (e) {
-    setConnected(false, "Not connected");
+    setConnected(false, L("Not connected"));
     if (auto) return;
-    log("Connection failed: " + (e.message || e));
-    phone("error", "Can't reach the phone", "The phone must be in the Cheip bootloader. Restart it (Power + Volume down until it vibrates) and wait 10 seconds: this box turns green by itself.");
+    log(L("Connection failed: ") + (e.message || e));
+    phone("error", L("Can't reach the phone"), L("The phone must be in the Cheip bootloader. Restart it (Power + Volume down until it vibrates) and wait 10 seconds: this box turns green by itself."));
   }
 }
 
@@ -351,21 +411,21 @@ $("#usb-install").addEventListener("click", () => { if (modelGate()) startInstal
 async function startInstall() {
   if (busy) return;
   if (dev && sd && manifest) return installOs(false);
-  if (!("usb" in navigator)) return log("This browser has no WebUSB. Open the page in Chrome or Edge on a PC.");
+  if (!("usb" in navigator)) return log(L("This browser has no WebUSB. Open the page in Chrome or Edge on a PC."));
   const paired = (await navigator.usb.getDevices()).length > 0;
   if (!paired) {
-    phone("error", "Pair the phone first", "Restart the phone (Power + Volume down). While the bootloader text is on its screen, press Pair phone and pick it in the list. Then press Install again.");
+    phone("error", L("Pair the phone first"), L("Restart the phone (Power + Volume down). While the bootloader text is on its screen, press Pair phone and pick it in the list. Then press Install again."));
     return;
   }
-  if (!confirm("Everything on the microSD inside the phone will be erased and replaced by Cheip OS. Continue?")) return;
+  if (!confirm(L("Everything on the microSD inside the phone will be erased and replaced by Cheip OS. Continue?"))) return;
   store.set("cheip-pending", true);
-  log("Install armed. Restart the phone now.");
-  phone("busy", "1 of 4 · Waiting for the phone", "Restart it now: hold Power + Volume down until it vibrates, then let go. The install starts by itself when the bootloader appears.");
+  log(L("Install armed. Restart the phone now."));
+  phone("busy", "1 of 4 · Waiting for the phone", L("Restart it now: hold Power + Volume down until it vibrates, then let go. The install starts by itself when the bootloader appears."));
 }
 async function autoInstall() {
   if (busy) return;
   store.set("cheip-pending", false);
-  phone("busy", "2 of 4 · Phone found, starting", "Keep the cable connected and don't touch the phone.");
+  phone("busy", "2 of 4 · Phone found, starting", L("Keep the cable connected and don't touch the phone."));
   try {
     setDebugLevel(0);
     dev = new FastbootDevice();
@@ -377,19 +437,19 @@ async function autoInstall() {
     if (!sd) throw new Error("the bootloader can't see a microSD");
     return installOs(true);
   } catch (e) {
-    log("Install could not start: " + (e.message || e));
-    phone("error", "Install could not start", "Press Install Cheip OS and restart the phone again (Power + Volume down).");
+    log(L("Install could not start: ") + (e.message || e));
+    phone("error", L("Install could not start"), L("Press Install Cheip OS and restart the phone again (Power + Volume down)."));
   }
 }
 async function installOs(auto) {
   if (!dev || !sd || !manifest || busy) return;
-  if (manifest.size > sd.bytes) return log("The microSD is too small for Cheip OS.");
+  if (manifest.size > sd.bytes) return log(L("The microSD is too small for Cheip OS."));
   const ask = manifest.rescue
-    ? "Repair: only the boot files of Cheip OS are rewritten (kernel, device tree, boot menu). Your apps and data stay. Continue?"
-    : `Everything on the ${human(sd.bytes)} microSD inside the phone will be erased and replaced by Cheip OS ${manifest.version}. Continue?`;
+    ? L("Repair: only the boot files of Cheip OS are rewritten (kernel, device tree, boot menu). Your apps and data stay. Continue?")
+    : (document.documentElement.lang === "it" ? `Tutto quello che c'è sulla microSD da ${human(sd.bytes)} del telefono verrà cancellato e sostituito da Cheip OS ${manifest.version}. Continuare?` : `Everything on the ${human(sd.bytes)} microSD inside the phone will be erased and replaced by Cheip OS ${manifest.version}. Continue?`);
   if (!auto && !confirm(ask)) return;
-  busy = true; setConnected(true, "Installing…");
-  phone("busy", "3 of 4 · Writing Cheip OS to the microSD", "Keep the cable connected and don't touch the phone.");
+  busy = true; setConnected(true, L("Installing…"));
+  phone("busy", "3 of 4 · Writing Cheip OS to the microSD", L("Keep the cable connected and don't touch the phone."));
   const total = manifest.data;
   let done = 0;
   const t0 = performance.now();
@@ -404,15 +464,15 @@ async function installOs(auto) {
       done += c.length;
       progress(done / total);
       const mbs = done / 1048576 / ((performance.now() - t0) / 1000);
-      $("#usb-state").textContent = `Installing… ${Math.round((done / total) * 100)}% · ${mbs.toFixed(1)} MB/s`;
-      $("#ps-title").textContent = `Installing Cheip OS… ${Math.round((done / total) * 100)}%`;
+      $("#usb-state").textContent = `${L("Installing…")} ${Math.round((done / total) * 100)}% · ${mbs.toFixed(1)} MB/s`;
+      $("#ps-title").textContent = `${L("Installing Cheip OS…")} ${Math.round((done / total) * 100)}%`;
     }
-    log(`Cheip OS ${manifest.version} written in ${Math.round((performance.now() - t0) / 1000)} s.`);
+    log((document.documentElement.lang === "it" ? `Cheip OS ${manifest.version} scritto in ${Math.round((performance.now() - t0) / 1000)} s.` : `Cheip OS ${manifest.version} written in ${Math.round((performance.now() - t0) / 1000)} s.`));
     busy = false;
-    setConnected(true, "Installed");
+    setConnected(true, L("Installed"));
     markStep(4);
-    log("Restarting into Cheip OS…");
-    phone("ok", "4 of 4 · Done, Cheip OS is starting", "Cheip OS starts by itself. Wait a couple of minutes and look at its screen.");
+    log(L("Restarting into Cheip OS…"));
+    phone("ok", "4 of 4 · Done, Cheip OS is starting", L("Cheip OS starts by itself. Wait a couple of minutes and look at its screen."));
     // "continue" boots Cheip OS straight from the bootloader. A reset instead
     // goes back through the Nokia UEFI, which on the Lumia stops and waits for
     // Power + Volume down.
@@ -421,16 +481,16 @@ async function installOs(auto) {
     } catch {
       await dev.reboot().catch(() => {});
     }
-    setConnected(false, "Restarting");
+    setConnected(false, L("Restarting"));
   } catch (e) {
     busy = false;
-    setConnected(!!dev, "Install stopped");
-    log("Install stopped: " + (e.message || e) + "\nNothing is broken: Windows Phone still starts. Reconnect and press Install again.");
-    phone("error", "Install stopped", "Nothing is broken. Restart the phone (Power + Volume down), wait for this box to turn green, then press Install again.");
+    setConnected(!!dev, L("Install stopped"));
+    log(L("Install stopped: ") + (e.message || e) + "\nNothing is broken: Windows Phone still starts. Reconnect and press Install again.");
+    phone("error", L("Install stopped"), L("Nothing is broken. Restart the phone (Power + Volume down), wait for this box to turn green, then press Install again."));
   }
 }
 
-$("#usb-reboot").addEventListener("click", async () => { await dev.reboot().catch(() => {}); setConnected(false, "Restarting"); });
+$("#usb-reboot").addEventListener("click", async () => { await dev.reboot().catch(() => {}); setConnected(false, L("Restarting")); });
 
 $("#usb-info").addEventListener("click", async () => {
   for (const v of ["product", "version-bootloader", "serialno", "max-download-size", "unlocked"]) {
@@ -512,7 +572,7 @@ $("#boot-file").addEventListener("change", async (ev) => {
   log(`Sending ${file.name} (${human(file.size)})…`);
   try {
     await dev.bootBlob(file, progress);
-    log("Started from RAM: the phone disconnects now.");
+    log(L("Started from RAM: the phone disconnects now."));
     setConnected(false, "Booting");
   } catch (e) {
     log("Boot failed: " + (e.message || e));
@@ -569,7 +629,7 @@ async function captureLogs() {
       $("#auto-install").checked = false;
       return installOs(true);
     }
-    log("Reading logs…");
+    log(L("Reading logs…"));
     let all = "";
     for (const [title, cmd] of [["bootloader log", "oem log"], ["last Linux log", "oem ramoops console"]]) {
       try {
@@ -591,7 +651,7 @@ async function captureLogs() {
     if (test) {
       log(`Booting ${test.name} (${human(test.size)}) from RAM…`);
       await dev.bootBlob(test, progress);
-      log("Test image started: watch the phone screen.");
+      log(L("Test image started: watch the phone screen."));
       busy = false;
       setConnected(false, "Test image booting");
       return;
@@ -615,15 +675,15 @@ if ("usb" in navigator) {
     // Once Cheip OS is installed, holding the bootloader would stop it from starting:
     // only grab the phone if the install is not done yet
     if (store.get("cheip-steps", {})[4]) {
-      phone("ok", "Cheip bootloader detected", "Cheip OS starts in a few seconds. To reinstall or update instead, press Connect phone now.");
+      phone("ok", L("Cheip bootloader detected"), L("Cheip OS starts in a few seconds. To reinstall or update instead, press Connect phone now."));
       return;
     }
-    phone("busy", "Phone found · connecting…", "The Cheip bootloader is starting.");
+    phone("busy", L("Phone found · connecting…"), "The Cheip bootloader is starting.");
     connectPhone(true);
   });
   navigator.usb.addEventListener("disconnect", () => {
     if (busy) return;
-    setConnected(false, "Not connected");
+    setConnected(false, L("Not connected"));
     phone("idle", "Phone not connected to the bootloader", "Normal while it is in Windows Phone, in Mass Storage or starting Cheip OS. To install or update, restart it (Power + Volume down): this box turns green when it's ready.");
   });
   // Phone already sitting in the bootloader when the page loads

@@ -1,9 +1,11 @@
 <p align="center">
-  <img src="docs/banner.jpg" alt="Cheip OS on three Lumia 735 phones" width="100%">
+  <img src="docs/banner.jpg" alt="Cheip OS on a grey Lumia 735: lock screen, widgets, colourful icons, and the back of the phone" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://cheipstudio-cmyk.github.io/cheip-os/"><b>Website and installer</b></a> ·
+  <a href="https://cheipstudio-cmyk.github.io/cheip-os/"><b>Website</b></a> ·
+  <a href="https://cheipstudio-cmyk.github.io/cheip-os/install.html"><b>Installer</b></a> ·
+  <a href="https://cheipstudio-cmyk.github.io/cheip-os/it/">Italiano</a> ·
   <a href="https://cheipstudio-cmyk.github.io/cheip-os/demo/"><b>Live demo</b></a> ·
   <a href="https://github.com/cheipstudio-cmyk/cheip-os/releases/latest">Latest release</a> ·
   <a href="https://buymeacoffee.com/M12oPyJwty">Buy me a coffee</a>
@@ -54,7 +56,9 @@ Something else in a drawer? [Ask for it](https://github.com/cheipstudio-cmyk/che
 
 ## Install
 
-Open the [website](https://cheipstudio-cmyk.github.io/cheip-os/#install) in Chrome or Edge on a Windows PC and follow the five steps. You need a USB cable and a microSD card; Windows Phone stays on the phone. After the first install, updates arrive on the phone by themselves.
+Open the [installer](https://cheipstudio-cmyk.github.io/cheip-os/install.html) in Chrome or Edge on a Windows PC, connect the phone and press **Find my phone**: it reads the model and shows the steps for that phone. On the Lumia 735 you need a USB cable and a microSD card; Windows Phone stays on the phone. After the first install, updates arrive on the phone by themselves.
+
+The installer always gives the stable version, the same one phones get over the air.
 
 ## Build from source
 
