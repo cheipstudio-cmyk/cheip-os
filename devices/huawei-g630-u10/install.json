@@ -1,0 +1,77 @@
+{
+  "_": "Experimental install steps for the Huawei Ascend G630-U10. The boot image is RAM-booted with fastboot; the root filesystem lives on a microSD card and the eMMC is never touched. Unlocking needs a 16-digit Huawei code that the manufacturer no longer issues. Do not flash the boot partition until this image has been proven with 'fastboot boot'.",
+  "methods": {
+    "sd": {
+      "name": {
+        "en": "Experimental: boot from microSD",
+        "it": "Sperimentale: avvio da microSD"
+      },
+      "summary": {
+        "en": "Keeps Android on the eMMC. A boot image is loaded over USB into RAM; Cheip OS runs from a microSD card.",
+        "it": "Mantiene Android nella memoria interna. Un'immagine di boot viene caricata via USB nella RAM; Cheip OS parte da una microSD."
+      },
+      "requirements": {
+        "en": [
+          "Huawei Ascend G630-U10 with an already unlocked bootloader (Huawei stopped issuing unlock codes in 2018)",
+          "The 16-digit unlock code for this specific phone, if it is not already unlocked",
+          "A microSD card of 16 GB or more",
+          "A USB cable and fastboot on the computer",
+          "A boot-huawei-g630-u10.img built for this phone from verified stock boot image parameters"
+        ],
+        "it": [
+          "Huawei Ascend G630-U10 con bootloader già sbloccato (Huawei non rilascia più codici di sblocco dal 2018)",
+          "Il codice di sblocco a 16 cifre di questo telefono, se non è già sbloccato",
+          "Una microSD da 16 GB o più",
+          "Un cavo USB e fastboot sul computer",
+          "Un boot-huawei-g630-u10.img creato per questo telefono con i parametri verificati del boot originale"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Write Cheip OS to the microSD",
+            "it": "Scrivi Cheip OS sulla microSD"
+          },
+          "body": {
+            "en": "Insert the microSD into the computer and write the Cheip OS root filesystem image to it. Everything already on the card is erased. Android on the phone's internal storage is untouched.",
+            "it": "Inserisci la microSD nel computer e scrivici sopra l'immagine del filesystem di Cheip OS. Tutto quello che c'era sulla scheda viene cancellato. Android nella memoria interna del telefono non viene toccato."
+          }
+        },
+        {
+          "title": {
+            "en": "Unlock the bootloader, if needed",
+            "it": "Sblocca il bootloader, se necessario"
+          },
+          "body": {
+            "en": "With the phone in fastboot, run `fastboot oem unlock <16-digit code>`. This erases the phone's user data. Huawei closed the code service in 2018, so a pre-existing code is required. Do not use `fastboot flashing unlock` on this phone.",
+            "it": "Con il telefono in fastboot, esegui `fastboot oem unlock <codice a 16 cifre>`. Questo cancella i dati utente del telefono. Huawei ha chiuso il servizio codici nel 2018, quindi serve un codice già ottenuto. Non usare `fastboot flashing unlock` su questo telefono."
+          }
+        },
+        {
+          "title": {
+            "en": "Reboot into fastboot",
+            "it": "Riavvia in fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Power + Volume Down for about 6-10 seconds until the fastboot screen appears, then connect the USB cable. Check with `fastboot devices`.",
+            "it": "A telefono spento, tieni premuti Power + Volume Giù per circa 6-10 secondi finché non compare la schermata fastboot, poi collega il cavo USB. Verifica con `fastboot devices`."
+          }
+        },
+        {
+          "title": {
+            "en": "RAM-boot the Cheip OS boot image",
+            "it": "Avvia in RAM l'immagine di boot di Cheip OS"
+          },
+          "body": {
+            "en": "Run `fastboot boot boot-huawei-g630-u10.img`. The image is loaded into RAM; nothing is written to the phone. The kernel command line must point to the microSD root filesystem. This port is experimental: a black screen means the display driver is still missing, not that the install failed to start.",
+            "it": "Esegui `fastboot boot boot-huawei-g630-u10.img`. L'immagine viene caricata nella RAM; niente viene scritto sul telefono. La riga di comando del kernel deve puntare al filesystem sulla microSD. Questa port è sperimentale: uno schermo nero significa che manca ancora il driver del display, non che l'avvio sia fallito."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Remove the microSD and reboot. The phone starts Android from its internal storage as before.",
+        "it": "Togli la microSD e riavvia. Il telefono parte con Android dalla memoria interna come prima."
+      }
+    }
+  }
+}
