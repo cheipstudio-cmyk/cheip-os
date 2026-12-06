@@ -78,9 +78,11 @@ DT       = Qualcomm qcdt image (dt.img)
 ```
 
 1. Build the mainline tree with appended-DTB support if using a single DTB.
-2. Write an initial `qcom-msm8212-huawei-g630-u10.dts` from the vendor DTS
-   (see [`../dts/README.md`](../dts/README.md)). Start with SoC, memory,
-   serial and storage only.
+2. Use the first-stage `qcom-msm8212-huawei-g630-u10.dts` in
+   [`../dts/`](../dts/README.md), or apply
+   `0001-arm-dts-qcom-msm8212-add-huawei-g630-u10.patch` to the kernel tree.
+   It enables SoC, memory, eMMC, microSD, USB, PMIC and Synaptics touch.
+   Display, camera and modem are intentionally absent.
 3. Run `build.sh` with `QCDT=../huawei-g630-u10-dump/reference-ports/android_device_g630-twrp/dt.img`
    and `BOARD_CONFIG=.../BoardConfig.mk`, or with `DTB=<compiled dtb>`.
 4. Inspect the result with

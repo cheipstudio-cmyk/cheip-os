@@ -4,7 +4,7 @@
   "arch": "armv7",
   "pmos_device": "qcom-msm8212",
   "status": "port",
-  "maintainer": "CHANGE-ME",
+  "maintainer": "mohammadhossein-asadi",
   "works": [],
   "missing": [
     "display",
@@ -23,5 +23,5 @@
     "video-decode"
   ],
   "install": "sd",
-  "notes": "Research scaffold, NOT boot-tested. Vendor sources identify the board as MSM8610 (vendor DTS includes msm8610-v2.dtsi; TWRP BoardConfig sets TARGET_BOARD_PLATFORM:=msm8610), though spec sheets call it MSM8212. 1 GB RAM, 4 GB eMMC + microSD, 5 inch 720x1280 IPS, PM8110. No postmarketOS device entry and no lk2nd target exist; the closest mainline tree is out-of-tree MSM8212 and has no DRM/KMS (MDP3 is unsupported), so Cheip OS cannot show its shell yet. Boot offsets measured from the G630 TWRP tree: base 0x0, kernel 0x8000, ramdisk 0x2000000, tags 0x1e00000, page 2048, qcdt dt.img. Huawei stopped issuing bootloader unlock codes in July 2018; an existing 16-digit code is required. Vendor kernel, exact DTB and tools are in ../huawei-g630-u10-dump/ (HARDWARE-FACTS.md)."
+  "notes": "Research scaffold, NOT boot-tested. Vendor sources identify the board as MSM8610 (vendor DTS includes msm8610-v2.dtsi; TWRP BoardConfig sets TARGET_BOARD_PLATFORM:=msm8610), though spec sheets call it MSM8212. 1 GB RAM, 4 GB eMMC + microSD, 5 inch 720x1280 IPS, PM8110. No postmarketOS device entry and no lk2nd target exist; the closest mainline tree is out-of-tree MSM8212 and has no DRM/KMS (MDP3 is unsupported), so Cheip OS cannot show its shell yet. Boot offsets measured from the G630 TWRP tree: base 0x0, kernel 0x8000, ramdisk 0x2000000, tags 0x1e00000, page 2048, qcdt dt.img. Huawei stopped issuing bootloader unlock codes in July 2018; an existing 16-digit code is required. Vendor kernel, exact DTB and tools are in ../huawei-g630-u10-dump/ (HARDWARE-FACTS.md). First-stage mainline DTS and a numbered DTS patch are included; host-validated only."
 }

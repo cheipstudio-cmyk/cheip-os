@@ -1,0 +1,264 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WorkBuddy AI <workbuddy@local.invalid>
+Date: Sun, 6 Dec 2026 21:52:00 +0300
+Subject: [PATCH] arm: dts: qcom: add Huawei G630-U10 board
+
+Adds an initial mainline device tree for the Huawei Ascend G630-U10
+(MSM8610 / MSM8x12 family). Values come from the public vendor DTS and
+G630 TWRP device tree. Only SoC, memory, storage, USB, PMIC and touch
+nodes are enabled; display stays out until mainline MDP3 DRM exists.
+
+diff --git a/arch/arm/boot/dts/Makefile b/arch/arm/boot/dts/Makefile
+--- a/arch/arm/boot/dts/Makefile
++++ b/arch/arm/boot/dts/Makefile
+@@ -935,6 +935,7 @@
+ 	qcom-ipq8064-rb3011.dtb \
+ 	qcom-msm8212-msft-lumia-chakra.dtb \
+ 	qcom-msm8212-msft-lumia-lukla.dtb \
++	qcom-msm8212-huawei-g630-u10.dtb \
+ 	qcom-msm8660-surf.dtb \
+ 	qcom-msm8960-cdp.dtb \
+ 	qcom-msm8974-fairphone-fp2.dtb \
+diff --git a/arch/arm/boot/dts/qcom-msm8212-huawei-g630-u10.dts b/arch/arm/boot/dts/qcom-msm8212-huawei-g630-u10.dts
+new file mode 100644
+--- /dev/null
++++ b/arch/arm/boot/dts/qcom-msm8212-huawei-g630-u10.dts
+@@ -0,0 +1,238 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * Initial mainline device tree for Huawei Ascend G630-U10.
++ *
++ * The board is MSM8610 (dual-core member of the MSM8x12 family), but the
++ * closest public mainline base is the MSM8212 tree. Values in this file
++ * come from huawei-g630-u10-va-v2.dts and its includes in the public vendor
++ * kernel, cross-checked with the G630 TWRP BoardConfig.mk and dt.img.
++ *
++ * This is a first-boot DTS: SoC, memory, storage, USB, PMIC and touch only.
++ * There is no display node on purpose: mainline has no MDP3 DRM driver for
++ * this SoC family. Do not add panel, camera or modem nodes until a driver
++ * exists to consume them.
++ */
++/dts-v1/;
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
++#include "qcom-msm8212.dtsi"
++#include "qcom-pm8110.dtsi"
++
++/ {
++	model = "Huawei Ascend G630-U10";
++	compatible = "huawei,g630-u10", "qcom,msm8610", "qcom,msm8212";
++
++	chosen {
++		bootargs = "clk_ignore_unused pd_ignore_unused";
++	};
++
++	aliases {
++		mmc0 = &sdhc_1; /* eMMC */
++		mmc1 = &sdhc_2; /* dedicated microSD */
++	};
++
++	/*
++	 * 1 GB of RAM with the 1 MiB hole at 0x12c00000 that Huawei's
++	 * huawei-memory.dtsi removes. Second range = 0x40000000 - 0x12d00000.
++	 */
++	memory@0 {
++		device_type = "memory";
++		reg = <0x0 0x00000000 0x12c00000>,
++		      <0x0 0x12d00000 0x2d300000>;
++	};
++
++	usb_vbus: extcon-usb-dummy {
++		compatible = "linux,extcon-usb-dummy";
++	};
++};
++
++&blsp_uart3 {
++	status = "okay";
++};
++
++&blsp_i2c1 {
++	status = "okay";
++};
++
++&blsp_i2c3 {
++	status = "okay";
++};
++
++&sdhc_1 {
++	status = "okay";
++	vmmc-supply = <&pm8110_l17>;
++	vqmmc-supply = <&pm8110_l6>;
++};
++
++&sdhc_2 {
++	/* The SoC DTSI marks both SDCC ports non-removable; the second is the
++	 * dedicated microSD slot on this board. */
++	/delete-property/ non-removable;
++	status = "okay";
++	vmmc-supply = <&pm8110_l18>;
++	vqmmc-supply = <&pm8110_l21>;
++};
++
++&usb {
++	status = "okay";
++	dr_mode = "peripheral";
++	extcon = <&usb_vbus>;
++};
++
++&usb_hs_phy {
++	extcon = <&usb_vbus>;
++	v1p8-supply = <&pm8110_l10>;
++	v3p3-supply = <&pm8110_l20>;
++};
++
++/* Volume-down key on the PM8110 resin input. */
++&pm8110_resin {
++	status = "okay";
++	linux,code = <KEY_VOLUMEDOWN>;
++};
++
++/*
++ * PM8110 regulator constraints, carried over from the MSM8212 Lumia common
++ * DTSI as the initial safe values. The G630 vendor DTS uses the same rails
++ * for eMMC, microSD, touch and camera. Confirm against a running phone.
++ */
++&rpm_requests {
++	pm8110-regulators {
++		compatible = "qcom,rpm-pm8110-regulators";
++		vdd_l1_l2_l3_l4_l5-supply = <&pm8110_s3>;
++		vdd_l6_l7_l8_l9_l14-supply = <&pm8110_s4>;
++		vdd_l10_l11_l13-supply = <&pm8110_s4>;
++
++		s1 {
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <1275000>;
++		};
++
++		s3 {
++			regulator-min-microvolt = <1350000>;
++			regulator-max-microvolt = <1500000>;
++		};
++
++		s4 {
++			regulator-min-microvolt = <1500000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		l2 {
++			/* Powers DDR; keep it on. */
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-always-on;
++		};
++
++		l4 {
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-always-on;
++		};
++
++		l6 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		l7 {
++			regulator-min-microvolt = <2050000>;
++			regulator-max-microvolt = <2050000>;
++		};
++
++		l10 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		l11 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-boot-on;
++		};
++
++		l13 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-boot-on;
++		};
++
++		l14 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++		};
++
++		l17 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++		};
++
++		l18 {
++			regulator-min-microvolt = <2950000>;
++			regulator-max-microvolt = <2950000>;
++		};
++
++		l19 {
++			regulator-min-microvolt = <2850000>;
++			regulator-max-microvolt = <2900000>;
++		};
++
++		l20 {
++			regulator-min-microvolt = <3075000>;
++			regulator-max-microvolt = <3075000>;
++		};
++
++		l21 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2950000>;
++		};
++
++		l22 {
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3300000>;
++		};
++	};
++};
++
++&tlmm {
++	touch_pins: touch-state {
++		irq {
++			pins = "gpio1";
++			function = "gpio";
++			drive-strength = <8>;
++			bias-pull-down;
++			input-enable;
++		};
++
++		reset {
++			pins = "gpio0";
++			function = "gpio";
++			drive-strength = <8>;
++			bias-disable;
++			output-high;
++		};
++	};
++};
++
++/*
++ * Synaptics DSX at 0x70 on BLSP-1 QUP-1, from huawei-tp.dtsi.
++ * An alternate Goodix GT9xx at 0x5d exists on some units; confirm the part
++ * from dmesg before adding a second consumer to the same bus.
++ */
++&blsp_i2c1 {
++	synaptics_ts@70 {
++		compatible = "synaptics,dsx";
++		reg = <0x70>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <1 IRQ_TYPE_EDGE_RISING>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&touch_pins>;
++		vdd-supply = <&pm8110_l19>;
++		vcc_i2c-supply = <&pm8110_l14>;
++		status = "okay";
++	};
++};

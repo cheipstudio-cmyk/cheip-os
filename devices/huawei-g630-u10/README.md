@@ -70,19 +70,28 @@ absent on U10 until confirmed on a running phone.
 
 ## What is in this folder
 
-- `device.json` — metadata. **`maintainer` is a placeholder**: replace
-  `CHANGE-ME` with your GitHub name before opening a pull request.
+- `device.json` — metadata with `mohammadhossein-asadi` as maintainer.
+- [`ROADMAP.md`](ROADMAP.md) / [`TODO.md`](TODO.md) — level-by-level status
+  and the next actions. Both are updated when a level finishes.
 - `install.json` — experimental installer steps: RAM-boot a `boot.img`,
   root filesystem on microSD, eMMC untouched.
 - `build.sh` — assembles a `boot.img` from a mainline zImage, an initramfs
   and either a Qualcomm `dt.img` (`QCDT=`) or a single compiled DTB
   (`DTB=`). Defaults are the offsets measured from the G630 TWRP tree.
 - `kernel/BRINGUP.md` — the bring-up plan and the remaining data to collect.
-- `dts/README.md` — the real values a `qcom-msm8212-huawei-g630-u10.dts`
-  needs, recovered from the vendor device tree.
+- `kernel/0001-arm-dts-qcom-msm8212-add-huawei-g630-u10.patch` — initial
+  mainline DTS patch; verified to apply cleanly to the MSM8212 tree.
+- `kernel/config-additions` — minimum kernel options for the first-stage DTS.
+- `collect.sh` — read-only helper for gathering `boot.img`, `dmesg`, device
+  tree, properties and firmware names from a stock phone. It never writes to
+  device storage.
+- `dts/qcom-msm8212-huawei-g630-u10.dts` — first-stage mainline device tree
+  (SoC, memory, storage, USB, PMIC and touch).
+- `dts/README.md` — the recovered values and what is deliberately left out.
 
-There are deliberately **no kernel patches yet**. A wrong panel timing or
-GPIO can stop the phone from booting, and this phone has no convenient UART.
+The first-stage DTS and patch are **host-validated only**: the patch applies,
+but there is no `dtc` on this Windows host and no phone to boot. Display,
+camera and modem nodes are intentionally absent until drivers exist.
 
 ## Try a build (host only, no phone needed)
 

@@ -1,9 +1,15 @@
 # Device tree work for `huawei-g630-u10`
 
-There is no mainline DTS here yet. The values below are **recovered from the
-vendor device tree**, so a future `qcom-msm8212-huawei-g630-u10.dts` does not
-have to guess them. Full paths and more detail are in
+`qcom-msm8212-huawei-g630-u10.dts` in this folder is the **first-stage**
+mainline device tree. It enables only SoC, memory, storage, USB, PMIC and
+touch. The values are **recovered from the vendor device tree**, not guessed.
+Full paths and more detail are in
 [`../../../huawei-g630-u10-dump/HARDWARE-FACTS.md`](../../../huawei-g630-u10-dump/HARDWARE-FACTS.md).
+
+The same DTS is packaged as
+`../kernel/0001-arm-dts-qcom-msm8212-add-huawei-g630-u10.patch`, which was
+checked with `git apply --check` against the MSM8212 tree. It has not been
+compiled with `dtc` or booted on a phone.
 
 ## Source of truth
 
