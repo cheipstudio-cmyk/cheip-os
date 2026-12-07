@@ -8,16 +8,16 @@
   "works": [
     "display",
     "keyboard",
-    "usb"
+    "usb",
+    "battery",
+    "backlight",
+    "compass"
   ],
   "missing": [
     "touch",
     "rotation",
-    "compass",
     "proximity",
     "ambient-light",
-    "battery",
-    "backlight",
     "wifi",
     "bluetooth",
     "modem",
@@ -28,5 +28,6 @@
     "gpu-ui"
   ],
   "install": "nand",
-  "notes": "MSM7201A (ARM1176 @ 806 MHz, VFPv1, no NEON), 256 MB RAM stacked on the SoC (EBI1), 512 MB eMMC + microSD slot. GPU is Adreno 130: fixed-function, OpenGL ES 1.1 only -- the UI path is docs/GLES1-UI.md, not femtovg/skia. Display is MDDI (TPO 320x480) on the DMA2 fbdev, no KMS. Below the RAM limit in PORTING.md (1 GB): the shell runs, heavy apps do not. Boot: U-Boot (backflip-uboot) chainloads zImage+appended DTB from the SD card or the recovery partition; the stock fastboot never enumerates. Kernel work lives in the htc-dream branch of the shared MSM7201A tree (htcdreamfulldriverdecomp/dream-mainline/linux-mainline), board file qcom-msm7201a-motorola-motus.dts."
+  "notes": "MSM7201A (ARM1176 @ 806 MHz, VFPv1, no NEON), 256 MB RAM stacked on the SoC (EBI1), 512 MB eMMC + microSD slot. GPU is Adreno 130: fixed-function, OpenGL ES 1.1 only -- the UI path is docs/GLES1-UI.md, not femtovg/skia. Display is MDDI (TPO 320x480) on the DMA2 fbdev, no KMS. Below the RAM limit in PORTING.md (1 GB): the shell runs, heavy apps do not. Boot: U-Boot (backflip-uboot) chainloads zImage+appended DTB from the SD card or the recovery partition; the stock fastboot never enumerates. Kernel work lives in the htc-dream branch of the shared MSM7201A tree (htcdreamfulldriverdecomp/dream-mainline/linux-mainline), board file qcom-msm7201a-motorola-motus.dts.",
+  "tested": "0.6.x bring-up images 2026-12-06 (bring-up channel)"
 }
