@@ -7,6 +7,7 @@ port becomes official: [docs/OFFICIAL-PORTS.md](../docs/OFFICIAL-PORTS.md).
 | Device | Codename | Status | Maintainer |
 |---|---|---|---|
 | Lumia 735 | `microsoft-superman-lte` | ready | cheipstudio-cmyk |
+| Huawei Ascend G630-U10 | `huawei-g630-u10` | port (blocked, not bootable) | cheipstudio-cmyk |
 
 **Status:** `testing` = built with every release, offered only on the test
 channel. `ready` = also in the installer and on the stable channel.

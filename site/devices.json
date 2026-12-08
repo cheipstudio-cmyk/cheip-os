@@ -55,6 +55,29 @@
       "works": null,
       "missing": null,
       "folder": "lenovo-lxf-p5100"
+    },
+    {
+      "id": "huawei-g630-u10",
+      "name": "Huawei Ascend G630-U10",
+      "maker": "Huawei",
+      "status": "planned",
+      "codename": "huawei-g630-u10",
+      "arch": "armv7",
+      "soc": "MSM8610 (Snapdragon 200)",
+      "install": null,
+      "match": {
+        "usb": ["G630-U10"],
+        "fastboot": ["g630", "hwG630-U10", "msm8610"]
+      },
+      "works": {
+        "en": "Nothing verified yet: this is a documentation-only port candidate, not a bootable build.",
+        "it": "Ancora nulla di verificato: è un candidato di port solo documentale, non una build avviabile."
+      },
+      "missing": {
+        "en": "Mainline MSM8610 kernel, DRM/KMS and Mesa, postmarketOS package, boot chain and a verified unlock path. Installation is blocked.",
+        "it": "Kernel mainline MSM8610, DRM/KMS e Mesa, pacchetto postmarketOS, catena di avvio e un metodo di sblocco verificato. L'installazione è bloccata."
+      },
+      "folder": "huawei-g630-u10"
     }
   ]
 }

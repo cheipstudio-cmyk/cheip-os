@@ -1,0 +1,64 @@
+name: G630-U10 port check
+
+# Verification for the documentation-only Huawei Ascend G630-U10 port candidate.
+# This workflow proves repository consistency only. It does NOT build a kernel,
+# a boot image or a bootable release: MSM8610 has no mainline support and no
+# verified unlock path (see devices/huawei-g630-u10/RESEARCH.md).
+on:
+  push:
+    paths:
+      - 'devices/huawei-g630-u10/**'
+      - '.github/workflows/g630-port-check.yml'
+  pull_request:
+    paths:
+      - 'devices/huawei-g630-u10/**'
+      - '.github/workflows/g630-port-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  port-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Device folder check
+        run: python3 tools/device_check.py devices/huawei-g630-u10
+      - name: Reject oversized files and binary blobs
+        run: |
+          set -eu
+          DIR=devices/huawei-g630-u10
+          big=$(find "$DIR" -type f -size +200k)
+          blobs=$(find "$DIR" -type f \( -name '*.img' -o -name '*.bin' -o -name '*.mbn' -o -name '*.zip' -o -name '*.elf' \))
+          status=0
+          if [ -n "$big" ]; then
+            echo "::error::files larger than 200 KB in $DIR:"
+            printf '%s\n' "$big"
+            status=1
+          fi
+          if [ -n "$blobs" ]; then
+            echo "::error::binary blobs (vendor firmware/images) are not allowed in $DIR:"
+            printf '%s\n' "$blobs"
+            status=1
+          fi
+          exit "$status"
+      - name: JSON syntax
+        run: |
+          python3 -m json.tool devices/huawei-g630-u10/device.json >/dev/null
+          python3 -m json.tool devices/huawei-g630-u10/install.json >/dev/null
+          python3 -m json.tool site/devices.json >/dev/null
+      - name: Build script syntax and preflight
+        run: |
+          sh -n devices/huawei-g630-u10/build.sh
+          sh devices/huawei-g630-u10/build.sh
+      - name: Bootable artifact mode must refuse to build
+        run: |
+          if sh devices/huawei-g630-u10/build.sh artifact >/dev/null 2>&1; then
+            echo "::error::artifact mode succeeded for a port that must not produce an image"
+            exit 1
+          fi
+          echo "artifact mode correctly refused: no bootable image is claimed"

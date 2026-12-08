@@ -1,0 +1,79 @@
+{
+  "_": "Installation is blocked for this port candidate. No bootable Cheip OS artifact exists and no device unlock path is verified. This file never instructs flashing anything: it only explains the blockers and how to back up the stock device.",
+  "methods": {
+    "blocked": {
+      "name": {
+        "en": "Installation blocked - backup only",
+        "it": "Installazione bloccata - solo backup"
+      },
+      "summary": {
+        "en": "There is no bootable Cheip OS image for this device. Do not flash any file. The only safe procedure is to back up the stock partitions and leave the device as it is.",
+        "it": "Non esiste un'immagine avviabile di Cheip OS per questo dispositivo. Non scrivere alcun file. L'unica procedura sicura è backup delle partizioni originali, lasciando il dispositivo così com'è."
+      },
+      "requirements": {
+        "en": [
+          "Huawei Ascend G630-U10 with build G630-U10V100R001C00B119 (other builds are not covered)",
+          "Battery charged to at least 50 percent, or connected to power throughout",
+          "A complete backup of all partitions (boot, recovery, cache, cust, userdata, grow, system, plus the SD card) before doing anything",
+          "Awareness that no verified bootloader unlock path exists; Huawei ended its unlock-code service on 2018-07-25 and no G630-U10 bypass was verified",
+          "Awareness that the supplied recovery.img is community CyanogenMod 11 / TWRP (test-keys), not stock, and is not a Cheip OS artifact",
+          "A computer with adb and a working USB cable; no flashing tool is required because nothing is flashed"
+        ],
+        "it": [
+          "Huawei Ascend G630-U10 con build G630-U10V100R001C00B119 (altre build non sono coperte)",
+          "Batteria carica almeno al 50 percento, oppure dispositivo collegato alla corrente per tutta la procedura",
+          "Backup completo di tutte le partizioni (boot, recovery, cache, cust, userdata, grow, system, più la microSD) prima di qualsiasi operazione",
+          "Consapevolezza che non esiste un metodo verificato di sblocco del bootloader: Huawei ha chiuso il servizio codici di sblocco il 25-07-2018 e non è stato verificato alcun bypass per G630-U10",
+          "Consapevolezza che il recovery.img fornito è un recovery CyanogenMod 11 / TWRP della community (test-keys), non originale, e non è un artifact di Cheip OS",
+          "Un computer con adb e un cavo USB funzionante; non serve alcuno strumento di flashing perché non si scrive nulla"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Understand why there is nothing to install",
+            "it": "Capire perché non c'è nulla da installare"
+          },
+          "body": {
+            "en": "Cheip OS needs a mainline kernel with DRM/KMS and Mesa. The MSM8610 has no mainline device tree in torvalds/linux, no postmarketOS device package and no lk2nd support. The downstream 3.4 vendor kernel cannot run Cheip OS. Therefore no kernel, no second-stage bootloader and no bootable artifact are produced by this port candidate.",
+            "it": "Cheip OS richiede un kernel mainline con DRM/KMS e Mesa. L'MSM8610 non ha alcun device tree in torvalds/linux, né un pacchetto dispositivo in postmarketOS, né supporto in lk2nd. Il kernel vendor 3.4 non può avviare Cheip OS. Di conseguenza questo port candidate non produce kernel, bootloader di secondo stadio né artifact avviabili."
+          }
+        },
+        {
+          "title": {
+            "en": "Acknowledge the bootloader and recovery situation",
+            "it": "Prendere atto della situazione di bootloader e recovery"
+          },
+          "body": {
+            "en": "The ABOOT bootloader is Qualcomm LK-derived with Huawei dload mode; its unlock state was not verified. Huawei ended its unlock-code service on 2018-07-25 and no verified G630-U10 bypass was found. The supplied recovery.img is community CyanogenMod 11 / TWRP (cm_g630, test-keys, 2016), not the stock Huawei recovery. Do not treat it as a verified unlock path or as part of Cheip OS.",
+            "it": "Il bootloader ABOOT è derivato da Qualcomm LK con modalità dload Huawei; lo stato di sblocco non è stato verificato. Huawei ha chiuso il servizio codici di sblocco il 25-07-2018 e non è stato trovato alcun bypass verificato per G630-U10. Il recovery.img fornito è un CyanogenMod 11 / TWRP della community (cm_g630, test-keys, 2016), non il recovery Huawei originale. Non considerarlo un metodo di sblocco verificato né parte di Cheip OS."
+          }
+        },
+        {
+          "title": {
+            "en": "Back up the stock device (backup only, nothing is written)",
+            "it": "Backup del dispositivo originale (solo backup, non si scrive nulla)"
+          },
+          "body": {
+            "en": "Keep the phone at 50 percent charge or on power. With the stock or community recovery, make a full nandroid-style backup of every partition exposed by the recovery fstab: boot, recovery, cache, cust, userdata, grow and system, and copy the external SD card (/dev/block/mmcblk1p1) to a computer. Store the backup in at least two places and verify the copies. Do not wipe, format, sideload or flash anything. Vendor images are deliberately not committed to this repository, so your own backup is the only copy of the stock software.",
+            "it": "Mantieni il telefono al 50 percento di carica o collegato alla corrente. Con il recovery originale o della community, esegui un backup completo in stile nandroid di tutte le partizioni esposte dal fstab del recovery: boot, recovery, cache, cust, userdata, grow e system, e copia la microSD esterna (/dev/block/mmcblk1p1) su un computer. Conserva il backup in almeno due posti e verifica le copie. Non cancellare, formattare, sideloadare né scrivere nulla. Le immagini vendor non sono incluse in questo repository: il tuo backup è l'unica copia del software originale."
+          }
+        },
+        {
+          "title": {
+            "en": "Leave the device unchanged and follow future status updates",
+            "it": "Lasciare il dispositivo invariato e seguire gli aggiornamenti futuri"
+          },
+          "body": {
+            "en": "After the backup, reboot normally into the stock system and leave the device as found. Recheck the port status before trying any future build: until a mainline MSM8610 kernel, DRM/KMS, a boot chain and a verified unlock path all exist, installation remains blocked.",
+            "it": "Dopo il backup, riavvia normalmente nel sistema originale e lascia il dispositivo come trovato. Ricontrolla lo stato del port prima di provare eventuali build future: finché non esistono un kernel mainline per MSM8610, DRM/KMS, una catena di avvio e un metodo di sblocco verificato, l'installazione resta bloccata."
+          }
+        }
+      ],
+      "revert": {
+        "en": "There is nothing to revert: this procedure makes no device changes. No file is flashed, no partition is written and no setting is modified. If anything was changed outside this documentation, restore your complete partition backup.",
+        "it": "Non c'è nulla da annullare: questa procedura non modifica il dispositivo. Nessun file viene scritto, nessuna partizione viene toccata e nessuna impostazione viene cambiata. Se qualcosa è stato modificato al di fuori di questa documentazione, ripristina il backup completo delle partizioni."
+      }
+    }
+  }
+}
