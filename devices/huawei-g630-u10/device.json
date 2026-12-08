@@ -1,0 +1,29 @@
+{
+  "name": "Huawei Ascend G630-U10 (G630-U10V100R001C00B119)",
+  "codename": "huawei-g630-u10",
+  "arch": "armv7",
+  "pmos_device": "qcom-msm8610-g630-u10",
+  "status": "port",
+  "maintainer": "cheipstudio-cmyk",
+  "works": [],
+  "missing": [
+    "mainline-kernel",
+    "drm-kms",
+    "gpu",
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "charging",
+    "battery",
+    "audio",
+    "modem",
+    "camera",
+    "suspend",
+    "video-decode",
+    "installer",
+    "ota"
+  ],
+  "install": "blocked",
+  "notes": "Non-bootable port candidate; works is empty. pmos_device qcom-msm8610-g630-u10 is intended only. SoC MSM8610, downstream Linux 3.4, Android 4.3 build B119. The supplied recovery.img is community CM11/TWRP, not stock. Blockers: no mainline DTS, no pmOS package, no lk2nd, no verified unlock, and no mainline DRM/KMS + Mesa. No vendor blobs are included."
+}
