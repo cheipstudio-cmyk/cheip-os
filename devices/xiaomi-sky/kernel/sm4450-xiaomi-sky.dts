@@ -1320,6 +1320,17 @@
 				compatible = "kinetic,ktd3136";
 				reg = <0x36>;
 			};
+
+			/*
+			 * Speaker amp: Awinic AW87389 (chip id 0x59), analog in from the
+			 * WCD937x. Stock also lists an FS15xx at 0x34; it is not fitted.
+			 */
+			speaker_amp: audio-amplifier@58 {
+				compatible = "awinic,aw87390";
+				reg = <0x58>;
+				awinic,audio-channel = <0>;
+				sound-name-prefix = "Speaker Amp";
+			};
 		};
 
 		/* stock qupv3_se2_4uart (hsuart0), RX wakeup on GPIO 17 */
@@ -2346,11 +2357,19 @@
 		compatible = "qcom,qcm6490-idp-sndcard";
 		model = "QCM6490-IDP";
 
+		/* guess: stock routes the amp from AUX; try EAR if AUX stays silent */
+		aux-devs = <&speaker_amp>;
+		/* setting widgets drops the card's default jack widgets, so list them */
+		widgets = "Speaker", "Speaker",
+			  "Headphone", "Headphone Jack",
+			  "Microphone", "Mic Jack";
 		audio-routing = "IN1_HPHL", "HPHL_OUT",
 				"IN2_HPHR", "HPHR_OUT",
 				"AMIC1", "MIC BIAS1",
 				"AMIC2", "MIC BIAS2",
-				"AMIC3", "MIC BIAS3";
+				"AMIC3", "MIC BIAS3",
+				"Speaker Amp IN", "AUX",
+				"Speaker", "Speaker Amp OUT";
 
 		wcd-playback-dai-link {
 			link-name = "WCD Playback";
