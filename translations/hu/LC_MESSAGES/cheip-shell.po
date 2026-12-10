@@ -322,7 +322,7 @@ msgstr "Detox"
 
 #: shell/ui/detox.slint:198
 msgid "A quiet "
-msgstr "Egy nyugodt "
+msgstr "Nyugalmi mód. Eszköz: "
 
 #: shell/ui/detox.slint:198
 msgid ". One big clock, the apps you choose, calls and messages. Nothing else."
@@ -358,11 +358,11 @@ msgstr "Éjjeliszekrényóra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the "
-msgstr "Éjszakai óra fekvő nézetben, ha a "
+msgstr "Éjszakai óra fekvő nézetben. Eszköz: "
 
 #: shell/ui/detox.slint:293
 msgid " lying on its charger"
-msgstr " a töltőn fekszik"
+msgstr " (töltőn)"
 
 #: shell/ui/detox.slint:306
 msgid "Start Detox"
@@ -622,7 +622,7 @@ msgstr "Bejelentkezés"
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this "
-msgstr "A jelszót csak helyben tárolja ez a "
+msgstr "A jelszó csak ezen az eszközön marad: "
 
 #: shell/ui/mail.slint:131
 msgid ". Mail talks only to your mail server, and only while the app is open."
@@ -770,11 +770,11 @@ msgstr " elkészült"
 
 #: shell/ui/main.slint:993
 msgid "Restart the "
-msgstr "A frissítés befejezéséhez indítsd újra: "
+msgstr "Indítsd újra az eszközt: "
 
 #: shell/ui/main.slint:993
 msgid " to finish the update. Your apps and data stay as they are."
-msgstr " . Az alkalmazások és az adatok megmaradnak."
+msgstr " a frissítés befejezéséhez. Az alkalmazások és az adatok megmaradnak."
 
 #: shell/ui/main.slint:998
 msgid "Later"
@@ -858,7 +858,7 @@ msgstr "Üzenet"
 
 #: shell/ui/messages.slint:344
 msgid "Delete the conversation with "
-msgstr "Törlöd ezt a beszélgetést? "
+msgstr "Törlöd ezt a beszélgetést: "
 
 #: shell/ui/messages.slint:349
 msgid "All its messages go. This can't be undone"
@@ -1718,11 +1718,11 @@ msgstr "Képernyő automatikus forgatása"
 
 #: shell/ui/settings.slint:544
 msgid "Apps turn with the "
-msgstr "Az alkalmazások együtt fordulnak ezzel: "
+msgstr "Forgatás az eszközzel együtt. Eszköz: "
 
 #: shell/ui/settings.slint:544
 msgid ", the home stays upright"
-msgstr ", a kezdőképernyő álló marad"
+msgstr "; a kezdőképernyő álló marad"
 
 #: shell/ui/settings.slint:544 shell/src/ctl_settings.rs:705
 msgid "Needs a sensor driver"
@@ -1918,11 +1918,11 @@ msgstr "Indításkor készen áll"
 
 #: shell/ui/settings.slint:786
 msgid "Android starts by itself after the "
-msgstr "Az Android automatikusan elindul a következő eszközön: "
+msgstr "Eszköz: "
 
 #: shell/ui/settings.slint:786
 msgid " turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr " bekapcsoláskor, majd alvó módba lép. Az első Android-alkalmazás egy perc helyett másodpercek alatt nyílik meg, de az Android memóriát foglal."
+msgstr " – bekapcsoláskor az Android automatikusan elindul, majd alvó módba lép. Az első Android-alkalmazás egy perc helyett másodpercek alatt nyílik meg, de az Android memóriát foglal."
 
 #: shell/ui/settings.slint:814
 msgid "Download and install"
