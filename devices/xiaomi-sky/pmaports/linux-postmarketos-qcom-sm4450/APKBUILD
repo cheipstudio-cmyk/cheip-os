@@ -4,7 +4,7 @@
 _flavor=postmarketos-qcom-sm4450
 pkgname=linux-$_flavor
 pkgver=6.18
-pkgrel=68
+pkgrel=69
 pkgdesc="Mainline kernel for SM4450 devices"
 arch="aarch64"
 _carch="arm64"
@@ -32,6 +32,7 @@ source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.t
 	0016-drm-msm-sm4450-display-and-sky-panel.patch
 	0019-clk-qcom-dispcc-sm4450-byte0-div-no-rate-parent.patch
 	0020-asoc-aw87390-add-aw87389.patch
+	0021-asoc-lpass-rx-macro-v2-5-rx2-stride.patch
 	sm4450-xiaomi-sky.dts
 	config-additions"
 builddir="$srcdir/linux-$pkgver"
