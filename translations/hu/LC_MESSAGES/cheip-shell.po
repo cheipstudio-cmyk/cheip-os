@@ -74,7 +74,7 @@ msgstr " esemény"
 
 #: shell/ui/apps.slint:131
 msgid " events"
-msgstr " események"
+msgstr " esemény"
 
 #: shell/ui/apps.slint:141
 msgid "Nothing planned. Tap + to add an event"
@@ -246,7 +246,7 @@ msgstr " lap"
 
 #: shell/ui/browser.slint:162 shell/ui/webchrome.slint:183
 msgid " tabs"
-msgstr " lapok"
+msgstr " lap"
 
 #: shell/ui/browser.slint:176 shell/ui/webchrome.slint:75 shell/ui/webchrome.slint:216
 msgid "New tab"
@@ -350,11 +350,11 @@ msgstr "Éjszakai óra"
 
 #: shell/ui/detox.slint:279
 msgid "Dim and moving on black, after a minute untouched"
-msgstr "Egy perc tétlenség után elsötétűl"
+msgstr "Egy perc tétlenség után halvány, mozgó óra jelenik meg fekete háttéren."
 
 #: shell/ui/detox.slint:292
 msgid "Bedside clock"
-msgstr "Ébresztőóra"
+msgstr "Éjjeli óra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the "
@@ -382,7 +382,7 @@ msgstr "A kilépéshez tartsd lenyomva"
 
 #: shell/ui/detox.slint:439
 msgid "Tap for the night clock, hold to leave"
-msgstr "Ébresztőórához koppints, kilépéshez tartsd lenyomva"
+msgstr "Az éjszakai órához koppints, kilépéshez tartsd lenyomva"
 
 #: shell/ui/files.slint:87 shell/ui/phone.slint:426 shell/ui/settings.slint:1169
 msgid "Name"
@@ -750,7 +750,7 @@ msgstr "Újraindítás"
 
 #: shell/ui/main.slint:942
 msgid "Lock"
-msgstr "Lezárás"
+msgstr "Zárolás"
 
 #: shell/ui/main.slint:969
 msgid "Restarting"
@@ -1242,7 +1242,7 @@ msgstr "Testreszabás: "
 
 #: shell/ui/screens.slint:1666 apps/code/ui/app.slint:560
 msgid "Text size"
-msgstr "Szövegméret"
+msgstr "Betűméret"
 
 #: shell/ui/screens.slint:1673
 msgid "Shows"
@@ -1270,7 +1270,7 @@ msgstr "Eltávolítás a dokkból"
 
 #: shell/ui/screens.slint:1744 shell/ui/settings.slint:838
 msgid "App info"
-msgstr "Alkalmazásinformáció"
+msgstr "Alkalmazásadatok"
 
 #: shell/ui/screens.slint:1748 shell/ui/screens.slint:1786 shell/ui/settings.slint:853
 msgid "Uninstall"
@@ -1334,7 +1334,7 @@ msgstr "Értesítések"
 
 #: shell/ui/screens.slint:2162 shell/ui/screens.slint:2598
 msgid "Clear all"
-msgstr "Összes törlése"
+msgstr "Az összes törlése"
 
 #: shell/ui/screens.slint:2172
 msgid "Timer paused"
@@ -1458,7 +1458,7 @@ msgstr " · Hangerő "
 
 #: shell/ui/settings.slint:324 shell/ui/settings.slint:533 shell/src/ctl_settings.rs:702
 msgid "Display & touch"
-msgstr "Kijelző és érintés"
+msgstr "Megjelenítés és érintés"
 
 #: shell/ui/settings.slint:324
 msgid "Brightness, navigation, screen timeout"
@@ -1490,7 +1490,7 @@ msgstr "PIN-kód, minta, lezárási képernyő parancsikonjai"
 
 #: shell/ui/settings.slint:329 apps/novagram/src/tg.rs:362 shell/src/controller.rs:301
 msgid "Location"
-msgstr "Hely"
+msgstr "Tartózkodási hely"
 
 #: shell/ui/settings.slint:329
 msgid "GPS"
@@ -1594,7 +1594,7 @@ msgstr "Elérhető hálózatok"
 
 #: shell/ui/settings.slint:421
 msgid "Connected"
-msgstr "Csatlakoztatva"
+msgstr "Csatlakozva"
 
 #: shell/ui/settings.slint:437
 msgid "Connect"
@@ -1662,7 +1662,7 @@ msgstr "A bekapcsológomb használatakor"
 
 #: shell/ui/settings.slint:512
 msgid "Touch vibration"
-msgstr "Érintési rezgés"
+msgstr "Rezgés érintéskor"
 
 #: shell/ui/settings.slint:512
 msgid "A light buzz on buttons and switches"
@@ -1698,7 +1698,7 @@ msgstr "   Fényerő"
 
 #: shell/ui/settings.slint:539 shell/src/controller.rs:296 shell/src/ctl_settings.rs:704
 msgid "Adaptive brightness"
-msgstr "Adaptív fényerő"
+msgstr "Alkalmazkodó fényerő"
 
 #: shell/ui/settings.slint:539 shell/src/ctl_settings.rs:704
 msgid "Follows the light around you"
@@ -1714,7 +1714,7 @@ msgstr "   Forgatás"
 
 #: shell/ui/settings.slint:542 shell/src/ctl_settings.rs:705 shell/src/ctl_settings.rs:705
 msgid "Auto-rotate screen"
-msgstr "Képernyő automatikus forgatása"
+msgstr "Automatikus képernyőforgatás"
 
 #: shell/ui/settings.slint:544
 msgid "Apps turn with the "
@@ -1834,7 +1834,7 @@ msgstr "   Figyelmeztetések"
 
 #: shell/ui/settings.slint:658
 msgid "Low battery warning"
-msgstr "Alacsony töltöttség figyelmeztetése"
+msgstr "Figyelmeztetés alacsony töltöttségnél"
 
 #: shell/ui/settings.slint:661
 msgid "A notification at "
@@ -1994,7 +1994,7 @@ msgstr "   Téma"
 
 #: shell/ui/settings.slint:1065
 msgid "   Icon shape"
-msgstr "   Ikonforma"
+msgstr "   Ikon alakja"
 
 #: shell/ui/settings.slint:1081
 msgid "   Icon pack"
@@ -2002,7 +2002,7 @@ msgstr "   Ikoncsomag"
 
 #: shell/ui/settings.slint:1119
 msgid "Keep running in standby"
-msgstr "Futás folytatása készenlétben"
+msgstr "Futtatás készenléti módban"
 
 #: shell/ui/settings.slint:1120
 msgid "The others close a minute after the screen goes off"
@@ -2314,7 +2314,7 @@ msgstr "Add meg a kétlépcsős azonosítás jelszavát."
 
 #: apps/novagram/ui/app.slint:350
 msgid " Hint: "
-msgstr " Emlékeztető: "
+msgstr " Jelszóemlékeztető: "
 
 #: apps/novagram/ui/app.slint:351
 msgid "Connecting."
@@ -2450,7 +2450,7 @@ msgstr "Letiltás"
 
 #: apps/novagram/ui/app.slint:978
 msgid "Clear chat"
-msgstr "Csevegés ürítése"
+msgstr "Üzenetek törlése"
 
 #: apps/novagram/ui/app.slint:984
 msgid "Leave group"
@@ -3390,7 +3390,7 @@ msgstr "Letiltás feloldva"
 
 #: apps/novagram/src/tg.rs:1902
 msgid "Chat cleared"
-msgstr "Csevegés ürítve"
+msgstr "Üzenetek törölve"
 
 #: apps/novagram/src/tg.rs:1931 shell/src/ctl_mail.rs:646
 msgid "Sent"
@@ -3558,11 +3558,11 @@ msgstr "Mobiladat-kapcsolat"
 
 #: shell/src/controller.rs:295
 msgid "Auto-rotate"
-msgstr "Automatikus forgatás"
+msgstr "Automatikus elforgatás"
 
 #: shell/src/controller.rs:298 shell/src/ctl_settings.rs:616
 msgid "Airplane mode"
-msgstr "Repülőgép mód"
+msgstr "Repülős üzemmód"
 
 #: shell/src/controller.rs:300
 msgid "Android"
@@ -4082,7 +4082,7 @@ msgstr "Továbbiak"
 
 #: shell/src/ctl_settings.rs:818 shell/src/ctl_settings.rs:850
 msgid "Reset options"
-msgstr "Visszaállítási lehetőségek"
+msgstr "Beállítások visszaállítása"
 
 #: shell/src/ctl_settings.rs:822 shell/src/ctl_settings.rs:855
 msgid "Developer options"
@@ -4138,7 +4138,7 @@ msgstr "Alkalmazásbeállítások visszaállítása"
 
 #: shell/src/ctl_settings.rs:852
 msgid "Settings go back to their defaults, some after a restart. The screen lock stays"
-msgstr "A beállítások visszaállnak az alapértékekre, valami csak újraindítás után. A képernyőzár megmarad."
+msgstr "A beállítások visszaállnak az alapértelmezett értékekre, némelyik csak újraindítás után. A képernyőzár megmarad."
 
 #: shell/src/ctl_settings.rs:856
 msgid "Show frame rate"
@@ -4162,7 +4162,7 @@ msgstr "Ez az eszköz"
 
 #: shell/src/ctl_settings.rs:868 shell/src/ctl_settings.rs:1441
 msgid "Device name"
-msgstr "Eszköz neve"
+msgstr "Eszköznév"
 
 #: shell/src/ctl_settings.rs:869
 msgid "Model"
