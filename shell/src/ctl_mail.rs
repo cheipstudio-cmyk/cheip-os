@@ -682,9 +682,12 @@ fn save_att(ui: &AppWindow, i: usize) {
 
 fn view_html(ui: &AppWindow) {
     let Some(h) = V.with(|v| v.borrow().msg.as_ref().and_then(|m| m.html.clone())) else { return };
-    let Some(d) = mail::cache_dir() else { return };
+    // In the session's own folder (memory, gone at the next start): the
+    // browser is kept out of the mail's folders, this one page it may read
+    let d = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).or_else(mail::cache_dir);
+    let Some(d) = d else { return };
     let _ = std::fs::create_dir_all(&d);
-    let f = d.join("view.html");
+    let f = d.join("cheip-mail-view.html");
     let page = format!("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">{h}");
     if std::fs::write(&f, page).is_ok() {
         crate::ctl_wl::open_url(ui, &format!("file://{}", f.display()));
@@ -1026,7 +1029,7 @@ pub fn preview(ui: &AppWindow) {
     let now = chrono::Local::now().timestamp();
     let rows = vec![
         Summary { uid: 9, from: "Kickstarter".into(), addr: "no-reply@kickstarter.com".into(), subject: "Your project is ready for review".into(), snippet: "Great news! Our team took a look at Cheip Phone and it is ready to launch".into(), date: now - 600, seen: false, attach: false, flag: false },
-        Summary { uid: 8, from: "Ghofran".into(), addr: "g@example.com".into(), subject: "Cena stasera?".into(), snippet: "Porto io il pane, tu pensa al dolce".into(), date: now - 3600 * 3, seen: false, attach: false, flag: false },
+        Summary { uid: 8, from: "Tom".into(), addr: "g@example.com".into(), subject: "Cena stasera?".into(), snippet: "Porto io il pane, tu pensa al dolce".into(), date: now - 3600 * 3, seen: false, attach: false, flag: false },
         Summary { uid: 7, from: "GitHub".into(), addr: "noreply@github.com".into(), subject: "[cheip-os] Release 0.6.34 published".into(), snippet: "The release workflow finished. 3 assets uploaded".into(), date: now - 3600 * 26, seen: true, attach: false, flag: false },
         Summary { uid: 6, from: "Reddit".into(), addr: "noreply@reddit.com".into(), subject: "Your post in r/windowsphone is trending".into(), snippet: "Cheip OS: I put a new OS on my old Lumia 735 and it runs Android apps".into(), date: now - 3600 * 50, seen: true, attach: false, flag: false },
         Summary { uid: 5, from: "Fred".into(), addr: "fred@example.com".into(), subject: "Map component screenshots".into(), snippet: "Here are the screenshots from the client app, the pins look right now".into(), date: now - 3600 * 24 * 4, seen: true, attach: true, flag: true },

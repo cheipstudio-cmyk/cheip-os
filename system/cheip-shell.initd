@@ -55,6 +55,13 @@ start_pre() {
 	fi
 	# Schermo, tocco e tasti: la shell disegna direttamente su DRM e legge evdev
 	for g in video input audio tty; do addgroup "$cheip_user" "$g" >/dev/null 2>&1; done
+	# Brightness, screen power, the torch and the key lights are files only
+	# root may write: the interface is a normal user now and sets them itself
+	# (without this the brightness slider and the torch did nothing on phones
+	# whose kernel drives the screen)
+	for f in /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness; do
+		[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
+	done
 	chmod 666 /dev/dri/card* /dev/input/event* /dev/tty0 /dev/tty1 2>/dev/null
 	# Il login testuale su tty1 non deve contendere lo schermo alla shell
 	if grep -q '^tty1::' /etc/inittab 2>/dev/null; then
@@ -121,6 +128,10 @@ start_pre() {
 			# schedutil: full speed while drawing or loading, low clock when idle,
 			# so the charger is not eaten by four cores pinned at maximum
 			[ -w "$f" ] && { echo schedutil > "$f" 2>/dev/null || echo ondemand > "$f"; }
+		done
+		# lights and backlights of drivers that load late
+		for f in /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power /sys/class/leds/*/brightness; do
+			[ -e "$f" ] && chown "$cheip_user" "$f" 2>/dev/null
 		done
 		# Top speed from Settings > System > Performance, Battery Saver
 		# (cores and caps), screen-on floor: all in one place
@@ -191,7 +202,11 @@ start_pre() {
 		  for d in $(awk '/zram/ {print $1}' /proc/swaps); do [ "$d" = /dev/zram0 ] || swapoff "$d"; done
 		  modprobe zram num_devices=1
 		  # zram0 set up by someone else at another size: ours instead
-		  ZW=$(cat /var/lib/cheip/zram 2>/dev/null); ZW=${ZW:-1024}
+		  # never chosen in Settings: half of this device's memory, 1 GB at
+		  # least and 4 GB at most (1 GB on the Lumia, 3 GB on a 6 GB phone)
+		  ZDEF=$(awk '/MemTotal/ {m = int(($2 / 1024 + 1023) / 1024) * 512; if (m < 1024) m = 1024; if (m > 4096) m = 4096; print m}' /proc/meminfo 2>/dev/null)
+		  ZDEF=${ZDEF:-1024}
+		  ZW=$(cat /var/lib/cheip/zram 2>/dev/null); ZW=${ZW:-$ZDEF}
 		  if grep -q zram0 /proc/swaps && [ "$(cat /sys/block/zram0/disksize 2>/dev/null)" != "$((ZW * 1048576))" ]; then
 			swapoff /dev/zram0 && echo 1 > /sys/block/zram0/reset
 		  fi
@@ -200,7 +215,7 @@ start_pre() {
 			# with zstd while Android started)
 			for a in lz4 lzo-rle zstd lzo; do echo $a > /sys/block/zram0/comp_algorithm 2>/dev/null && break; done
 			# size chosen in Settings > System > RAM swap (MB, 0 = off)
-			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-1024}
+			ZMB=$(cat /var/lib/cheip/zram 2>/dev/null); ZMB=${ZMB:-$ZDEF}
 			[ "$ZMB" -gt 0 ] 2>/dev/null || ZMB=0
 			[ "$ZMB" -gt 0 ] && echo "${ZMB}M" > /sys/block/zram0/disksize
 			[ "$ZMB" -gt 0 ] && mkswap /dev/zram0 && swapon -p 100 /dev/zram0

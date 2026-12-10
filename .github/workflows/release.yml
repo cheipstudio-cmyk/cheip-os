@@ -166,6 +166,8 @@ jobs:
           name: shell-aarch64
           path: prebuilt/
       - name: Version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
           VER="${REL#v}"
@@ -175,6 +177,8 @@ jobs:
           (cd shell && cargo metadata --format-version 1 > /dev/null)
           chmod 755 prebuilt/cheip-shell-aarch64 && git add -f prebuilt/cheip-shell-aarch64
           if [ -f prebuilt/cheip-calc-aarch64 ]; then chmod 755 prebuilt/cheip-calc-aarch64 && git add -f prebuilt/cheip-calc-aarch64; fi
+          # Novagram's call engine with its libraries (built by "Calls engine")
+          if gh release download shell-dev -p "cheip-calls-aarch64.tar.gz" -p "cheip-calls-aarch64.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c cheip-calls-aarch64.tar.gz.sha256); then git add -f prebuilt/cheip-calls-aarch64.tar.gz; else echo "::warning::no call engine for aarch64: calls stay off"; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
       - name: pmbootstrap
         run: |
@@ -323,11 +327,15 @@ jobs:
           test -f keys/cheip-os.rsa.pub || { echo "Manca keys/cheip-os.rsa.pub: lancia scripts/gen-key.sh"; exit 1; }
 
       - name: Commit locale della versione (serve a git archive)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           (cd shell && cargo metadata --format-version 1 > /dev/null)
           # the cross-compiled shell goes into the source tarball (APKBUILD uses it)
           chmod 755 prebuilt/cheip-shell-armv7 && git add -f prebuilt/cheip-shell-armv7
           if [ -f prebuilt/cheip-calc-armv7 ]; then chmod 755 prebuilt/cheip-calc-armv7 && git add -f prebuilt/cheip-calc-armv7; fi
+          # Novagram's call engine with its libraries (built by "Calls engine")
+          if gh release download shell-dev -p "cheip-calls-armv7.tar.gz" -p "cheip-calls-armv7.tar.gz.sha256" -D prebuilt --clobber 2>/dev/null && (cd prebuilt && sha256sum -c cheip-calls-armv7.tar.gz.sha256); then git add -f prebuilt/cheip-calls-armv7.tar.gz; else echo "::warning::no call engine for armv7: calls stay off"; fi
           git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER"
 
       - name: Installa pmbootstrap
@@ -561,6 +569,23 @@ jobs:
           # Chunks for the web installer (served by GitHub Pages, same origin)
           IMG="$(ls out/*.img | grep -v boot.img | head -1)"
           python3 scripts/mkchunks.py "$(readlink -f "$IMG")" web/os "$VER"
+          # where extlinux.conf names the 735's device tree: the installer
+          # writes the 830's or the 640's path there instead (same length)
+          python3 - "$(readlink -f "$IMG")" web/os/manifest.json <<'PY'
+          import json, mmap, sys
+          img, man = sys.argv[1], sys.argv[2]
+          key = b"fdt /qcom-msm8926-microsoft-superman-lte.dtb"
+          offs = []
+          with open(img, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+              i = mm.find(key)
+              while i >= 0 and len(offs) < 8:
+                  offs.append(i + 4)
+                  i = mm.find(key, i + 1)
+          m = json.load(open(man))
+          m["fdt"] = offs
+          json.dump(m, open(man, "w"), indent=1)
+          print("::notice::extlinux fdt path at", offs)
+          PY
           mkdir -p web/os/boot && cp boot/BootShim.efi boot/emmc_appsboot.mbn web/os/boot/
           tar -C web -cf dist-cheip-os-web.tar os
           ls -la dist-* || true
@@ -679,7 +704,8 @@ jobs:
             dist-*
             boot/BootShim.efi
             boot/emmc_appsboot.mbn
-            ota/armv7/*.apk
+            ota/armv7/cheip-shell-*.apk
+            ota/armv7/postmarketos-ui-cheip-*.apk
             ota/manifest.json
             kernel-log.txt
             kernel-APKBUILD.txt
@@ -689,7 +715,10 @@ jobs:
         if: failure()
         run: |
           tail -n 400 "$WORK/log.txt" > ci-log.txt 2>&1 || true
-          cat ci-log.txt | tail -n 200
+          echo "== righe di errore apk =="
+          grep -nE "ERROR|unable to select|no such package|breaks:|conflicts:|satisfies:" "$WORK/log.txt" | grep -vE "^\s*[0-9]+:\s+\S+-r[0-9]+\[" | tail -n 60 || true
+          echo "== coda del log (senza le liste required by) =="
+          grep -vE "^\s+\S+-r[0-9]+\[" ci-log.txt | tail -n 120
 
       # Public copy of the failure log (job logs need a GitHub login to read)
       - name: Pubblica il log dell'errore

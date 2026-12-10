@@ -26,6 +26,56 @@
    ]
   },
   {
+   "id": "lumia-830",
+   "name": "Lumia 830",
+   "maker": "Microsoft / Nokia",
+   "status": "ready",
+   "maintainer": null,
+   "folder": "microsoft-superman-lte",
+   "works": [
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "charging",
+    "gpu",
+    "rotation",
+    "usb",
+    "vibration"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "suspend"
+   ]
+  },
+  {
+   "id": "lumia-640",
+   "name": "Lumia 640 LTE",
+   "maker": "Microsoft / Nokia",
+   "status": "ready",
+   "maintainer": null,
+   "folder": "microsoft-superman-lte",
+   "works": [
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "charging",
+    "gpu",
+    "rotation",
+    "usb",
+    "vibration"
+   ],
+   "missing": [
+    "modem",
+    "camera",
+    "suspend"
+   ]
+  },
+  {
    "id": "yoga-tab-3",
    "name": "Lenovo Yoga Tab 3",
    "maker": "Lenovo",
@@ -85,7 +135,7 @@
    "id": "lg-mh2lm",
    "name": "LG G8X ThinQ",
    "maker": "LG",
-   "status": "testing",
+   "status": "ready",
    "maintainer": "Mrrobi",
    "folder": "lg-mh2lm",
    "works": [
@@ -144,7 +194,7 @@
    "id": "oneplus-fajita",
    "name": "OnePlus 6T",
    "maker": "OnePlus",
-   "status": "testing",
+   "status": "ready",
    "maintainer": "adewaleafolabi",
    "folder": "oneplus-fajita",
    "works": [
@@ -232,6 +282,70 @@
    ],
    "missing": [
     "suspend"
+   ]
+  },
+  {
+   "id": "xiaomi-nitrogen",
+   "name": "Mi MAX 3",
+   "maker": "Mi",
+   "status": "ready",
+   "maintainer": "XerlB",
+   "folder": "xiaomi-nitrogen",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "charging",
+    "battery",
+    "usb",
+    "storage",
+    "sensors",
+    "rotation",
+    "flashlight",
+    "power-key",
+    "volume-keys",
+    "bluetooth",
+    "vibration",
+    "audio",
+    "camera",
+    "suspend",
+    "gps"
+   ],
+   "missing": [
+    "wifi",
+    "modem",
+    "cpufreq",
+    "fingerprint",
+    "fm-radio"
+   ]
+  },
+  {
+   "id": "xiaomi-sky",
+   "name": "Redmi 12 5G",
+   "maker": "Redmi",
+   "status": "testing",
+   "maintainer": "manjuu08",
+   "folder": "xiaomi-sky",
+   "works": [
+    "storage",
+    "usb",
+    "wifi",
+    "charging",
+    "touch",
+    "vibration",
+    "backlight",
+    "flashlight",
+    "infrared",
+    "buttons"
+   ],
+   "missing": [
+    "display",
+    "gpu",
+    "audio",
+    "modem",
+    "camera",
+    "suspend",
+    "bluetooth"
    ]
   }
  ]

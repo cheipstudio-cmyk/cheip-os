@@ -9,12 +9,16 @@ import { FilesApp } from "files.slint";
 import { StoreApp } from "store.slint";
 import { AppOptsPage } from "appopts.slint";
 import { DetoxApp, DetoxHome } from "detox.slint";
-import { WebBar, WebAddress, WebTabs, WebMenu, WebHomeSheet, WebSelBar } from "webchrome.slint";
+import { WebBar, WebTop, WebAddress, WebTabs, WebMenu, WebHomeSheet, WebSelBar } from "webchrome.slint";
 import { TwentyApp, TowerApp } from "games.slint";
 import { WeatherApp } from "weather.slint";
 import { MailApp } from "mail.slint";
-import { NovaApp, Nova, NovaChat, NovaMsg, Ink } from "../../apps/novagram/ui/app.slint";
-export { Nova, NovaChat, NovaMsg }
+import { NovaApp, NovaCall, NovaCallBar, Nova, NovaChat, NovaMsg, NovaReact, NovaLink, Ink } from "../../apps/novagram/ui/app.slint";
+export { Nova, NovaChat, NovaMsg, NovaReact, NovaLink }
+import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark } from "../../apps/maps/ui/app.slint";
+import { CodeApp, CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart } from "../../apps/code/ui/app.slint";
+export { CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart }
+export { Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark }
 import { MusicApp, RadioApp } from "audio.slint";
 import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay, CityPicker } from "clock.slint";
@@ -24,9 +28,10 @@ import { Icon, Icons, StatusBar, Shapes, PillButton, CheipLoader, AppGear } from
 import { BootSplash } from "splash.slint";
 import { Keyboard, Kbd } from "keyboard.slint";
 import { PickSheet } from "picker.slint";
+import { ShareSheet } from "share.slint";
 import { SimPinScreen } from "sim.slint";
 
-export { SimG, Pick, PickEntry, StoreG, StoreItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab, Games, TileCell, TowerBlock, Weather, WxHour, WxDay, WxPlace, Audio, Music, Radio, MediaRow, AppOpts, OptRow, MailG, MailRow, MailBox, MailAtt } from "data.slint";
+export { ShareG, SimG, Pick, PickEntry, StoreG, StoreItem, WlLayer, DetoxG, DetoxItem, WebG, WebTab, Games, TileCell, TowerBlock, Weather, WxHour, WxDay, WxPlace, Audio, Music, Radio, MediaRow, AppOpts, OptRow, MailG, MailRow, MailBox, MailAtt } from "data.slint";
 export { Setup, Calc, Kbd, Theme, Icons, Style, Clock, Sys, Shell, Cal, Notes, Cam, Phone, Msg, Web, Files, Settings, ScreenId, AppEntry, NotifItem, ToggleItem, RecentItem, DayCell, EventItem, NoteItem, CallRow, ContactRow, ThreadRow, Bubble, WebBlock, TabRow, FileRow, WifiRow, CatRow, AlarmRow, CityRow, LapRow, SRow, Swatch }
 
 // System log: what the phone is doing (cores, clock, charger, USB, network, input)
@@ -36,8 +41,8 @@ component LogApp inherits Rectangle {
     Timer { interval: 4s; running: true; triggered => { Sys.refresh-log(); } }
     init => { Sys.refresh-log(); }
     StatusBar { y: 0; width: parent.width; }
-    Text { x: 24px; y: 40px; text: "Log"; color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
-    Text { x: 24px; y: 80px; width: parent.width - 48px; text: "What the " + Sys.dev + " is doing, updated every few seconds"; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
+    Text { x: 24px; y: 40px; text: @tr("Log"); color: Theme.on-surface; font-family: Theme.display; font-size: 30px; font-weight: 500; }
+    Text { x: 24px; y: 80px; width: parent.width - 48px; text: @tr("What the ") + Sys.dev + @tr(" is doing, updated every few seconds"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
     Flickable {
         x: 16px; y: 112px; width: parent.width - 32px; height: parent.height - 120px;
         viewport-height: col.preferred-height + 24px;
@@ -115,7 +120,7 @@ component NavKey inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "Cheip OS";
+    title: @tr("Cheip OS");
     preferred-width: 360px;
     preferred-height: 640px;
     background: Theme.surface;
@@ -126,18 +131,22 @@ export component AppWindow inherits Window {
     // clock and battery updates cost almost nothing (0.6.0 kept redrawing
     // the whole interface behind it: battery drain while locked)
     property <bool> awake: !Shell.screen-off;
-    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram";
+    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram" || Shell.app-id == "maps" || Shell.app-id == "code";
 
     // Avanzamento del gesto di chiusura (0 = app intera, 1 = scheda piccola)
     property <float> drag-p: min(1, max(0, Shell.close-drag / 420px));
     property <bool> dragging: Shell.close-drag > 0px;
     // On-screen keyboard: open while a text field has focus, apps shrink above it
-    property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open);
+    property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open) || (Shell.app-open && Shell.app-id == "code" && CodeG.typing);
     property <length> kb-h: root.kb-open ? kb.height : 0px;
     // Landscape on a phone: the three buttons move to a rail on the right
     // (as Android does), the apps get the width minus the rail. A tablet on
     // its side keeps them at the bottom, grouped in the middle
     property <bool> land: root.width > root.height;
+    // A tablet: the browser as on a computer (tabs on top, desktop pages)
+    property <bool> web-desk: Sys.dev == "tablet";
+    // the browser's page in full screen (a video): no bars, no status bar
+    property <bool> web-full: Shell.app-open && Shell.wl-app && Shell.app-id == "browser" && WebG.full;
     property <length> side-w: root.land && root.height < 600px && Sys.nav-buttons && root.unlocked && !root.kb-open ? 48px : 0px;
     property <length> nav-h: Sys.nav-buttons && root.side-w == 0px ? 40px : 0px;
     // Space at the bottom taken by the keyboard or the navigation buttons
@@ -298,14 +307,20 @@ export component AppWindow inherits Window {
                 Text { x: 20px; y: 222px; width: parent.width - 40px; text: WebG.title; color: Theme.on-surface; font-family: Theme.display; font-size: 24px; font-weight: 600; wrap: word-wrap; }
                 for i in 6: Rectangle { x: 20px; y: 300px + i * 22px; width: (parent.width - 40px) * (i == 5 ? 0.6 : 1); height: 10px; border-radius: 5px; background: Theme.container-high; }
             }
-            if Shell.wl-app: WlView { width: parent.width; height: parent.height; bottom: Shell.app-id == "browser" ? 64px : 0px; }
+            if Shell.wl-app: WlView {
+                width: parent.width; height: parent.height;
+                full: root.web-full;
+                bottom: Shell.app-id == "browser" && !root.web-desk && !root.web-full ? 64px : 0px;
+                top-extra: Shell.app-id == "browser" && root.web-desk ? 92px : 0px;
+            }
             // The Calculator as its own program draws the same page: the
             // gear for its options is the shell's, in the same place
             if Shell.wl-app && Shell.wl-has-frame && Shell.app-id == "calculator": AppGear {
                 x: 16px + (parent.width > parent.height ? (parent.width - 32px) * 0.42 : parent.width - 32px) - 52px; y: 52px;
                 app: "calculator";
             }
-            if Shell.app-id == "browser": WebBar { y: parent.height - 64px; width: parent.width; }
+            if Shell.app-id == "browser" && !root.web-desk && !root.web-full: WebBar { y: parent.height - 64px; width: parent.width; }
+            if Shell.app-id == "browser" && root.web-desk && !root.web-full: WebTop { y: 28px; width: parent.width; }
             if Shell.app-id == "browser" && WebG.selection != "" && !WebG.menu-open && !WebG.tabs-open && !WebG.editing: WebSelBar {
                 x: (parent.width - self.width) / 2; y: parent.height - 64px - self.height - 14px;
             }
@@ -324,6 +339,16 @@ export component AppWindow inherits Window {
             if Shell.app-id == "novagram": Rectangle {
                 NovaApp { }
                 StatusBar { y: 0; width: parent.width; fg: Ink.cream; }
+            }
+            // Maps (apps/maps): the map under the status bar, edge to edge
+            if Shell.app-id == "maps": Rectangle {
+                MapsApp { }
+                StatusBar { y: 0; width: parent.width; }
+            }
+            // Code (apps/code): the editor and the terminal
+            if Shell.app-id == "code": Rectangle {
+                CodeApp { }
+                StatusBar { y: 0; width: parent.width; }
             }
             if Shell.app-id == "music": MusicApp { }
             if Shell.app-id == "radio": RadioApp { }
@@ -352,7 +377,7 @@ export component AppWindow inherits Window {
     // redraws when an app opens or closes, only its colour follows what is
     // under it (the wallpaper or the app)
     // (not over Detox: its home draws its own, and none at night)
-    if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !(DetoxG.active && !Shell.app-open): StatusBar {
+    if root.awake && Shell.screen == ScreenId.home && !Shell.controls-open && !root.web-full && !(DetoxG.active && !Shell.app-open): StatusBar {
         system: true; y: 0; width: root.width;
         fg: Shell.app-open ? Theme.on-surface : Style.wp-ink;
         animate fg { duration: 220ms; easing: Theme.ease; }
@@ -412,6 +437,19 @@ export component AppWindow inherits Window {
             if ((Shell.app-id == "music" || Shell.app-id == "radio") && Audio.full) { Audio.full = false; return; }
             if (Shell.app-id == "radio" && Radio.pod-open) { Radio.pod-open = false; return; }
             if (Shell.app-id == "weather" && Weather.adding) { Weather.adding = false; return; }
+            if (Shell.app-id == "code" && CodeG.naming > 0) { CodeG.naming = 0; return; }
+            if (Shell.app-id == "code" && CodeG.ask-close >= 0) { CodeG.ask-close = -1; return; }
+            if (Shell.app-id == "code" && CodeG.panel > 0) { CodeG.panel = 0; return; }
+            if (Shell.app-id == "maps" && Maps.gps-ask) { Maps.gps-ask = false; return; }
+            if (Shell.app-id == "maps" && Maps.searching) { Maps.searching = false; return; }
+            if (Shell.app-id == "maps" && Maps.steps-open) { Maps.steps-open = false; return; }
+            if (Shell.app-id == "maps" && (Maps.place-open || Maps.route-shown) && !Maps.navigating) { Maps.clear(); return; }
+            if (Shell.app-id == "novagram" && Nova.video-on) { Nova.video-close(); return; }
+            if (Shell.app-id == "novagram" && Nova.viewing) { Nova.viewing = false; return; }
+            if (Shell.app-id == "novagram" && Nova.profile-open) { Nova.profile-open = false; return; }
+            if (Shell.app-id == "novagram" && Nova.chat-ask > 0) { Nova.chat-ask = 0; return; }
+            if (Shell.app-id == "novagram" && Nova.chat-menu) { Nova.chat-menu = false; return; }
+            if (Shell.app-id == "novagram" && Nova.selecting) { Nova.select-clear(); return; }
             if (Shell.app-id == "novagram" && Nova.menu) { Nova.menu = false; return; }
             if (Shell.app-id == "novagram" && Nova.chatting) { Nova.close(); return; }
             if (Shell.app-id == "mail" && MailG.composing) { MailG.composing = false; return; }
@@ -649,6 +687,7 @@ export component AppWindow inherits Window {
 
     // the Cheip OS picker, over any app (the browser asks for it)
     PickSheet { width: root.width; height: root.height - root.kb-h; }
+    ShareSheet { width: root.width; height: root.height; }
     // screenshot: a short white flash over everything
     Rectangle {
         background: #ffffff;
@@ -667,6 +706,12 @@ export component AppWindow inherits Window {
         animate y { duration: Theme.slow; easing: Theme.ease; }
         visible: self.y < root.height - 0.5px;
     }
+
+    // a Telegram call (Novagram), over everything like a phone call
+    // in another app with the phone unlocked, a call coming in is a card
+    // from the top; shrunk, a call going on is a green line
+    if Nova.call-on && !(Nova.call-on && Nova.call-state != 6 && !Nova.call-full && (Nova.call-small || (Nova.call-state == 0 && Nova.call-incoming && Shell.screen != ScreenId.lock && Shell.app-id != "novagram" && !Shell.screen-off))) && !(Nova.call-state == 6 && !Nova.call-full && Nova.call-incoming): NovaCall { width: root.width; height: root.height; }
+    if Nova.call-on && Nova.call-state != 6 && !Nova.call-full && (Nova.call-small || (Nova.call-state == 0 && Nova.call-incoming && Shell.screen != ScreenId.lock && Shell.app-id != "novagram" && !Shell.screen-off)): NovaCallBar { width: root.width; height: 130px; }
 
     // Snackbar
     // a compact dark pill that fits its text (two lines at most), the same
@@ -829,9 +874,9 @@ export component AppWindow inherits Window {
             y: (root.height - self.preferred-height) / 2;
             spacing: 14px;
             for item in [
-                { id: "off", label: "Power off", icon: Icons.power-f },
-                { id: "reboot", label: "Restart", icon: Icons.restart-f },
-                { id: "lock", label: "Lock", icon: Icons.lock-f },
+                { id: "off", label: @tr("Power off"), icon: Icons.power-f },
+                { id: "reboot", label: @tr("Restart"), icon: Icons.restart-f },
+                { id: "lock", label: @tr("Lock"), icon: Icons.lock-f },
             ]: Rectangle {
                 height: 76px;
                 border-radius: 38px;
@@ -858,7 +903,7 @@ export component AppWindow inherits Window {
         CheipLoader { x: (parent.width - 64px) / 2; y: parent.height / 2 - 60px; size: 64px; tint: #9ef2e0; }
         Text {
             y: parent.height / 2 + 22px; width: parent.width; horizontal-alignment: center;
-            text: Shell.powering == "reboot" ? "Restarting" : "Powering off";
+            text: Shell.powering == "reboot" ? @tr("Restarting") : @tr("Powering off");
             color: #e8efec; font-family: Theme.display; font-size: 22px; font-weight: 500;
         }
     }
@@ -877,18 +922,18 @@ export component AppWindow inherits Window {
             Icon { x: (parent.width - 36px) / 2; y: 46px; d: Icons.restart-f; size: 36px; tint: Theme.on-primary-container; }
             Text {
                 y: 118px; width: parent.width; horizontal-alignment: center;
-                text: "Cheip OS " + Sys.update-version + " is ready";
+                text: @tr("Cheip OS ") + Sys.update-version + @tr(" is ready");
                 color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500;
             }
             Text {
                 x: 28px; y: 156px; width: parent.width - 56px; horizontal-alignment: center; wrap: word-wrap;
-                text: "Restart the " + Sys.dev + " to finish the update. Your apps and data stay as they are.";
+                text: @tr("Restart the ") + Sys.dev + @tr(" to finish the update. Your apps and data stay as they are.");
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
             }
             HorizontalLayout {
                 y: 222px; height: 52px; padding-left: 24px; padding-right: 24px; spacing: 12px;
-                PillButton { label: "Later"; active: true; clicked => { Sys.update-dialog = false; } }
-                PillButton { label: "Restart now"; icon: Icons.restart-f; solid: true; clicked => { Sys.update-dialog = false; Sys.reboot-now(); } }
+                PillButton { label: @tr("Later"); active: true; clicked => { Sys.update-dialog = false; } }
+                PillButton { label: @tr("Restart now"); icon: Icons.restart-f; solid: true; clicked => { Sys.update-dialog = false; Sys.reboot-now(); } }
             }
         }
     }
@@ -910,7 +955,7 @@ export component AppWindow inherits Window {
         Icon { d: Icons.bolt-f; size: 72px; tint: Theme.on-primary-container; }
         Text {
             y: parent.height / 2 + 130px; width: parent.width;
-            text: Sys.has-battery ? "Charging · " + Sys.battery + "%" : "Charging";
+            text: Sys.has-battery ? @tr("Charging · ") + Sys.battery + "%" : @tr("Charging");
             color: white; font-family: Theme.display; font-size: 24px; font-weight: 500; horizontal-alignment: center;
         }
         TouchArea { }

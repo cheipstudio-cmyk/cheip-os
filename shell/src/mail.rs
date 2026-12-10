@@ -63,20 +63,36 @@ pub fn cache_dir() -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(home).join(".cache/cheip-mail"))
 }
 
+/// The account, with its password out of the vault. None while the vault
+/// is still locked (the phone has not been unlocked since it started)
 pub fn load_account() -> Option<Account> {
     let f = dir()?.join("account.json");
-    serde_json::from_str(&std::fs::read_to_string(f).ok()?).ok()
+    let mut a: Account = serde_json::from_str(&std::fs::read_to_string(f).ok()?).ok()?;
+    if a.pass.is_empty() {
+        a.pass = crate::vault::get("mail")?;
+    } else if crate::vault::unlocked() {
+        // saved by 0.6.34 with the password in the file: into the vault,
+        // out of the file
+        let _ = save_account(&a);
+    }
+    Some(a)
 }
 
+/// The account in its file (private to the user), the password in the vault
 pub fn save_account(a: &Account) -> io::Result<()> {
     let d = dir().ok_or_else(|| io::Error::other("no home"))?;
     std::fs::create_dir_all(&d)?;
     let f = d.join("account.json");
     let tmp = d.join("account.json.tmp");
+    let mut on_disk = a.clone();
+    // only if the vault took it: a locked vault must not cost the account
+    if crate::vault::set("mail", Some(&a.pass)) {
+        on_disk.pass = String::new();
+    }
     {
         use std::os::unix::fs::OpenOptionsExt;
         let mut o = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
-        o.write_all(serde_json::to_string(a).unwrap_or_default().as_bytes())?;
+        o.write_all(serde_json::to_string(&on_disk).unwrap_or_default().as_bytes())?;
     }
     std::fs::rename(tmp, f)
 }
@@ -85,6 +101,7 @@ pub fn forget_account() {
     if let Some(d) = dir() {
         let _ = std::fs::remove_file(d.join("account.json"));
     }
+    crate::vault::set("mail", None);
     if let Some(c) = cache_dir() {
         let _ = std::fs::remove_dir_all(c);
     }
@@ -160,6 +177,7 @@ fn lit_len(s: &str) -> Option<usize> {
 
 impl Imap {
     pub fn connect(acc: &Account) -> io::Result<Imap> {
+        net_allowed()?;
         let s = tcp(&acc.imap_host, acc.imap_port)?;
         let t = wrap(&acc.imap_host, s)?;
         Imap::start(Box::new(t), acc)
@@ -1004,7 +1022,17 @@ fn smtp_cmd<S: Read + Write>(s: &mut S, c: &str, ok: &[u16]) -> io::Result<Strin
     }
 }
 
+/// Settings > Apps > Mail > Network
+fn net_allowed() -> io::Result<()> {
+    if crate::perms::allowed("mail", "net") {
+        Ok(())
+    } else {
+        Err(io::Error::other("Network is turned off for Mail in Settings > Apps"))
+    }
+}
+
 pub fn send(acc: &Account, to: &[String], msg: &[u8]) -> io::Result<()> {
+    net_allowed()?;
     let mut plain = tcp(&acc.smtp_host, acc.smtp_port)?;
     if acc.smtp_port == 465 {
         return smtp_session(Box::new(wrap(&acc.smtp_host, plain)?), true, acc, to, msg);
@@ -1422,7 +1450,7 @@ mod tests {
             mk(
                 12,
                 "",
-                "From: =?UTF-8?B?R2hvZnJhbiDDqA==?= <g@example.com>\nTo: me@example.it, altro@example.org\nCc: terzo@example.net\nSubject: =?UTF-8?Q?Perch=C3=A9_no?=\nDate: Wed, 2 Dec 2026 18:00:00 +0100\nMessage-ID: <b2@example.com>\nReferences: <a0@example.com>\nMIME-Version: 1.0\nContent-Type: multipart/alternative; boundary=\"B1\"\n\n--B1\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\nCi vediamo gioved=C3=AC\n--B1\nContent-Type: text/html; charset=utf-8\n\n<p>Ci vediamo <b>gioved&igrave;</b></p>\n--B1--\n",
+                "From: =?UTF-8?B?VG9tIMOo?= <g@example.com>\nTo: me@example.it, altro@example.org\nCc: terzo@example.net\nSubject: =?UTF-8?Q?Perch=C3=A9_no?=\nDate: Wed, 2 Dec 2026 18:00:00 +0100\nMessage-ID: <b2@example.com>\nReferences: <a0@example.com>\nMIME-Version: 1.0\nContent-Type: multipart/alternative; boundary=\"B1\"\n\n--B1\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\nCi vediamo gioved=C3=AC\n--B1\nContent-Type: text/html; charset=utf-8\n\n<p>Ci vediamo <b>gioved&igrave;</b></p>\n--B1--\n",
             ),
             mk(
                 13,
@@ -1493,7 +1521,7 @@ mod tests {
         assert!(r11.snippet.starts_with("Prima riga. .punto a inizio riga fine {5}"), "{}", r11.snippet);
         assert_eq!(r11.date, 1796113800);
         let r12 = &rows[2];
-        assert_eq!((r12.from.as_str(), r12.subject.as_str(), r12.snippet.as_str()), ("Ghofran è", "Perché no", "Ci vediamo giovedì"));
+        assert_eq!((r12.from.as_str(), r12.subject.as_str(), r12.snippet.as_str()), ("Tom è", "Perché no", "Ci vediamo giovedì"));
         assert!(!r12.seen);
         let r13 = &rows[1];
         assert!(r13.attach && r13.flag);

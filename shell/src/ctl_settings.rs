@@ -146,7 +146,7 @@ fn bt_tap(ui: &AppWindow, mac: &str) {
 const CUSTOM: [&str; 10] = ["wifi", "sound", "battery", "storage", "android", "update", "appinfo", "style", "display", "keyboard"];
 
 fn row(kind: i32, key: &str, title: &str, sub: &str, glyph: SharedString, on: bool, value: f32) -> SRow {
-    SRow { kind, key: key.into(), title: title.into(), subtitle: sub.into(), glyph, on, value }
+    SRow { kind, key: key.into(), title: crate::i18n::tr(title).into(), subtitle: crate::i18n::tr(sub).into(), glyph, on, value }
 }
 fn h(t: &str) -> SRow {
     row(0, "", t, "", "".into(), false, 0.0)
@@ -274,7 +274,9 @@ fn idle_states() -> Vec<String> {
 
 /// Graphics overclock offered: the device tree the helper patches is there
 fn gpu_oc_available() -> bool {
-    std::path::Path::new("/boot/qcom-msm8926-microsoft-superman-lte.dtb").exists()
+    ["qcom-msm8926-microsoft-superman-lte.dtb", "qcom-msm8926-microsoft-tesla.dtb", "qcom-msm8226-microsoft-dempsey.dtb"]
+        .iter()
+        .any(|d| std::path::Path::new("/boot").join(d).exists())
 }
 
 /// Graphics overclock armed: the helper's flag (live), the pref (demo)
@@ -294,13 +296,50 @@ fn cpu_khz(st: &State, steps: &[u32]) -> u32 {
 fn val(k: &str, t: &str, sub: &str) -> SRow {
     row(3, k, t, sub, "".into(), false, 0.0)
 }
-/// RAM swap sizes on the slider (MB, label): all compressed in memory. No
-/// swap file any more: on the microSD it made the phone stall for minutes
-const ZRAM_STEPS: [(u32, &str); 5] = [(0, "Off"), (256, "256 MB"), (512, "512 MB"), (768, "768 MB"), (1024, "1 GB")];
+/// RAM swap sizes on the slider, in MB: off, then a quarter, half, three
+/// quarters and all of this device's memory (rounded up to a whole GB, so
+/// the Lumia's 738 MB keeps 256, 512, 768 MB and 1 GB; a 6 GB phone gets
+/// 1.5, 3, 4.5 and 6 GB). All compressed in memory. No swap file any more:
+/// on the microSD it made the phone stall for minutes
+fn zram_steps() -> [u32; 5] {
+    static BASE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| {
+        let mb = std::fs::read_to_string("/proc/meminfo")
+            .ok()
+            .and_then(|t| t.lines().find(|l| l.starts_with("MemTotal:")).and_then(|l| l.split_whitespace().nth(1).and_then(|k| k.parse::<u32>().ok())))
+            .map(|kb| kb / 1024)
+            .unwrap_or(1024);
+        (mb.div_ceil(1024) * 1024).clamp(1024, 8192)
+    });
+    [0, base / 4, base / 2, base * 3 / 4, base]
+}
+
+fn mb_label(mb: u32) -> String {
+    match mb {
+        0 => "Off".into(),
+        m if m < 1024 => format!("{m} MB"),
+        m if m % 1024 == 0 => format!("{} GB", m / 1024),
+        m => format!("{:.1} GB", m as f32 / 1024.0),
+    }
+}
+
+/// The swap size a device starts with: half its memory, 1 GB at least, 4 GB
+/// at most (the same sum as the service does at boot)
+fn zram_default_mb() -> u32 {
+    let base = zram_steps()[4];
+    (base / 2).clamp(1024, 4096)
+}
+
 fn zram_step(st: &State) -> usize {
-    let cur = opt(st, "zram");
-    // 2 to 4 GB from 0.6.26 (with the swap file) are 1 GB now
-    ZRAM_STEPS.iter().position(|z| z.1 == cur).unwrap_or(if cur == "Off" { 0 } else { 4 })
+    let steps = zram_steps();
+    // chosen on the slider: kept as its label ("1 GB"; 2 to 4 GB from 0.6.26,
+    // with the swap file, are the top step now)
+    if let Some(cur) = st.store.data.prefs.get("zram") {
+        return steps.iter().position(|m| mb_label(*m) == *cur).unwrap_or(if cur == "Off" { 0 } else { 4 });
+    }
+    // never touched: what the system uses
+    let mb = std::fs::read_to_string("/var/lib/cheip/zram").ok().and_then(|t| t.trim().parse::<u32>().ok()).unwrap_or_else(zram_default_mb);
+    (0..5).min_by_key(|&i| (steps[i] as i64 - mb as i64).abs()).unwrap_or(4)
 }
 thread_local! { static ZRAM_GEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
 
@@ -339,6 +378,10 @@ const OPTIONS: [(&str, &[&str]); 8] = [
 ];
 
 fn opt(st: &State, k: &str) -> String {
+    if k == "lang" {
+        let cur = crate::i18n::current();
+        return crate::i18n::languages().iter().find(|(c, _)| *c == cur).map(|(_, n)| n.to_string()).unwrap_or_else(|| "English".into());
+    }
     if let Some(v) = st.store.data.prefs.get(k) {
         return v.clone();
     }
@@ -350,6 +393,7 @@ fn opt(st: &State, k: &str) -> String {
         "gridcols" => "4 columns, rows that fit".into(),
         "iconsize" => "Normal".into(),
         "lock_right" => "Camera".into(),
+        "lang" => crate::i18n::languages().iter().map(|(_, n)| n.to_string()).collect(),
         _ => OPTIONS.iter().find(|(n, _)| *n == k).map(|(_, v)| v[0].to_string()).unwrap_or_default(),
     }
 }
@@ -375,6 +419,7 @@ fn opt_list(ui: &AppWindow, _st: &State, k: &str) -> Vec<String> {
 
 fn opt_title(k: &str) -> &'static str {
     match k {
+        "lang" => "Languages",
         "lock_left" => "Left shortcut",
         "lock_right" => "Right shortcut",
         "lockscreen" => "Notifications on the lock screen",
@@ -388,6 +433,33 @@ fn opt_title(k: &str) -> &'static str {
 
 /// A choice from the sheet: saved and applied
 fn opt_picked(ui: &AppWindow, s: &mut State, k: &str, val: &str) {
+    if k == "lang" {
+        let Some(code) = crate::i18n::languages().iter().find(|(_, n)| *n == val).map(|(c, _)| c.to_string()) else { return };
+        s.store.data.prefs.insert("lang".into(), code.clone());
+        s.store.save();
+        // a moment of "Changing language" first, so the switch never looks
+        // like a freeze; then every word changes in place, no restart
+        let g = ui.global::<Settings>();
+        g.set_lang_busy(true);
+        let w = ui.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(80), move || {
+            crate::i18n::set(&code);
+            let Some(ui) = w.upgrade() else { return };
+            if let Some(st) = shared() {
+                if let Ok(s) = st.try_borrow() {
+                    crate::controller::push_all(&ui, &s);
+                    show(&ui, &s);
+                }
+            }
+            let w2 = ui.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+                if let Some(ui) = w2.upgrade() {
+                    ui.global::<Settings>().set_lang_busy(false);
+                }
+            });
+        });
+        return;
+    }
     s.store.data.prefs.insert(k.to_string(), val.to_string());
     if k == "powerapp" {
         s.store.data.prefs.insert("powercam".into(), if val == "Off" { "0" } else { "1" }.into());
@@ -416,7 +488,7 @@ pub fn shortcut_target(ui: &AppWindow, label: &str) -> String {
         "Flashlight" => "torcia".into(),
         "Camera" => "camera".into(),
         "None" | "Off" | "" => String::new(),
-        name => ui.global::<Shell>().get_apps().iter().find(|a| a.name.as_str() == name).map(|a| a.id.to_string()).unwrap_or_default(),
+        name => ui.global::<Shell>().get_apps().iter().find(|a| a.name.as_str() == name || a.name.as_str() == crate::i18n::tr(name)).map(|a| a.id.to_string()).unwrap_or_default(),
     }
 }
 
@@ -491,6 +563,7 @@ pub fn lock_hash(code: &str) -> String {
 pub fn apply_lock(ui: &AppWindow, st: &State) {
     let s = ui.global::<Sys>();
     s.set_lock_type(lock_type(st));
+    s.set_lock_len(st.store.data.prefs.get("lock_len").and_then(|v| v.parse().ok()).unwrap_or(0));
     let l = shortcut_target(ui, &opt(st, "lock_left"));
     let r = shortcut_target(ui, &opt(st, "lock_right"));
     s.set_lock_left_glyph(shortcut_glyph(ui, &l));
@@ -509,6 +582,9 @@ fn lock_choose(ui: &AppWindow, st: &mut State, kind: i32) {
     if kind == 0 {
         st.store.data.prefs.insert("lock_type".into(), "0".into());
         st.store.data.prefs.remove("lock_hash");
+        // the saved passwords stay, no longer behind a code
+        #[cfg(feature = "native")]
+        crate::vault::set_pin(None);
         st.store.save();
         apply_lock(ui, st);
         toast(ui, "Screen lock: swipe");
@@ -605,9 +681,22 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 .collect();
             ("All apps".into(), v)
         }
-        "notifications" => ("Notifications".into(), vec![
-            sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")),
-        ]),
+        "notifications" => {
+            // Do Not Disturb, then every app with its own switch
+            let mut v = vec![sw("t:dnd", "Do Not Disturb", "Silences calls and alerts", t("dnd")), h("Apps")];
+            for (id, name, _) in crate::controller::SYSTEM_APPS.iter().filter(|a| !crate::controller::removed(a.0)) {
+                let on = !crate::controller::notif_off(st, id);
+                // Settings speaks for the system: updates of Cheip OS, Android starting
+                let (name, what) = match *id {
+                    "settings" => ("System and updates", "Updates of Cheip OS, Android"),
+                    "store" => (*name, "App updates"),
+                    "files" => (*name, "Downloads"),
+                    _ => (*name, ""),
+                };
+                v.push(row(2, &format!("n:{id}"), name, if on { what } else { "Off" }, crate::controller::glyph(ui, id), on, 0.0));
+            }
+            ("Notifications".into(), v)
+        }
         // The Display page on screen is drawn by hand in settings.slint: these
         // rows mirror it, so that search finds its entries
         "display" => ("Display & touch".into(), vec![
@@ -645,6 +734,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
         "security" => ("Security & privacy".into(), vec![
             h("Device unlock"),
             nav("nav:lockscreen", "Lock screen", lock_label(st), i.get_lock_f()),
+            val("", "Saved passwords", if lock_type(st) == 0 { "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them" } else { "Encrypted, opened only by your PIN or pattern after a restart" }),
             h("Privacy"),
             note(crate::system::dev_str("No account, no ads, no tracking: nothing about you leaves the phone")),
         ]),
@@ -668,14 +758,14 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             let sysg = ui.global::<Sys>();
             let (zu, zt, fu, ft) = if st.live { sys::swap_parts() } else { (65, 512, 0, 0) };
             let mut v = vec![
-                val("", "Languages", "English (United States)"),
-                nav("nav:gestures", "Gestures", &format!("Press power twice: {}", if opt(st, "powerapp") == "Off" { "nothing".to_string() } else { opt(st, "powerapp") }), i.get_gesture_f()),
+                val("opt:lang", "Languages", &opt(st, "lang")),
+                nav("nav:gestures", "Gestures", &format!("{}: {}", crate::i18n::tr("Press power twice"), if opt(st, "powerapp") == "Off" { crate::i18n::tr("nothing") } else { crate::i18n::tr(&opt(st, "powerapp")) }), i.get_gesture_f()),
                 nav("nav:keyboard", "Keyboard", "Vibration, key popup", i.get_keyboard_f()),
                 nav("nav:datetime", "Date & time", &ui.global::<Settings>().get_timezone(), i.get_clock_f()),
                 nav("nav:update", "System update", "", i.get_update_f()),
                 // memory: the choice first, then what it does right now
                 h("Memory"),
-                sl("sl:zram", &format!("RAM swap: {}", ZRAM_STEPS[zram_step(st)].1), zram_step(st) as f32 / 4.0),
+                sl("sl:zram", &format!("RAM swap: {}", mb_label(zram_steps()[zram_step(st)])), zram_step(st) as f32 / 4.0),
                 note("More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"),
                 val("", "RAM", &format!("{} of {} MB in use", sysg.get_mem_used(), sysg.get_mem_total())),
                 // one line for the whole swap: the same total as the widget and recent apps
@@ -687,7 +777,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
             v.extend([
                 h("Performance"),
                 if sysg.get_eco_on() {
-                    val("", "Battery Saver on", "2 cores, a lower top speed and slower graphics, until you turn it off")
+                    val("", "Battery Saver on", &format!("{}, {}", crate::system::saver_words(), crate::i18n::tr("slower graphics, until you turn it off")))
                 } else {
                     {
                         let steps = cpu_steps(st);
@@ -958,7 +1048,7 @@ fn show(ui: &AppWindow, st: &State) {
                 bt_job(ui, || None);
             }
             let (title, rows) = build(ui, st, &p);
-            g.set_title(crate::system::dev_text(&title).into());
+            g.set_title(crate::system::dev_text(&crate::i18n::tr(&title)).into());
             g.set_rows(model(rows));
             g.set_page("gen".into());
         }
@@ -1044,6 +1134,68 @@ pub fn go(ui: &AppWindow, page: &str) {
     ui.global::<Settings>().set_page(page.into());
 }
 
+fn perm_row(key: &str, label: &str, hint: &str, on: bool) -> crate::OptRow {
+    crate::OptRow { key: key.into(), label: label.into(), hint: hint.into(), kind: 0, on, choices: slint::ModelRc::default(), sel: 0 }
+}
+
+/// What an Android app can be given, as Android names it to people
+const ANDROID_PERMS: [(&str, &str); 8] = [
+    ("cam", "Camera"),
+    ("mic", "Microphone"),
+    ("loc", "Location"),
+    ("contacts", "Contacts"),
+    ("files", "Photos and files"),
+    ("notif", "Notifications"),
+    ("phone", "Phone"),
+    ("sms", "SMS"),
+];
+
+/// The permissions of the app on the App info page. A Linux app: camera,
+/// microphone and network, kept by the sandbox it starts in. An Android
+/// app: what it asks for, read from Android (which has to be running) and
+/// switched there
+fn app_perms(ui: &AppWindow, id: &str, android: bool) {
+    let set = ui.global::<Settings>();
+    if !android {
+        let rows: Vec<crate::OptRow> = crate::perms::of(id).into_iter().map(|(k, name, hint)| perm_row(k, name, hint, crate::perms::allowed(id, k))).collect();
+        set.set_info_perm_note(if rows.is_empty() { "" } else { "A change counts the next time the app starts" }.into());
+        set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
+        return;
+    }
+    set.set_info_perms(slint::ModelRc::default());
+    #[cfg(feature = "native")]
+    {
+        if !crate::system::android_booted() {
+            set.set_info_perm_note(crate::i18n::tr("Start Android (open any Android app) to see and change what this app may use").into());
+            return;
+        }
+        set.set_info_perm_note(crate::i18n::tr("Reading from Android…").into());
+        let pkg = id.to_string();
+        std::thread::spawn(move || {
+            let out = std::process::Command::new("doas").args(["-n", "/usr/libexec/cheip/cheip-helper", "android", "perms", &pkg]).output();
+            let text = out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = crate::controller::ui_handle() else { return };
+                let set = ui.global::<Settings>();
+                // the page may show another app by now
+                if set.get_info_id().as_str() != pkg {
+                    return;
+                }
+                let Some(text) = text else {
+                    set.set_info_perm_note(crate::i18n::tr("Android did not answer. Open the app once and come back").into());
+                    return;
+                };
+                let has = |w: &str, k: &str| text.lines().any(|l| l.trim() == format!("{w} {k}"));
+                let rows: Vec<crate::OptRow> = ANDROID_PERMS.iter().filter(|(k, _)| has("req", k)).map(|(k, name)| perm_row(k, name, "", has("on", k))).collect();
+                set.set_info_perm_note(if rows.is_empty() { "This app asks for nothing" } else { "Network cannot be switched for one Android app" }.into());
+                set.set_info_perms(slint::ModelRc::new(slint::VecModel::from(rows)));
+            });
+        });
+    }
+    #[cfg(not(feature = "native"))]
+    set.set_info_perm_note("".into());
+}
+
 /// The name this device goes by: About, Bluetooth, the network
 pub fn device_name(st: &State) -> String {
     st.store.data.prefs.get("devname").cloned().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| crate::system::dev_text("Cheip phone"))
@@ -1057,6 +1209,39 @@ fn clean_name(t: &str) -> String {
 }
 
 pub fn wire(ui: &AppWindow, st: &Shared) {
+    // the language chosen in Settings > System > Language
+    if let Ok(s) = st.try_borrow() {
+        if let Some(l) = s.store.data.prefs.get("lang") {
+            crate::i18n::set(l);
+        }
+    }
+    ui.global::<Settings>().on_info_perm(|key, on| {
+        let Some(ui) = crate::controller::ui_handle() else { return };
+        let set = ui.global::<Settings>();
+        let id = set.get_info_id().to_string();
+        let android = set.get_info_android();
+        if !android {
+            crate::perms::set(&id, key.as_str(), on);
+            app_perms(&ui, &id, false);
+            return;
+        }
+        #[cfg(feature = "native")]
+        {
+            let key = key.to_string();
+            std::thread::spawn(move || {
+                let ok = crate::system::helper(&["android", "perm", &id, &key, if on { "on" } else { "off" }]);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(ui) = crate::controller::ui_handle() else { return };
+                    if !ok {
+                        toast(&ui, "Android did not change it");
+                    }
+                    if ui.global::<Settings>().get_info_id().as_str() == id {
+                        app_perms(&ui, &id, true);
+                    }
+                });
+            });
+        }
+    });
     ui.global::<Settings>().on_name_done({
         let w = ui.as_weak();
         move |t| {
@@ -1101,11 +1286,54 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     let s = ui.global::<Settings>();
     apply_lock(ui, &st.borrow());
     apply_grid(ui, &st.borrow());
+    #[cfg(feature = "native")]
+    crate::vault::start();
     ui.global::<Sys>().on_lock_check(|code| {
-        let Some(st) = shared() else { return false };
-        let Ok(st) = st.try_borrow() else { return false };
-        st.store.data.prefs.get("lock_hash").map(|h| *h == lock_hash(code.as_str())).unwrap_or(false)
+        let ok = lock_check(code.as_str());
+        // the PIN's length, learnt at the first right code (locks set before
+        // 0.6.35): from then on the keypad unlocks at the last digit, no OK
+        if ok && code.chars().all(|c| c.is_ascii_digit()) {
+            if let Some(st) = shared() {
+                if let Ok(mut st) = st.try_borrow_mut() {
+                    if lock_type(&st) == 1 && !st.store.data.prefs.contains_key("lock_len") {
+                        st.store.data.prefs.insert("lock_len".into(), code.chars().count().to_string());
+                        st.store.save();
+                        if let Some(ui) = crate::controller::ui_handle() {
+                            ui.global::<Sys>().set_lock_len(code.chars().count() as i32);
+                        }
+                    }
+                }
+            }
+        }
+        ok
     });
+    fn lock_check(code: &str) -> bool {
+        let Some(st) = shared() else { return false };
+        // The vault knows the code: its key opens with it and with nothing
+        // else, and that also opens the saved passwords for this session
+        #[cfg(feature = "native")]
+        if crate::vault::has_pin() {
+            return crate::vault::check_pin(code);
+        }
+        let Ok(mut st) = st.try_borrow_mut() else { return false };
+        let kept = st.store.data.prefs.get("lock_hash").cloned();
+        // the vault file is gone (storage cleaned by hand) while the lock
+        // says it lives there: no code could ever be right. The phone opens,
+        // the passwords it held are lost with it
+        if kept.as_deref() == Some("vault") {
+            eprintln!("lock: the vault is missing, the screen lock cannot be checked");
+            return true;
+        }
+        let ok = kept.is_some_and(|h| h == lock_hash(code));
+        // a lock from 0.6.34 or older (a plain hash of the code in the
+        // preferences): moved into the vault at the first right code
+        #[cfg(feature = "native")]
+        if ok && crate::vault::unlocked() && crate::vault::set_pin(Some(code)) {
+            st.store.data.prefs.insert("lock_hash".into(), "vault".into());
+            st.store.save();
+        }
+        ok
+    }
     s.on_lock_verified(with!(ui, st, |ui, s| {
         let kind = LOCK_NEXT.with(|n| n.get());
         lock_choose(&ui, &mut s, kind);
@@ -1113,7 +1341,19 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     }));
     s.on_lock_set(with!(ui, st, |ui, s, kind, code| {
         s.store.data.prefs.insert("lock_type".into(), kind.to_string());
-        s.store.data.prefs.insert("lock_hash".into(), lock_hash(code.as_str()));
+        // how many digits: the keypad unlocks as soon as the last one is typed
+        if kind == 1 {
+            s.store.data.prefs.insert("lock_len".into(), code.chars().count().to_string());
+        } else {
+            s.store.data.prefs.remove("lock_len");
+        }
+        // the code goes into the vault (it wraps the key of the saved
+        // passwords); only where there is none, the old salted hash
+        #[cfg(feature = "native")]
+        let in_vault = crate::vault::unlocked() && crate::vault::set_pin(Some(code.as_str()));
+        #[cfg(not(feature = "native"))]
+        let in_vault = false;
+        s.store.data.prefs.insert("lock_hash".into(), if in_vault { "vault".into() } else { lock_hash(code.as_str()) });
         s.store.save();
         apply_lock(&ui, &s);
         toast(&ui, if kind == 1 { "PIN set" } else { "Pattern set" });
@@ -1182,6 +1422,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             set.set_info_android(android);
             set.set_info_kind((if android { "Android app" } else if id.starts_with("linux.") { "Linux app" } else { "System app" }).into());
             set.set_info_glyph(glyph(&ui, id));
+            app_perms(&ui, id, android);
             push_page(&ui, &s, "appinfo");
         } else if let Some(k) = key.strip_prefix("opt:") {
             // a list to choose from, as a sheet (was: tap to cycle)
@@ -1190,14 +1431,14 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let cur = opt(&s, k);
                 let g = ui.global::<Settings>();
                 g.set_choice_key(k.into());
-                g.set_choice_title(opt_title(k).into());
+                g.set_choice_title(crate::i18n::tr(opt_title(k)).into());
                 g.set_choice_cur(list.iter().position(|x| *x == cur).map(|p| p as i32).unwrap_or(-1));
                 g.set_choice_items(slint::ModelRc::new(slint::VecModel::from(list.into_iter().map(slint::SharedString::from).collect::<Vec<_>>())));
                 g.set_choice_open(true);
             }
         } else if key == "act:devname" {
             let g = ui.global::<Settings>();
-            g.set_name_title("Device name".into());
+            g.set_name_title(crate::i18n::tr("Device name").into());
             g.set_name_text(device_name(&s).into());
             g.set_name_open(true);
         } else if key == "act:build" {
@@ -1335,6 +1576,18 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
         let key = key.to_string();
         if let Some(id) = key.strip_prefix("t:") {
             ui.global::<Sys>().invoke_toggle(id.into());
+        } else if let Some(id) = key.strip_prefix("n:") {
+            // notifications of one app: the same list the app's own options use
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                let mut l: Vec<String> = s.store.data.prefs.get("notif_off").cloned().unwrap_or_default().split(',').filter(|x| !x.is_empty() && *x != id).map(String::from).collect();
+                if !on {
+                    l.push(id.to_string());
+                }
+                s.store.data.prefs.insert("notif_off".into(), l.join(","));
+                s.store.save();
+                show(&ui, &s);
+            }
         } else if key == "ch:test" {
             // the update channel lives in the system (helper): apk repository and manifest
             let live = shared().map(|st| st.borrow().live).unwrap_or(false);
@@ -1390,7 +1643,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let live = s.live;
                 drop(s);
                 if live {
-                    let _ = std::fs::remove_file("/var/lib/cheip/oc-gpu-crashed");
+                    crate::system::flag("oc-gpu-crashed", false);
                     busy_while("x:gpuoc", move || { crate::system::helper(&["gpu-overclock", if on { "on" } else { "off" }]); });
                 }
                 toast(&ui, if on { "Graphics overclock on from the next restart" } else { "Graphics overclock off from the next restart" });
@@ -1405,7 +1658,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 let live = s.live;
                 drop(s);
                 if live {
-                    let _ = std::fs::remove_file("/var/lib/cheip/oc-crashed");
+                    crate::system::flag("oc-crashed", false);
                     busy_while("x:overclock", move || {
                         crate::system::helper(&["overclock", if on { "on" } else { "off" }]);
                         if on {
@@ -1484,7 +1737,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
             if let Some(st) = crate::controller::shared() {
                 let mut st = st.borrow_mut();
                 if zram_step(&st) != step {
-                    st.store.data.prefs.insert("zram".into(), ZRAM_STEPS[step].1.to_string());
+                    st.store.data.prefs.insert("zram".into(), mb_label(zram_steps()[step]));
                     st.store.save();
                     let live = st.live;
                     drop(st);
@@ -1494,7 +1747,7 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                         let g = ZRAM_GEN.with(|c| { c.set(c.get() + 1); c.get() });
                         slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
                             if ZRAM_GEN.with(|c| c.get()) == g {
-                                let mb = ZRAM_STEPS[step].0;
+                                let mb = zram_steps()[step];
                                 busy_while("sl:zram", move || {
                                     sys::helper(&["zram", &mb.to_string()]);
                                 });

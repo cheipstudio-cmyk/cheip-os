@@ -70,6 +70,11 @@ fn push_labels(ui: &AppWindow, s: &St) {
     c.set_front(cam.front);
     let rears = s.cams.iter().filter(|c| !c.front).count();
     c.set_lens(if !cam.front && rears > 1 { cam.lens_label().into() } else { "".into() });
+    // every lens on the side in use, as pills over the picture
+    let side: Vec<usize> = (0..s.cams.len()).filter(|&i| s.cams[i].front == cam.front).collect();
+    let labels: Vec<slint::SharedString> = side.iter().map(|&i| s.cams[i].lens_label().into()).collect();
+    c.set_lens_cur(side.iter().position(|&i| i == s.idx).unwrap_or(0) as i32);
+    c.set_lenses(slint::ModelRc::new(slint::VecModel::from(labels)));
     c.set_can_flip(s.cams.iter().any(|c| c.front) && rears > 0);
     c.set_has_flash(!cam.front && camera::torch_led().is_some());
 }
@@ -92,6 +97,12 @@ fn stop_all(ui: &AppWindow, s: &mut St) {
 
 fn start_preview(ui: &AppWindow, s: &mut St) {
     let Some(cam) = s.cams.get(s.idx).cloned() else { return };
+    // Settings > Apps > Camera: the camera itself can be turned off
+    if !crate::perms::allowed("camera", "cam") {
+        ui.global::<Cam>().set_message(crate::i18n::tr("The camera is turned off for this app in Settings > Apps").into());
+        s.retry_at = Some(Instant::now() + Duration::from_secs(3));
+        return;
+    }
     s.ui_rot = crate::ctl_rotate::current();
     let rot = total_rot(&cam, s.ui_rot);
     match Preview::start(&cam, rot, cam.front, None, on_frame) {
@@ -118,7 +129,7 @@ fn start_recording(ui: &AppWindow, s: &mut St) {
     let path = camera::new_path("Videos", "VID", "mp4");
     s.ui_rot = crate::ctl_rotate::current();
     let rot = total_rot(&cam, s.ui_rot);
-    let audio = REC_AUDIO.load(Ordering::Relaxed);
+    let audio = REC_AUDIO.load(Ordering::Relaxed) && crate::perms::allowed("camera", "mic");
     let rec = Rec { path: &path, rot, audio };
     match Preview::start(&cam, rot, cam.front, Some(rec), on_frame) {
         Ok(p) => {
@@ -138,7 +149,7 @@ fn start_recording(ui: &AppWindow, s: &mut St) {
                 REC_AUDIO.store(false, Ordering::Relaxed);
                 start_recording(ui, s);
             } else {
-                ui.global::<Cam>().set_message("Video recording is not available".into());
+                ui.global::<Cam>().set_message(crate::i18n::tr("Video recording is not available").into());
             }
         }
     }
@@ -174,6 +185,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
     CAPTURING.store(true, Ordering::Release);
     stop_preview(s);
     let rot = total_rot(&cam, crate::ctl_rotate::current());
+    let wide = c.get_aspect() == 1;
     let flash = c.get_flash() == 1 && !cam.front;
     let torch = c.get_flash() == 2 && !cam.front;
     std::thread::spawn(move || {
@@ -188,6 +200,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
         CAPTURING.store(false, Ordering::Release);
         let res = got.and_then(|(w, h, data)| {
             let path = camera::new_path("Pictures", "IMG", "jpg");
+            let (w, h, data) = if wide { camera::crop_16_9(w, h, data) } else { (w, h, data) };
             camera::save_jpeg(w, h, data, rot, &path).map(|thumb| (path, thumb))
         });
         let _ = slint::invoke_from_event_loop(move || {
@@ -202,7 +215,7 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
                 }
                 Err(e) => {
                     eprintln!("camera: photo failed: {e}");
-                    c.set_message("The photo could not be taken".into());
+                    c.set_message(crate::i18n::tr("The photo could not be taken").into());
                 }
             }
             if torch {
@@ -210,6 +223,53 @@ fn take_photo(ui: &AppWindow, s: &mut St) {
             }
         });
     });
+}
+
+fn pref_i(key: &str) -> i32 {
+    crate::controller::shared().and_then(|st| st.try_borrow().ok().and_then(|s| s.store.data.prefs.get(key).and_then(|v| v.parse().ok()))).unwrap_or(0)
+}
+
+fn set_pref_i(key: &str, v: i32) {
+    if let Some(st) = crate::controller::shared() {
+        if let Ok(mut st) = st.try_borrow_mut() {
+            st.store.data.prefs.insert(key.into(), v.to_string());
+            st.store.save();
+        }
+    }
+}
+
+thread_local! {
+    static COUNT: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
+
+/// The self-timer stops (a second tap on the shutter, leaving the app)
+fn stop_countdown(ui: &AppWindow) {
+    COUNT.with(|c| c.borrow_mut().take());
+    ui.global::<Cam>().set_counting(0);
+}
+
+/// The self-timer: the seconds over the picture, then the photo
+fn start_countdown(ui: &AppWindow, secs: i32) {
+    ui.global::<Cam>().set_counting(secs);
+    let t = slint::Timer::default();
+    t.start(slint::TimerMode::Repeated, Duration::from_secs(1), || {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let sh = ui.global::<Shell>();
+        if !(sh.get_app_open() && sh.get_app_id() == "camera") {
+            stop_countdown(&ui);
+            return;
+        }
+        let left = c.get_counting() - 1;
+        if left > 0 {
+            c.set_counting(left);
+            ui.global::<Shell>().invoke_haptic();
+            return;
+        }
+        stop_countdown(&ui);
+        ST.with(|st| take_photo(&ui, &mut st.borrow_mut()));
+    });
+    COUNT.with(|c| *c.borrow_mut() = Some(t));
 }
 
 /// Every 250 ms on the interface thread
@@ -228,6 +288,16 @@ fn tick() {
                 c.set_review(false);
             }
             return;
+        }
+        if c.get_level() {
+            match crate::ctl_rotate::roll_deg() {
+                Some(r) => {
+                    // a little smoothing: the sensor is read four times a second
+                    c.set_roll(if c.get_roll_ok() { c.get_roll() * 0.4 + r * 0.6 } else { r });
+                    c.set_roll_ok(true);
+                }
+                None => c.set_roll_ok(false),
+            }
         }
         let running = s.preview.as_ref().map(|p| (p.error(), p.recording, p.elapsed()));
         if let Some((err, recording, elapsed)) = running {
@@ -248,7 +318,7 @@ fn tick() {
                         stop_recording(&ui, &mut s);
                     }
                     stop_preview(&mut s);
-                    c.set_message("Camera stopped".into());
+                    c.set_message(crate::i18n::tr("Camera stopped").into());
                     s.retry_at = Some(Instant::now() + Duration::from_secs(3));
                 }
                 return;
@@ -328,9 +398,52 @@ pub fn wire(ui: &AppWindow, live: bool) {
                     start_recording(&ui, &mut s);
                 }
             } else {
-                take_photo(&ui, &mut s);
+                let c = ui.global::<Cam>();
+                if c.get_counting() > 0 {
+                    stop_countdown(&ui);
+                } else if c.get_timer() > 0 && !c.get_busy() {
+                    start_countdown(&ui, c.get_timer());
+                } else {
+                    take_photo(&ui, &mut s);
+                }
             }
         });
+    });
+    c.set_timer(match pref_i("cam_timer") { 3 => 3, 10 => 10, _ => 0 });
+    c.set_aspect(pref_i("cam_aspect").clamp(0, 1));
+    c.set_grid(pref_i("cam_grid") == 1);
+    c.set_level(pref_i("cam_level") == 1);
+    c.on_timer_next(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let t = match c.get_timer() { 0 => 3, 3 => 10, _ => 0 };
+        c.set_timer(t);
+        set_pref_i("cam_timer", t);
+    });
+    c.on_aspect_next(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let a = 1 - c.get_aspect().clamp(0, 1);
+        c.set_aspect(a);
+        set_pref_i("cam_aspect", a);
+    });
+    c.on_grid_toggle(|| {
+        let Some(ui) = ui_handle() else { return };
+        let c = ui.global::<Cam>();
+        let g = !c.get_grid();
+        c.set_grid(g);
+        set_pref_i("cam_grid", g as i32);
+    });
+    c.on_pick_lens(|i| {
+        let Some(ui) = ui_handle() else { return };
+        let next = ST.with(|st| {
+            let s = st.borrow();
+            let front = s.cams.get(s.idx)?.front;
+            (0..s.cams.len()).filter(|&k| s.cams[k].front == front).nth(i.max(0) as usize)
+        });
+        if let Some(k) = next {
+            switch_to(&ui, k);
+        }
     });
     c.on_flip(|| {
         let Some(ui) = ui_handle() else { return };

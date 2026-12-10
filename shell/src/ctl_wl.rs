@@ -969,8 +969,146 @@ fn trim_background_apps() {
 
 /// Start an outside app on the shell's Wayland socket; its stderr goes to
 /// /run/cheip-app-<app>.log, its processes are remembered for closing
+/// Folders of Cheip OS' own apps that an app from the Store has no business
+/// reading: preferences and the vault, mail, the Telegram session, the
+/// browser's cookies and history
+fn private_dirs() -> Vec<std::path::PathBuf> {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
+    [".local/share/cheip", ".config/cheip", ".local/share/cheip-mail", ".cache/cheip-mail", ".local/share/cheip-novagram", ".local/share/cheip-web", ".cache/cheip-web"]
+        .iter()
+        .map(|d| home.join(d))
+        .filter(|d| d.is_dir())
+        .collect()
+}
+
+/// Linux apps from the Store start inside bubblewrap with those folders
+/// covered by empty ones: the rest of the system is as they expect it.
+/// The browser too, keeping its own folders (`keep`): a page that broke
+/// out of the engine would not find the mail or the Telegram session.
+/// Tried once; where it cannot run (no bubblewrap, no user namespaces in
+/// the kernel) apps start as before
+fn sandbox_args(keep: &str) -> Option<Vec<String>> {
+    // (plain apps work, an app with a sandbox of its own inside works)
+    static OK: std::sync::OnceLock<(bool, bool)> = std::sync::OnceLock::new();
+    let mut a: Vec<String> = vec!["--die-with-parent".into(), "--dev-bind".into(), "/".into(), "/".into()];
+    for d in private_dirs() {
+        if !keep.is_empty() && d.to_string_lossy().contains(keep) {
+            continue;
+        }
+        a.push("--tmpfs".into());
+        a.push(d.to_string_lossy().to_string());
+    }
+    let (plain, nested) = *OK.get_or_init(|| {
+        let run = |inner: &[&str]| {
+            std::process::Command::new("bwrap")
+                .args(&a)
+                .args(inner)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        let plain = run(&["true"]);
+        // the browser's engine starts its own sandbox for every page, with
+        // its own namespaces and /proc: that has to work inside ours
+        let nested = plain && run(&["bwrap", "--unshare-all", "--dev-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "true"]);
+        eprintln!(
+            "wayland: Cheip OS' own data is {} Store apps, {} the browser",
+            if plain { "hidden from" } else { "open to (no bubblewrap here)" },
+            if nested { "hidden from" } else { "open to" }
+        );
+        (plain, nested)
+    });
+    if keep.is_empty() { plain.then_some(a) } else { nested.then_some(a) }
+}
+
+/// A home of its own for a Store app, as on Android: the app's files
+/// (settings, logins, caches) live in ~/.local/share/cheip-apps/<app> and
+/// that folder is its whole home. It does not see the files of any other
+/// app. The user's own folders (Documents, Downloads, Pictures, Music,
+/// Videos) are shared by all, and the look of the system (GTK settings,
+/// fonts) is readable
+fn own_home(app: &str) -> Vec<String> {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
+    let name: String = app.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+    let own = home.join(".local/share/cheip-apps").join(name);
+    if std::fs::create_dir_all(&own).is_err() {
+        return Vec::new();
+    }
+    let p = |x: &std::path::Path| x.to_string_lossy().to_string();
+    let mut a = vec!["--bind".to_string(), p(&own), p(&home)];
+    for d in ["Documents", "Downloads", "Pictures", "Music", "Videos", "Movies"] {
+        if home.join(d).is_dir() {
+            a.extend(["--bind".to_string(), p(&home.join(d)), p(&home.join(d))]);
+        }
+    }
+    for d in [".config/gtk-3.0", ".config/gtk-4.0", ".config/fontconfig", ".local/share/fonts", ".icons", ".themes"] {
+        if home.join(d).exists() {
+            a.extend(["--ro-bind".to_string(), p(&home.join(d)), p(&home.join(d))]);
+        }
+    }
+    a
+}
+
+/// bubblewrap arguments that put /dev/null in the place of the camera
+/// (video and media devices) or of the sound card's recording devices, for
+/// an app that was not given them. Only the devices themselves: where a
+/// sound server records for the apps (PipeWire, PulseAudio) the microphone
+/// is not closed by this
+fn denied_devices(cam: bool, mic: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut deny = |p: std::path::PathBuf| {
+        out.extend(["--dev-bind".to_string(), "/dev/null".to_string(), p.to_string_lossy().to_string()]);
+    };
+    if cam {
+        for e in std::fs::read_dir("/dev").into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("video") || n.starts_with("media") || n.starts_with("v4l-subdev") {
+                deny(e.path());
+            }
+        }
+    }
+    if mic {
+        for e in std::fs::read_dir("/dev/snd").into_iter().flatten().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("pcm") && n.ends_with('c') {
+                deny(e.path());
+            }
+        }
+    }
+    out
+}
+
 fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
-    let mut c = std::process::Command::new(prog);
+    let boxed = if app.starts_with("linux.") {
+        // camera and microphone only for the apps allowed in their Store page
+        sandbox_args("").map(|mut a| {
+            a.extend(own_home(app));
+            a.extend(denied_devices(!crate::perms::allowed(app, "cam"), !crate::perms::allowed(app, "mic")));
+            if !crate::perms::allowed(app, "net") {
+                a.push("--unshare-net".into());
+            }
+            a
+        })
+    } else if app == "browser" {
+        sandbox_args("cheip-web").map(|mut a| {
+            if !crate::perms::allowed("browser", "net") {
+                a.push("--unshare-net".into());
+            }
+            a
+        })
+    } else {
+        None
+    };
+    let mut c = match &boxed {
+        Some(b) => {
+            let mut c = std::process::Command::new("bwrap");
+            c.args(b).arg("--").arg(prog);
+            c
+        }
+        None => std::process::Command::new(prog),
+    };
     c.args(args);
     c.env("WAYLAND_DISPLAY", &socket)
         .env("XDG_SESSION_TYPE", "wayland")
@@ -996,6 +1134,8 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
     // read-back of every page tile
     if app == "browser" {
         c.env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" });
+        // a tablet: the pages sites make for computers (the shell draws tabs on top)
+        c.env("CHEIP_WEB_DESK", if crate::system::TABLET.load(Ordering::Relaxed) { "1" } else { "0" });
         if BROWSER_STANDBY.swap(false, Ordering::Relaxed) {
             c.env("CHEIP_WEB_STANDBY", "1");
         }
@@ -1721,4 +1861,9 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32) {
         }
         _ => {}
     }
+}
+
+/// The screen is off (standby): background work that only serves the screen waits
+pub fn standby() -> bool {
+    SCREEN_OFF.load(Ordering::Relaxed)
 }

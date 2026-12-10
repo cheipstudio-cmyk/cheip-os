@@ -86,6 +86,10 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             choice("mail_count", "Messages to load", "More takes longer to open a folder", &["20", "40", "80"], num("mail_count", 1)),
             action("mail_signout", "Sign out", "Removes the account and its password from this device"),
         ],
+        "camera" => vec![
+            switch("cam_level", "Level", "A line over the picture that turns with the phone and lights up when it is straight", ui.global::<crate::Cam>().get_level()),
+            switch("cam_grid", "Grid", "Lines at the thirds of the picture", ui.global::<crate::Cam>().get_grid()),
+        ],
         "novagram" => vec![
             switch("notif", "Notifications", "For new messages in chats that are not muted", notif_on("novagram")),
             action("nova_signout", "Sign out", "Removes the account from this device"),
@@ -94,8 +98,37 @@ fn options(ui: &AppWindow, id: &str) -> Vec<OptRow> {
             choice("notes_sort", "Sort notes by", "Pinned notes always stay first", &["Last changed", "Title"], num("notes_sort", 0)),
         ],
         "music" => vec![action("rescan", "Look for new songs", "Music, Downloads and Documents")],
+        "maps" => {
+            #[allow(unused_mut)]
+            let mut v = vec![
+                switch("maps_voice", "Voice guidance", "Each turn said out loud while you are guided", pref("maps_voice").as_deref() != Some("0")),
+                choice("maps_mode", "Way of travel", "What Directions uses first", &["Car", "On foot", "Bike"], num("maps_mode", 0)),
+                choice("maps_look", "Map colours", "", &["Like the system", "Light", "Dark"], num("maps_look", 0)),
+            ];
+            #[cfg(feature = "native")]
+            v.push(action("maps_clear", "Delete the saved map", &format!("{} MB {}", crate::ctl_maps::cache_mb(), crate::i18n::tr("of map kept on the phone for when there is no network"))));
+            v
+        }
         _ => vec![],
     }
+}
+
+/// The app's own options, then what it may use (Settings > Apps shows the
+/// same page): camera, microphone, network, notifications
+fn rows(ui: &AppWindow, id: &str) -> Vec<OptRow> {
+    let mut v = options(ui, id);
+    for (key, name, hint) in crate::perms::of(id) {
+        // notifications: one switch, the same as in Settings > Notifications
+        // (apps that already list it among their options keep that one)
+        if key == "notif" {
+            if !v.iter().any(|r| r.key == "notif") {
+                v.push(switch("notif", name, hint, notif_on(id)));
+            }
+            continue;
+        }
+        v.push(switch(&format!("perm:{key}"), &format!("{name} access"), hint, crate::perms::allowed(id, key)));
+    }
+    v
 }
 
 /// Fill the page for this app and slide it in
@@ -120,13 +153,13 @@ pub fn show(ui: &AppWindow, id: &str) {
     g.set_removable(!fixed);
     g.set_installed(!controller::removed(id));
     g.set_has_update(up.is_some());
-    g.set_options(ModelRc::new(VecModel::from(options(ui, id))));
+    g.set_options(ModelRc::new(VecModel::from(rows(ui, id))));
     g.set_open(true);
 }
 
 fn refresh(ui: &AppWindow) {
     let id = ui.global::<AppOpts>().get_id().to_string();
-    ui.global::<AppOpts>().set_options(ModelRc::new(VecModel::from(options(ui, &id))));
+    ui.global::<AppOpts>().set_options(ModelRc::new(VecModel::from(rows(ui, &id))));
 }
 
 pub fn wire(ui: &AppWindow, _st: &Shared) {
@@ -175,6 +208,32 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 }
             }
             "mail_sig" => save("mail_sig", if on { "1".into() } else { "0".into() }),
+            "maps_voice" => {
+                save("maps_voice", if on { "1".into() } else { "0".into() });
+                #[cfg(feature = "native")]
+                crate::ctl_maps::reapply(&ui);
+            }
+            k if k.starts_with("perm:") => {
+                let what = &k[5..];
+                crate::perms::set(&id, what, on);
+                // the browser is its own program: it starts again to lose or get the network
+                #[cfg(feature = "native")]
+                if id == "browser" && what == "net" {
+                    crate::ctl_wl::kill_app("browser");
+                }
+                if what == "net" && matches!(id.as_str(), "novagram") {
+                    controller::toast(&ui, "Applied when the phone starts again");
+                }
+            }
+            "cam_level" => {
+                ui.global::<crate::Cam>().set_level(on);
+                save("cam_level", (on as i32).to_string());
+            }
+            "cam_grid" => {
+                if ui.global::<crate::Cam>().get_grid() != on {
+                    ui.global::<crate::Cam>().invoke_grid_toggle();
+                }
+            }
             "detox_night" => {
                 ui.global::<crate::DetoxG>().set_night_auto(on);
                 save("detox_night", if on { "1".into() } else { "0".into() });
@@ -195,6 +254,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 save("notes_sort", i.to_string());
                 crate::controller::notes_resort(&ui);
             }
+            "maps_mode" | "maps_look" => {
+                save(key.as_str(), i.to_string());
+                #[cfg(feature = "native")]
+                crate::ctl_maps::reapply(&ui);
+            }
             "wx_unit" => {
                 save("wx_unit", i.to_string());
                 crate::ctl_weather::reapply(&ui);
@@ -210,6 +274,11 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
                 #[cfg(feature = "native")]
                 ui.global::<crate::MailG>().invoke_sign_out();
                 ui.global::<AppOpts>().set_open(false);
+            }
+            "maps_clear" => {
+                #[cfg(feature = "native")]
+                crate::ctl_maps::forget();
+                controller::toast(&ui, "Saved map deleted");
             }
             "nova_signout" => {
                 #[cfg(feature = "native")]

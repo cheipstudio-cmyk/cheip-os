@@ -22,7 +22,8 @@ them: what a device needs goes in its own folder.
 | Port Cheip OS to my device | [docs/OFFICIAL-PORTS.md](docs/OFFICIAL-PORTS.md), then [docs/PORTING.md](docs/PORTING.md). Never written code: [Port it with Claude](docs/PORT-WITH-CLAUDE.md) |
 | Improve a device that is already in | its folder in [devices/](devices/): the README lists what is missing. Talk to its maintainer first |
 | Fix or improve the shell or an app | "Shared system" below, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Translate | English and Italian today: `shell/ui`, `tools/site_build.py`, `site/app.js`. Open an issue first, the translation system is being prepared |
+| Improve one app (Novagram, Maps...) | "Cheip apps" below: each app has its own folder in `apps/` |
+| Translate | [docs/guides/TRANSLATE.md](docs/guides/TRANSLATE.md): one file per language in `translations/` |
 | Report a bug | an issue with the device, the version (Settings, About phone) and the phone report (below) |
 
 ## Device ports
@@ -44,6 +45,25 @@ What goes in the folder, the statuses and the rules are in
 If your device needs a change in the shared system (a script that assumes
 another phone, a missing 64-bit build, a key the shell ignores), open a
 **separate** pull request for it and link it from your port.
+
+## System apps
+
+Every system app (Phone, Messages, Files, Maps, Novagram, Camera, Mail and
+the rest) can be improved by anyone. Where each app lives, the rules they all
+follow (Rust and Slint, Material 3 with the phone's accent colour, upright
+and sideways, fast on 1 GB of RAM, every word translatable) and how two
+people avoid working on the same thing without knowing it are in
+[docs/SYSTEM-APPS.md](docs/SYSTEM-APPS.md). Never written code? [Do it with Claude](docs/APPS-WITH-CLAUDE.md).
+
+In short:
+
+1. Open an issue "Working on an app" (or comment on the open one of that
+   app) before starting.
+2. Start from the latest main, keep the pull request small, update it from
+   main before the review.
+3. Screenshots upright and sideways, a green CI run.
+4. The owner approves every change. It reaches phones with the next Cheip OS
+   update, together with the rest of the system.
 
 ## Shared system
 

@@ -340,7 +340,10 @@ def yt_proxy_start():
                             # are all there is: hand them out at ~100 kB/s
                             # (twice a 360p video's rate) so the player never
                             # sits waiting long enough to give up
-                            if ent.get("alt_pending") and not ent.get("alt_done"):
+                            # The first 1.2 MB go out at full speed: the
+                            # player needs them to start (at 100 kB/s from
+                            # byte 0 a video took 30 s to begin, 09/12)
+                            if pos > 1200000 and ent.get("alt_pending") and not ent.get("alt_done"):
                                 time.sleep(len(b) / 100000)
                 except (BrokenPipeError, ConnectionResetError):
                     return  # the player seeked or closed
@@ -462,6 +465,14 @@ UA = (
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 )
+# On a tablet (CHEIP_WEB_DESK=1, set by the shell, which then draws tabs on
+# top as a computer's browser does): Chrome on Linux, so sites send the
+# pages they make for computers
+UA_DESK = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+DESK = os.environ.get("CHEIP_WEB_DESK") == "1"
 DATA = os.path.join(GLib.get_user_data_dir(), "cheip-web")
 CACHE = os.path.join(GLib.get_user_cache_dir(), "cheip-web")
 SELECT_JS = r"""
@@ -720,7 +731,7 @@ class Engine(Gtk.ApplicationWindow):
     def make_view(self):
         v = WebKit.WebView(network_session=self.session, web_context=self.ctx, user_content_manager=self.ucm)
         s = v.get_settings()
-        s.set_user_agent(UA)
+        s.set_user_agent(UA_DESK if DESK else UA)
         s.set_enable_smooth_scrolling(False)
         s.set_enable_back_forward_navigation_gestures(False)
         s.set_enable_webgl(False)
@@ -744,7 +755,16 @@ class Engine(Gtk.ApplicationWindow):
         v.connect("context-menu", lambda *a: True)
         v.connect("decide-policy", self.on_policy)
         v.connect("notify::uri", self.on_uri_yt)
+        # a video in full screen: the shell hides its bars and gives the
+        # whole screen to the page
+        v.connect("enter-fullscreen", lambda *a: self.set_full(True))
+        v.connect("leave-fullscreen", lambda *a: self.set_full(False))
         return v
+
+    def set_full(self, on):
+        self.full = on
+        GLib.idle_add(lambda: self.changed() and False)
+        return False
 
     # ---- YouTube: the video alone, without YouTube's page ----
     def on_policy(self, v, decision, kind):
@@ -753,7 +773,12 @@ class Engine(Gtk.ApplicationWindow):
             # WebKit's own answer is to drop it unless the site marks it as
             # an attachment, so a tap on such a link did nothing at all
             try:
-                if not decision.is_mime_type_supported():
+                # only the page itself: a video inside a page comes through
+                # here too and must go to the player, not to Downloads
+                main = decision.is_main_frame_main_resource() if hasattr(decision, "is_main_frame_main_resource") else True
+                r0 = decision.get_response()
+                mime = (r0.get_mime_type() if r0 else "") or ""
+                if main and not decision.is_mime_type_supported() and not mime.startswith(("video/", "audio/")):
                     r = decision.get_response()
                     print("cheip-web: download", (r.get_mime_type() if r else ""), ((r.get_uri() if r else "") or "")[:80], file=sys.stderr)
                     decision.download()
@@ -958,7 +983,23 @@ class Engine(Gtk.ApplicationWindow):
                 path = os.path.join(folder, f"{stem} ({n}){ext}")
                 n += 1
             d.set_destination(path)
-            self.send({"download": {"name": os.path.basename(path), "done": False}})
+            self.send({"download": {"id": aid, "name": os.path.basename(path), "done": False}})
+            # progress for the card in the shade: once a second while it runs
+            state = {"last": -1.0}
+
+            def tick():
+                if getattr(d, "cheip_over", False):
+                    return False
+                try:
+                    pr = d.get_estimated_progress()
+                    got = d.get_received_data_length()
+                except Exception:
+                    return False
+                if pr != state["last"]:
+                    state["last"] = pr
+                    self.send({"download": {"id": aid, "name": os.path.basename(path), "progress": pr, "bytes": got}})
+                return True
+            GLib.timeout_add(1000, tick)
 
         def destination(d, name):
             print("cheip-web: download asks where to go:", name, "shell listening:", bool(self.clients), file=sys.stderr)
@@ -980,13 +1021,15 @@ class Engine(Gtk.ApplicationWindow):
             dest = d.get_destination() or ""
             if dest.startswith("file://"):
                 dest = GLib.filename_from_uri(dest)[0]
+            d.cheip_over = True
             if dest:
-                self.send({"download": {"name": os.path.basename(dest), "path": dest, "done": True}})
+                self.send({"download": {"id": aid, "name": os.path.basename(dest), "path": dest, "done": True}})
 
         def failed(d, err):
             msg = str(err.message if hasattr(err, "message") else err)[:80]
+            d.cheip_over = True
             if "cancel" not in msg.lower():
-                self.send({"download": {"name": "", "failed": msg}})
+                self.send({"download": {"id": aid, "name": "", "failed": msg}})
 
         download.connect("decide-destination", destination)
         download.connect("finished", finished)
@@ -1046,6 +1089,7 @@ class Engine(Gtk.ApplicationWindow):
             "tabs": tabs,
             "cur": self.cur,
             "lite": self.lite,
+            "full": bool(getattr(self, "full", False)),
         }
 
     def changed(self, *_):
