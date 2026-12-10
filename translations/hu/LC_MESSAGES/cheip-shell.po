@@ -1758,11 +1758,11 @@ msgstr "Háromgombos navigáció"
 
 #: shell/ui/settings.slint:552 shell/src/ctl_settings.rs:833
 msgid "Gesture navigation"
-msgstr "Navigáció kézmozdulatokkal"
+msgstr "Gesztusvezérlés"
 
 #: shell/ui/settings.slint:553 shell/src/ctl_settings.rs:708 shell/src/ctl_settings.rs:762
 msgid "Gestures"
-msgstr "Kézmozdulatok"
+msgstr "Gesztusok"
 
 #: shell/ui/settings.slint:553 shell/src/ctl_settings.rs:708
 msgid "What pressing power twice opens"
@@ -2014,1003 +2014,1003 @@ msgstr "  · mindig"
 
 #: shell/ui/settings.slint:1218
 msgid "Changing language…"
-msgstr ""
+msgstr "Nyelv módosítása…"
 
 #: shell/ui/setup.slint:96
 msgid "Welcome to Cheip OS"
-msgstr ""
+msgstr "Üdvözlünk a Cheip OS-ben!"
 
 #: shell/ui/setup.slint:102
 msgid "Let's set your time zone, the date and the time. It takes ten seconds."
-msgstr ""
+msgstr "Állítsd be az időzónát, a dátumot és az időt. Csak tíz másodperc."
 
 #: shell/ui/setup.slint:106
 msgid "Get started"
-msgstr ""
+msgstr "Kezdés"
 
 #: shell/ui/setup.slint:114
 msgid "The clock follows it, summer time included."
-msgstr ""
+msgstr "Az óra ehhez igazodik, a nyári időszámítást is beleértve."
 
 #: shell/ui/setup.slint:129 shell/ui/setup.slint:198 shell/ui/setup.slint:213
 msgid "Back"
-msgstr ""
+msgstr "Vissza"
 
 #: shell/ui/setup.slint:130 shell/ui/setup.slint:199 apps/novagram/ui/app.slint:367
 msgid "Next"
-msgstr ""
+msgstr "Tovább"
 
 #: shell/ui/setup.slint:137
 msgid "Date"
-msgstr ""
+msgstr "Dátum"
 
 #: shell/ui/setup.slint:237
 msgid "Getting things ready"
-msgstr ""
+msgstr "Előkészületek"
 
 #: shell/ui/setup.slint:242
 msgid "Your home is almost here"
-msgstr ""
+msgstr "Hamarosan kész a kezdőképernyőd"
 
 #: shell/ui/share.slint:20 shell/ui/webchrome.slint:273 apps/maps/ui/app.slint:407
 msgid "Share"
-msgstr ""
+msgstr "Megosztás"
 
 #: shell/ui/sim.slint:24
 msgid "Enter SIM PIN"
-msgstr ""
+msgstr "Add meg a SIM PIN-kódját"
 
 #: shell/ui/sim.slint:24
 msgid "Enter the PUK"
-msgstr ""
+msgstr "Add meg a PUK-kódot"
 
 #: shell/ui/sim.slint:24
 msgid "Choose a new SIM PIN"
-msgstr ""
+msgstr "Válassz új SIM PIN-kódot"
 
 #: shell/ui/sim.slint:29
 msgid "Checking..."
-msgstr ""
+msgstr "Ellenőrzés..."
 
 #: shell/ui/sim.slint:30
 msgid "Wrong code, "
-msgstr ""
+msgstr "Helytelen kód, "
 
 #: shell/ui/sim.slint:30 shell/ui/sim.slint:31
 msgid " try left"
-msgstr ""
+msgstr " próbálkozás maradt"
 
 #: shell/ui/sim.slint:30 shell/ui/sim.slint:31
 msgid " tries left"
-msgstr ""
+msgstr " próbálkozás maradt"
 
 #: shell/ui/sim.slint:30
 msgid "Wrong code"
-msgstr ""
+msgstr "Helytelen kód"
 
 #: shell/ui/sim.slint:32
 msgid "The SIM is locked. The PUK is on the card it came in"
-msgstr ""
+msgstr "A SIM-kártya zárolva van. A PUK-kódot a SIM eredeti tartókártyáján találod."
 
 #: shell/ui/sim.slint:75
 msgid "Skip"
-msgstr ""
+msgstr "Kihagyás"
 
 #: shell/ui/store.slint:138
 msgid "Permissions"
-msgstr ""
+msgstr "Engedélyek"
 
 #: shell/ui/store.slint:142 shell/src/controller.rs:137
 msgid "Camera"
-msgstr ""
+msgstr "Kamera"
 
 #: shell/ui/store.slint:145
 msgid "Microphone"
-msgstr ""
+msgstr "Mikrofon"
 
 #: shell/ui/store.slint:148
 msgid "Off until you allow them. A change counts the next time the app starts"
-msgstr ""
+msgstr "Alapból letiltva. A módosítás az alkalmazás következő indításakor lép életbe."
 
 #: shell/ui/store.slint:149
 msgid "About this app"
-msgstr ""
+msgstr "Az alkalmazásról"
 
 #: shell/ui/store.slint:166 shell/ui/store.slint:215
 msgid "Updates"
-msgstr ""
+msgstr "Frissítések"
 
 #: shell/ui/store.slint:169
 msgid "All your apps are up to date"
-msgstr ""
+msgstr "Minden alkalmazás naprakész"
 
 #: shell/ui/store.slint:169
 msgid "1 app can be updated"
-msgstr ""
+msgstr "1 alkalmazás frissíthető"
 
 #: shell/ui/store.slint:169
 msgid " apps can be updated"
-msgstr ""
+msgstr " alkalmazás frissíthető"
 
 #: shell/ui/store.slint:173
 msgid "Update all"
-msgstr ""
+msgstr "Összes frissítése"
 
 #: shell/ui/store.slint:179
 msgid "Up to date"
-msgstr ""
+msgstr "Naprakész"
 
 #: shell/ui/store.slint:180
 msgid "Cheip OS checks for app updates every few hours"
-msgstr ""
+msgstr "A Cheip OS néhány óránként ellenőrzi az alkalmazásfrissítéseket."
 
 #: shell/ui/store.slint:198 shell/src/controller.rs:144
 msgid "Store"
-msgstr ""
+msgstr "Áruház"
 
 #: shell/ui/store.slint:215
 msgid "Updates ("
-msgstr ""
+msgstr "Frissítések ("
 
 #: shell/ui/store.slint:241
 msgid "Search apps"
-msgstr ""
+msgstr "Alkalmazások keresése"
 
 #: shell/ui/store.slint:277
 msgid "No apps yet"
-msgstr ""
+msgstr "Még nincsenek alkalmazások"
 
 #: shell/ui/store.slint:278
 msgid "Connect to Wi-Fi and open the Store again"
-msgstr ""
+msgstr "Csatlakozz Wi-Fi-hálózathoz, majd nyisd meg újra az Áruházat."
 
 #: shell/ui/store.slint:287
 msgid "Nothing found"
-msgstr ""
+msgstr "Nincs találat"
 
 #: shell/ui/store.slint:288
 msgid "Try another name or a category"
-msgstr ""
+msgstr "Próbálkozz másik névvel vagy kategóriával."
 
 #: shell/ui/store.slint:318
 msgid "1 update available"
-msgstr ""
+msgstr "1 frissítés érhető el"
 
 #: shell/ui/store.slint:318
 msgid " updates available"
-msgstr ""
+msgstr " frissítés érhető el"
 
 #: shell/ui/store.slint:323
 msgid " and "
-msgstr ""
+msgstr " és "
 
 #: shell/ui/weather.slint:78
 msgid "Humidity"
-msgstr ""
+msgstr "Páratartalom"
 
 #: shell/ui/weather.slint:78
 msgid "Wind"
-msgstr ""
+msgstr "Szél"
 
 #: shell/ui/weather.slint:78
 msgid "Sun"
-msgstr ""
+msgstr "Nap"
 
 #: shell/ui/weather.slint:87
 msgid "Next hours"
-msgstr ""
+msgstr "Következő órák"
 
 #: shell/ui/weather.slint:105
 msgid "This week"
-msgstr ""
+msgstr "Ezen a héten"
 
 #: shell/ui/weather.slint:126
 msgid "Data: open-meteo.com"
-msgstr ""
+msgstr "Adatok: open-meteo.com"
 
 #: shell/ui/weather.slint:142
 msgid "City or town"
-msgstr ""
+msgstr "Település"
 
 #: shell/ui/weather.slint:152
 msgid "Finding where you are…"
-msgstr ""
+msgstr "Helymeghatározás…"
 
 #: shell/ui/weather.slint:152
 msgid "Use my location"
-msgstr ""
+msgstr "Saját hely használata"
 
 #: shell/ui/weather.slint:153
 msgid "Outside or near a window it takes less"
-msgstr ""
+msgstr "Szabadban vagy ablak közelében gyorsabb"
 
 #: shell/ui/weather.slint:153
 msgid "With the GPS"
-msgstr ""
+msgstr "GPS használatával"
 
 #: shell/ui/weather.slint:162
 msgid "   Your places"
-msgstr ""
+msgstr "   Saját helyek"
 
 #: shell/ui/weather.slint:192 apps/maps/ui/app.slint:526
 msgid "Turn on location?"
-msgstr ""
+msgstr "Bekapcsolod a helymeghatározást?"
 
 #: shell/ui/weather.slint:193
 msgid "Weather uses the GPS to find where you are. You can turn it off again from the quick settings."
-msgstr ""
+msgstr "Az Időjárás a GPS segítségével határozza meg a helyedet. A gyorsbeállításokban bármikor kikapcsolhatod."
 
 #: shell/ui/weather.slint:194 apps/maps/ui/app.slint:528
 msgid "Turn on"
-msgstr ""
+msgstr "Bekapcsolás"
 
 #: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107
 msgid "Loading…"
-msgstr ""
+msgstr "Betöltés…"
 
 #: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107 shell/ui/webchrome.slint:136
 msgid "Search or type an address"
-msgstr ""
+msgstr "Keresés vagy webcím megadása"
 
 #: shell/ui/webchrome.slint:183
 msgid "1 tab"
-msgstr ""
+msgstr "1 lap"
 
 #: shell/ui/webchrome.slint:267
 msgid "Lite"
-msgstr ""
+msgstr "Lite"
 
 #: shell/ui/webchrome.slint:268
 msgid "No ads, no trackers, faster pages"
-msgstr ""
+msgstr "Hirdetések és követés nélkül, gyorsabb oldalak"
 
 #: shell/ui/webchrome.slint:272
 msgid "Remove bookmark"
-msgstr ""
+msgstr "Könyvjelző eltávolítása"
 
 #: shell/ui/webchrome.slint:272
 msgid "Add to bookmarks"
-msgstr ""
+msgstr "Hozzáadás a könyvjelzőkhöz"
 
 #: shell/ui/webchrome.slint:274 shell/ui/webchrome.slint:294
 msgid "Add to home screen"
-msgstr ""
+msgstr "Hozzáadás a kezdőképernyőhöz"
 
 #: shell/ui/webchrome.slint:275
 msgid "Start page"
-msgstr ""
+msgstr "Kezdőlap"
 
 #: shell/ui/webchrome.slint:276
 msgid "Tabs"
-msgstr ""
+msgstr "Lapok"
 
 #: shell/ui/webchrome.slint:296
 msgid "Icon"
-msgstr ""
+msgstr "Ikon"
 
 #: shell/ui/webchrome.slint:304
 msgid "Site"
-msgstr ""
+msgstr "Webhely"
 
 #: apps/novagram/ui/app.slint:345 apps/novagram/ui/app.slint:1281 shell/src/controller.rs:152
 msgid "Novagram"
-msgstr ""
+msgstr "Novagram"
 
 #: apps/novagram/ui/app.slint:347
 msgid "To get started you need API credentials. Go to my.telegram.org, sign in, create an application and paste your api_id and api_hash here."
-msgstr ""
+msgstr "A kezdéshez API-hitelesítő adatok szükségesek. Jelentkezz be a my.telegram.org oldalon, hozz létre egy alkalmazást, majd illeszd be ide az api_id és api_hash értékeket."
 
 #: apps/novagram/ui/app.slint:348
 msgid "Enter your phone number to receive the code."
-msgstr ""
+msgstr "Add meg a telefonszámod a kód fogadásához."
 
 #: apps/novagram/ui/app.slint:349
 msgid "Check the Telegram app or your SMS. Sent to "
-msgstr ""
+msgstr "Nézd meg a Telegram alkalmazást vagy az SMS-eidet. A kód címzettje: "
 
 #: apps/novagram/ui/app.slint:350
 msgid "Enter your 2FA password."
-msgstr ""
+msgstr "Add meg a kétlépcsős azonosítás jelszavát."
 
 #: apps/novagram/ui/app.slint:350
 msgid " Hint: "
-msgstr ""
+msgstr " Emlékeztető: "
 
 #: apps/novagram/ui/app.slint:351
 msgid "Connecting."
-msgstr ""
+msgstr "Csatlakozás."
 
 #: apps/novagram/ui/app.slint:356
 msgid "API ID"
-msgstr ""
+msgstr "API-azonosító"
 
 #: apps/novagram/ui/app.slint:356
 msgid "Phone number (with country code)"
-msgstr ""
+msgstr "Telefonszám (országhívószámmal)"
 
 #: apps/novagram/ui/app.slint:356
 msgid "Code received"
-msgstr ""
+msgstr "Kapott kód"
 
 #: apps/novagram/ui/app.slint:356
 msgid "2FA password"
-msgstr ""
+msgstr "Kétlépcsős azonosítás jelszava"
 
 #: apps/novagram/ui/app.slint:361
 msgid "API Hash"
-msgstr ""
+msgstr "API-hash"
 
 #: apps/novagram/ui/app.slint:364
 msgid "Change number"
-msgstr ""
+msgstr "Szám módosítása"
 
 #: apps/novagram/ui/app.slint:364
 msgid "Start over"
-msgstr ""
+msgstr "Újrakezdés"
 
 #: apps/novagram/ui/app.slint:367
 msgid "Continue"
-msgstr ""
+msgstr "Folytatás"
 
 #: apps/novagram/ui/app.slint:367
 msgid "Sending…"
-msgstr ""
+msgstr "Küldés…"
 
 #: apps/novagram/ui/app.slint:367
 msgid "Send code"
-msgstr ""
+msgstr "Kód küldése"
 
 #: apps/novagram/ui/app.slint:367
 msgid "Verifying…"
-msgstr ""
+msgstr "Ellenőrzés…"
 
 #: apps/novagram/ui/app.slint:374
 msgid "Novagram talks only to Telegram's servers. The account key stays on this device."
-msgstr ""
+msgstr "A Novagram kizárólag a Telegram szervereivel kommunikál. A fiókkulcs ezen az eszközön marad."
 
 #: apps/novagram/ui/app.slint:401
 msgid "You: "
-msgstr ""
+msgstr "Te: "
 
 #: apps/novagram/ui/app.slint:446
 msgid "Chats"
-msgstr ""
+msgstr "Csevegések"
 
 #: apps/novagram/ui/app.slint:446
 msgid "Groups"
-msgstr ""
+msgstr "Csoportok"
 
 #: apps/novagram/ui/app.slint:446
 msgid "Channels"
-msgstr ""
+msgstr "Csatornák"
 
 #: apps/novagram/ui/app.slint:465 apps/novagram/ui/app.slint:1026
 msgid "Search chats"
-msgstr ""
+msgstr "Csevegések keresése"
 
 #: apps/novagram/ui/app.slint:500
 msgid "No results for “"
-msgstr ""
+msgstr "Nincs találat erre: „"
 
 #: apps/novagram/ui/app.slint:500
 msgid "No chats yet."
-msgstr ""
+msgstr "Még nincs csevegés."
 
 #: apps/novagram/ui/app.slint:500
 msgid "No groups."
-msgstr ""
+msgstr "Nincs csoport."
 
 #: apps/novagram/ui/app.slint:500
 msgid "No channels."
-msgstr ""
+msgstr "Nincs csatorna."
 
 #: apps/novagram/ui/app.slint:707
 msgid "edited "
-msgstr ""
+msgstr "szerkesztve "
 
 #: apps/novagram/ui/app.slint:792
 msgid "Earlier messages"
-msgstr ""
+msgstr "Korábbi üzenetek"
 
 #: apps/novagram/ui/app.slint:805
 msgid "No messages here yet"
-msgstr ""
+msgstr "Még nincsenek üzenetek"
 
 #: apps/novagram/ui/app.slint:845
 msgid "Only admins can write here"
-msgstr ""
+msgstr "Itt csak az adminisztrátorok írhatnak"
 
 #: apps/novagram/ui/app.slint:881
 msgid "‹  Slide to cancel"
-msgstr ""
+msgstr "‹  Csúsztass a megszakításhoz"
 
 #: apps/novagram/ui/app.slint:960
 msgid "Turn notifications on"
-msgstr ""
+msgstr "Értesítések bekapcsolása"
 
 #: apps/novagram/ui/app.slint:960
 msgid "Mute notifications"
-msgstr ""
+msgstr "Értesítések némítása"
 
 #: apps/novagram/ui/app.slint:966
 msgid "View profile"
-msgstr ""
+msgstr "Profil megtekintése"
 
 #: apps/novagram/ui/app.slint:966
 msgid "Info"
-msgstr ""
+msgstr "Információ"
 
 #: apps/novagram/ui/app.slint:972
 msgid "Unblock"
-msgstr ""
+msgstr "Letiltás feloldása"
 
 #: apps/novagram/ui/app.slint:972
 msgid "Block"
-msgstr ""
+msgstr "Letiltás"
 
 #: apps/novagram/ui/app.slint:978
 msgid "Clear chat"
-msgstr ""
+msgstr "Csevegés ürítése"
 
 #: apps/novagram/ui/app.slint:984
 msgid "Leave group"
-msgstr ""
+msgstr "Kilépés a csoportból"
 
 #: apps/novagram/ui/app.slint:984
 msgid "Leave channel"
-msgstr ""
+msgstr "Kilépés a csatornából"
 
 #: apps/novagram/ui/app.slint:984
 msgid "Delete chat"
-msgstr ""
+msgstr "Csevegés törlése"
 
 #: apps/novagram/ui/app.slint:998
 msgid "Clear all the messages of this chat? Only for you, the others keep them."
-msgstr ""
+msgstr "Törlöd a csevegés összes üzenetét? Csak nálad törlődnek, másoknál megmaradnak."
 
 #: apps/novagram/ui/app.slint:999
 msgid "Leave this group?"
-msgstr ""
+msgstr "Kilépsz ebből a csoportból?"
 
 #: apps/novagram/ui/app.slint:999
 msgid "Leave this channel?"
-msgstr ""
+msgstr "Kilépsz erről a csatornáról?"
 
 #: apps/novagram/ui/app.slint:999
 msgid "Delete this chat? Only for you."
-msgstr ""
+msgstr "Törlöd ezt a csevegést? Csak nálad törlődik."
 
 #: apps/novagram/ui/app.slint:1001 shell/src/calendar.rs
 msgid "Clear"
-msgstr ""
+msgstr "Törlés"
 
 #: apps/novagram/ui/app.slint:1001
 msgid "Leave"
-msgstr ""
+msgstr "Kilépés"
 
 #: apps/novagram/ui/app.slint:1012
 msgid "Delete this message?"
-msgstr ""
+msgstr "Törlöd ezt az üzenetet?"
 
 #: apps/novagram/ui/app.slint:1012
 msgid " messages?"
-msgstr ""
+msgstr " üzenetet?"
 
 #: apps/novagram/ui/app.slint:1013
 msgid "They go away for everyone in the chat."
-msgstr ""
+msgstr "A csevegés minden résztvevőjénél törlődnek."
 
 #: apps/novagram/ui/app.slint:1013
 msgid "Your own go away for everyone; the others only here, where Telegram allows it."
-msgstr ""
+msgstr "A saját üzeneteid mindenkinél törlődnek, a többieké csak itt, ahol a Telegram engedélyezi."
 
 #: apps/novagram/ui/app.slint:1025
 msgid "Forward to"
-msgstr ""
+msgstr "Továbbítás ide"
 
 #: apps/novagram/ui/app.slint:1025
 msgid "Send to"
-msgstr ""
+msgstr "Küldés ide"
 
 #: apps/novagram/ui/app.slint:1049
 msgid "New message"
-msgstr ""
+msgstr "Új üzenet"
 
 #: apps/novagram/ui/app.slint:1051
 msgid "Name or @username"
-msgstr ""
+msgstr "Név vagy @felhasználónév"
 
 #: apps/novagram/ui/app.slint:1060
 msgid "Look for @"
-msgstr ""
+msgstr "Keresés: @"
 
 #: apps/novagram/ui/app.slint:1060
 msgid " on Telegram"
-msgstr ""
+msgstr " a Telegramon"
 
 #: apps/novagram/ui/app.slint:1079
 msgid "No contact with this name. Look for the @name above."
-msgstr ""
+msgstr "Nincs ilyen nevű névjegy. Keress a fenti @név alapján."
 
 #: apps/novagram/ui/app.slint:1079
 msgid "No contacts in this account yet."
-msgstr ""
+msgstr "Ebben a fiókban még nincsenek névjegyek."
 
 #: apps/novagram/ui/app.slint:1175
 msgid "Pick a chat"
-msgstr ""
+msgstr "Csevegés kiválasztása"
 
 #: apps/novagram/ui/app.slint:1209
 msgid "Bio"
-msgstr ""
+msgstr "Bemutatkozás"
 
 #: apps/novagram/ui/app.slint:1216
 msgid "Change profile photo"
-msgstr ""
+msgstr "Profilkép módosítása"
 
 #: apps/novagram/ui/app.slint:1258
 msgid "Signed in on this device"
-msgstr ""
+msgstr "Bejelentkezve ezen az eszközön"
 
 #: apps/novagram/ui/app.slint:1262
 msgid "My profile and photo"
-msgstr ""
+msgstr "Saját profil és profilkép"
 
 #: apps/novagram/ui/app.slint:1267
 msgid "Refresh chats"
-msgstr ""
+msgstr "Csevegések frissítése"
 
 #: apps/novagram/ui/app.slint:1272
 msgid "Sign out"
-msgstr ""
+msgstr "Kijelentkezés"
 
 #: apps/novagram/ui/app.slint:1312
 msgid "Telegram call"
-msgstr ""
+msgstr "Telegram-hívás"
 
 #: apps/novagram/ui/app.slint:1312
 msgid "Ringing…"
-msgstr ""
+msgstr "Csengés…"
 
 #: apps/novagram/ui/app.slint:1312
 msgid "Exchanging keys…"
-msgstr ""
+msgstr "Kulcscsere…"
 
 #: apps/novagram/ui/app.slint:1313
 msgid "Reconnecting…"
-msgstr ""
+msgstr "Újracsatlakozás…"
 
 #: apps/novagram/ui/app.slint:1317
 msgid "End-to-end encrypted"
-msgstr ""
+msgstr "Végpontok közötti titkosítás"
 
 #: apps/novagram/ui/app.slint:1371
 msgid "Novagram call"
-msgstr ""
+msgstr "Novagram-hívás"
 
 #: apps/maps/ui/app.slint:308
 msgid "Restaurants"
-msgstr ""
+msgstr "Éttermek"
 
 #: apps/maps/ui/app.slint:309
 msgid "Cafés"
-msgstr ""
+msgstr "Kávézók"
 
 #: apps/maps/ui/app.slint:310
 msgid "Supermarkets"
-msgstr ""
+msgstr "Szupermarketek"
 
 #: apps/maps/ui/app.slint:311
 msgid "Fuel"
-msgstr ""
+msgstr "Benzinkutak"
 
 #: apps/maps/ui/app.slint:312
 msgid "Pharmacies"
-msgstr ""
+msgstr "Gyógyszertárak"
 
 #: apps/maps/ui/app.slint:313
 msgid "Parking"
-msgstr ""
+msgstr "Parkolók"
 
 #: apps/maps/ui/app.slint:314
 msgid "Hotels"
-msgstr ""
+msgstr "Szállodák"
 
 #: apps/maps/ui/app.slint:354
 msgid "Search here"
-msgstr ""
+msgstr "Keresés ezen a területen"
 
 #: apps/maps/ui/app.slint:391
 msgid "© OpenStreetMap · OpenFreeMap"
-msgstr ""
+msgstr "© OpenStreetMap · OpenFreeMap"
 
 #: apps/maps/ui/app.slint:395
 msgid "The map needs the network the first time. The places you see stay on the phone for later."
-msgstr ""
+msgstr "A térkép első betöltéséhez internet kell. A megtekintett helyek későbbi használatra az eszközön maradnak."
 
 #: apps/maps/ui/app.slint:406 apps/maps/ui/app.slint:423
 msgid "Finding the way…"
-msgstr ""
+msgstr "Útvonal keresése…"
 
 #: apps/maps/ui/app.slint:406
 msgid "Directions"
-msgstr ""
+msgstr "Útvonalterv"
 
 #: apps/maps/ui/app.slint:429
 msgid "arrival "
-msgstr ""
+msgstr "érkezés "
 
 #: apps/maps/ui/app.slint:435
 msgid "Hide steps"
-msgstr ""
+msgstr "Lépések elrejtése"
 
 #: apps/maps/ui/app.slint:435
 msgid "Steps"
-msgstr ""
+msgstr "Lépések"
 
 #: apps/maps/ui/app.slint:458
 msgid "Then: "
-msgstr ""
+msgstr "Ezután: "
 
 #: apps/maps/ui/app.slint:486
 msgid "Places, addresses, streets"
-msgstr ""
+msgstr "Helyek, címek, utcák"
 
 #: apps/maps/ui/app.slint:503
 msgid "Nothing found. Try with the town too"
-msgstr ""
+msgstr "Nincs találat. Próbáld meg a település nevével együtt."
 
 #: apps/maps/ui/app.slint:527
 msgid "Maps shows where you are and guides you from there. The position stays on the phone."
-msgstr ""
+msgstr "A Térkép megmutatja a tartózkodási helyed, és onnan navigál. A helyadat az eszközön marad."
 
 #: apps/maps/ui/app.slint:529
 msgid "Not now"
-msgstr ""
+msgstr "Most nem"
 
 #: apps/code/ui/app.slint:280
 msgid "Open a file from the folder, or make a new one"
-msgstr ""
+msgstr "Nyiss meg egy fájlt a mappából, vagy hozz létre újat."
 
 #: apps/code/ui/app.slint:283 apps/code/ui/app.slint:447 apps/code/ui/app.slint:582
 msgid "New file"
-msgstr ""
+msgstr "Új fájl"
 
 #: apps/code/ui/app.slint:284
 msgid "Terminal"
-msgstr ""
+msgstr "Terminál"
 
 #: apps/code/ui/app.slint:428
 msgid "error"
-msgstr ""
+msgstr "hiba"
 
 #: apps/code/ui/app.slint:428
 msgid "errors"
-msgstr ""
+msgstr "hiba"
 
 #: apps/code/ui/app.slint:428
 msgid "warning"
-msgstr ""
+msgstr "figyelmeztetés"
 
 #: apps/code/ui/app.slint:428
 msgid "warnings"
-msgstr ""
+msgstr "figyelmeztetés"
 
 #: apps/code/ui/app.slint:449
 msgid "Open folder"
-msgstr ""
+msgstr "Mappa megnyitása"
 
 #: apps/code/ui/app.slint:463
 msgid "Problems"
-msgstr ""
+msgstr "Problémák"
 
 #: apps/code/ui/app.slint:466
 msgid "Check again"
-msgstr ""
+msgstr "Újbóli ellenőrzés"
 
 #: apps/code/ui/app.slint:467
 msgid "Fix with the assistant"
-msgstr ""
+msgstr "Javítás az asszisztenssel"
 
 #: apps/code/ui/app.slint:469
 msgid "No problems found"
-msgstr ""
+msgstr "Nem található probléma"
 
 #: apps/code/ui/app.slint:476
 msgid "Line "
-msgstr ""
+msgstr "Sor: "
 
 #: apps/code/ui/app.slint:483 apps/code/ui/app.slint:566
 msgid "Assistant"
-msgstr ""
+msgstr "Asszisztens"
 
 #: apps/code/ui/app.slint:487
 msgid "The assistant uses your own key of an AI service (Anthropic, or one that speaks the OpenAI API). It stays on this phone and goes only to that service, only when you ask."
-msgstr ""
+msgstr "Az asszisztens a saját AI-szolgáltatásod API-kulcsát használja (Anthropic vagy OpenAI-kompatibilis szolgáltatás). A kulcs az eszközön marad, és csak kérésedre kerül az adott szolgáltatóhoz."
 
 #: apps/code/ui/app.slint:488
 msgid "Add my key"
-msgstr ""
+msgstr "Saját kulcs hozzáadása"
 
 #: apps/code/ui/app.slint:496
 msgid "Fix the problems"
-msgstr ""
+msgstr "Problémák javítása"
 
 #: apps/code/ui/app.slint:497
 msgid "Explain"
-msgstr ""
+msgstr "Magyarázat"
 
 #: apps/code/ui/app.slint:498
 msgid "Improve"
-msgstr ""
+msgstr "Továbbfejlesztés"
 
 #: apps/code/ui/app.slint:499
 msgid "Write tests"
-msgstr ""
+msgstr "Tesztek írása"
 
 #: apps/code/ui/app.slint:502
 msgid "Ask about this file"
-msgstr ""
+msgstr "Kérdés erről a fájlról"
 
 #: apps/code/ui/app.slint:509
 msgid "Thinking…"
-msgstr ""
+msgstr "Gondolkodás…"
 
 #: apps/code/ui/app.slint:529
 msgid "Replace the selection"
-msgstr ""
+msgstr "Kijelölés cseréje"
 
 #: apps/code/ui/app.slint:529
 msgid "Put it at the cursor"
-msgstr ""
+msgstr "Beszúrás a kurzornál"
 
 #: apps/code/ui/app.slint:530
 msgid "New file with it"
-msgstr ""
+msgstr "Új fájlba"
 
 #: apps/code/ui/app.slint:535
 msgid "Find and replace"
-msgstr ""
+msgstr "Keresés és csere"
 
 #: apps/code/ui/app.slint:537
 msgid "Find"
-msgstr ""
+msgstr "Keresés"
 
 #: apps/code/ui/app.slint:541
 msgid "Replace with"
-msgstr ""
+msgstr "Csere erre"
 
 #: apps/code/ui/app.slint:543
 msgid "Replace"
-msgstr ""
+msgstr "Csere"
 
 #: apps/code/ui/app.slint:548 shell/src/controller.rs:154
 msgid "Code"
-msgstr ""
+msgstr "Kód"
 
 #: apps/code/ui/app.slint:556 apps/code/ui/app.slint:582
 msgid "Save as"
-msgstr ""
+msgstr "Mentés másként"
 
 #: apps/code/ui/app.slint:567
 msgid "Service: write anthropic, or the address of a service with the OpenAI API (https://…/v1)."
-msgstr ""
+msgstr "Szolgáltatás: add meg, hogy anthropic, vagy egy OpenAI-kompatibilis API címét (https://…/v1)."
 
 #: apps/code/ui/app.slint:569
 msgid "Model (empty: the service's default)"
-msgstr ""
+msgstr "Modell (üresen: a szolgáltató alapértelmezett modellje)"
 
 #: apps/code/ui/app.slint:570
 msgid "Your API key"
-msgstr ""
+msgstr "Saját API-kulcs"
 
 #: apps/code/ui/app.slint:597
 msgid "This file has changes that are not saved."
-msgstr ""
+msgstr "A fájl nem mentett módosításokat tartalmaz."
 
 #: apps/code/ui/app.slint:599
 msgid "Discard"
-msgstr ""
+msgstr "Elvetés"
 
 #: shell/src/calendar.rs
 msgid "January"
-msgstr ""
+msgstr "január"
 
 #: shell/src/calendar.rs
 msgid "February"
-msgstr ""
+msgstr "február"
 
 #: shell/src/calendar.rs
 msgid "March"
-msgstr ""
+msgstr "március"
 
 #: shell/src/calendar.rs
 msgid "April"
-msgstr ""
+msgstr "április"
 
 #: shell/src/calendar.rs
 msgid "May"
-msgstr ""
+msgstr "május"
 
 #: shell/src/calendar.rs
 msgid "June"
-msgstr ""
+msgstr "június"
 
 #: shell/src/calendar.rs
 msgid "July"
-msgstr ""
+msgstr "július"
 
 #: shell/src/calendar.rs
 msgid "August"
-msgstr ""
+msgstr "augusztus"
 
 #: shell/src/calendar.rs
 msgid "September"
-msgstr ""
+msgstr "szeptember"
 
 #: shell/src/calendar.rs
 msgid "October"
-msgstr ""
+msgstr "október"
 
 #: shell/src/calendar.rs
 msgid "November"
-msgstr ""
+msgstr "november"
 
 #: shell/src/calendar.rs
 msgid "December"
-msgstr ""
+msgstr "december"
 
 #: shell/src/calendar.rs
 msgid "Monday"
-msgstr ""
+msgstr "hétfő"
 
 #: shell/src/calendar.rs
 msgid "Tuesday"
-msgstr ""
+msgstr "kedd"
 
 #: shell/src/calendar.rs
 msgid "Wednesday"
-msgstr ""
+msgstr "szerda"
 
 #: shell/src/calendar.rs
 msgid "Thursday"
-msgstr ""
+msgstr "csütörtök"
 
 #: shell/src/calendar.rs
 msgid "Friday"
-msgstr ""
+msgstr "péntek"
 
 #: shell/src/calendar.rs
 msgid "Saturday"
-msgstr ""
+msgstr "szombat"
 
 #: shell/src/calendar.rs
 msgid "Sunday"
-msgstr ""
+msgstr "vasárnap"
 
 #: shell/src/calendar.rs apps/maps/src/ui.rs:744 shell/src/ctl_clock.rs:184
 msgid "In"
-msgstr ""
+msgstr "Ennyi idő múlva:"
 
 #: shell/src/calendar.rs
 msgid "nothing"
-msgstr ""
+msgstr "semmi"
 
 #: shell/src/calendar.rs shell/src/ctl_clock.rs:153
 msgid "Once"
-msgstr ""
+msgstr "Egyszer"
 
 #: shell/src/calendar.rs shell/src/ctl_clock.rs:154
 msgid "Every day"
-msgstr ""
+msgstr "Naponta"
 
 #: shell/src/calendar.rs shell/src/ctl_clock.rs:155
 msgid "Weekdays"
-msgstr ""
+msgstr "Hétköznapokon"
 
 #: shell/src/calendar.rs shell/src/ctl_clock.rs:156
 msgid "Weekends"
-msgstr ""
+msgstr "Hétvégén"
 
 #: shell/src/calendar.rs
 msgid "Mostly clear"
-msgstr ""
+msgstr "Többnyire derült"
 
 #: shell/src/calendar.rs
 msgid "Partly cloudy"
-msgstr ""
+msgstr "Részben felhős"
 
 #: shell/src/calendar.rs
 msgid "Cloudy"
-msgstr ""
+msgstr "Felhős"
 
 #: shell/src/calendar.rs
 msgid "Fog"
-msgstr ""
+msgstr "Köd"
 
 #: shell/src/calendar.rs
 msgid "Drizzle"
-msgstr ""
+msgstr "Szitálás"
 
 #: shell/src/calendar.rs
 msgid "Rain"
-msgstr ""
+msgstr "Eső"
 
 #: shell/src/calendar.rs
 msgid "Heavy rain"
-msgstr ""
+msgstr "Heves eső"
 
 #: shell/src/calendar.rs
 msgid "Snow"
-msgstr ""
+msgstr "Havazás"
 
 #: shell/src/calendar.rs
 msgid "Showers"
-msgstr ""
+msgstr "Zápor"
 
 #: shell/src/calendar.rs
 msgid "Heavy showers"
-msgstr ""
+msgstr "Heves zápor"
 
 #: shell/src/calendar.rs
 msgid "Snow showers"
-msgstr ""
+msgstr "Hózápor"
 
 #: shell/src/calendar.rs
 msgid "Thunderstorm"
-msgstr ""
+msgstr "Zivatar"
 
 #: apps/code/src/ui.rs:257
 msgid "This file is too big to edit here"
-msgstr ""
+msgstr "Ez a fájl túl nagy az itteni szerkesztéshez"
 
 #: apps/code/src/ui.rs:262
 msgid "This is not a text file"
-msgstr ""
+msgstr "Ez nem szövegfájl"
 
 #: apps/code/src/ui.rs:297
 msgid "Could not save"
-msgstr ""
+msgstr "Nem sikerült menteni"
 
 #: apps/code/src/ui.rs:608
 msgid "The terminal could not start"
-msgstr ""
+msgstr "Nem sikerült elindítani a terminált"
 
 #: apps/code/src/ui.rs:657
 msgid "Add your API key first"
-msgstr ""
+msgstr "Először add meg az API-kulcsot"
 
 #: apps/code/src/ui.rs:660
 msgid "Code is not allowed to use the network (Settings, Apps)"
-msgstr ""
+msgstr "A Kód alkalmazás nem használhatja a hálózatot (Beállítások, Alkalmazások)"
 
 #: apps/code/src/ui.rs:668
 msgid "Open a file first"
-msgstr ""
+msgstr "Először nyiss meg egy fájlt"
 
 #: apps/code/src/ui.rs:711
 msgid "The assistant did not answer."
-msgstr ""
+msgstr "Az asszisztens nem válaszolt."
 
 #: apps/code/src/ui.rs:864
 msgid "A file with this name is already there"
-msgstr ""
+msgstr "Már létezik ilyen nevű fájl"
 
 #: apps/code/src/ui.rs:887
 msgid "Could not rename it"
-msgstr ""
+msgstr "Nem sikerült átnevezni"
 
 #: apps/code/src/ui.rs:904 apps/code/src/ui.rs:910
 msgid "Saved"
-msgstr ""
+msgstr "Mentve"
 
 #: apps/code/src/ui.rs:929
 msgid "A copy is in Downloads"
-msgstr ""
+msgstr "A másolat a Letöltések mappában található"
 
 #: apps/code/src/ui.rs:943
 msgid "Checking…"
-msgstr ""
+msgstr "Ellenőrzés…"
 
 #: apps/maps/src/ui.rs:579
 msgid "Waiting for your position: turn on the location and step outside"
