@@ -2266,7 +2266,9 @@
 			compatible = "sdw20217010a00";
 			reg = <0 3>;
 			qcom,tx-port-mapping = <1 1 2 3>;
-			qcom,tx-channel-mapping = /bits/ 8 <1 2 1 1 2 3 3 4 1 2 3 4>;
+			/* one entry per driver TX channel (11): a 12th overruns into the RX table
+			 * and gives HPH_L master channel 4, so the left headphone stays silent */
+			qcom,tx-channel-mapping = /bits/ 8 <1 2 1 1 2 3 3 4 1 2 3>;
 		};
 	};
 
