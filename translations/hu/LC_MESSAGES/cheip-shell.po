@@ -74,7 +74,7 @@ msgstr " esemény"
 
 #: shell/ui/apps.slint:131
 msgid " events"
-msgstr " esemény"
+msgstr " események"
 
 #: shell/ui/apps.slint:141
 msgid "Nothing planned. Tap + to add an event"
@@ -198,11 +198,11 @@ msgstr "Itt jelennek meg a zenéid"
 
 #: shell/ui/audio.slint:158
 msgid "Put songs in the Music folder: from a computer over the cable, or download them."
-msgstr "Másolj zenéket a Zene mappába USB-kábellel, vagy töltsd le őket."
+msgstr "Másolj zenéket a Zene mappába számítógépről, vagy töltsd le őket."
 
 #: shell/ui/audio.slint:165
 msgid "Look again"
-msgstr "Újrakeresés"
+msgstr "Keresés újra"
 
 #: shell/ui/audio.slint:199 shell/ui/audio.slint:203
 msgid "Radio"
@@ -246,7 +246,7 @@ msgstr " lap"
 
 #: shell/ui/browser.slint:162 shell/ui/webchrome.slint:183
 msgid " tabs"
-msgstr " lap"
+msgstr " lapok"
 
 #: shell/ui/browser.slint:176 shell/ui/webchrome.slint:75 shell/ui/webchrome.slint:216
 msgid "New tab"
@@ -350,15 +350,15 @@ msgstr "Éjszakai óra"
 
 #: shell/ui/detox.slint:279
 msgid "Dim and moving on black, after a minute untouched"
-msgstr "Egy perc tétlenség után halvány, mozgó óra fekete háttéren"
+msgstr "Egy perc tétlenség után elsötétűl"
 
 #: shell/ui/detox.slint:292
 msgid "Bedside clock"
-msgstr "Éjjeliszekrényóra"
+msgstr "Ébresztőóra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the "
-msgstr "Éjszakai óra fekvő nézetben. Eszköz: "
+msgstr "Ébresztőóra fekvő nézetben. Eszköz: "
 
 #: shell/ui/detox.slint:293
 msgid " lying on its charger"
@@ -382,7 +382,7 @@ msgstr "A kilépéshez tartsd lenyomva"
 
 #: shell/ui/detox.slint:439
 msgid "Tap for the night clock, hold to leave"
-msgstr "Éjszakai órához koppints, kilépéshez tartsd lenyomva"
+msgstr "Ébresztőórához koppints, kilépéshez tartsd lenyomva"
 
 #: shell/ui/files.slint:87 shell/ui/phone.slint:426 shell/ui/settings.slint:1169
 msgid "Name"
@@ -610,11 +610,11 @@ msgstr "Szerverbeállítások"
 
 #: shell/ui/mail.slint:111
 msgid "Incoming (IMAP) server:993"
-msgstr "Bejövő levelek szervere (IMAP):993"
+msgstr "Bejövő (IMAP) szerver:993"
 
 #: shell/ui/mail.slint:115
 msgid "Outgoing (SMTP) server:465"
-msgstr "Kimenő levelek szervere (SMTP):465"
+msgstr "Kimenő (SMTP) szerver:465"
 
 #: shell/ui/mail.slint:125
 msgid "Sign in"
@@ -626,7 +626,7 @@ msgstr "A jelszó csak ezen az eszközön marad: "
 
 #: shell/ui/mail.slint:131
 msgid ". Mail talks only to your mail server, and only while the app is open."
-msgstr ". Az E-mail csak a levelezőszerverrel kommunikál, és csak megnyitott állapotban."
+msgstr ".Csak a levelezőszervereddel kommunikál, amíg az app nyitva van."
 
 #: shell/ui/mail.slint:160
 msgid "New mail"
@@ -730,7 +730,7 @@ msgstr "Tevékenységnapló: "
 
 #: shell/ui/main.slint:45
 msgid " is doing, updated every few seconds"
-msgstr " · néhány másodpercenként frissül"
+msgstr " · folyamatban, néhány másodpercenként frissül"
 
 #: shell/ui/main.slint:123 shell/ui/settings.slint:360 shell/ui/splash.slint:74
 msgid "Cheip OS"
@@ -838,7 +838,7 @@ msgstr "Címzett: név vagy telefonszám"
 
 #: shell/ui/messages.slint:240
 msgid "No messages yet. Say hello"
-msgstr "Még nincs üzenet. Köszönj!"
+msgstr "Még nincsenek üzenetek. Köszönj!"
 
 #: shell/ui/messages.slint:257
 msgid "Send to "
@@ -1134,7 +1134,7 @@ msgstr "Ébresztés "
 
 #: shell/ui/screens.slint:914
 msgid "Battery level not available"
-msgstr "Az akkumulátor töltöttsége nem érhető el"
+msgstr "Az akkumulátor töltöttsége nem elérhető"
 
 #: shell/ui/screens.slint:914
 msgid "% battery"
@@ -1582,11 +1582,11 @@ msgstr "Wi-Fi használata"
 
 #: shell/ui/settings.slint:399
 msgid "Wi-Fi is off"
-msgstr "A Wi-Fi ki van kapcsolva"
+msgstr "Wi-Fi ki van kapcsolva"
 
 #: shell/ui/settings.slint:399
 msgid "Looking for networks"
-msgstr "Hálózatok keresése"
+msgstr "Hálózat keresés"
 
 #: shell/ui/settings.slint:400
 msgid "Available networks"
@@ -1854,7 +1854,7 @@ msgstr "Egy perccel a képernyő kikapcsolása után"
 
 #: shell/ui/settings.slint:678
 msgid "Keep running"
-msgstr "Futás folytatása"
+msgstr "Futtatás a háttérben"
 
 #: shell/ui/settings.slint:686
 msgid "   Battery health"
@@ -1922,7 +1922,7 @@ msgstr "Eszköz: "
 
 #: shell/ui/settings.slint:786
 msgid " turns on, then sleeps. The first Android app opens in seconds instead of about a minute, but Android keeps memory busy"
-msgstr " – bekapcsoláskor az Android automatikusan elindul, majd alvó módba lép. Az első Android-alkalmazás egy perc helyett másodpercek alatt nyílik meg, de az Android memóriát foglal."
+msgstr " Bekapcsol, majd alvó állapotba lép. Az első Android-alkalmazás körülbelül egy perc helyett másodpercek alatt nyílik meg, de az Android lefoglalja a memóriát"
 
 #: shell/ui/settings.slint:814
 msgid "Download and install"
@@ -2110,7 +2110,7 @@ msgstr "Mikrofon"
 
 #: shell/ui/store.slint:148
 msgid "Off until you allow them. A change counts the next time the app starts"
-msgstr "Alapból letiltva. A módosítás az alkalmazás következő indításakor lép életbe."
+msgstr "Ki van kapcsolva, amíg nem engedélyezed őket. A módosítás az alkalmazás következő indításakor lép életbe."
 
 #: shell/ui/store.slint:149
 msgid "About this app"
@@ -2198,7 +2198,7 @@ msgstr "Nap"
 
 #: shell/ui/weather.slint:87
 msgid "Next hours"
-msgstr "Következő órák"
+msgstr "Óránként"
 
 #: shell/ui/weather.slint:105
 msgid "This week"
@@ -2530,7 +2530,7 @@ msgstr " a Telegramon"
 
 #: apps/novagram/ui/app.slint:1079
 msgid "No contact with this name. Look for the @name above."
-msgstr "Nincs ilyen nevű névjegy. Keress a fenti @név alapján."
+msgstr "Nincs ilyen névjegy. Keress a fenti @név alapján."
 
 #: apps/novagram/ui/app.slint:1079
 msgid "No contacts in this account yet."
@@ -3926,11 +3926,11 @@ msgstr "Mentett jelszavak"
 
 #: shell/src/ctl_settings.rs:737
 msgid "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them"
-msgstr "Titkosítva tárolva, de PIN-kód vagy minta nélkül bárki megnyithatja őket, aki hozzáfér a feloldott tárhelyhez. A védelemhez állíts be képernyőzárat."
+msgstr "Titkosítva, de PIN-kód vagy minta nélkül bárki megnyithatja őket, aki hozzáfér a feloldott tárhelyhez. A védelemhez állíts be képernyőzárat."
 
 #: shell/src/ctl_settings.rs:737
 msgid "Encrypted, opened only by your PIN or pattern after a restart"
-msgstr "Titkosítva tárolva. Újraindítás után csak a PIN-kóddal vagy mintával érhetők el."
+msgstr "Titkosítva. Újraindítás után csak a PIN-kóddal vagy mintával érhetők el."
 
 #: shell/src/ctl_settings.rs:738
 msgid "Privacy"
@@ -4002,7 +4002,7 @@ msgstr "Dátum és idő"
 
 #: shell/src/ctl_settings.rs:769
 msgid "More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"
-msgstr "Több alkalmazás maradhat nyitva: a nem használt memóriájuk tömörítve a RAM-ban marad. Gyors, és nem ír a tárhelyre."
+msgstr "Több alkalmazás maradhat nyitva a memória tömörítésével. Gyors működés, a tárhely használata nélkül."
 
 #: shell/src/ctl_settings.rs:770
 msgid "RAM"
@@ -4138,7 +4138,7 @@ msgstr "Alkalmazásbeállítások visszaállítása"
 
 #: shell/src/ctl_settings.rs:852
 msgid "Settings go back to their defaults, some after a restart. The screen lock stays"
-msgstr "A beállítások visszaállnak az alapértékekre, egyesek csak újraindítás után. A képernyőzár megmarad."
+msgstr "A beállítások visszaállnak az alapértékekre, valami csak újraindítás után. A képernyőzár megmarad."
 
 #: shell/src/ctl_settings.rs:856
 msgid "Show frame rate"
