@@ -2174,10 +2174,9 @@
 		reg = <0x0 0x03200000 0x0 0x1000>;
 		clocks = <&q6prmcc LPASS_CLK_ID_RX_CORE_TX_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_CLK_ID_RX_CORE_MCLK2_2X_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
-			 <&q6prmcc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&lpass_va_macro>;
-		clock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+		clock-names = "mclk", "npl", "dcodec", "fsgen";
 		#clock-cells = <0>;
 		clock-output-names = "mclk";
 		#sound-dai-cells = <1>;
@@ -2224,10 +2223,9 @@
 		reg = <0x0 0x03220000 0x0 0x1000>;
 		clocks = <&q6prmcc LPASS_CLK_ID_RX_CORE_TX_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_CLK_ID_RX_CORE_MCLK2_2X_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
-			 <&q6prmcc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&lpass_va_macro>;
-		clock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+		clock-names = "mclk", "npl", "dcodec", "fsgen";
 		#clock-cells = <0>;
 		clock-output-names = "mclk";
 		#sound-dai-cells = <1>;
@@ -2276,16 +2274,18 @@
 		compatible = "qcom,sm8450-lpass-va-macro";
 		reg = <0x0 0x033f0000 0x0 0x1000>;
 		clocks = <&q6prmcc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
-			 <&q6prmcc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 			 <&q6prmcc LPASS_CLK_ID_RX_CORE_MCLK2_2X_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
-		clock-names = "mclk", "macro", "dcodec", "npl";
+		clock-names = "mclk", "dcodec", "npl";
 		#clock-cells = <0>;
 		clock-output-names = "fsgen";
 		#sound-dai-cells = <1>;
 	};
 
 	/* stock lpi_pinctrl@3440000: 23 pins, slew reg 0x34da000 = 0x34d0000 + 0xa000 */
+	/* No LPASS_HW_MACRO_VOTE anywhere: this ADSP rejects the LPASS core vote
+	 * (PRM error 1); stock leaves vote_lpass_core_hw disabled and votes only
+	 * vote_lpass_audio_hw, the DCODEC core. */
 	lpass_tlmm: pinctrl@3440000 {
 		compatible = "qcom,sm8450-lpass-lpi-pinctrl";
 		reg = <0x0 0x03440000 0x0 0x20000>,
@@ -2293,9 +2293,8 @@
 		gpio-controller;
 		#gpio-cells = <2>;
 		gpio-ranges = <&lpass_tlmm 0 0 23>;
-		clocks = <&q6prmcc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
-			 <&q6prmcc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
-		clock-names = "core", "audio";
+		clocks = <&q6prmcc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		clock-names = "audio";
 
 		tx_swr_active: tx-swr-active-state {
 			clk-pins {
@@ -2348,8 +2347,9 @@
 
 	wcd9370: audio-codec {
 		compatible = "qcom,wcd9370-codec";
-		/* stock wcd_reset_active: gpio96 output high */
-		reset-gpios = <&tlmm 96 GPIO_ACTIVE_HIGH>;
+		/* stock wcd_reset_active: gpio96 output high; the driver asserts with 1,
+		 * so the line is active low (high = running) */
+		reset-gpios = <&tlmm 96 GPIO_ACTIVE_LOW>;
 		vdd-buck-supply = <&vreg_l20b_1p8>;
 		vdd-rxtx-supply = <&vreg_l21b_1p8>;
 		vdd-px-supply = <&vreg_l21b_1p8>;

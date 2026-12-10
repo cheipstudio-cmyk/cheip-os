@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=24
+pkgrel=25
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -31,6 +31,7 @@ source="deviceinfo
 	xiaomi-sky-rtc
 	xiaomi-sky-rtc.service
 	xiaomi-sky-sleep
+	xiaomi-sky-audio.conf
 	"
 
 build() {
@@ -79,6 +80,8 @@ package() {
 		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-rtc.service
 	install -Dm755 "$srcdir"/xiaomi-sky-sleep \
 		"$pkgdir"/usr/lib/systemd/system-sleep/xiaomi-sky-sleep
+	install -Dm644 "$srcdir"/xiaomi-sky-audio.conf \
+		"$pkgdir"/usr/lib/modules-load.d/xiaomi-sky-audio.conf
 	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
 	ln -s ../xiaomi-sky-rtc.service \
 		"$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/xiaomi-sky-rtc.service
