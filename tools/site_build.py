@@ -148,8 +148,46 @@ def ports_in_progress():
             d["hw"] = _hw(found[d["folder"]])
             _hw_fill(d)
             d["steps"] = _steps(d["folder"])
+    # one-click images in the pre-release "ports"
+    try:
+        imgs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "port_images.json")))
+    except (OSError, ValueError):
+        imgs = {}
+    def img(code):
+        v = imgs.get(code)
+        if not isinstance(v, str) or not re.fullmatch(r"[0-9.]{1,12}", v):
+            return None
+        u = "https://github.com/cheipstudio-cmyk/cheip-os/releases/download/ports/"
+        # what goes where, from the device's install.json ("flash" list)
+        plan = None
+        try:
+            j = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "devices", code, "install.json")))
+            m = (j.get("methods") or {}).get("fastboot") if isinstance(j.get("methods"), dict) else j
+            fl = []
+            for f in (m or {}).get("flash") or []:
+                part = _clean(f.get("partition"), 30)
+                if not part or not re.fullmatch(r"[a-zA-Z0-9_]+", part):
+                    continue
+                if isinstance(f.get("zero"), int) and 0 < f["zero"] <= 1 << 20:
+                    fl.append({"partition": part, "zero": f["zero"]})
+                elif f.get("file") == "boot.img":
+                    fl.append({"partition": part, "file": "boot"})
+                elif isinstance(f.get("file"), str) and f["file"].endswith(".img"):
+                    fl.append({"partition": part, "file": "image"})
+            if fl:
+                act = m.get("active")
+                plan = {"flash": fl, "active": act if act in ("a", "b") else None, "then": "boot" if m.get("then") == "boot" else "reboot"}
+        except (OSError, ValueError, AttributeError):
+            plan = None
+        return {"ver": v, "plan": plan, "files": [[code + "-boot.img", u + code + "-boot.img"], [code + ".img.xz", u + code + ".img.xz"], [code + ".sha256", u + code + ".sha256"]]}
+    for d in DEVICES:
+        if d.get("folder") in found:
+            d["img"] = img(d["folder"])
+            # a one-click image in the installer: ready for everyone
+            if d["img"] and d["img"].get("plan"):
+                d["status"] = "ready"
     prs = {}
-    out = [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "testing", "hw": _hw(i), "steps": _steps(c)}) for c, i in found.items() if c not in known]
+    out = [_hw_fill(_port(c, i) | {"maintainer": _clean(i.get("maintainer"), 40), "status": "ready" if (img(c) or {}).get("plan") else "testing", "hw": _hw(i), "steps": _steps(c), "img": img(c)}) for c, i in found.items() if c not in known]
 
     # the Telegram bot reads this list from the site: devices, merged ports,
     # what works on each (feature names from its device.json)
@@ -184,6 +222,8 @@ def ports_in_progress():
 DEVICES += ports_in_progress()
 IT = json.load(open(os.path.join(SRC, "it.json")))
 GH = "https://github.com/cheipstudio-cmyk/cheip-os"
+# the bot's Cloudflare worker, which serves the port images with CORS ("" = downloads only)
+PORTS_DL = "https://cheipbot.cheipstudio.workers.dev/ports/"
 TG = "https://t.me/cheipos"
 
 STAR = ("<svg viewBox='0 0 100 100' aria-hidden='true'><path fill='#9fe0cf' d='"
@@ -237,6 +277,9 @@ WORKS = [
     (("Apps", "App"), [
         ("Store with Android and Linux apps", "Store con app Android e Linux"),
         ("Web browser with tabs, light YouTube", "Browser web con schede, YouTube leggero"),
+        ("Novagram: Telegram with calls, voice messages, reactions", "Novagram: Telegram con chiamate, vocali, reazioni"),
+        ("Maps: search, places nearby, walking and driving directions", "Mappe: ricerca, posti vicini, percorsi a piedi e in auto"),
+        ("Code: editor, error checks, assistant and terminal (0.6.37)", "Code: editor, controllo errori, assistente e terminale (0.6.37)"),
         ("Mail: Gmail, iCloud, Libero, any IMAP mailbox", "Mail: Gmail, iCloud, Libero, ogni casella IMAP"),
         ("Files: photos, videos, PDF and Word documents", "File: foto, video, PDF e documenti Word"),
         ("Music, Radio and Podcasts", "Musica, Radio e Podcast"),
@@ -388,15 +431,18 @@ def device_list(p):
 def index(p):
     t = p.t
     looks = [
-        ("out-front-lock", t("Lock screen", "Schermata di blocco")),
+        ("out-front-novagram-chat", t("Novagram: Telegram, built for Cheip OS", "Novagram: Telegram, fatto per Cheip OS")),
+        ("out-front-code", t("Code: an editor for real projects, new in 0.6.37", "Code: un editor per progetti veri, nuovo nella 0.6.37")),
+        ("out-front-detox-app", t("Detox: only the apps you choose", "Detox: solo le app che scegli")),
+        ("out-front-novagram-call", t("Telegram calls, like phone calls", "Chiamate Telegram, come quelle del telefono")),
+        ("out-front-code-ai", t("Code: an assistant with your own key", "Code: un assistente con la tua chiave")),
+        ("out-front-code-term", t("Code: a real Linux terminal", "Code: un vero terminale Linux")),
+        ("out-front-novagram", t("Novagram: every chat, avatars and reactions", "Novagram: tutte le chat, avatar e reazioni")),
         ("out-front-first-widgets", t("Widgets you move like apps", "Widget che sposti come app")),
-        ("out-front-detox", t("Detox: one big clock, nothing else", "Detox: un orologio grande, nient’altro")),
         ("out-front-pack1-wp4", t("Your wallpaper, your colours", "Il tuo sfondo, i tuoi colori")),
-        ("out-front-orange", t("Icon styles and shapes", "Stili e forme delle icone")),
-        ("out-front-detox2", t("Detox clocks", "Gli orologi del Detox")),
-        ("out-front-purple", t("Material wallpapers", "Sfondi Material")),
-        ("out-front-bigwidget", t("The big widget", "Il widget grande")),
         ("out-front-switcher2", t("Recent apps and the memory they use", "App recenti e la memoria che usano")),
+        ("out-front-orange", t("Icon styles and shapes", "Stili e forme delle icone")),
+        ("out-front-lock", t("Lock screen", "Schermata di blocco")),
         ("out-front-light-settings", t("Light or dark", "Chiaro o scuro")),
     ]
     strip = "\n      ".join(f'<figure><img src="{p.up}img/r/{f}.webp" alt="{html.escape(c)}" loading="lazy" width="700" height="1300"><figcaption>{html.escape(c)}</figcaption></figure>' for f, c in looks)
@@ -512,6 +558,7 @@ def index(p):
     <ul class="ways">
       <li><a href="{TG}"><b>{t('Join the Telegram group', 'Entra nel gruppo Telegram')}</b><span>{t('News, test builds, questions and help with your phone, from the people who use it.', 'Novità, build di prova, domande e aiuto col tuo telefono, da chi lo usa.')}</span></a></li>
       <li><a href="{GH}/blob/main/docs/{t('PORT-WITH-CLAUDE.md', 'PORT-WITH-CLAUDE.it.md')}"><b>{t('Port it with Claude', 'Portalo con Claude')}</b><span>{t('Never written code? Step by step: check the phone, back it up, unlock it, the Cheip bootloader, and the messages to paste to Claude.', 'Mai scritto codice? Passo per passo: controlla il telefono, fai il backup, sbloccalo, il bootloader Cheip e i messaggi da incollare a Claude.')}</span></a></li>
+      <li><a href="{GH}/blob/main/docs/{t('APPS-WITH-CLAUDE.md', 'APPS-WITH-CLAUDE.it.md')}"><b>{t('Make the apps better with Claude', 'Migliora le app con Claude')}</b><span>{t('Never written code? Improve Novagram, Maps, Code or any app, or make a new one, with the messages to paste to Claude. Every change is reviewed before it reaches phones.', 'Mai scritto codice? Migliora Novagram, Mappe, Code o qualsiasi app, o fanne una nuova, con i messaggi da incollare a Claude. Ogni modifica è controllata prima di arrivare sui telefoni.')}</span></a></li>
       <li><a href="{GH}/blob/main/docs/PORTING.md"><b>{t('Port a device', 'Porta un dispositivo')}</b><span>{t('The technical guide: another Lumia, an Android phone or a tablet, from an unlocked bootloader to Cheip OS on screen.', 'La guida tecnica: un altro Lumia, un telefono Android o un tablet, dal bootloader sbloccato a Cheip OS sullo schermo.')}</span></a></li>
       <li><a href="{GH}/blob/main/CONTRIBUTING.md"><b>{t('Write a driver', 'Scrivi un driver')}</b><span>{t('The modem (calls, SMS, data), the display, deep sleep, camera, NFC, wireless charging. Where each one starts and how to test it.', 'Il modem (chiamate, SMS, dati), il display, la sospensione profonda, la fotocamera, NFC, ricarica wireless. Da dove parte ognuno e come provarlo.')}</span></a></li>
       <li><a href="{GH}/blob/main/docs/OTA.md"><b>{t('Updates and forks', 'Aggiornamenti e fork')}</b><span>{t('How every device gets its own updates, and how a port becomes official.', 'Come ogni dispositivo riceve i suoi aggiornamenti, e come un port diventa ufficiale.')}</span></a></li>
@@ -665,7 +712,7 @@ def install(p):
             print("Missing Italian for:\n  " + "\n  ".join(sorted(set(tr.missing))), file=sys.stderr)
             sys.exit(1)
         body = "".join(tr.out)
-    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing", "maintainer")} | {"pct": _pct(d), "steps": (d.get("steps") or {}).get(p.lang)} for d in DEVICES]).replace("<", "\\u003c")
+    devs = json.dumps([{k: d.get(k) for k in ("id", "name", "maker", "status", "install", "match", "works", "missing", "maintainer", "model")} | {"pct": _pct(d), "steps": (d.get("steps") or {}).get(p.lang), "img": d.get("img")} for d in DEVICES]).replace("<", "\\u003c")
     st = json.dumps({k: t(*v) for k, v in STATUS.items()})
     makers = sorted({d["maker"] or "Other" for d in DEVICES}, key=str.lower)
     pick = (f'<label>{t("Brand", "Marca")}<select id="pick-maker"><option value="">{t("All brands", "Tutte le marche")}</option>'
@@ -702,10 +749,10 @@ def install(p):
     </div>
     <div class="guide" id="other-guide" hidden>
       <h3>{t('How it is installed', 'Come si installa')}</h3>
-      <p class="warn">{t('Steps written by whoever ports this device, for people who know what they are doing: the port is still in testing and the official image is not out yet.', 'Passaggi scritti da chi porta questo dispositivo, per chi sa cosa sta facendo: il port è ancora in test e l’immagine ufficiale non è ancora uscita.')}</p>
+      <p class="warn" id="other-warn"></p>
       <div id="other-ways"></div>
     </div>
-    <div class="btns">
+    <div class="btns" id="other-btns">
       <a class="btn ink" href="{GH}/issues/new?template=device.yml">{t('Ask for this phone', 'Chiedi questo telefono')}</a>
       <a class="btn ghost" style="color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)" href="{GH}/blob/main/docs/{t('PORT-WITH-CLAUDE.md', 'PORT-WITH-CLAUDE.it.md')}">{t('Port it yourself with Claude', 'Portalo tu con Claude')}</a>
     </div>
@@ -715,7 +762,7 @@ def install(p):
 <div id="lumia-735-panel" hidden>
 <section class="devpanel" style="padding-bottom:0">
   <div class="wrap">
-    <h2>Lumia 735</h2>
+    <h2 id="lumia-name">Lumia 735</h2>
     <p class="lede">{t('Cheip OS goes on the microSD; Windows Phone stays on the phone and starts from the boot menu. About 20 minutes the first time, then updates arrive by themselves.', 'Cheip OS va sulla microSD; Windows Phone resta sul telefono e parte dal menu di avvio. Circa 20 minuti la prima volta, poi gli aggiornamenti arrivano da soli.')}</p>
     <div class="lists">
       <div><h3>{t('Works', 'Funziona')}</h3><p id="works"></p></div>
@@ -758,13 +805,15 @@ window.CHEIP_LANG = "{p.lang}";
     if (d.install === "lumia-sd") {{
       $("works").textContent = d.works[L];
       $("missing").textContent = d.missing[L];
-      try {{ localStorage.setItem("cheip-model", JSON.stringify("735")); }} catch (e) {{}}
-      const b = document.querySelector('#model-pick button[data-m="735"]');
+      const mdl = d.model || "735";
+      if ($("lumia-name")) $("lumia-name").textContent = d.name;
+      try {{ localStorage.setItem("cheip-model", JSON.stringify(mdl)); }} catch (e) {{}}
+      const b = document.querySelector('#model-pick button[data-m="' + mdl + '"]');
       if (b) b.click();
       setTimeout(() => $("lumia-735-panel").scrollIntoView({{ behavior: "smooth" }}), 60);
     }} else {{
       $("other-name").textContent = d.name;
-      $("other-text").textContent = d.status === "testing" ? say.testing : say.soon;
+      $("other-text").textContent = d.status === "ready" ? say.ready : d.status === "testing" ? say.testing : say.soon;
       guide(d);
       $("other-st").textContent = ST[d.status]; $("other-st").className = "st " + d.status;
       $("other-by").replaceChildren();
@@ -803,6 +852,48 @@ window.CHEIP_LANG = "{p.lang}";
   function guide(d) {{
     const box = $("other-ways"); box.textContent = "";
     $("other-guide").hidden = !(d.steps && d.steps.length);
+    const one = d.img && d.img.plan && {json.dumps(PORTS_DL)};
+    $("other-warn").hidden = !!one;
+    $("other-btns").hidden = d.status === "ready";
+    $("other-warn").textContent = d.img ? {json.dumps(t("The image is ready: Cheip OS ", "L’immagine è pronta: Cheip OS "))} + d.img.ver + {json.dumps(t(", built for this phone. Download the files, unpack the .img.xz, then follow the steps with fastboot. The phone is erased: back it up first. First password: 147147.", ", fatta per questo telefono. Scarica i file, estrai il .img.xz, poi segui i passaggi con fastboot. Il telefono viene cancellato: fai prima un backup. Prima password: 147147."))} : {json.dumps(t('Steps written by whoever ports this device, for people who know what they are doing: the port is still in testing and the official image is not out yet.', 'Passaggi scritti da chi porta questo dispositivo, per chi sa cosa sta facendo: il port è ancora in test e l’immagine ufficiale non è ancora uscita.'))};
+    let hand = box;
+    if (one) {{
+      // the porter's own first step says how this phone gets into fastboot
+      const fb = ((d.steps || [])[0] || {{ steps: [] }}).steps.find((x) => /fastboot/i.test(x.t + " " + x.b));
+      const how = fb ? fb.b : {json.dumps(t("Turn the phone off, then start it in fastboot mode with its key combination.", "Spegni il telefono, poi avvialo in modalità fastboot con la sua combinazione di tasti."))};
+      const ol = mk("ol", "steps");
+      [
+        [{json.dumps(t("Back up and charge", "Backup e carica"))}, {json.dumps(t("Everything on the phone is erased. Charge it to at least 50%.", "Tutto quello che c’è sul telefono viene cancellato. Caricalo almeno al 50%."))}],
+        [{json.dumps(t("Unlock the bootloader", "Sblocca il bootloader"))}, {json.dumps(t("Once per phone. If it is already unlocked, skip this.", "Una volta per telefono. Se è già sbloccato, salta."))}, [{json.dumps(t("How to unlock it", "Come sbloccarlo"))}, {json.dumps(GH + "/blob/main/docs/guides/UNLOCK-BOOTLOADER.md")}]],
+        [{json.dumps(t("Start fastboot and connect", "Avvia fastboot e collega"))}, how + " " + {json.dumps(t("Then connect it to this computer with a USB data cable. Chrome or Edge.", "Poi collegalo a questo computer con un cavo USB dati. Chrome o Edge."))}],
+        [{json.dumps(t("Press Install", "Premi Installa"))}, {json.dumps(t("Pick the phone in the window that opens. About 10 minutes, then Cheip OS starts by itself. First password: 147147.", "Scegli il telefono nella finestra che si apre. Circa 10 minuti, poi Cheip OS parte da solo. Prima password: 147147."))}],
+      ].forEach((x) => {{ const li = mk("li"); li.appendChild(mk("strong", "", x[0])); const p = mk("p", "", x[1]); if (x[2]) {{ const a = mk("a", "", x[2][0]); a.href = x[2][1]; p.appendChild(document.createTextNode(" ")); p.appendChild(a); }} li.appendChild(p); ol.appendChild(li); }});
+      box.appendChild(ol);
+      const wrap = mk("div", "oneclick");
+      const go = mk("button", "btn solid", {json.dumps(t("Install Cheip OS", "Installa Cheip OS"))} + " " + d.img.ver);
+      const pb = mk("div", "bar"); pb.appendChild(mk("i"));
+      const st = mk("p", "note");
+      wrap.appendChild(go); wrap.appendChild(pb); wrap.appendChild(st); box.appendChild(wrap);
+      go.onclick = async () => {{
+        if (!window.cheipPortInstall) return;
+        go.disabled = true;
+        await window.cheipPortInstall({{ id: d.id, name: d.name, plan: d.img.plan }}, {{
+          base: {json.dumps(PORTS_DL)},
+          status: (text, kind) => {{ st.textContent = text; st.dataset.kind = kind; }},
+          progress: (p) => {{ pb.style.display = "block"; pb.firstChild.style.width = (p * 100).toFixed(1) + "%"; }},
+        }});
+        go.disabled = false;
+      }};
+      // by hand, for who wants it: the files and the porter's steps, closed
+      hand = document.createElement("details"); hand.className = "way";
+      hand.appendChild(mk("summary", "", {json.dumps(t("Install by hand (advanced)", "Installa a mano (avanzato)"))}));
+      box.appendChild(hand);
+    }}
+    if (d.img) {{
+      const dl = mk("div", "btns");
+      d.img.files.forEach((f) => {{ const a = mk("a", "btn tonal small", f[0]); a.href = f[1]; dl.appendChild(a); }});
+      hand.appendChild(dl);
+    }}
     (d.steps || []).forEach((w, n) => {{
       const det = document.createElement("details"); det.className = "way"; det.open = n === 0;
       const sm = mk("summary", "", w.name || {json.dumps(t("Steps", "Passaggi"))}); det.appendChild(sm);
@@ -815,7 +906,8 @@ window.CHEIP_LANG = "{p.lang}";
       w.steps.forEach((x) => {{ const li = mk("li"); if (x.t) li.appendChild(mk("strong", "", x.t)); if (x.b) li.appendChild(mk("p", "", x.b)); ol.appendChild(li); }});
       det.appendChild(ol);
       if (w.back) {{ det.appendChild(mk("p", "lbl", {json.dumps(t("To go back", "Per tornare indietro"))})); det.appendChild(mk("p", "sum", w.back)); }}
-      box.appendChild(det);
+      if (hand !== box) det.open = false;
+      hand.appendChild(det);
     }});
   }}
   function models() {{

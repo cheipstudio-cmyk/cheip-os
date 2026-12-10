@@ -13,10 +13,12 @@ import { WebBar, WebTop, WebAddress, WebTabs, WebMenu, WebHomeSheet, WebSelBar }
 import { TwentyApp, TowerApp } from "games.slint";
 import { WeatherApp } from "weather.slint";
 import { MailApp } from "mail.slint";
-import { NovaApp, NovaCall, Nova, NovaChat, NovaMsg, Ink } from "../../apps/novagram/ui/app.slint";
-export { Nova, NovaChat, NovaMsg }
-import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep } from "../../apps/maps/ui/app.slint";
-export { Maps, MapTile, MapLabel, MapPlace, MapStep }
+import { NovaApp, NovaCall, NovaCallBar, Nova, NovaChat, NovaMsg, NovaReact, NovaLink, Ink } from "../../apps/novagram/ui/app.slint";
+export { Nova, NovaChat, NovaMsg, NovaReact, NovaLink }
+import { MapsApp, Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark } from "../../apps/maps/ui/app.slint";
+import { CodeApp, CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart } from "../../apps/code/ui/app.slint";
+export { CodeG, CodeSpan, CodeLine, CodeSel, CodeTab, CodeFile, CodeProblem, TermSpan, TermRow, CodeAiPart }
+export { Maps, MapTile, MapLabel, MapPlace, MapStep, MapMark }
 import { MusicApp, RadioApp } from "audio.slint";
 import { SettingsApp } from "settings.slint";
 import { ClockApp, AlarmOverlay, CityPicker } from "clock.slint";
@@ -129,13 +131,13 @@ export component AppWindow inherits Window {
     // clock and battery updates cost almost nothing (0.6.0 kept redrawing
     // the whole interface behind it: battery drain while locked)
     property <bool> awake: !Shell.screen-off;
-    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram" || Shell.app-id == "maps";
+    property <bool> system-app: Shell.app-id == "calendar" || Shell.app-id == "notes" || Shell.app-id == "camera" || Shell.app-id == "settings" || Shell.app-id == "phone" || Shell.app-id == "messages" || Shell.app-id == "browser" || Shell.app-id == "files" || Shell.app-id == "clock" || Shell.app-id == "calculator" || Shell.app-id == "store" || Shell.app-id == "detox" || Shell.app-id == "2048" || Shell.app-id == "tower" || Shell.app-id == "weather" || Shell.app-id == "music" || Shell.app-id == "radio" || Shell.app-id == "mail" || Shell.app-id == "novagram" || Shell.app-id == "maps" || Shell.app-id == "code";
 
     // Avanzamento del gesto di chiusura (0 = app intera, 1 = scheda piccola)
     property <float> drag-p: min(1, max(0, Shell.close-drag / 420px));
     property <bool> dragging: Shell.close-drag > 0px;
     // On-screen keyboard: open while a text field has focus, apps shrink above it
-    property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open);
+    property <bool> kb-open: TextInputInterface.text-input-focused || (Shell.wl-app && Shell.wl-kb && Shell.app-open) || (Shell.app-open && Shell.app-id == "code" && CodeG.typing);
     property <length> kb-h: root.kb-open ? kb.height : 0px;
     // Landscape on a phone: the three buttons move to a rail on the right
     // (as Android does), the apps get the width minus the rail. A tablet on
@@ -343,6 +345,11 @@ export component AppWindow inherits Window {
                 MapsApp { }
                 StatusBar { y: 0; width: parent.width; }
             }
+            // Code (apps/code): the editor and the terminal
+            if Shell.app-id == "code": Rectangle {
+                CodeApp { }
+                StatusBar { y: 0; width: parent.width; }
+            }
             if Shell.app-id == "music": MusicApp { }
             if Shell.app-id == "radio": RadioApp { }
             if Shell.app-id == "calendar": CalendarApp { }
@@ -430,10 +437,19 @@ export component AppWindow inherits Window {
             if ((Shell.app-id == "music" || Shell.app-id == "radio") && Audio.full) { Audio.full = false; return; }
             if (Shell.app-id == "radio" && Radio.pod-open) { Radio.pod-open = false; return; }
             if (Shell.app-id == "weather" && Weather.adding) { Weather.adding = false; return; }
+            if (Shell.app-id == "code" && CodeG.naming > 0) { CodeG.naming = 0; return; }
+            if (Shell.app-id == "code" && CodeG.ask-close >= 0) { CodeG.ask-close = -1; return; }
+            if (Shell.app-id == "code" && CodeG.panel > 0) { CodeG.panel = 0; return; }
             if (Shell.app-id == "maps" && Maps.gps-ask) { Maps.gps-ask = false; return; }
             if (Shell.app-id == "maps" && Maps.searching) { Maps.searching = false; return; }
             if (Shell.app-id == "maps" && Maps.steps-open) { Maps.steps-open = false; return; }
             if (Shell.app-id == "maps" && (Maps.place-open || Maps.route-shown) && !Maps.navigating) { Maps.clear(); return; }
+            if (Shell.app-id == "novagram" && Nova.video-on) { Nova.video-close(); return; }
+            if (Shell.app-id == "novagram" && Nova.viewing) { Nova.viewing = false; return; }
+            if (Shell.app-id == "novagram" && Nova.profile-open) { Nova.profile-open = false; return; }
+            if (Shell.app-id == "novagram" && Nova.chat-ask > 0) { Nova.chat-ask = 0; return; }
+            if (Shell.app-id == "novagram" && Nova.chat-menu) { Nova.chat-menu = false; return; }
+            if (Shell.app-id == "novagram" && Nova.selecting) { Nova.select-clear(); return; }
             if (Shell.app-id == "novagram" && Nova.menu) { Nova.menu = false; return; }
             if (Shell.app-id == "novagram" && Nova.chatting) { Nova.close(); return; }
             if (Shell.app-id == "mail" && MailG.composing) { MailG.composing = false; return; }
@@ -692,7 +708,10 @@ export component AppWindow inherits Window {
     }
 
     // a Telegram call (Novagram), over everything like a phone call
-    if Nova.call-on: NovaCall { width: root.width; height: root.height; }
+    // in another app with the phone unlocked, a call coming in is a card
+    // from the top; shrunk, a call going on is a green line
+    if Nova.call-on && !(Nova.call-on && Nova.call-state != 6 && !Nova.call-full && (Nova.call-small || (Nova.call-state == 0 && Nova.call-incoming && Shell.screen != ScreenId.lock && Shell.app-id != "novagram" && !Shell.screen-off))) && !(Nova.call-state == 6 && !Nova.call-full && Nova.call-incoming): NovaCall { width: root.width; height: root.height; }
+    if Nova.call-on && Nova.call-state != 6 && !Nova.call-full && (Nova.call-small || (Nova.call-state == 0 && Nova.call-incoming && Shell.screen != ScreenId.lock && Shell.app-id != "novagram" && !Shell.screen-off)): NovaCallBar { width: root.width; height: 130px; }
 
     // Snackbar
     // a compact dark pill that fits its text (two lines at most), the same

@@ -21,16 +21,16 @@
 Any phone or tablet whose bootloader can be unlocked can run it. It started on a Lumia 735 and the community is bringing it to more phones and tablets: Samsung, OnePlus, Xiaomi, LG, Lenovo, Motorola. The [device list](#devices) updates itself. Every device runs the same shell and apps and gets the same updates.
 
 <p align="center">
-  <img src="site/img/first-home.webp" width="19%" alt="First start home with the big clock">
-  <img src="site/img/first-custom.webp" width="19%" alt="Customizing the big clock">
-  <img src="site/img/first-widgets.webp" width="19%" alt="The big clock with small widgets">
-  <img src="site/img/lock.webp" width="19%" alt="Lock screen">
-  <img src="site/img/new-switcher.webp" width="19%" alt="Recent apps with the memory they use">
+  <img src="site/img/novagram-chat.webp" width="19%" alt="Novagram, a Telegram group with reactions and links">
+  <img src="site/img/code.webp" width="19%" alt="Code, the editor with an error found by cargo">
+  <img src="site/img/code-ai.webp" width="19%" alt="Code, the assistant fixing the error">
+  <img src="site/img/code-term.webp" width="19%" alt="Code, the Linux terminal">
+  <img src="site/img/novagram-call.webp" width="19%" alt="Novagram, an incoming Telegram call">
 </p>
 <p align="center">
-  <img src="site/img/pack3-wp0.webp" width="19%" alt="Home on the Petal wallpaper">
-  <img src="site/img/wp1.webp" width="19%" alt="Home on the Lagoon wallpaper">
-  <img src="site/img/pack1-wp4.webp" width="19%" alt="Colourful icons">
+  <img src="site/img/detox.webp" width="19%" alt="Detox, the apps you keep">
+  <img src="site/img/novagram.webp" width="19%" alt="Novagram, the chats">
+  <img src="site/img/first-widgets.webp" width="19%" alt="The home with small widgets">
   <img src="site/img/store-android.webp" width="19%" alt="Store, Android apps">
   <img src="site/img/mail.webp" width="19%" alt="Mail, the inbox">
 </p>
@@ -90,6 +90,9 @@ News, test builds and help: join the [Telegram group](https://t.me/cheipos).
 
 Cheip OS is one shell on top of a mainline kernel, so most of the work for a new device is the kernel and nothing else. A port lives in its own folder, `devices/<codename>/`, and never changes the shared system. How it all fits: [contributing](CONTRIBUTING.md).
 
+Every system app (Phone, Messages, Files, Maps, Novagram, Camera, Mail...) can be improved by anyone too: where each one lives and the rules they follow are in [docs/SYSTEM-APPS.md](docs/SYSTEM-APPS.md), and [with Claude](docs/APPS-WITH-CLAUDE.md) you can do it without having written code before. Every change is reviewed by the owner and reaches phones with the next Cheip OS update.
+
+- **Never written code? Improve an app or make a new one with Claude:** [step by step guide](docs/APPS-WITH-CLAUDE.md) ([italiano](docs/APPS-WITH-CLAUDE.it.md)), with the messages to paste.
 - **Never written code? Port it with Claude:** [step by step guide](docs/PORT-WITH-CLAUDE.md) ([italiano](docs/PORT-WITH-CLAUDE.it.md)). From "will my phone work?" to the Cheip bootloader and Cheip OS on screen, with the messages to paste.
 - **Bring it to another phone or tablet, the technical way:** [porting guide](docs/PORTING.md). Any phone with a mainline kernel, 32-bit or 64-bit, from an unlocked bootloader to a pull request. How a port becomes official: [official ports](docs/OFFICIAL-PORTS.md).
 - **Hardware of a device that is already in:** each folder in [devices/](devices/) lists what is missing on that device. Talk to its maintainer and send your work to that folder.
