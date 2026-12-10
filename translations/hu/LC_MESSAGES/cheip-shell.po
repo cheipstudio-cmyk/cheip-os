@@ -7,1010 +7,1010 @@ msgstr ""
 
 #: shell/ui/appopts.slint:86 shell/ui/settings.slint:364
 msgid "Version "
-msgstr ""
+msgstr "Verzió "
 
 #: shell/ui/appopts.slint:90 shell/ui/files.slint:720 shell/ui/screens.slint:2223
 msgid "Install"
-msgstr ""
+msgstr "Telepítés"
 
 #: shell/ui/appopts.slint:91 shell/ui/files.slint:720 shell/ui/store.slint:35
 msgid "Update"
-msgstr ""
+msgstr "Frissítés"
 
 #: shell/ui/appopts.slint:92
 msgid "Store page"
-msgstr ""
+msgstr "Áruház adatlapja"
 
 #: shell/ui/appopts.slint:93 shell/ui/screens.slint:1606
 msgid "Remove"
-msgstr ""
+msgstr "Eltávolítás"
 
 #: shell/ui/appopts.slint:95
 msgid "Options"
-msgstr ""
+msgstr "Beállítások"
 
 #: shell/ui/apps.slint:77 apps/novagram/src/tg.rs:326 shell/src/ctl_weather.rs:153
 msgid "Today"
-msgstr ""
+msgstr "Ma"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Monday"
 msgid "M"
-msgstr ""
+msgstr "H"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Tuesday"
 msgid "T"
-msgstr ""
+msgstr "K"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Wednesday"
 msgid "W"
-msgstr ""
+msgstr "Sze"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Thursday"
 msgid "T"
-msgstr ""
+msgstr "Cs"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Friday"
 msgid "F"
-msgstr ""
+msgstr "P"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Saturday"
 msgid "S"
-msgstr ""
+msgstr "Szo"
 
 #: shell/ui/apps.slint:84 shell/ui/clock.slint:52 shell/ui/setup.slint:170
 msgctxt "Sunday"
 msgid "S"
-msgstr ""
+msgstr "V"
 
 #: shell/ui/apps.slint:131
 msgid " event"
-msgstr ""
+msgstr " esemény"
 
 #: shell/ui/apps.slint:131
 msgid " events"
-msgstr ""
+msgstr " esemény"
 
 #: shell/ui/apps.slint:141
 msgid "Nothing planned. Tap + to add an event"
-msgstr ""
+msgstr "Nincs ütemezett esemény. Új eseményhez koppints a + jelre."
 
 #: shell/ui/apps.slint:145
 msgid "Coming up"
-msgstr ""
+msgstr "Közelgő események"
 
 #: shell/ui/apps.slint:168
 msgid "New event"
-msgstr ""
+msgstr "Új esemény"
 
 #: shell/ui/apps.slint:168
 msgid "Edit event"
-msgstr ""
+msgstr "Esemény szerkesztése"
 
 #: shell/ui/apps.slint:174 shell/ui/apps.slint:429 shell/ui/apps.slint:451
 msgid "Title"
-msgstr ""
+msgstr "Cím"
 
 #: shell/ui/apps.slint:179 shell/ui/setup.slint:204
 msgid "Time"
-msgstr ""
+msgstr "Idő"
 
 #: shell/ui/apps.slint:190
 msgid "Reminder"
-msgstr ""
+msgstr "Emlékeztető"
 
 #: shell/ui/apps.slint:200 shell/ui/clock.slint:165 shell/ui/files.slint:92
 msgid "Cancel"
-msgstr ""
+msgstr "Mégse"
 
 #: shell/ui/apps.slint:202 shell/ui/phone.slint:410 shell/ui/settings.slint:1175
 msgid "Save"
-msgstr ""
+msgstr "Mentés"
 
 #: shell/ui/apps.slint:319 shell/ui/screens.slint:657 shell/ui/screens.slint:1474
 msgid "Notes"
-msgstr ""
+msgstr "Jegyzetek"
 
 #: shell/ui/apps.slint:327 shell/ui/mail.slint:319 apps/code/ui/app.slint:544
 msgid "All"
-msgstr ""
+msgstr "Összes"
 
 #: shell/ui/apps.slint:328
 msgid "Pinned"
-msgstr ""
+msgstr "Rögzített"
 
 #: shell/ui/apps.slint:361 shell/ui/phone.slint:217 shell/ui/store.slint:323
 msgid " more"
-msgstr ""
+msgstr " további"
 
 #: shell/ui/apps.slint:362
 msgid "Empty list"
-msgstr ""
+msgstr "Üres lista"
 
 #: shell/ui/apps.slint:370
 msgid "No notes yet"
-msgstr ""
+msgstr "Még nincs jegyzet"
 
 #: shell/ui/apps.slint:370
 msgid "Tap New to write a note or a checklist"
-msgstr ""
+msgstr "Jegyzethez vagy ellenőrzőlistához koppints az Új gombra."
 
 #: shell/ui/apps.slint:378
 msgid "Checklist"
-msgstr ""
+msgstr "Ellenőrzőlista"
 
 #: shell/ui/apps.slint:378
 msgid "Text"
-msgstr ""
+msgstr "Szöveg"
 
 #: shell/ui/apps.slint:405
 msgid "New"
-msgstr ""
+msgstr "Új"
 
 #: shell/ui/apps.slint:439
 msgid "Note"
-msgstr ""
+msgstr "Jegyzet"
 
 #: shell/ui/apps.slint:473
 msgid "Add item"
-msgstr ""
+msgstr "Elem hozzáadása"
 
 #: shell/ui/apps.slint:491
 msgid "1 ticked item"
-msgstr ""
+msgstr "1 bejelölt elem"
 
 #: shell/ui/apps.slint:491
 msgid " ticked items"
-msgstr ""
+msgstr " bejelölt elem"
 
 #: shell/ui/apps.slint:592
 msgid "Starting camera…"
-msgstr ""
+msgstr "Kamera indítása…"
 
 #: shell/ui/audio.slint:42 apps/novagram/ui/app.slint:1313 apps/novagram/ui/app.slint:1391
 msgid "Connecting…"
-msgstr ""
+msgstr "Csatlakozás…"
 
 #: shell/ui/audio.slint:100
 msgid "LIVE"
-msgstr ""
+msgstr "ÉLŐ"
 
 #: shell/ui/audio.slint:123 shell/ui/screens.slint:655 apps/novagram/src/tg.rs:348
 msgid "Music"
-msgstr ""
+msgstr "Zene"
 
 #: shell/ui/audio.slint:125
 msgid "Looking for your songs…"
-msgstr ""
+msgstr "Zenék keresése…"
 
 #: shell/ui/audio.slint:131
 msgid "Shuffle"
-msgstr ""
+msgstr "Véletlen sorrend"
 
 #: shell/ui/audio.slint:157
 msgid "Your music lives here"
-msgstr ""
+msgstr "Itt jelennek meg a zenéid"
 
 #: shell/ui/audio.slint:158
 msgid "Put songs in the Music folder: from a computer over the cable, or download them."
-msgstr ""
+msgstr "Másolj zenéket a Zene mappába USB-kábellel, vagy töltsd le őket."
 
 #: shell/ui/audio.slint:165
 msgid "Look again"
-msgstr ""
+msgstr "Újrakeresés"
 
 #: shell/ui/audio.slint:199 shell/ui/audio.slint:203
 msgid "Radio"
-msgstr ""
+msgstr "Rádió"
 
 #: shell/ui/audio.slint:199 shell/src/controller.rs:150
 msgid "Radio & Podcasts"
-msgstr ""
+msgstr "Rádió és podcastok"
 
 #: shell/ui/audio.slint:204 shell/ui/audio.slint:207
 msgid "Podcasts"
-msgstr ""
+msgstr "Podcastok"
 
 #: shell/ui/audio.slint:206
 msgid "Radio stations"
-msgstr ""
+msgstr "Rádióállomások"
 
 #: shell/ui/audio.slint:210
 msgid "Search stations"
-msgstr ""
+msgstr "Állomások keresése"
 
 #: shell/ui/audio.slint:210
 msgid "Search podcasts"
-msgstr ""
+msgstr "Podcastok keresése"
 
 #: shell/ui/browser.slint:25 shell/ui/browser.slint:121
 msgid "Search or type a URL"
-msgstr ""
+msgstr "Keresés vagy URL megadása"
 
 #: shell/ui/browser.slint:114
 msgid "Browse the web"
-msgstr ""
+msgstr "Böngészés az interneten"
 
 #: shell/ui/browser.slint:125 shell/src/ctl_settings.rs:746
 msgid "Shortcuts"
-msgstr ""
+msgstr "Parancsikonok"
 
 #: shell/ui/browser.slint:162
 msgid " tab"
-msgstr ""
+msgstr " lap"
 
 #: shell/ui/browser.slint:162 shell/ui/webchrome.slint:183
 msgid " tabs"
-msgstr ""
+msgstr " lap"
 
 #: shell/ui/browser.slint:176 shell/ui/webchrome.slint:75 shell/ui/webchrome.slint:216
 msgid "New tab"
-msgstr ""
+msgstr "Új lap"
 
 #: shell/ui/clock.slint:30 shell/ui/clock.slint:491 shell/ui/clock.slint:515
 msgid "Alarm"
-msgstr ""
+msgstr "Ébresztés"
 
 #: shell/ui/clock.slint:81
 msgid "Select time"
-msgstr ""
+msgstr "Idő kiválasztása"
 
 #: shell/ui/clock.slint:166 apps/novagram/ui/app.slint:1237 apps/code/ui/app.slint:586
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: shell/ui/clock.slint:179
 msgid "No alarms"
-msgstr ""
+msgstr "Nincs ébresztés"
 
 #: shell/ui/clock.slint:295 shell/ui/clock.slint:448
 msgid "Add a city"
-msgstr ""
+msgstr "Város hozzáadása"
 
 #: shell/ui/clock.slint:448 shell/ui/setup.slint:111 shell/src/ctl_settings.rs:846
 msgid "Time zone"
-msgstr ""
+msgstr "Időzóna"
 
 #: shell/ui/clock.slint:453
 msgid "Search a city or a zone"
-msgstr ""
+msgstr "Város vagy időzóna keresése"
 
 #: shell/ui/clock.slint:453
 msgid "Search cities"
-msgstr ""
+msgstr "Városok keresése"
 
 #: shell/ui/clock.slint:475
 msgid "No city with that name"
-msgstr ""
+msgstr "Nincs ilyen nevű város"
 
 #: shell/ui/clock.slint:491 shell/ui/clock.slint:516 shell/ui/detox.slint:210
 msgid "Clock"
-msgstr ""
+msgstr "Óra"
 
 #: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2172
 msgid "Timer"
-msgstr ""
+msgstr "Időzítő"
 
 #: shell/ui/clock.slint:491 shell/ui/clock.slint:518
 msgid "Stopwatch"
-msgstr ""
+msgstr "Stopper"
 
 #: shell/ui/clock.slint:552
 msgid "Stop"
-msgstr ""
+msgstr "Leállítás"
 
 #: shell/ui/clock.slint:557
 msgid "Snooze"
-msgstr ""
+msgstr "Szundi"
 
 #: shell/ui/data.slint:841 shell/ui/files.slint:142 apps/code/ui/app.slint:282
 msgid "Files"
-msgstr ""
+msgstr "Fájlok"
 
 #: shell/ui/data.slint:972 shell/ui/settings.slint:281 shell/ui/webchrome.slint:277
 msgid "Settings"
-msgstr ""
+msgstr "Beállítások"
 
 #: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:297
 msgid "Detox"
-msgstr ""
+msgstr "Detox"
 
 #: shell/ui/detox.slint:198
 msgid "A quiet "
-msgstr ""
+msgstr "Egy nyugodt "
 
 #: shell/ui/detox.slint:198
 msgid ". One big clock, the apps you choose, calls and messages. Nothing else."
-msgstr ""
+msgstr ". Egy nagy óra, a kiválasztott alkalmazások, hívások és üzenetek. Semmi más."
 
 #: shell/ui/detox.slint:232 shell/ui/settings.slint:318 shell/src/ctl_settings.rs:686
 msgid "Apps"
-msgstr ""
+msgstr "Alkalmazások"
 
 #: shell/ui/detox.slint:233 shell/ui/detox.slint:323
 msgid " of 3"
-msgstr ""
+msgstr " / 3"
 
 #: shell/ui/detox.slint:236
 msgid "Phone and Messages are always there. Add up to three more apps."
-msgstr ""
+msgstr "A Telefon és az Üzenetek mindig elérhető. Legfeljebb három további alkalmazást adhatsz hozzá."
 
 #: shell/ui/detox.slint:265
 msgid "Choose apps"
-msgstr ""
+msgstr "Alkalmazások kiválasztása"
 
 #: shell/ui/detox.slint:278
 msgid "Night clock"
-msgstr ""
+msgstr "Éjszakai óra"
 
 #: shell/ui/detox.slint:279
 msgid "Dim and moving on black, after a minute untouched"
-msgstr ""
+msgstr "Egy perc tétlenség után halvány, mozgó óra fekete háttéren"
 
 #: shell/ui/detox.slint:292
 msgid "Bedside clock"
-msgstr ""
+msgstr "Éjjeliszekrényóra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the "
-msgstr ""
+msgstr "Éjszakai óra fekvő nézetben, ha a "
 
 #: shell/ui/detox.slint:293
 msgid " lying on its charger"
-msgstr ""
+msgstr " a töltőn fekszik"
 
 #: shell/ui/detox.slint:306
 msgid "Start Detox"
-msgstr ""
+msgstr "Detox indítása"
 
 #: shell/ui/detox.slint:322
 msgid "Apps in Detox"
-msgstr ""
+msgstr "Alkalmazások Detox módban"
 
 #: shell/ui/detox.slint:352 shell/ui/files.slint:714 shell/ui/screens.slint:956
 msgid "Done"
-msgstr ""
+msgstr "Kész"
 
 #: shell/ui/detox.slint:439
 msgid "Keep holding to leave"
-msgstr ""
+msgstr "A kilépéshez tartsd lenyomva"
 
 #: shell/ui/detox.slint:439
 msgid "Tap for the night clock, hold to leave"
-msgstr ""
+msgstr "Éjszakai órához koppints, kilépéshez tartsd lenyomva"
 
 #: shell/ui/files.slint:87 shell/ui/phone.slint:426 shell/ui/settings.slint:1169
 msgid "Name"
-msgstr ""
+msgstr "Név"
 
 #: shell/ui/files.slint:151
 msgid "Internal storage"
-msgstr ""
+msgstr "Belső tárhely"
 
 #: shell/ui/files.slint:159
 msgid "Categories"
-msgstr ""
+msgstr "Kategóriák"
 
 #: shell/ui/files.slint:176
 msgid "Indexing files…"
-msgstr ""
+msgstr "Fájlok indexelése…"
 
 #: shell/ui/files.slint:187
 msgid "Pick a category"
-msgstr ""
+msgstr "Kategória kiválasztása"
 
 #: shell/ui/files.slint:188
 msgid "Or open Internal storage to browse the folders"
-msgstr ""
+msgstr "Vagy nyisd meg a belső tárhelyet a mappák böngészéséhez."
 
 #: shell/ui/files.slint:219
 msgid " selected"
-msgstr ""
+msgstr " kiválasztva"
 
 #: shell/ui/files.slint:224 shell/ui/keyboard.slint:136
 msgid "Select all"
-msgstr ""
+msgstr "Összes kijelölése"
 
 #: shell/ui/files.slint:297
 msgid "Empty folder. Paste here, or open another one"
-msgstr ""
+msgstr "Üres mappa. Illeszd be ide, vagy nyiss meg egy másikat."
 
 #: shell/ui/files.slint:297 shell/ui/mail.slint:249
 msgid "Nothing here"
-msgstr ""
+msgstr "Itt nincs semmi"
 
 #: shell/ui/files.slint:331 shell/ui/keyboard.slint:137
 msgid "Copy"
-msgstr ""
+msgstr "Másolás"
 
 #: shell/ui/files.slint:332
 msgid "Move"
-msgstr ""
+msgstr "Áthelyezés"
 
 #: shell/ui/files.slint:333 shell/ui/files.slint:423 apps/code/ui/app.slint:557
 msgid "Rename"
-msgstr ""
+msgstr "Átnevezés"
 
 #: shell/ui/files.slint:334 shell/ui/files.slint:413 shell/ui/messages.slint:355
 msgid "Delete"
-msgstr ""
+msgstr "Törlés"
 
 #: shell/ui/files.slint:365
 msgid "Move "
-msgstr ""
+msgstr "Áthelyezés: "
 
 #: shell/ui/files.slint:365
 msgid "Copy "
-msgstr ""
+msgstr "Másolás: "
 
 #: shell/ui/files.slint:365
 msgid " item"
-msgstr ""
+msgstr " elem"
 
 #: shell/ui/files.slint:365
 msgid " items"
-msgstr ""
+msgstr " elem"
 
 #: shell/ui/files.slint:370
 msgid "Pick a folder"
-msgstr ""
+msgstr "Mappa kiválasztása"
 
 #: shell/ui/files.slint:370
 msgid "Open a folder first"
-msgstr ""
+msgstr "Először nyiss meg egy mappát"
 
 #: shell/ui/files.slint:384
 msgid "Paste here"
-msgstr ""
+msgstr "Beillesztés ide"
 
 #: shell/ui/files.slint:402 shell/ui/files.slint:402 shell/ui/phone.slint:392
 msgid "Delete "
-msgstr ""
+msgstr "Törlöd a(z) "
 
 #: shell/ui/files.slint:402
 msgid " items?"
-msgstr ""
+msgstr " elemet?"
 
 #: shell/ui/files.slint:408
 msgid "This can't be undone"
-msgstr ""
+msgstr "Ez nem vonható vissza"
 
 #: shell/ui/files.slint:418 apps/code/ui/app.slint:448 apps/code/ui/app.slint:582
 msgid "New folder"
-msgstr ""
+msgstr "Új mappa"
 
 #: shell/ui/files.slint:554
 msgid "No preview for this file type"
-msgstr ""
+msgstr "Ehhez a fájltípushoz nincs előnézet"
 
 #: shell/ui/files.slint:717 shell/ui/settings.slint:852 shell/ui/store.slint:35
 msgid "Open"
-msgstr ""
+msgstr "Megnyitás"
 
 #: shell/ui/files.slint:720
 msgid "Updating…"
-msgstr ""
+msgstr "Frissítés…"
 
 #: shell/ui/files.slint:720
 msgid "Installing…"
-msgstr ""
+msgstr "Telepítés…"
 
 #: shell/ui/files.slint:720
 msgid "Try again"
-msgstr ""
+msgstr "Próbáld újra"
 
 #: shell/ui/games.slint:121
 msgid "New game"
-msgstr ""
+msgstr "Új játék"
 
 #: shell/ui/games.slint:127
 msgid "2048! Keep going"
-msgstr ""
+msgstr "2048! Folytasd a játékot!"
 
 #: shell/ui/games.slint:129
 msgid "No moves left"
-msgstr ""
+msgstr "Nincs több lépés"
 
 #: shell/ui/games.slint:129
 msgid "Score "
-msgstr ""
+msgstr "Pontszám: "
 
 #: shell/ui/games.slint:129
 msgid ", your best!"
-msgstr ""
+msgstr ", új rekord!"
 
 #: shell/ui/games.slint:187
 msgid "Perfect x"
-msgstr ""
+msgstr "Tökéletes ×"
 
 #: shell/ui/games.slint:191 shell/src/controller.rs:147
 msgid "Tower"
-msgstr ""
+msgstr "Torony"
 
 #: shell/ui/games.slint:192
 msgid "Best "
-msgstr ""
+msgstr "Rekord: "
 
 #: shell/ui/games.slint:194
 msgid "Tap to drop the block"
-msgstr ""
+msgstr "Koppints a blokk leejtéséhez"
 
 #: shell/ui/games.slint:197
 msgid "New best!"
-msgstr ""
+msgstr "Új rekord!"
 
 #: shell/ui/games.slint:197
 msgid "The tower fell"
-msgstr ""
+msgstr "A torony leomlott"
 
 #: shell/ui/games.slint:198
 msgid "Height "
-msgstr ""
+msgstr "Magasság: "
 
 #: shell/ui/games.slint:198
 msgid "  ·  Best "
-msgstr ""
+msgstr "  · Rekord: "
 
 #: shell/ui/keyboard.slint:138
 msgid "Cut"
-msgstr ""
+msgstr "Kivágás"
 
 #: shell/ui/keyboard.slint:139
 msgid "Paste"
-msgstr ""
+msgstr "Beillesztés"
 
 #: shell/ui/keyboard.slint:141
 msgid "Clipboard"
-msgstr ""
+msgstr "Vágólap"
 
 #: shell/ui/keyboard.slint:183
 msgid "ABC"
-msgstr ""
+msgstr "ABC"
 
 #: shell/ui/keyboard.slint:185
 msgid "space"
-msgstr ""
+msgstr "szóköz"
 
 #: shell/ui/mail.slint:35 shell/ui/mail.slint:280
 msgid "(no subject)"
-msgstr ""
+msgstr "(nincs tárgy)"
 
 #: shell/ui/mail.slint:76 shell/src/controller.rs:151
 msgid "Mail"
-msgstr ""
+msgstr "E-mail"
 
 #: shell/ui/mail.slint:78
 msgid "Gmail, iCloud, Libero, Yahoo, Aruba and any mailbox with IMAP."
-msgstr ""
+msgstr "Gmail, iCloud, Libero, Yahoo, Aruba és bármely IMAP-postafiók."
 
 #: shell/ui/mail.slint:83
 msgid "Email address"
-msgstr ""
+msgstr "E-mail-cím"
 
 #: shell/ui/mail.slint:87 shell/ui/settings.slint:434
 msgid "Password"
-msgstr ""
+msgstr "Jelszó"
 
 #: shell/ui/mail.slint:99
 msgid "Your name (shown to who you write to)"
-msgstr ""
+msgstr "Neved (ezt látják a címzettek)"
 
 #: shell/ui/mail.slint:105
 msgid "Hide server settings"
-msgstr ""
+msgstr "Szerverbeállítások elrejtése"
 
 #: shell/ui/mail.slint:105
 msgid "Server settings"
-msgstr ""
+msgstr "Szerverbeállítások"
 
 #: shell/ui/mail.slint:111
 msgid "Incoming (IMAP) server:993"
-msgstr ""
+msgstr "Bejövő levelek szervere (IMAP):993"
 
 #: shell/ui/mail.slint:115
 msgid "Outgoing (SMTP) server:465"
-msgstr ""
+msgstr "Kimenő levelek szervere (SMTP):465"
 
 #: shell/ui/mail.slint:125
 msgid "Sign in"
-msgstr ""
+msgstr "Bejelentkezés"
 
 #: shell/ui/mail.slint:131
 msgid "The password stays on this "
-msgstr ""
+msgstr "A jelszót csak helyben tárolja ez a "
 
 #: shell/ui/mail.slint:131
 msgid ". Mail talks only to your mail server, and only while the app is open."
-msgstr ""
+msgstr ". Az E-mail csak a levelezőszerverrel kommunikál, és csak megnyitott állapotban."
 
 #: shell/ui/mail.slint:160
 msgid "New mail"
-msgstr ""
+msgstr "Új e-mail"
 
 #: shell/ui/mail.slint:164 shell/ui/picker.slint:89
 msgid "Send"
-msgstr ""
+msgstr "Küldés"
 
 #: shell/ui/mail.slint:168
 msgid "To"
-msgstr ""
+msgstr "Címzett"
 
 #: shell/ui/mail.slint:172 shell/ui/mail.slint:176
 msgid "Cc"
-msgstr ""
+msgstr "Másolat"
 
 #: shell/ui/mail.slint:177
 msgid "Bcc (hidden copy)"
-msgstr ""
+msgstr "Titkos másolat"
 
 #: shell/ui/mail.slint:178
 msgid "Subject"
-msgstr ""
+msgstr "Tárgy"
 
 #: shell/ui/mail.slint:181
 msgid "Write here"
-msgstr ""
+msgstr "Írj ide"
 
 #: shell/ui/mail.slint:218
 msgid "Search in "
-msgstr ""
+msgstr "Keresés: "
 
 #: shell/ui/mail.slint:241
 msgid "Loading..."
-msgstr ""
+msgstr "Betöltés..."
 
 #: shell/ui/mail.slint:241
 msgid "Older mail"
-msgstr ""
+msgstr "Régebbi levelek"
 
 #: shell/ui/mail.slint:249
 msgid "Search this folder"
-msgstr ""
+msgstr "Keresés ebben a mappában"
 
 #: shell/ui/mail.slint:249
 msgid "No mail found"
-msgstr ""
+msgstr "Nincs találat"
 
 #: shell/ui/mail.slint:250
 msgid "Write a name, an address or some words, then Enter"
-msgstr ""
+msgstr "Adj meg egy nevet, címet vagy szöveget, majd nyomj Entert."
 
 #: shell/ui/mail.slint:250
 msgid "Nothing with “"
-msgstr ""
+msgstr "Nincs találat erre: „"
 
 #: shell/ui/mail.slint:250
 msgid "” in "
-msgstr ""
+msgstr "” itt: "
 
 #: shell/ui/mail.slint:250
 msgid "New mail shows up here"
-msgstr ""
+msgstr "Itt jelennek meg az új e-mailek"
 
 #: shell/ui/mail.slint:254
 msgid "Write"
-msgstr ""
+msgstr "Írás"
 
 #: shell/ui/mail.slint:288
 msgid "  to "
-msgstr ""
+msgstr "  címzett: "
 
 #: shell/ui/mail.slint:309
 msgid "Show as web page"
-msgstr ""
+msgstr "Megjelenítés weboldalként"
 
 #: shell/ui/mail.slint:318 shell/ui/screens.slint:89 apps/novagram/src/ui.rs:207
 msgid "Reply"
-msgstr ""
+msgstr "Válasz"
 
 #: shell/ui/mail.slint:320
 msgid "Forward"
-msgstr ""
+msgstr "Továbbítás"
 
 #: shell/ui/mail.slint:335
 msgid "      Move to"
-msgstr ""
+msgstr "      Áthelyezés ide"
 
 #: shell/ui/mail.slint:359
 msgid "Sign out of "
-msgstr ""
+msgstr "Kijelentkezés: "
 
 #: shell/ui/main.slint:44
 msgid "Log"
-msgstr ""
+msgstr "Napló"
 
 #: shell/ui/main.slint:45
 msgid "What the "
-msgstr ""
+msgstr "Tevékenységnapló: "
 
 #: shell/ui/main.slint:45
 msgid " is doing, updated every few seconds"
-msgstr ""
+msgstr " · néhány másodpercenként frissül"
 
 #: shell/ui/main.slint:123 shell/ui/settings.slint:360 shell/ui/splash.slint:74
 msgid "Cheip OS"
-msgstr ""
+msgstr "Cheip OS"
 
 #: shell/ui/main.slint:732
 msgid "Write an answer"
-msgstr ""
+msgstr "Válasz írása"
 
 #: shell/ui/main.slint:940
 msgid "Power off"
-msgstr ""
+msgstr "Kikapcsolás"
 
 #: shell/ui/main.slint:941 shell/ui/screens.slint:2223
 msgid "Restart"
-msgstr ""
+msgstr "Újraindítás"
 
 #: shell/ui/main.slint:942
 msgid "Lock"
-msgstr ""
+msgstr "Lezárás"
 
 #: shell/ui/main.slint:969
 msgid "Restarting"
-msgstr ""
+msgstr "Újraindítás"
 
 #: shell/ui/main.slint:969
 msgid "Powering off"
-msgstr ""
+msgstr "Kikapcsolás"
 
 #: shell/ui/main.slint:988 shell/ui/screens.slint:2213 shell/ui/settings.slint:333
 msgid "Cheip OS "
-msgstr ""
+msgstr "Cheip OS "
 
 #: shell/ui/main.slint:988
 msgid " is ready"
-msgstr ""
+msgstr " elkészült"
 
 #: shell/ui/main.slint:993
 msgid "Restart the "
-msgstr ""
+msgstr "A frissítés befejezéséhez indítsd újra: "
 
 #: shell/ui/main.slint:993
 msgid " to finish the update. Your apps and data stay as they are."
-msgstr ""
+msgstr " . Az alkalmazások és az adatok megmaradnak."
 
 #: shell/ui/main.slint:998
 msgid "Later"
-msgstr ""
+msgstr "Később"
 
 #: shell/ui/main.slint:999 shell/ui/settings.slint:814
 msgid "Restart now"
-msgstr ""
+msgstr "Újraindítás most"
 
 #: shell/ui/main.slint:1021 shell/ui/screens.slint:914
 msgid "Charging · "
-msgstr ""
+msgstr "Töltés · "
 
 #: shell/ui/main.slint:1021 shell/ui/screens.slint:653 shell/ui/screens.slint:914
 msgid "Charging"
-msgstr ""
+msgstr "Töltés"
 
 #: shell/ui/messages.slint:79
 msgid "Pick a conversation"
-msgstr ""
+msgstr "Beszélgetés kiválasztása"
 
 #: shell/ui/messages.slint:92 shell/src/controller.rs:135
 msgid "Messages"
-msgstr ""
+msgstr "Üzenetek"
 
 #: shell/ui/messages.slint:107
 msgid "Search conversations"
-msgstr ""
+msgstr "Beszélgetések keresése"
 
 #: shell/ui/messages.slint:131 shell/ui/messages.slint:147
 msgid "Start chat"
-msgstr ""
+msgstr "Csevegés indítása"
 
 #: shell/ui/messages.slint:136
 msgid "No conversations yet"
-msgstr ""
+msgstr "Még nincs beszélgetés"
 
 #: shell/ui/messages.slint:136
 msgid "Tap Start chat to write a message"
-msgstr ""
+msgstr "Üzenet írásához koppints a Csevegés indítása gombra."
 
 #: shell/ui/messages.slint:140
 msgid "Search your messages"
-msgstr ""
+msgstr "Keresés az üzenetekben"
 
 #: shell/ui/messages.slint:140
 msgid "No results"
-msgstr ""
+msgstr "Nincs találat"
 
 #: shell/ui/messages.slint:140
 msgid "Names, numbers and words in texts"
-msgstr ""
+msgstr "Nevek, számok és szavak az üzenetekben"
 
 #: shell/ui/messages.slint:140
 msgid "Nothing matches "
-msgstr ""
+msgstr "Nincs találat erre: "
 
 #: shell/ui/messages.slint:184
 msgid "To: name or number"
-msgstr ""
+msgstr "Címzett: név vagy telefonszám"
 
 #: shell/ui/messages.slint:240
 msgid "No messages yet. Say hello"
-msgstr ""
+msgstr "Még nincs üzenet. Köszönj!"
 
 #: shell/ui/messages.slint:257
 msgid "Send to "
-msgstr ""
+msgstr "Küldés ide: "
 
 #: shell/ui/messages.slint:277 shell/ui/phone.slint:321
 msgid "No contacts yet"
-msgstr ""
+msgstr "Még nincs névjegy"
 
 #: shell/ui/messages.slint:277
 msgid "Type a number in To"
-msgstr ""
+msgstr "Adj meg egy számot a Címzett mezőben"
 
 #: shell/ui/messages.slint:302 shell/ui/phone.slint:364 apps/novagram/ui/app.slint:861
 msgid "Message"
-msgstr ""
+msgstr "Üzenet"
 
 #: shell/ui/messages.slint:344
 msgid "Delete the conversation with "
-msgstr ""
+msgstr "Törlöd ezt a beszélgetést? "
 
 #: shell/ui/messages.slint:349
 msgid "All its messages go. This can't be undone"
-msgstr ""
+msgstr "Minden üzenet törlődik. Ez nem vonható vissza."
 
 #: shell/ui/phone.slint:141 shell/src/controller.rs:134
 msgid "Phone"
-msgstr ""
+msgstr "Telefon"
 
 #: shell/ui/phone.slint:141 shell/ui/phone.slint:339
 msgid "Recents"
-msgstr ""
+msgstr "Legutóbbiak"
 
 #: shell/ui/phone.slint:141 shell/ui/phone.slint:340 apps/novagram/ui/app.slint:1064
 msgid "Contacts"
-msgstr ""
+msgstr "Névjegyek"
 
 #: shell/ui/phone.slint:176
 msgid "Enter a number"
-msgstr ""
+msgstr "Telefonszám megadása"
 
 #: shell/ui/phone.slint:245 shell/ui/phone.slint:363
 msgid "Call"
-msgstr ""
+msgstr "Hívás"
 
 #: shell/ui/phone.slint:285
 msgid "No calls yet"
-msgstr ""
+msgstr "Még nincs hívás"
 
 #: shell/ui/phone.slint:285
 msgid "Calls you make and receive show up here"
-msgstr ""
+msgstr "Itt jelennek meg a kezdeményezett és fogadott hívások."
 
 #: shell/ui/phone.slint:321
 msgid "Tap Contact to add one"
-msgstr ""
+msgstr "Új névjegyhez koppints a Névjegy gombra."
 
 #: shell/ui/phone.slint:325 apps/novagram/src/tg.rs:360
 msgid "Contact"
-msgstr ""
+msgstr "Névjegy"
 
 #: shell/ui/phone.slint:338 shell/ui/phone.slint:609
 msgid "Keypad"
-msgstr ""
+msgstr "Tárcsázó"
 
 #: shell/ui/phone.slint:358
 msgid "Not in your contacts"
-msgstr ""
+msgstr "Nem szerepel a névjegyek között"
 
 #: shell/ui/phone.slint:366
 msgid "Favorite"
-msgstr ""
+msgstr "Kedvenc"
 
 #: shell/ui/phone.slint:369
 msgid "Edit"
-msgstr ""
+msgstr "Szerkesztés"
 
 #: shell/ui/phone.slint:370
 msgid "Add contact"
-msgstr ""
+msgstr "Névjegy hozzáadása"
 
 #: shell/ui/phone.slint:379
 msgid "Delete contact"
-msgstr ""
+msgstr "Névjegy törlése"
 
 #: shell/ui/phone.slint:387
 msgid "Keep"
-msgstr ""
+msgstr "Megtartás"
 
 #: shell/ui/phone.slint:406
 msgid "New contact"
-msgstr ""
+msgstr "Új névjegy"
 
 #: shell/ui/phone.slint:406
 msgid "Edit contact"
-msgstr ""
+msgstr "Névjegy szerkesztése"
 
 #: shell/ui/phone.slint:439
 msgid "Number"
-msgstr ""
+msgstr "Telefonszám"
 
 #: shell/ui/phone.slint:442
 msgid "Numbers starting with + or 00 keep their own country code"
-msgstr ""
+msgstr "A + vagy 00 jellel kezdődő számok megtartják saját országkódjukat."
 
 #: shell/ui/phone.slint:450
 msgid "Country code"
-msgstr ""
+msgstr "Országhívószám"
 
 #: shell/ui/phone.slint:453
 msgid "Search country or code"
-msgstr ""
+msgstr "Ország vagy hívószám keresése"
 
 #: shell/ui/phone.slint:532
 msgid "Incoming call, silent"
-msgstr ""
+msgstr "Bejövő hívás, néma"
 
 #: shell/ui/phone.slint:532
 msgid "Incoming call"
-msgstr ""
+msgstr "Bejövő hívás"
 
 #: shell/ui/phone.slint:533
 msgid "On hold"
-msgstr ""
+msgstr "Tartásban"
 
 #: shell/ui/phone.slint:548 shell/ui/phone.slint:554 apps/novagram/ui/app.slint:1334
 msgid "Decline"
-msgstr ""
+msgstr "Elutasítás"
 
 #: shell/ui/phone.slint:567 shell/ui/phone.slint:573 apps/novagram/ui/app.slint:1335
 msgid "Answer"
-msgstr ""
+msgstr "Fogadás"
 
 #: shell/ui/phone.slint:608
 msgid "Unmute"
-msgstr ""
+msgstr "Némítás feloldása"
 
 #: shell/ui/phone.slint:608 apps/novagram/ui/app.slint:1353
 msgid "Mute"
-msgstr ""
+msgstr "Némítás"
 
 #: shell/ui/phone.slint:610 apps/novagram/ui/app.slint:1354
 msgid "Speaker"
-msgstr ""
+msgstr "Kihangosítás"
 
 #: shell/ui/phone.slint:611
 msgid "Resume"
-msgstr ""
+msgstr "Folytatás"
 
 #: shell/ui/phone.slint:611
 msgid "Hold"
-msgstr ""
+msgstr "Tartás"
 
 #: shell/ui/phone.slint:621
 msgid "End call"
-msgstr ""
+msgstr "Hívás befejezése"
 
 #: shell/ui/phone.slint:629
 msgid "Hide keypad"
-msgstr ""
+msgstr "Tárcsázó elrejtése"
 
 #: shell/ui/picker.slint:73
 msgid "No folders in here"
-msgstr ""
+msgstr "Nincs itt mappa"
 
 #: shell/ui/picker.slint:73
 msgid "Nothing in this folder"
-msgstr ""
+msgstr "Üres mappa"
 
 #: shell/ui/picker.slint:89
 msgid "Save here"
-msgstr ""
+msgstr "Mentés ide"
 
 #: shell/ui/picker.slint:89
 msgid "Send "
