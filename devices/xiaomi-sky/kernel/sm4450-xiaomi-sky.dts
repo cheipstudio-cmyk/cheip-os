@@ -2365,12 +2365,16 @@
 		#sound-dai-cells = <1>;
 	};
 
-	/* QCM6490 IDP card: same WCD937x links, loads qcom/qcm6490/QCM6490-IDP-tplg.bin */
+	/*
+	 * QCM6490 IDP card (same WCD937x links). Own model so alsa-ucm-conf's
+	 * IDP profile (WSA speakers) does not match; it loads
+	 * qcom/qcm6490/Xiaomi-Sky-tplg.bin, a link to the IDP topology.
+	 */
 	sound {
 		compatible = "qcom,qcm6490-idp-sndcard";
-		model = "QCM6490-IDP";
+		model = "Xiaomi-Sky";
 
-		/* guess: stock routes the amp from AUX; try EAR if AUX stays silent */
+		/* amp input is the WCD937x AUX output (stock speaker path) */
 		aux-devs = <&speaker_amp>;
 		/* setting widgets drops the card's default jack widgets, so list them */
 		widgets = "Speaker", "Speaker",
