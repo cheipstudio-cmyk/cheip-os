@@ -3014,1281 +3014,1281 @@ msgstr "Ellenőrzés…"
 
 #: apps/maps/src/ui.rs:579
 msgid "Waiting for your position: turn on the location and step outside"
-msgstr ""
+msgstr "Várakozás a helyadatokra. Kapcsold be a helymeghatározást, és menj a szabadba."
 
 #: apps/maps/src/ui.rs:625
 msgid "No way found between these two points"
-msgstr ""
+msgstr "Nem található útvonal a két pont között"
 
 #: apps/maps/src/ui.rs:625
 msgid "Directions are not available now. Check the connection"
-msgstr ""
+msgstr "Az útvonaltervezés jelenleg nem érhető el. Ellenőrizd a kapcsolatot."
 
 #: apps/maps/src/ui.rs:685
 msgid "Finding a new way…"
-msgstr ""
+msgstr "Új útvonal keresése…"
 
 #: apps/maps/src/ui.rs:688
 msgid "Recalculating"
-msgstr ""
+msgstr "Újratervezés"
 
 #: apps/maps/src/ui.rs:714 apps/maps/src/ui.rs:719 apps/maps/src/ui.rs:723
 msgid "You have arrived"
-msgstr ""
+msgstr "Megérkeztél"
 
 #: apps/maps/src/ui.rs:819
 msgid "Network is turned off for Maps in Settings > Apps"
-msgstr ""
+msgstr "A Térkép hálózati hozzáférése ki van kapcsolva (Beállítások > Alkalmazások)"
 
 #: apps/maps/src/ui.rs:887
 msgid "Finding your position. Outdoors it takes less"
-msgstr ""
+msgstr "Helymeghatározás folyamatban. A szabadban gyorsabb."
 
 #: apps/maps/src/ui.rs:935 apps/maps/src/ui.rs:1019
 msgid "Search is not available now. Check the connection"
-msgstr ""
+msgstr "A keresés jelenleg nem érhető el. Ellenőrizd a kapcsolatot."
 
 #: apps/maps/src/ui.rs:1015
 msgid "Nothing of this kind nearby"
-msgstr ""
+msgstr "Nincs ilyen hely a közelben"
 
 #: apps/maps/src/ui.rs:1069
 msgid "Dropped pin"
-msgstr ""
+msgstr "Megjelölt hely"
 
 #: apps/novagram/src/tg.rs:328
 msgid "Yesterday"
-msgstr ""
+msgstr "Tegnap"
 
 #: apps/novagram/src/tg.rs:340
 msgid "Photo"
-msgstr ""
+msgstr "Fotó"
 
 #: apps/novagram/src/tg.rs:341
 msgid "Sticker"
-msgstr ""
+msgstr "Matrica"
 
 #: apps/novagram/src/tg.rs:345
 msgid "Voice message"
-msgstr ""
+msgstr "Hangüzenet"
 
 #: apps/novagram/src/tg.rs:353
 msgid "GIF"
-msgstr ""
+msgstr "GIF"
 
 #: apps/novagram/src/tg.rs:355
 msgid "Video"
-msgstr ""
+msgstr "Videó"
 
 #: apps/novagram/src/tg.rs:357
 msgid "File"
-msgstr ""
+msgstr "Fájl"
 
 #: apps/novagram/src/tg.rs:361
 msgid "Poll"
-msgstr ""
+msgstr "Szavazás"
 
 #: apps/novagram/src/tg.rs:363
 msgid "Place"
-msgstr ""
+msgstr "Hely"
 
 #: apps/novagram/src/tg.rs:364
 msgid "Dice"
-msgstr ""
+msgstr "Dobókocka"
 
 #: apps/novagram/src/tg.rs:366
 msgid "Attachment"
-msgstr ""
+msgstr "Melléklet"
 
 #: apps/novagram/src/tg.rs:372 apps/novagram/src/tg.rs:1192
 msgid "Someone"
-msgstr ""
+msgstr "Valaki"
 
 #: apps/novagram/src/tg.rs:374
 msgid "%1 created the group “%2”"
-msgstr ""
+msgstr "%1 létrehozta a(z) „%2” csoportot"
 
 #: apps/novagram/src/tg.rs:375
 msgid "Channel created"
-msgstr ""
+msgstr "Csatorna létrehozva"
 
 #: apps/novagram/src/tg.rs:376
 msgid "%1 changed the name to “%2”"
-msgstr ""
+msgstr "%1 módosította a nevet erre: „%2”"
 
 #: apps/novagram/src/tg.rs:377
 msgid "%1 changed the picture"
-msgstr ""
+msgstr "%1 módosította a képet"
 
 #: apps/novagram/src/tg.rs:378
 msgid "%1 removed the picture"
-msgstr ""
+msgstr "%1 eltávolította a képet"
 
 #: apps/novagram/src/tg.rs:379
 msgid "%1 added someone"
-msgstr ""
+msgstr "%1 hozzáadott valakit"
 
 #: apps/novagram/src/tg.rs:380
 msgid "%1 left"
-msgstr ""
+msgstr "%1 kilépett"
 
 #: apps/novagram/src/tg.rs:381
 msgid "%1 joined"
-msgstr ""
+msgstr "%1 csatlakozott"
 
 #: apps/novagram/src/tg.rs:382
 msgid "%1 pinned a message"
-msgstr ""
+msgstr "%1 rögzített egy üzenetet"
 
 #: apps/novagram/src/tg.rs:383
 msgid "Video call"
-msgstr ""
+msgstr "Videóhívás"
 
 #: apps/novagram/src/tg.rs:383
 msgid "Voice call"
-msgstr ""
+msgstr "Hanghívás"
 
 #: apps/novagram/src/tg.rs:384
 msgid "%1 joined Telegram"
-msgstr ""
+msgstr "%1 csatlakozott a Telegramhoz"
 
 #: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:291
 msgid "History cleared"
-msgstr ""
+msgstr "Előzmények törölve"
 
 #: apps/novagram/src/tg.rs:386
 msgid "Service message"
-msgstr ""
+msgstr "Rendszerüzenet"
 
 #: apps/novagram/src/tg.rs:645
 msgid "Forwarded from %1"
-msgstr ""
+msgstr "Továbbítva innen: %1"
 
 #: apps/novagram/src/tg.rs:646
 msgid "Forwarded"
-msgstr ""
+msgstr "Továbbítva"
 
 #: apps/novagram/src/tg.rs:728
 msgid "Saved Messages"
-msgstr ""
+msgstr "Mentett üzenetek"
 
 #: apps/novagram/src/tg.rs:728 apps/novagram/src/tg.rs:1591
 msgid "Deleted account"
-msgstr ""
+msgstr "Törölt fiók"
 
 #: apps/novagram/src/tg.rs:746
 msgid "That phone number is not valid. Write it with the country code, like +39 333 1234567"
-msgstr ""
+msgstr "Érvénytelen telefonszám. Add meg az országhívószámmal együtt, például: +36 30 1234567"
 
 #: apps/novagram/src/tg.rs:748
 msgid "Telegram has blocked this number"
-msgstr ""
+msgstr "A Telegram letiltotta ezt a számot"
 
 #: apps/novagram/src/tg.rs:750 apps/novagram/src/tg.rs:1709
 msgid "The code is not right"
-msgstr ""
+msgstr "Helytelen kód"
 
 #: apps/novagram/src/tg.rs:752
 msgid "The code expired. Go back and ask for a new one"
-msgstr ""
+msgstr "A kód lejárt. Lépj vissza, és kérj újat."
 
 #: apps/novagram/src/tg.rs:754 apps/novagram/src/tg.rs:1711 apps/novagram/src/tg.rs:1725
 msgid "The password is not right"
-msgstr ""
+msgstr "Helytelen jelszó"
 
 #: apps/novagram/src/tg.rs:757
 msgid "Too many tries. Telegram asks to wait %1 minutes"
-msgstr ""
+msgstr "Túl sok próbálkozás. A Telegram %1 perc várakozást kér."
 
 #: apps/novagram/src/tg.rs:757
 msgid "Too many tries. Wait %1 seconds"
-msgstr ""
+msgstr "Túl sok próbálkozás. Várj %1 másodpercet."
 
 #: apps/novagram/src/tg.rs:759
 msgid "Telegram refused this app's key (api_id and api_hash)"
-msgstr ""
+msgstr "A Telegram elutasította az alkalmazás kulcsát (api_id és api_hash)"
 
 #: apps/novagram/src/tg.rs:761
 msgid "This device was signed out of the account. Sign in again"
-msgstr ""
+msgstr "Az eszköz ki lett jelentkeztetve a fiókból. Jelentkezz be újra."
 
 #: apps/novagram/src/tg.rs:763
 msgid "You cannot write in this chat"
-msgstr ""
+msgstr "Nem írhatsz ebbe a csevegésbe"
 
 #: apps/novagram/src/tg.rs:765
 msgid "This message cannot be deleted"
-msgstr ""
+msgstr "Ez az üzenet nem törölhető"
 
 #: apps/novagram/src/tg.rs:767
 msgid "No connection to Telegram. Check Wi-Fi or data"
-msgstr ""
+msgstr "Nincs kapcsolat a Telegrammal. Ellenőrizd a Wi-Fi-t vagy a mobiladat-kapcsolatot."
 
 #: apps/novagram/src/tg.rs:1071
 msgid "You are already in a call"
-msgstr ""
+msgstr "Már folyamatban van egy hívásod"
 
 #: apps/novagram/src/tg.rs:1075 apps/novagram/src/tg.rs:1083
 msgid "Could not start the call"
-msgstr ""
+msgstr "Nem sikerült elindítani a hívást"
 
 #: apps/novagram/src/tg.rs:1079 apps/novagram/src/tg.rs:1133 apps/novagram/src/tg.rs:1170
 msgid "Calls need the call engine: it comes with the next update"
-msgstr ""
+msgstr "A hívásokhoz szükséges összetevő a következő frissítéssel érkezik"
 
 #: apps/novagram/src/tg.rs:1116
 msgid "This person does not take calls"
-msgstr ""
+msgstr "Ez a felhasználó nem fogad hívásokat"
 
 #: apps/novagram/src/tg.rs:1118
 msgid "Their Telegram app is too old for calls"
-msgstr ""
+msgstr "A másik fél Telegram-alkalmazása túl régi a hívásokhoz"
 
 #: apps/novagram/src/tg.rs:1208 apps/novagram/src/tg.rs:1243
 msgid "The call could not be secured"
-msgstr ""
+msgstr "Nem sikerült biztonságossá tenni a hívást"
 
 #: apps/novagram/src/tg.rs:1258
 msgid "Busy"
-msgstr ""
+msgstr "Foglalt"
 
 #: apps/novagram/src/tg.rs:1259 apps/novagram/src/tg.rs:2090
 msgid "No answer"
-msgstr ""
+msgstr "Nincs válasz"
 
 #: apps/novagram/src/tg.rs:1260 apps/novagram/src/tg.rs:1304 apps/novagram/src/tg.rs:1812
 msgid "Call ended"
-msgstr ""
+msgstr "Hívás befejezve"
 
 #: apps/novagram/src/tg.rs:1264
 msgid "Missed Telegram call"
-msgstr ""
+msgstr "Nem fogadott Telegram-hívás"
 
 #: apps/novagram/src/tg.rs:1295
 msgid "The connection was lost"
-msgstr ""
+msgstr "A kapcsolat megszakadt"
 
 #: apps/novagram/src/tg.rs:1304
 msgid "The call engine stopped"
-msgstr ""
+msgstr "A híváskezelő leállt"
 
 #: apps/novagram/src/tg.rs:1390
 msgid "%1 subscribers"
-msgstr ""
+msgstr "%1 feliratkozó"
 
 #: apps/novagram/src/tg.rs:1390 apps/novagram/src/tg.rs:1400
 msgid "%1 members"
-msgstr ""
+msgstr "%1 tag"
 
 #: apps/novagram/src/tg.rs:1436
 msgid "Changing the profile photo"
-msgstr ""
+msgstr "Profilkép módosítása"
 
 #: apps/novagram/src/tg.rs:1441 apps/novagram/src/tg.rs:1760
 msgid "Could not read %1: %2"
-msgstr ""
+msgstr "Nem sikerült beolvasni: %1 (%2)"
 
 #: apps/novagram/src/tg.rs:1452
 msgid "Profile photo changed"
-msgstr ""
+msgstr "Profilkép módosítva"
 
 #: apps/novagram/src/tg.rs:1485
 msgid "This button needs the account password: use the official app"
-msgstr ""
+msgstr "Ehhez a gombhoz a fiók jelszava szükséges. Használd a hivatalos alkalmazást."
 
 #: apps/novagram/src/tg.rs:1511 apps/novagram/src/ui.rs:1141 shell/src/ctl_browser.rs:377
 msgid "Copied"
-msgstr ""
+msgstr "Másolva"
 
 #: apps/novagram/src/tg.rs:1513 apps/novagram/src/tg.rs:1525
 msgid "This button works only in the official app for now"
-msgstr ""
+msgstr "Ez a gomb egyelőre csak a hivatalos alkalmazásban működik"
 
 #: apps/novagram/src/tg.rs:1547
 msgid "Saving %1"
-msgstr ""
+msgstr "Mentés: %1"
 
 #: apps/novagram/src/tg.rs:1554
 msgid "Nothing to save in this message"
-msgstr ""
+msgstr "Ebben az üzenetben nincs mit menteni"
 
 #: apps/novagram/src/tg.rs:1557
 msgid "Could not save it: %1"
-msgstr ""
+msgstr "Nem sikerült menteni: %1"
 
 #: apps/novagram/src/tg.rs:1574 apps/novagram/src/tg.rs:1950
 msgid "Could not load the voice message"
-msgstr ""
+msgstr "Nem sikerült betölteni a hangüzenetet"
 
 #: apps/novagram/src/tg.rs:1627
 msgid "Write at least 4 letters of the @name"
-msgstr ""
+msgstr "Adj meg legalább 4 betűt a @felhasználónévből"
 
 #: apps/novagram/src/tg.rs:1630
 msgid "Looking for @%1"
-msgstr ""
+msgstr "@%1 keresése"
 
 #: apps/novagram/src/tg.rs:1631
 msgid "Nobody is called @%1 on Telegram"
-msgstr ""
+msgstr "Nincs @%1 nevű felhasználó a Telegramon"
 
 #: apps/novagram/src/tg.rs:1647
 msgid "@%1 cannot be opened"
-msgstr ""
+msgstr "@%1 nem nyitható meg"
 
 #: apps/novagram/src/tg.rs:1682
 msgid "Write your phone number with the country code, like +39 333 1234567"
-msgstr ""
+msgstr "Add meg a telefonszámod az országhívószámmal együtt, például: +36 30 1234567"
 
 #: apps/novagram/src/tg.rs:1710
 msgid "This number has no Telegram account yet. Make one with the official app first"
-msgstr ""
+msgstr "Ehhez a számhoz még nem tartozik Telegram-fiók. Először hozz létre egyet a hivatalos alkalmazásban."
 
 #: apps/novagram/src/tg.rs:1756
 msgid "Sending %1 of %2"
-msgstr ""
+msgstr "Küldés: %1/%2"
 
 #: apps/novagram/src/tg.rs:1756 apps/novagram/src/tg.rs:1774
 msgid "Sending"
-msgstr ""
+msgstr "Küldés"
 
 #: apps/novagram/src/tg.rs:1780
 msgid "Could not read the recording: %1"
-msgstr ""
+msgstr "Nem sikerült beolvasni a felvételt: %1"
 
 #: apps/novagram/src/tg.rs:1798
 msgid "Forwarded to %1"
-msgstr ""
+msgstr "Továbbítva ide: %1"
 
 #: apps/novagram/src/tg.rs:1846
 msgid "Loading the music"
-msgstr ""
+msgstr "Zene betöltése"
 
 #: apps/novagram/src/tg.rs:1846
 msgid "Loading the video"
-msgstr ""
+msgstr "Videó betöltése"
 
 #: apps/novagram/src/tg.rs:1852
 msgid "Could not load it"
-msgstr ""
+msgstr "Nem sikerült betölteni"
 
 #: apps/novagram/src/tg.rs:1874
 msgid "Notifications off for this chat"
-msgstr ""
+msgstr "A csevegés értesítései kikapcsolva"
 
 #: apps/novagram/src/tg.rs:1874
 msgid "Notifications on for this chat"
-msgstr ""
+msgstr "A csevegés értesítései bekapcsolva"
 
 #: apps/novagram/src/tg.rs:1888
 msgid "Blocked"
-msgstr ""
+msgstr "Letiltva"
 
 #: apps/novagram/src/tg.rs:1888
 msgid "Unblocked"
-msgstr ""
+msgstr "Letiltás feloldva"
 
 #: apps/novagram/src/tg.rs:1902
 msgid "Chat cleared"
-msgstr ""
+msgstr "Csevegés ürítve"
 
 #: apps/novagram/src/tg.rs:1931 shell/src/ctl_mail.rs:646
 msgid "Sent"
-msgstr ""
+msgstr "Elküldve"
 
 #: apps/novagram/src/tg.rs:1998
 msgid "Group"
-msgstr ""
+msgstr "Csoport"
 
 #: apps/novagram/src/tg.rs:1999
 msgid "Channel"
-msgstr ""
+msgstr "Csatorna"
 
 #: apps/novagram/src/tg.rs:2000
 msgid "Bot"
-msgstr ""
+msgstr "Bot"
 
 #: apps/novagram/src/tg.rs:2001
 msgid "your own notes and files"
-msgstr ""
+msgstr "saját jegyzeteid és fájljaid"
 
 #: apps/novagram/src/tg.rs:2019
 msgid "Both come from my.telegram.org: a number and a long code"
-msgstr ""
+msgstr "Mindkettőt a my.telegram.org oldalon találod: egy számot és egy hosszú kódot."
 
 #: apps/novagram/src/tg.rs:2114
 msgid "Could not start: %1"
-msgstr ""
+msgstr "Nem sikerült elindítani: %1"
 
 #: apps/novagram/src/ui.rs:203
 msgid "You"
-msgstr ""
+msgstr "Te"
 
 #: apps/novagram/src/ui.rs:207
 msgid "An earlier message"
-msgstr ""
+msgstr "Egy korábbi üzenet"
 
 #: apps/novagram/src/ui.rs:376
 msgid "Playing is not available here"
-msgstr ""
+msgstr "A lejátszás itt nem érhető el"
 
 #: apps/novagram/src/ui.rs:395
 msgid "This video cannot be played"
-msgstr ""
+msgstr "Ez a videó nem játszható le"
 
 #: apps/novagram/src/ui.rs:417
 msgid "This file cannot be played"
-msgstr ""
+msgstr "Ez a fájl nem játszható le"
 
 #: apps/novagram/src/ui.rs:505
 msgid "%1 files"
-msgstr ""
+msgstr "%1 fájl"
 
 #: apps/novagram/src/ui.rs:744
 msgid "Saved in Downloads: %1"
-msgstr ""
+msgstr "A Letöltések mappába mentve: %1"
 
 #: apps/novagram/src/ui.rs:813
 msgid "Could not play it"
-msgstr ""
+msgstr "Nem sikerült lejátszani"
 
 #: apps/novagram/src/ui.rs:978
 msgid "Network is turned off for Novagram in Settings > Apps"
-msgstr ""
+msgstr "A Novagram hálózati hozzáférése ki van kapcsolva (Beállítások > Alkalmazások)"
 
 #: apps/novagram/src/ui.rs:1200
 msgid "Looking for the message"
-msgstr ""
+msgstr "Üzenet keresése"
 
 #: apps/novagram/src/ui.rs:1203
 msgid "That message is no longer here"
-msgstr ""
+msgstr "Ez az üzenet már nem érhető el"
 
 #: apps/novagram/src/ui.rs:1244
 msgid "Choosing a photo is not available here"
-msgstr ""
+msgstr "Itt nem választható ki fotó"
 
 #: apps/novagram/src/ui.rs:1260
 msgid "Pick a JPG or PNG picture"
-msgstr ""
+msgstr "Válassz JPG- vagy PNG-képet"
 
 #: apps/novagram/src/ui.rs:1385
 msgid "Voice messages play in Novagram on Cheip OS"
-msgstr ""
+msgstr "A hangüzenetek a Cheip OS-en futó Novagramban játszhatók le"
 
 #: apps/novagram/src/ui.rs:1451
 msgid "The microphone recorded nothing"
-msgstr ""
+msgstr "A mikrofon nem rögzített hangot"
 
 #: apps/novagram/src/ui.rs:1461
 msgid "Hold the microphone to record, let go to send"
-msgstr ""
+msgstr "A felvételhez tartsd lenyomva a mikrofont, a küldéshez engedd el"
 
 #: shell/src/controller.rs:692
 msgid "Couldn't take a screenshot"
-msgstr ""
+msgstr "Nem sikerült képernyőképet készíteni"
 
 #: shell/src/controller.rs:720
 msgid "Couldn't save the screenshot"
-msgstr ""
+msgstr "Nem sikerült menteni a képernyőképet"
 
 #: shell/src/controller.rs:1706
 msgid "Charging: Battery Saver off"
-msgstr ""
+msgstr "Töltés: akkumulátorkímélő mód kikapcsolva"
 
 #: shell/src/controller.rs:2629
 msgid "Apps updated. The screen comes back in a moment"
-msgstr ""
+msgstr "Alkalmazások frissítve. A képernyő hamarosan visszatér."
 
 #: shell/src/controller.rs:2758
 msgid "The screen comes back in a moment with the new size"
-msgstr ""
+msgstr "A képernyő hamarosan visszatér az új mérettel"
 
 #: shell/src/controller.rs:3228
 msgid "Could not change it"
-msgstr ""
+msgstr "Nem sikerült módosítani"
 
 #: shell/src/controller.rs:3236
 msgid "Android is not part of this system image"
-msgstr ""
+msgstr "Az Android nem része ennek a rendszerképnek"
 
 #: shell/src/controller.rs:3241
 msgid "Android is busy, wait a moment"
-msgstr ""
+msgstr "Az Android foglalt, várj egy kicsit"
 
 #: shell/src/controller.rs:3246
 msgid "Downloading Android, about 600 MB. Follow it in the notifications"
-msgstr ""
+msgstr "Android letöltése, kb. 600 MB. Az értesítések között követheted."
 
 #: shell/src/controller.rs:3256
 msgid "Starting Android"
-msgstr ""
+msgstr "Android indítása"
 
 #: shell/src/controller.rs:3525
 msgid "Three at most: take one off first"
-msgstr ""
+msgstr "Legfeljebb három lehet. Előbb távolíts el egyet."
 
 #: shell/src/controller.rs:3577
 msgid "Add the app from the Store first"
-msgstr ""
+msgstr "Először telepítsd az alkalmazást az Áruházból"
 
 #: shell/src/controller.rs:3895
 msgid "Give the event a title"
-msgstr ""
+msgstr "Adj címet az eseménynek"
 
 #: shell/src/controller.rs:3915
 msgid "Event deleted"
-msgstr ""
+msgstr "Esemény törölve"
 
 #: shell/src/controller.rs:288 shell/src/ctl_settings.rs:625
 msgid "Bluetooth"
-msgstr ""
+msgstr "Bluetooth"
 
 #: shell/src/controller.rs:290
 msgid "Dark theme"
-msgstr ""
+msgstr "Sötét téma"
 
 #: shell/src/controller.rs:291
 msgid "Flashlight"
-msgstr ""
+msgstr "Zseblámpa"
 
 #: shell/src/controller.rs:292 shell/src/ctl_settings.rs:615 shell/src/ctl_settings.rs:615
 msgid "Mobile data"
-msgstr ""
+msgstr "Mobiladat-kapcsolat"
 
 #: shell/src/controller.rs:295
 msgid "Auto-rotate"
-msgstr ""
+msgstr "Automatikus forgatás"
 
 #: shell/src/controller.rs:298 shell/src/ctl_settings.rs:616
 msgid "Airplane mode"
-msgstr ""
+msgstr "Repülőgép mód"
 
 #: shell/src/controller.rs:300
 msgid "Android"
-msgstr ""
+msgstr "Android"
 
 #: shell/src/controller.rs:136
 msgid "Browser"
-msgstr ""
+msgstr "Böngésző"
 
 #: shell/src/controller.rs:142
 msgid "Calculator"
-msgstr ""
+msgstr "Számológép"
 
 #: shell/src/controller.rs:153
 msgid "Maps"
-msgstr ""
+msgstr "Térkép"
 
 #: shell/src/ctl_appopts.rs:109
 msgid "of map kept on the phone for when there is no network"
-msgstr ""
+msgstr "térképadat tárolva offline használatra"
 
 #: shell/src/ctl_appopts.rs:189 shell/src/ctl_appopts.rs:200
 msgid "Applied the next time the browser opens"
-msgstr ""
+msgstr "A böngésző következő megnyitásakor lép életbe"
 
 #: shell/src/ctl_appopts.rs:225
 msgid "Applied when the phone starts again"
-msgstr ""
+msgstr "A telefon következő indításakor lép életbe"
 
 #: shell/src/ctl_appopts.rs:281
 msgid "Saved map deleted"
-msgstr ""
+msgstr "Mentett térkép törölve"
 
 #: shell/src/ctl_appopts.rs:295
 msgid "Best score reset"
-msgstr ""
+msgstr "Pontszámrekord visszaállítva"
 
 #: shell/src/ctl_appopts.rs:299
 msgid "Best height reset"
-msgstr ""
+msgstr "Magassági rekord visszaállítva"
 
 #: shell/src/ctl_appopts.rs:303
 msgid "Looking for songs"
-msgstr ""
+msgstr "Zenék keresése"
 
 #: shell/src/ctl_appopts.rs:308
 msgid "Checking for updates"
-msgstr ""
+msgstr "Frissítések keresése"
 
 #: shell/src/ctl_appopts.rs:351
 msgid "Updating with Cheip OS"
-msgstr ""
+msgstr "Frissítés a Cheip OS-sel együtt"
 
 #: shell/src/ctl_audio.rs:397
 msgid "No stations found. Check the connection"
-msgstr ""
+msgstr "Nem található rádióállomás. Ellenőrizd a kapcsolatot."
 
 #: shell/src/ctl_audio.rs:462
 msgid "No podcasts found. Check the connection"
-msgstr ""
+msgstr "Nem található podcast. Ellenőrizd a kapcsolatot."
 
 #: shell/src/ctl_audio.rs:507
 msgid "This podcast has no episodes to play"
-msgstr ""
+msgstr "Ehhez a podcasthoz nincs lejátszható epizód"
 
 #: shell/src/ctl_audio.rs:137
 msgid "Can't play this. The sound system is not ready"
-msgstr ""
+msgstr "Nem játszható le. A hangrendszer még nem áll készen."
 
 #: shell/src/ctl_browser.rs:348
 msgid "Removed from bookmarks"
-msgstr ""
+msgstr "Eltávolítva a könyvjelzők közül"
 
 #: shell/src/ctl_browser.rs:351
 msgid "Added to bookmarks"
-msgstr ""
+msgstr "Hozzáadva a könyvjelzőkhöz"
 
 #: shell/src/ctl_camera.rs:102
 msgid "The camera is turned off for this app in Settings > Apps"
-msgstr ""
+msgstr "A kamera ki van kapcsolva ennél az alkalmazásnál (Beállítások > Alkalmazások)"
 
 #: shell/src/ctl_camera.rs:152
 msgid "Video recording is not available"
-msgstr ""
+msgstr "A videófelvétel nem érhető el"
 
 #: shell/src/ctl_camera.rs:218
 msgid "The photo could not be taken"
-msgstr ""
+msgstr "Nem sikerült elkészíteni a fotót"
 
 #: shell/src/ctl_camera.rs:321
 msgid "Camera stopped"
-msgstr ""
+msgstr "Kamera leállítva"
 
 #: shell/src/ctl_code.rs:23
 msgid "Open a folder"
-msgstr ""
+msgstr "Mappa megnyitása"
 
 #: shell/src/ctl_comm.rs:569
 msgid "Modem not available, message not sent"
-msgstr ""
+msgstr "A modem nem érhető el. Az üzenet nem lett elküldve."
 
 #: shell/src/ctl_comm.rs:591
 msgid "Sending failed"
-msgstr ""
+msgstr "Sikertelen küldés"
 
 #: shell/src/ctl_comm.rs:644
 msgid "SIM unlocked"
-msgstr ""
+msgstr "SIM-kártya feloldva"
 
 #: shell/src/ctl_detox.rs:233
 msgid "Up to 3 apps: remove one first"
-msgstr ""
+msgstr "Legfeljebb három alkalmazás lehet. Előbb távolíts el egyet."
 
 #: shell/src/ctl_detox.rs:252
 msgid "Detox on. To leave, hold the button at the bottom"
-msgstr ""
+msgstr "Detox bekapcsolva. A kilépéshez tartsd lenyomva az alsó gombot."
 
 #: shell/src/ctl_files.rs:663
 msgid "That name can't be used"
-msgstr ""
+msgstr "Ez a név nem használható"
 
 #: shell/src/ctl_mail.rs:599
 msgid "Write at least one address in To"
-msgstr ""
+msgstr "Adj meg legalább egy címet a Címzett mezőben"
 
 #: shell/src/ctl_mail.rs:603
 msgid "Write a subject or some text first"
-msgstr ""
+msgstr "Először adj meg egy tárgyat vagy írj szöveget"
 
 #: shell/src/ctl_mail.rs:679
 msgid "Could not save the file"
-msgstr ""
+msgstr "Nem sikerült menteni a fájlt"
 
 #: shell/src/ctl_mail.rs:905
 msgid "Draft kept: tap Write to go on"
-msgstr ""
+msgstr "Piszkozat mentve. A folytatáshoz koppints az Írás gombra."
 
 #: shell/src/ctl_novagram.rs:90
 msgid "Send photos and files"
-msgstr ""
+msgstr "Fotók és fájlok küldése"
 
 #: shell/src/ctl_novagram.rs:167
 msgid "The microphone is off for Novagram in Settings > Apps"
-msgstr ""
+msgstr "A Novagram mikrofonhozzáférése ki van kapcsolva (Beállítások > Alkalmazások)"
 
 #: shell/src/ctl_novagram.rs:170
 msgid "Sound is not available"
-msgstr ""
+msgstr "A hang nem érhető el"
 
 #: shell/src/ctl_novagram.rs:211
 msgid "The microphone could not start"
-msgstr ""
+msgstr "Nem sikerült elindítani a mikrofont"
 
 #: shell/src/ctl_settings.rs:607
 msgid "Wi-Fi on"
-msgstr ""
+msgstr "Wi-Fi bekapcsolva"
 
 #: shell/src/ctl_settings.rs:609
 msgid "Restart the Wi-Fi chip"
-msgstr ""
+msgstr "Wi-Fi-chip újraindítása"
 
 #: shell/src/ctl_settings.rs:609
 msgid "It is not answering: no networks can be found"
-msgstr ""
+msgstr "Nem válaszol, ezért nem találhatók hálózatok"
 
 #: shell/src/ctl_settings.rs:615
 msgid "Use data over the mobile network"
-msgstr ""
+msgstr "Adatforgalom a mobilhálózaton"
 
 #: shell/src/ctl_settings.rs:615
 msgid "Needs a modem driver"
-msgstr ""
+msgstr "Modemillesztő szükséges"
 
 #: shell/src/ctl_settings.rs:616
 msgid "Turns off all radios"
-msgstr ""
+msgstr "Minden vezeték nélküli kapcsolat kikapcsolása"
 
 #: shell/src/ctl_settings.rs:617
 msgid "Hotspot"
-msgstr ""
+msgstr "Hotspot"
 
 #: shell/src/ctl_settings.rs:617
 msgid "Needs mobile data and tethering support"
-msgstr ""
+msgstr "Mobiladat-kapcsolat és internetmegosztás szükséges"
 
 #: shell/src/ctl_settings.rs:618
 msgid "SIM"
-msgstr ""
+msgstr "SIM-kártya"
 
 #: shell/src/ctl_settings.rs:619
 msgid "Carrier"
-msgstr ""
+msgstr "Mobilszolgáltató"
 
 #: shell/src/ctl_settings.rs:619
 msgid "No SIM card found"
-msgstr ""
+msgstr "Nem található SIM-kártya"
 
 #: shell/src/ctl_settings.rs:620
 msgid "Signal"
-msgstr ""
+msgstr "Térerő"
 
 #: shell/src/ctl_settings.rs:620
 msgid "No signal"
-msgstr ""
+msgstr "Nincs térerő"
 
 #: shell/src/ctl_settings.rs:625
 msgid "Headphones, speakers and cars"
-msgstr ""
+msgstr "Fejhallgatók, hangszórók és autók"
 
 #: shell/src/ctl_settings.rs:630
 msgid "Paired devices"
-msgstr ""
+msgstr "Párosított eszközök"
 
 #: shell/src/ctl_settings.rs:632
 msgid "No paired devices"
-msgstr ""
+msgstr "Nincsenek párosított eszközök"
 
 #: shell/src/ctl_settings.rs:647
 msgid "Forget a device"
-msgstr ""
+msgstr "Eszköz elfelejtése"
 
 #: shell/src/ctl_settings.rs:649
 msgid "Available devices"
-msgstr ""
+msgstr "Elérhető eszközök"
 
 #: shell/src/ctl_settings.rs:655
 msgid "Searching…"
-msgstr ""
+msgstr "Keresés…"
 
 #: shell/src/ctl_settings.rs:655
 msgid "Pair new device"
-msgstr ""
+msgstr "Új eszköz párosítása"
 
 #: shell/src/ctl_settings.rs:655
 msgid "Put the device in pairing mode first"
-msgstr ""
+msgstr "Először kapcsold párosítási módba az eszközt"
 
 #: shell/src/ctl_settings.rs:657
 msgid "USB"
-msgstr ""
+msgstr "USB"
 
 #: shell/src/ctl_settings.rs:658
 msgid "File transfer"
-msgstr ""
+msgstr "Fájlátvitel"
 
 #: shell/src/ctl_settings.rs:658
 msgid "Your folders on the computer, over the cable"
-msgstr ""
+msgstr "Mappáid elérése számítógépről USB-kábellel"
 
 #: shell/src/ctl_settings.rs:662
 msgid "Recently opened"
-msgstr ""
+msgstr "Nemrég megnyitott alkalmazások"
 
 #: shell/src/ctl_settings.rs:664
 msgid "Android app"
-msgstr ""
+msgstr "Android-alkalmazás"
 
 #: shell/src/ctl_settings.rs:664
 msgid "System app"
-msgstr ""
+msgstr "Rendszeralkalmazás"
 
 #: shell/src/ctl_settings.rs:667
 msgid "No apps opened yet"
-msgstr ""
+msgstr "Még nem nyitottál meg alkalmazást"
 
 #: shell/src/ctl_settings.rs:671
 msgid "Waydroid layer"
-msgstr ""
+msgstr "Waydroid környezet"
 
 #: shell/src/ctl_settings.rs:686
 msgid "Silences calls and alerts"
-msgstr ""
+msgstr "Hívások és értesítések némítása"
 
 #: shell/src/ctl_settings.rs:703
 msgid "Brightness"
-msgstr ""
+msgstr "Fényerő"
 
 #: shell/src/ctl_settings.rs:705 shell/src/ctl_settings.rs:705
 msgid "Apps turn with the phone, the home stays upright"
-msgstr ""
+msgstr "Az alkalmazások együtt fordulnak a telefonnal, a kezdőképernyő álló marad"
 
 #: shell/src/ctl_settings.rs:707 shell/src/ctl_settings.rs:831
 msgid "System navigation"
-msgstr ""
+msgstr "Rendszernavigáció"
 
 #: shell/src/ctl_settings.rs:707
 msgid "3-button or gesture navigation"
-msgstr ""
+msgstr "Háromgombos navigáció vagy gesztusvezérlés"
 
 #: shell/src/ctl_settings.rs:711
 msgid "Small"
-msgstr ""
+msgstr "Kicsi"
 
 #: shell/src/ctl_settings.rs:711
 msgid "Default"
-msgstr ""
+msgstr "Alapértelmezett"
 
 #: shell/src/ctl_settings.rs:711
 msgid "Large"
-msgstr ""
+msgstr "Nagy"
 
 #: shell/src/ctl_settings.rs:713
 msgid "Makes everything on the screen smaller or larger"
-msgstr ""
+msgstr "A képernyőn minden kisebb vagy nagyobb lesz"
 
 #: shell/src/ctl_settings.rs:714
 msgid "Screen timeout"
-msgstr ""
+msgstr "Képernyő időkorlátja"
 
 #: shell/src/ctl_settings.rs:714
 msgid "Turn the screen off after a while"
-msgstr ""
+msgstr "A képernyő kikapcsolása a megadott idő után"
 
 #: shell/src/ctl_settings.rs:715
 msgid "Frame rate"
-msgstr ""
+msgstr "Képfrissítési gyakoriság"
 
 #: shell/src/ctl_settings.rs:715
 msgid "Dynamic, 30 or 60 fps (more on faster screens)"
-msgstr ""
+msgstr "Dinamikus, 30 vagy 60 FPS (gyorsabb kijelzőn több)"
 
 #: shell/src/ctl_settings.rs:721
 msgid "Use Night Light"
-msgstr ""
+msgstr "Éjszakai fény használata"
 
 #: shell/src/ctl_settings.rs:721
 msgid "Tints the screen amber, easier on the eyes at night"
-msgstr ""
+msgstr "Melegebb színárnyalat a szem kíméléséhez éjszaka"
 
 #: shell/src/ctl_settings.rs:722
 msgid "Intensity"
-msgstr ""
+msgstr "Intenzitás"
 
 #: shell/src/ctl_settings.rs:723
 msgid "Schedule"
-msgstr ""
+msgstr "Ütemezés"
 
 #: shell/src/ctl_settings.rs:724
 msgid "Turn on by itself"
-msgstr ""
+msgstr "Automatikus bekapcsolás"
 
 #: shell/src/ctl_settings.rs:727
 msgid "Sunset and sunrise where the Weather app shows you"
-msgstr ""
+msgstr "Napnyugtától napkeltéig, az Időjárásban megadott helyen"
 
 #: shell/src/ctl_settings.rs:732 shell/src/ctl_settings.rs:732
 msgid "Instant transitions, smoother on this phone"
-msgstr ""
+msgstr "Azonnali átmenetek a gördülékenyebb működésért"
 
 #: shell/src/ctl_settings.rs:735
 msgid "Device unlock"
-msgstr ""
+msgstr "Eszköz feloldása"
 
 #: shell/src/ctl_settings.rs:736 shell/src/ctl_settings.rs:741
 msgid "Lock screen"
-msgstr ""
+msgstr "Lezárási képernyő"
 
 #: shell/src/ctl_settings.rs:737
 msgid "Saved passwords"
-msgstr ""
+msgstr "Mentett jelszavak"
 
 #: shell/src/ctl_settings.rs:737
 msgid "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them"
-msgstr ""
+msgstr "Titkosítva tárolva, de PIN-kód vagy minta nélkül bárki megnyithatja őket, aki hozzáfér a feloldott tárhelyhez. A védelemhez állíts be képernyőzárat."
 
 #: shell/src/ctl_settings.rs:737
 msgid "Encrypted, opened only by your PIN or pattern after a restart"
-msgstr ""
+msgstr "Titkosítva tárolva. Újraindítás után csak a PIN-kóddal vagy mintával érhetők el."
 
 #: shell/src/ctl_settings.rs:738
 msgid "Privacy"
-msgstr ""
+msgstr "Adatvédelem"
 
 #: shell/src/ctl_settings.rs:739 shell/src/ctl_settings.rs:739
 msgid "No account, no ads, no tracking: nothing about you leaves the phone"
-msgstr ""
+msgstr "Nincs fiók, hirdetés vagy követés: személyes adataid nem hagyják el a telefont"
 
 #: shell/src/ctl_settings.rs:742
 msgid "Screen lock"
-msgstr ""
+msgstr "Képernyőzár"
 
 #: shell/src/ctl_settings.rs:743
 msgid "Swipe"
-msgstr ""
+msgstr "Csúsztatás"
 
 #: shell/src/ctl_settings.rs:744
 msgid "PIN"
-msgstr ""
+msgstr "PIN-kód"
 
 #: shell/src/ctl_settings.rs:745
 msgid "Pattern"
-msgstr ""
+msgstr "Minta"
 
 #: shell/src/ctl_settings.rs:747
 msgid "Left shortcut"
-msgstr ""
+msgstr "Bal oldali parancsikon"
 
 #: shell/src/ctl_settings.rs:748
 msgid "Right shortcut"
-msgstr ""
+msgstr "Jobb oldali parancsikon"
 
 #: shell/src/ctl_settings.rs:750
 msgid "On the lock screen"
-msgstr ""
+msgstr "A lezárási képernyőn"
 
 #: shell/src/ctl_settings.rs:754
 msgid "Use location"
-msgstr ""
+msgstr "Helyadatok használata"
 
 #: shell/src/ctl_settings.rs:754
 msgid "GPS of the modem"
-msgstr ""
+msgstr "A modem GPS-e"
 
 #: shell/src/ctl_settings.rs:754
 msgid "Works once the modem starts"
-msgstr ""
+msgstr "A modem elindulása után működik"
 
 #: shell/src/ctl_settings.rs:755
 msgid "Weather finds places by name, without location"
-msgstr ""
+msgstr "Az Időjárás helyadatok nélkül, név alapján keres településeket"
 
 #: shell/src/ctl_settings.rs:761
 msgid "Languages"
-msgstr ""
+msgstr "Nyelvek"
 
 #: shell/src/ctl_settings.rs:762 shell/src/ctl_settings.rs:762 shell/src/ctl_settings.rs:835
 msgid "Press power twice"
-msgstr ""
+msgstr "A bekapcsológomb kétszeri megnyomása"
 
 #: shell/src/ctl_settings.rs:763
 msgid "Vibration, key popup"
-msgstr ""
+msgstr "Rezgés, felugró karakterek"
 
 #: shell/src/ctl_settings.rs:764
 msgid "Date & time"
-msgstr ""
+msgstr "Dátum és idő"
 
 #: shell/src/ctl_settings.rs:769
 msgid "More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"
-msgstr ""
+msgstr "Több alkalmazás maradhat nyitva: a nem használt memóriájuk tömörítve a RAM-ban marad. Gyors, és nem ír a tárhelyre."
 
 #: shell/src/ctl_settings.rs:770
 msgid "RAM"
-msgstr ""
+msgstr "RAM"
 
 #: shell/src/ctl_settings.rs:772
 msgid "RAM swap now"
-msgstr ""
+msgstr "Aktuális lapozóterület"
 
 #: shell/src/ctl_settings.rs:772
 msgid " (compressed in RAM)"
-msgstr ""
+msgstr " (RAM-ban tömörítve)"
 
 #: shell/src/ctl_settings.rs:772
 msgid "Not running: move the slider to start it"
-msgstr ""
+msgstr "Nem aktív. Az indításhoz mozdítsd el a csúszkát."
 
 #: shell/src/ctl_settings.rs:778
 msgid "Performance"
-msgstr ""
+msgstr "Teljesítmény"
 
 #: shell/src/ctl_settings.rs:780 shell/src/ctl_settings.rs:780
 msgid "slower graphics, until you turn it off"
-msgstr ""
+msgstr "lassabb grafika, a kikapcsolásig"
 
 #: shell/src/ctl_settings.rs:786
 msgid " (overclock)"
-msgstr ""
+msgstr " (túlhajtás)"
 
 #: shell/src/ctl_settings.rs:790 shell/src/ctl_settings.rs:792
 msgid "Overclock"
-msgstr ""
+msgstr "Túlhajtás"
 
 #: shell/src/ctl_settings.rs:790 shell/src/ctl_settings.rs:790
 msgid "Turned off: the phone restarted while testing it"
-msgstr ""
+msgstr "Kikapcsolva: a telefon újraindult a teszt során"
 
 #: shell/src/ctl_settings.rs:790
 msgid "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash"
-msgstr ""
+msgstr "Nagyobb processzorsebesség. Több hő és fogyasztás; összeomlás után automatikusan kikapcsol."
 
 #: shell/src/ctl_settings.rs:792
 msgid "Not available on this processor"
-msgstr ""
+msgstr "Ezen a processzoron nem érhető el"
 
 #: shell/src/ctl_settings.rs:797 shell/src/ctl_settings.rs:870
 msgid "Processor"
-msgstr ""
+msgstr "Processzor"
 
 #: shell/src/ctl_settings.rs:798
 msgid "Cores"
-msgstr ""
+msgstr "Magok"
 
 #: shell/src/ctl_settings.rs:799
 msgid "Graphics"
-msgstr ""
+msgstr "Grafika"
 
 #: shell/src/ctl_settings.rs:807
 msgid "Graphics overclock"
-msgstr ""
+msgstr "Grafikus processzor túlhajtása"
 
 #: shell/src/ctl_settings.rs:807 shell/src/ctl_settings.rs:807 shell/src/ctl_settings.rs:810
 msgid "Not safe on this phone yet: it could stop it from starting"
-msgstr ""
+msgstr "Ezen a telefonon még nem biztonságos: indítási hibát okozhat"
 
 #: shell/src/ctl_settings.rs:807 shell/src/ctl_settings.rs:807 shell/src/ctl_settings.rs:812
 msgid "Not available on this phone yet"
-msgstr ""
+msgstr "Ezen a telefonon még nem érhető el"
 
 #: shell/src/ctl_settings.rs:810 shell/src/ctl_settings.rs:812 shell/src/ctl_settings.rs:814
 msgid "Deep sleep"
-msgstr ""
+msgstr "Mélyalvás"
 
 #: shell/src/ctl_settings.rs:817
 msgid "More"
-msgstr ""
+msgstr "Továbbiak"
 
 #: shell/src/ctl_settings.rs:818 shell/src/ctl_settings.rs:850
 msgid "Reset options"
-msgstr ""
+msgstr "Visszaállítási lehetőségek"
 
 #: shell/src/ctl_settings.rs:822 shell/src/ctl_settings.rs:855
 msgid "Developer options"
-msgstr ""
+msgstr "Fejlesztői beállítások"
 
 #: shell/src/ctl_settings.rs:822
 msgid "Frame rate, test updates"
-msgstr ""
+msgstr "Képfrissítési gyakoriság, tesztfrissítések"
 
 #: shell/src/ctl_settings.rs:826 shell/src/system.rs:1635
 msgid "Restart into Windows Phone"
-msgstr ""
+msgstr "Újraindítás Windows Phone rendszerbe"
 
 #: shell/src/ctl_settings.rs:826
 msgid "Tap again to restart now"
-msgstr ""
+msgstr "Koppints újra az azonnali újraindításhoz"
 
 #: shell/src/ctl_settings.rs:826
 msgid "Windows starts first after this"
-msgstr ""
+msgstr "Ezután a Windows indul el először"
 
 #: shell/src/ctl_settings.rs:834
 msgid "Quick actions"
-msgstr ""
+msgstr "Gyorsműveletek"
 
 #: shell/src/ctl_settings.rs:841
 msgid "Set time automatically"
-msgstr ""
+msgstr "Idő automatikus beállítása"
 
 #: shell/src/ctl_settings.rs:841
 msgid "From the internet, when there is a connection"
-msgstr ""
+msgstr "Internetről, ha van kapcsolat"
 
 #: shell/src/ctl_settings.rs:844
 msgid "Set date and time"
-msgstr ""
+msgstr "Dátum és idő beállítása"
 
 #: shell/src/ctl_settings.rs:847
 msgid "Use 24-hour format"
-msgstr ""
+msgstr "24 órás formátum használata"
 
 #: shell/src/ctl_settings.rs:851
 msgid "Reset Wi-Fi, mobile & Bluetooth"
-msgstr ""
+msgstr "Wi-Fi, mobilhálózat és Bluetooth visszaállítása"
 
 #: shell/src/ctl_settings.rs:851
 msgid "Forget saved networks and paired devices"
-msgstr ""
+msgstr "Mentett hálózatok és párosított eszközök elfelejtése"
 
 #: shell/src/ctl_settings.rs:852
 msgid "Reset app preferences"
-msgstr ""
+msgstr "Alkalmazásbeállítások visszaállítása"
 
 #: shell/src/ctl_settings.rs:852
 msgid "Settings go back to their defaults, some after a restart. The screen lock stays"
-msgstr ""
+msgstr "A beállítások visszaállnak az alapértékekre, egyesek csak újraindítás után. A képernyőzár megmarad."
 
 #: shell/src/ctl_settings.rs:856
 msgid "Show frame rate"
-msgstr ""
+msgstr "Képkockasebesség megjelenítése"
 
 #: shell/src/ctl_settings.rs:856
 msgid "Frames per second and renderer, in a corner"
-msgstr ""
+msgstr "FPS és renderelő megjelenítése a sarokban"
 
 #: shell/src/ctl_settings.rs:857
 msgid "Test updates"
-msgstr ""
+msgstr "Tesztfrissítések"
 
 #: shell/src/ctl_settings.rs:857
 msgid "New builds first, may have bugs"
-msgstr ""
+msgstr "Új verziók korai elérése, hibák előfordulhatnak"
 
 #: shell/src/ctl_settings.rs:867
 msgid "This device"
-msgstr ""
+msgstr "Ez az eszköz"
 
 #: shell/src/ctl_settings.rs:868 shell/src/ctl_settings.rs:1441
 msgid "Device name"
-msgstr ""
+msgstr "Eszköz neve"
 
 #: shell/src/ctl_settings.rs:869
 msgid "Model"
-msgstr ""
+msgstr "Modell"
 
 #: shell/src/ctl_settings.rs:870
 msgid "Not reported"
-msgstr ""
+msgstr "Nincs adat"
 
 #: shell/src/ctl_settings.rs:873
 msgid "Screen"
-msgstr ""
+msgstr "Kijelző"
 
 #: shell/src/ctl_settings.rs:874
 msgid "Software"
-msgstr ""
+msgstr "Szoftver"
 
 #: shell/src/ctl_settings.rs:875
 msgid "Cheip OS version"
-msgstr ""
+msgstr "Cheip OS verziója"
 
 #: shell/src/ctl_settings.rs:877
 msgid "Kernel"
-msgstr ""
+msgstr "Kernel"
 
 #: shell/src/ctl_settings.rs:878
 msgid "Build number"
-msgstr ""
+msgstr "Buildszám"
 
 #: shell/src/ctl_settings.rs:1169
 msgid "Start Android (open any Android app) to see and change what this app may use"
-msgstr ""
+msgstr "Indítsd el az Androidot egy Android-alkalmazás megnyitásával az engedélyek megtekintéséhez és módosításához"
 
 #: shell/src/ctl_settings.rs:1172
 msgid "Reading from Android…"
-msgstr ""
+msgstr "Adatok beolvasása az Androidból…"
 
 #: shell/src/ctl_settings.rs:1185
 msgid "Android did not answer. Open the app once and come back"
-msgstr ""
+msgstr "Az Android nem válaszolt. Nyisd meg az alkalmazást, majd térj vissza."
 
 #: shell/src/ctl_settings.rs:1461
 msgid "Wi-Fi did not come back: restart the phone"
-msgstr ""
+msgstr "A Wi-Fi nem állt helyre. Indítsd újra a telefont."
 
 #: shell/src/ctl_settings.rs:590
 msgid "Screen lock: swipe"
-msgstr ""
+msgstr "Képernyőzár: csúsztatás"
 
 #: shell/src/ctl_settings.rs:1236
 msgid "Android did not change it"
-msgstr ""
+msgstr "Az Android nem módosította a beállítást"
 
 #: shell/src/ctl_settings.rs:1252
 msgid "Letters and numbers only"
-msgstr ""
+msgstr "Csak betűk és számok"
 
 #: shell/src/ctl_settings.rs:1450
 msgid "Developer options are already on"
-msgstr ""
+msgstr "A fejlesztői beállítások már be vannak kapcsolva"
 
 #: shell/src/ctl_settings.rs:1454
 msgid "Developer options are on, in Settings > System"
-msgstr ""
+msgstr "A fejlesztői beállítások bekapcsolva (Beállítások > Rendszer)"
 
 #: shell/src/ctl_settings.rs:1541
 msgid "Saved Wi-Fi networks and paired devices forgotten"
-msgstr ""
+msgstr "Mentett Wi-Fi-hálózatok és párosított eszközök elfelejtve"
 
 #: shell/src/ctl_settings.rs:1555
 msgid "App preferences reset, some apply after a restart"
-msgstr ""
+msgstr "Alkalmazásbeállítások visszaállítva. Egyesek újraindítás után lépnek életbe."
 
 #: shell/src/ctl_settings.rs:1569
 msgid "All data erased"
-msgstr ""
+msgstr "Minden adat törölve"
 
 #: shell/src/ctl_settings.rs:866 shell/src/system.rs:1633 shell/src/system.rs:1639
 msgid "About phone"
-msgstr ""
+msgstr "A telefonról"
 
 #: shell/src/ctl_settings.rs:1201
 msgid "Cheip phone"
-msgstr ""
+msgstr "Cheip telefon"
 
 #: shell/src/ctl_settings.rs:734
 msgid "Security & privacy"
-msgstr ""
+msgstr "Biztonság és adatvédelem"
 
 #: shell/src/ctl_share.rs:101
 msgid "This app did not take it. The text is copied: paste it there"
-msgstr ""
+msgstr "Az alkalmazás nem fogadta az adatot. A szöveg a vágólapra került, illeszd be ott."
 
 #: shell/src/ctl_store.rs:849
 msgid "Downloading…"
-msgstr ""
+msgstr "Letöltés…"
 
 #: shell/src/ctl_weather.rs:211
 msgid "No connection to the weather service. Showing the last forecast"
-msgstr ""
+msgstr "Nincs kapcsolat az időjárási szolgáltatással. Az utolsó előrejelzés látható."
 
 #: shell/src/ctl_weather.rs:388
 msgid "No GPS signal yet. Try outside or near a window, then tap again"
-msgstr ""
+msgstr "Még nincs GPS-jel. Menj a szabadba vagy egy ablak közelébe, majd koppints újra."
 
 #: shell/src/lib.rs:128
 msgid "Sesto Calende"
-msgstr ""
+msgstr "Sesto Calende"
 
 #: shell/src/lib.rs:129
 msgid "Mostly sunny"
-msgstr ""
+msgstr "Többnyire napos"
 
 #: shell/src/system.rs:1303
 msgid "%1 of %2 cores, up to %3"
-msgstr ""
+msgstr "%1/%2 mag, legfeljebb %3"
 
 #: shell/src/system.rs:1634
 msgid "restart the phone"
-msgstr ""
+msgstr "indítsd újra a telefont"
 
 #: shell/src/system.rs:1636
 msgid "headphones and a phone number"
-msgstr ""
+msgstr "fejhallgató és telefonszám"
 
 #: shell/src/system.rs:1637
 msgid "This phone has a 32-bit processor"
-msgstr ""
+msgstr "A telefon 32 bites processzorral rendelkezik"
 
