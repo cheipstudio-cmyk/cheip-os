@@ -358,7 +358,7 @@ msgstr "Éjjeli óra"
 
 #: shell/ui/detox.slint:293
 msgid "The night clock sideways, for the "
-msgstr "Ébresztőóra fekvő nézetben. Eszköz: "
+msgstr "Éjjeli óra fekvő nézetben. Eszköz: "
 
 #: shell/ui/detox.slint:293
 msgid " lying on its charger"
