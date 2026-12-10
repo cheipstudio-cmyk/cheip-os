@@ -574,10 +574,11 @@
 	/*
 	 * USB controller. Stock runs it High-Speed only (the USB3/DP PHY is
 	 * disabled), so only the HS-PHY is wired.
-	 * shortcut: dr_mode peripheral, no Type-C role switch (no host/OTG),
-	 * no interconnects. Wiring it to the ADSP's ucsi port left the gadget
-	 * "not attached" after the ADSP started; xiaomi-sky-adsp.service
-	 * rebinds the controller instead.
+	 * Dual-role, but not wired to the ADSP's ucsi port: that left the gadget
+	 * "not attached" after the ADSP started (xiaomi-sky-adsp.service rebinds
+	 * the controller instead). Starts as a device; xiaomi-sky-usb-role
+	 * switches to host when ucsi reports the host data role (OTG).
+	 * shortcut: no interconnects.
 	 */
 	usb_1: usb@a600000 {
 		compatible = "qcom,sm4450-dwc3", "qcom,snps-dwc3";
@@ -604,7 +605,9 @@
 		phys = <&usb_1_hsphy>;
 		phy-names = "usb2-phy";
 		maximum-speed = "high-speed";
-		dr_mode = "peripheral";
+		dr_mode = "otg";
+		usb-role-switch;
+		role-switch-default-mode = "peripheral";
 		/* no USB3 PHY in use, so clock the PIPE interface from UTMI */
 		qcom,select-utmi-as-pipe-clk;
 		snps,dis_u2_susphy_quirk;

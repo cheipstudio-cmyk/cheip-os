@@ -3,7 +3,7 @@
 pkgname=device-xiaomi-sky
 pkgdesc="Xiaomi Redmi 12 5G"
 pkgver=1
-pkgrel=23
+pkgrel=24
 url="https://cheipstudio.org"
 license="MIT"
 arch="aarch64"
@@ -17,6 +17,9 @@ source="deviceinfo
 	xiaomi-sky-usb-fix
 	xiaomi-sky-usb-fix.service
 	91-xiaomi-sky-usb-fix.rules
+	xiaomi-sky-usb-role
+	xiaomi-sky-usb-role.service
+	92-xiaomi-sky-usb-role.rules
 	xiaomi-sky-charge-limit
 	xiaomi-sky-charge-limit.service
 	charge-limit.conf
@@ -48,6 +51,12 @@ package() {
 		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-usb-fix.service
 	install -Dm644 "$srcdir"/91-xiaomi-sky-usb-fix.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/91-xiaomi-sky-usb-fix.rules
+	install -Dm755 "$srcdir"/xiaomi-sky-usb-role \
+		"$pkgdir"/usr/libexec/xiaomi-sky-usb-role
+	install -Dm644 "$srcdir"/xiaomi-sky-usb-role.service \
+		"$pkgdir"/usr/lib/systemd/system/xiaomi-sky-usb-role.service
+	install -Dm644 "$srcdir"/92-xiaomi-sky-usb-role.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/92-xiaomi-sky-usb-role.rules
 	install -Dm755 "$srcdir"/xiaomi-sky-charge-limit \
 		"$pkgdir"/usr/libexec/xiaomi-sky-charge-limit
 	install -Dm644 "$srcdir"/xiaomi-sky-charge-limit.service \
