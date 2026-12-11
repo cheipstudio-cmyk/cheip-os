@@ -303,8 +303,13 @@ def add_voice(dts):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     dts = subprocess.run(["dtc", "-q", "-I", "dtb", "-O", "dts", src], check=True, capture_output=True, text=True).stdout
+    # dtc 1.7.0 (Ubuntu 24.04 runners) prints a string list as one string with
+    # \0 inside ("a\0b"), dtc 1.7.2 as "a", "b". Both compile to the same bytes,
+    # but the checks below look for '"microsoft,tesla"': on 1.7.0 every
+    # tesla-only block was skipped without a word. Write it the 1.7.2 way.
+    dts = re.sub(r'"[^"\n]*\\0[^"\n]*"', lambda m: ", ".join(f'"{p}"' for p in m.group(0)[1:-1].split("\\0")), dts)
 
-    used = {int(x, 16) for x in re.findall(r"phandle = <0x([0-9a-f]+)>", dts)}
+    used ={int(x, 16) for x in re.findall(r"phandle = <0x([0-9a-f]+)>", dts)}
     nxt = max(used or {0}) + 1
 
     # --- 1. SMP through the parking protocol --------------------------------
