@@ -17,12 +17,12 @@
     "backlight",
     "flashlight",
     "infrared",
-    "buttons"
+    "buttons",
+    "audio"
   ],
   "missing": [
     "display",
     "gpu",
-    "audio",
     "modem",
     "camera",
     "suspend",
