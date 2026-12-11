@@ -4,7 +4,7 @@ Tested on a XIG03 (au), pmOS from microSD on slot a, mainline 6.18.
 
 Last updated: 2026-12-12
 
-Firmware: `firmware-xiaomi-sky` (pmaports/firmware-xiaomi-sky, pulled in by `device-xiaomi-sky-nonfree-firmware`) fetches the device files from <https://github.com/manjuu08/firmware-xiaomi-sky>, all taken unchanged from stock OTA OS2.0.210.0.VMWMIXM (ADSP, WPSS, `bdwlan.*`, GPU zap, touch, amplifier, Xiaomi's Bluetooth files). The rest (`a630_sqe.fw`, the QCM6490 topology, WCN3990, the other `qca/` files) comes from Alpine's linux-firmware as `.zst`, which the kernel reads with `CONFIG_FW_LOADER_COMPRESS_ZSTD`. Verified 2026-12-12 with nothing copied by hand: Wi-Fi, Bluetooth firmware, ADSP, battery, GPU, touch and the sound card all come up.
+Firmware: `firmware-xiaomi-sky` (pmaports/firmware-xiaomi-sky, pulled in by `device-xiaomi-sky-nonfree-firmware`) fetches the device files from <https://github.com/manjuu08/firmware-xiaomi-sky>, all taken unchanged from stock OTA OS2.0.210.0.VMWMIXM (ADSP, WPSS, `bdwlan.*`, GPU zap, touch, amplifier, Xiaomi's Bluetooth files). The rest (`a630_sqe.fw`, the QCM6490 topology, WCN3990, the other `qca/` files) comes from Alpine's linux-firmware as `.zst`, which the kernel reads with `CONFIG_FW_LOADER_COMPRESS_ZSTD`. Verified 2026-12-12 with nothing copied by hand: Wi-Fi, Bluetooth firmware, ADSP, battery, GPU, touch, and clean sound from the speaker and both sides of the headphones.
 
 | Component | Model | Status | Notes |
 |---|---|---|---|
