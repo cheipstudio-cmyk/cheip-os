@@ -18,6 +18,8 @@ pub struct SkiaRendererAdapter {
     renderer: i_slint_renderer_skia::SkiaRenderer,
     presenter: Arc<dyn crate::display::Presenter>,
     size: PhysicalWindowSize,
+    #[cfg(feature = "renderer-skia-opengl")]
+    gbm_display: Option<Arc<crate::display::gbmdisplay::GbmDisplay>>,
     /// Keep the DRM output alive for the Vulkan renderer. The fd passed to
     /// vkAcquireDrmDisplayEXT must remain open for display ownership.
     _drm_output: Option<DrmOutput>,
@@ -108,6 +110,8 @@ impl SkiaRendererAdapter {
             // TODO: For wgpu we don't have a page flip event handling mechanism yet, so drive it with a timer.
             presenter: crate::display::noop_presenter::NoopPresenter::new(),
             size,
+            #[cfg(feature = "renderer-skia-opengl")]
+            gbm_display: None,
             _drm_output: Some(drm_output),
         });
 
@@ -173,16 +177,9 @@ impl SkiaRendererAdapter {
             ),
             presenter: display.clone(),
             size,
+            gbm_display: Some(display.clone()),
             _drm_output: None,
         });
-
-        renderer.renderer.set_pre_present_callback(Some(Box::new({
-            move || {
-                // Make sure the in-flight font-buffer from the previous swap_buffers call has been
-                // posted to the screen.
-                display.drm_output.wait_for_page_flip();
-            }
-        })));
 
         eprintln!("Using Skia OpenGL renderer");
 
@@ -224,6 +221,8 @@ impl SkiaRendererAdapter {
             ),
             presenter: display.as_presenter(),
             size,
+            #[cfg(feature = "renderer-skia-opengl")]
+            gbm_display: None,
             _drm_output: None,
         });
 
@@ -266,18 +265,72 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
         &self,
         rotation: RenderingRotation,
     ) -> Result<DrawOutcome, PlatformError> {
+        let t0 = std::time::Instant::now();
         let outcome = self.renderer.render_transformed(
             rotation.degrees(),
             rotation.translation_after_rotation(self.size),
             self.size,
         )?;
+        let t1 = std::time::Instant::now();
         if matches!(outcome, DrawOutcome::Success) {
             self.presenter.present()?;
+            let r = (t1 - t0).as_secs_f64() * 1000.0;
+            let p = t1.elapsed().as_secs_f64() * 1000.0;
+            #[derive(Clone, Copy, Default)]
+            struct Acc { n: u32, r: f64, p: f64, worst: f64, gap: f64, last: Option<std::time::Instant> }
+            thread_local! { static ACC: std::cell::Cell<Acc> = const { std::cell::Cell::new(Acc { n: 0, r: 0.0, p: 0.0, worst: 0.0, gap: 0.0, last: None }) }; }
+            ACC.with(|a| {
+                let mut v = a.get();
+                if let Some(last) = v.last {
+                    let g = (t0 - last).as_secs_f64() * 1000.0;
+                    if g < 250.0 {
+                        v.gap += g;
+                    }
+                }
+                v.last = Some(t0);
+                v.n += 1;
+                v.r += r;
+                v.p += p;
+                v.worst = v.worst.max(r + p);
+                if v.n >= 120 {
+                    let n = v.n as f64;
+                    let avg_gap = (v.gap / (n - 1.0)).max(0.1);
+                    let line = format!(
+                        "skia-gl frames: render {:.1} ms, present {:.1} ms, worst {:.1} ms, interval {:.1} ms ({:.1} fps)\n",
+                        v.r / n, v.p / n, v.worst, avg_gap, 1000.0 / avg_gap
+                    );
+                    let _ = std::fs::write("/tmp/cheip-frames.txt", &line);
+                    v = Acc { last: v.last, ..Acc::default() };
+                }
+                a.set(v);
+            });
         }
         Ok(outcome)
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {
         self.size
+    }
+    fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        #[cfg(feature = "renderer-skia-opengl")]
+        {
+            return self.gbm_display.as_ref().map(|d| d.drm_output.drm_raw_fd());
+        }
+        #[cfg(not(feature = "renderer-skia-opengl"))]
+        None
+    }
+    fn is_flip_pending(&self) -> bool {
+        #[cfg(feature = "renderer-skia-opengl")]
+        if let Some(d) = self.gbm_display.as_ref() {
+            return d.drm_output.is_waiting_for_page_flip() && d.drm_output.has_pending_present();
+        }
+        false
+    }
+    fn on_drm_readable(&self) -> bool {
+        #[cfg(feature = "renderer-skia-opengl")]
+        if let Some(d) = self.gbm_display.as_ref() {
+            return d.drm_output.handle_drm_events();
+        }
+        false
     }
 }
 struct DrmDumbBufferAccess {

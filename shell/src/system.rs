@@ -999,11 +999,12 @@ pub fn has_cell() -> bool {
 /// One line with what the phone is really doing: cores, clock, load, power and network devices
 pub fn diag_line(shell_cpu: Option<f32>) -> String {
     let online = read_trim("/sys/devices/system/cpu/online").unwrap_or_else(|| "?".into());
-    let khz = |f: &str| read_trim(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).and_then(|v| v.parse::<u64>().ok()).map(|k| k / 1000);
-    let mhz = match khz("scaling_cur_freq") {
-        Some(c) => format!("{c}/{} MHz {}", khz("cpuinfo_max_freq").unwrap_or(0),
-            read_trim("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").unwrap_or_default()),
-        None => "no cpufreq".into(),
+    let ci = clock_info();
+    let gov_dir = fastest_policy_dir();
+    let mhz = if ci.cpu_max_mhz > 0 {
+        format!("{}/{} MHz {}", ci.cpu_mhz, ci.cpu_max_mhz, read_trim(gov_dir.join("scaling_governor")).unwrap_or_default())
+    } else {
+        "no cpufreq".into()
     };
     let smp = read_trim("/var/log/cheip-smp.txt").unwrap_or_default();
     let load = read_trim("/proc/loadavg").map(|l| l.split_whitespace().take(3).collect::<Vec<_>>().join(" ")).unwrap_or_default();
@@ -1380,13 +1381,60 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
 // ---------- Audio ----------
 
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
+/// Policy directory of the fastest CPU cluster (handles big.LITTLE SoCs)
+pub fn fastest_policy_dir() -> PathBuf {
+    let base = Path::new("/sys/devices/system/cpu/cpufreq");
+    let mut best: Option<(u64, PathBuf)> = None;
+    if let Ok(rd) = fs::read_dir(base) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if e.file_name().to_string_lossy().starts_with("policy") {
+                if let Some(mx) = read_trim(p.join("cpuinfo_max_freq")).and_then(|v| v.parse::<u64>().ok()) {
+                    if best.as_ref().is_none_or(|(b, _)| mx > *b) {
+                        best = Some((mx, p));
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p).unwrap_or_else(|| PathBuf::from("/sys/devices/system/cpu/cpu0/cpufreq"))
+}
+
+/// True if the charger driver supports Smart Charging (`charge_behaviour`)
+pub fn has_charge_limit() -> bool {
+    class_dirs("power_supply").iter().any(|d| d.join("charge_behaviour").exists())
+}
+
+/// Write the target limit percentage (`80` or `100`) and apply immediately if permitted
+pub fn apply_charge_limit(limit: u8, cap: Option<i32>) {
+    let limit_file = crate::files::home().join(".local/share/cheip/charge-limit");
+    if let Some(p) = limit_file.parent() {
+        let _ = fs::create_dir_all(p);
+    }
+    let _ = fs::write(&limit_file, format!("{limit}\n"));
+    let want = if limit < 100 && cap.is_some_and(|c| c >= limit as i32) { "inhibit-charge" } else { "auto" };
+    for d in class_dirs("power_supply") {
+        let cb = d.join("charge_behaviour");
+        if cb.exists() {
+            let _ = fs::write(cb, format!("{want}\n"));
+        }
+    }
+}
+
 pub fn volume() -> Option<f32> {
     let ctl = mixer_control()?;
     if ctl.starts_with("RX4 Digital") || ctl.starts_with("RX3 Digital") {
-        // Codec digital gain (WCD9306/9302): read in dB from RX1, the slider
-        // maps -40..0 dB (the summed speaker path runs 6 dB lower)
         let out = Command::new("amixer").args(["get", "RX1 Digital"]).output().ok()?;
         return parse_db(&String::from_utf8_lossy(&out.stdout)).map(|db| db_to_level(db - HP_TOP_DB as f32));
+    }
+    if ctl == "Speaker" {
+        if let Ok(out) = Command::new("amixer").args(["-M", "get", "Digital"]).output() {
+            if out.status.success() {
+                if let Some(v) = parse_volume(&String::from_utf8_lossy(&out.stdout)) {
+                    return Some(v);
+                }
+            }
+        }
     }
     let out = Command::new("amixer").args(["-M", "get", &ctl]).output().ok()?;
     parse_volume(&String::from_utf8_lossy(&out.stdout))
@@ -1463,6 +1511,13 @@ pub fn set_volume(v: f32) {
         for c in ["RX1 Digital", "RX2 Digital"] {
             run("amixer", &["-q", "--", "set", c, &format!("{d}dB")]);
         }
+        return;
+    }
+    if ctl == "Speaker" {
+        let pct = (v.clamp(0.0, 1.0) * 100.0).round() as u32;
+        run("amixer", &["-q", "-M", "set", "Digital", &format!("{pct}%")]);
+        let step = if pct == 0 { "0" } else if pct >= 70 { "5" } else { "4" };
+        run("amixer", &["-q", "set", "Speaker", step]);
         return;
     }
     run("amixer", &["-q", "-M", "set", &ctl, &format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round())]);

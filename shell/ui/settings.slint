@@ -684,8 +684,15 @@ export component SettingsApp inherits Rectangle {
             TouchArea { clicked => { Sys.standby-sheet = true; } }
         }
         Header { text: @tr("   Battery health"); }
-        InfoItem { first: true; last: Sys.bat-cycles == ""; label: @tr("Health"); value: Sys.bat-health; }
-        if Sys.bat-cycles != "": InfoItem { last: true; label: @tr("Charge cycles"); value: Sys.bat-cycles; }
+        InfoItem { first: true; last: !Sys.has-charge-limit && Sys.bat-cycles == ""; label: @tr("Health"); value: Sys.bat-health; }
+        if Sys.bat-cycles != "": InfoItem { last: !Sys.has-charge-limit; label: @tr("Charge cycles"); value: Sys.bat-cycles; }
+        if Sys.has-charge-limit: SwitchItem {
+            last: true;
+            label: @tr("Smart charging (80% limit)");
+            detail: @tr("Stops charging at 80% to preserve battery health");
+            on: Sys.charge-limit;
+            toggled(v) => { Sys.set-charge-limit(v); }
+        }
     }
 
     Page {

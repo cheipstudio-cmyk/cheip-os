@@ -68,6 +68,8 @@ export global Sys {
     // previews of the device are drawn sideways
     in property <bool> tablet: false;
     in property <string> dev: "phone";
+    // Centered cutout width (notch/punch-hole) in logical px, 0 = none
+    in property <length> notch-width: 0px;
     // Display & touch
     in-out property <int> display-size: 1;
     in-out property <int> screen-timeout: 1;
@@ -230,6 +232,9 @@ export global Sys {
     in-out property <bool> has-light: false;
     // an accelerometer with a driver: Auto-rotate can work (Display settings)
     in-out property <bool> has-accel: true;
+    in-out property <bool> has-charge-limit: false;
+    in-out property <bool> charge-limit: false;
+    callback set-charge-limit(bool);
     in-out property <bool> bat-ready: true;
     in-out property <bool> media-active: false;
     callback media-volume-changed(float);

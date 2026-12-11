@@ -11,6 +11,43 @@
 //! ~/Videos.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Current digital zoom percentage (100 = 1x, 200 = 2x, 400 = 4x)
+static ZOOM_PCT: AtomicU32 = AtomicU32::new(100);
+
+pub fn set_zoom(pct: u32) {
+    ZOOM_PCT.store(pct.clamp(100, 400), Ordering::Relaxed);
+}
+
+pub fn zoom() -> u32 {
+    ZOOM_PCT.load(Ordering::Relaxed)
+}
+
+/// Center-crop RGBA buffer by `zoom_pct` percent (>= 100) for crisp digital zoom
+pub fn apply_zoom_rgba(w: u32, h: u32, rgba: Vec<u8>, zoom_pct: u32) -> (u32, u32, Vec<u8>) {
+    if zoom_pct <= 100 || w < 8 || h < 8 {
+        return (w, h, rgba);
+    }
+    let nw = ((w * 100 / zoom_pct) & !1).max(2);
+    let nh = ((h * 100 / zoom_pct) & !1).max(2);
+    if nw >= w || nh >= h {
+        return (w, h, rgba);
+    }
+    let x0 = ((w - nw) / 2) as usize;
+    let y0 = ((h - nh) / 2) as usize;
+    let src_stride = w as usize * 4;
+    let dst_stride = nw as usize * 4;
+    let mut out = vec![0u8; dst_stride * nh as usize];
+    for y in 0..nh as usize {
+        let s = (y0 + y) * src_stride + x0 * 4;
+        let d = y * dst_stride;
+        if let Some(slice) = rgba.get(s..s + dst_stride) {
+            out[d..d + dst_stride].copy_from_slice(slice);
+        }
+    }
+    (nw, nh, out)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CamInfo {
@@ -274,7 +311,8 @@ mod real {
                 .new_sample(move |s| {
                     let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                     if let Some((w, h, data)) = media::sample_rgba(&sample) {
-                        on_frame(w, h, data);
+                        let (zw, zh, zdata) = super::apply_zoom_rgba(w, h, data, super::zoom());
+                        on_frame(zw, zh, zdata);
                     }
                     Ok(gst::FlowSuccess::Ok)
                 })
@@ -328,19 +366,41 @@ mod real {
                 let vflip = make("videoflip")?;
                 vflip.set_property_from_str("method", flip_method(r.rot, false));
                 let conv = make("videoconvert")?;
+                if conv.find_property("n-threads").is_some() {
+                    conv.set_property("n-threads", 4u32);
+                }
                 let i420 = make("capsfilter")?;
                 i420.set_property("caps", gst::Caps::builder("video/x-raw").field("format", "I420").build());
+                let q_enc = make("queue")?;
+                q_enc.set_property("max-size-time", 2_000_000_000u64);
+                q_enc.set_property("max-size-buffers", 0u32);
+                q_enc.set_property("max-size-bytes", 0u32);
                 let enc = make("openh264enc")?;
-                enc.set_property("bitrate", 8_000_000u32);
+                enc.set_property("bitrate", 6_000_000u32);
                 enc.set_property_from_str("complexity", "low");
+                if enc.find_property("multi-thread").is_some() {
+                    enc.set_property("multi-thread", 4u32);
+                }
+                if enc.find_property("usage-type").is_some() {
+                    enc.set_property_from_str("usage-type", "camera");
+                }
+                if enc.find_property("background-detection").is_some() {
+                    enc.set_property("background-detection", false);
+                }
+                if enc.find_property("adaptive-quantization").is_some() {
+                    enc.set_property("adaptive-quantization", false);
+                }
+                if enc.find_property("gop-size").is_some() {
+                    enc.set_property("gop-size", 30u32);
+                }
                 let parse = make("h264parse")?;
                 let mux = make("mp4mux")?;
                 let file = make("filesink")?;
                 file.set_property("location", r.path.to_string_lossy().to_string());
-                pipe.add_many([&tee, &q1, &q2, &vflip, &conv, &i420, &enc, &parse, &mux, &file]).map_err(|e| e.to_string())?;
+                pipe.add_many([&tee, &q1, &q2, &vflip, &conv, &i420, &q_enc, &enc, &parse, &mux, &file]).map_err(|e| e.to_string())?;
                 gst::Element::link_many([&src, &caps, &tee]).map_err(|e| e.to_string())?;
                 gst::Element::link_many([&tee, &q1, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&tee, &q2, &vflip, &conv, &i420, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&tee, &q2, &vflip, &conv, &i420, &q_enc, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
                 mux.link(&file).map_err(|e| e.to_string())?;
                 if r.audio {
                     let asrc = make("alsasrc")?;

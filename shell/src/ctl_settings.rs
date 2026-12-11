@@ -160,8 +160,19 @@ fn sw(k: &str, t: &str, sub: &str, on: bool) -> SRow {
 /// CPU top speeds (kHz, label) for the Settings slider; read at boot from /var/lib/cheip/perf
 const CPU_STEPS: [(u32, &str); 4] = [(787200, "787 MHz"), (998400, "998 MHz"), (1094400, "1.09 GHz"), (1190400, "1.19 GHz")];
 
+fn khz_list_dir(dir: &std::path::Path, f: &str) -> Vec<u32> {
+    std::fs::read_to_string(dir.join(f)).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
+}
+
 fn khz_list(f: &str) -> Vec<u32> {
-    std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu0/cpufreq/{f}")).unwrap_or_default().split_whitespace().filter_map(|v| v.parse().ok()).collect()
+    khz_list_dir(&crate::system::fastest_policy_dir(), f)
+}
+
+fn current_governor() -> String {
+    std::fs::read_to_string(crate::system::fastest_policy_dir().join("scaling_governor"))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
 }
 
 /// Overclock offered: the device tree has turbo steps and boost can be set
@@ -804,6 +815,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 } else {
                     off("Overclock", "Not available on this processor")
                 },
+                sw("x:perfmode", "Performance mode", "Lock CPU to max frequency (performance governor)", if st.live { current_governor() == "performance" } else { pb(st, "perf_mode", false) }),
                 // both lived in the device tree and could stop the phone from
                 // starting before any guard ran (03/12): off until they are
                 // made safe, with the reason
@@ -1704,6 +1716,19 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                 }
                 toast(&ui, if on { "Overclock on: the faster steps are on the CPU slider" } else { "Overclock off" });
             }
+        } else if key == "x:perfmode" {
+            if let Some(st) = shared() {
+                let mut s = st.borrow_mut();
+                s.store.data.prefs.insert("perf_mode".into(), if on { "1" } else { "0" }.into());
+                s.store.save();
+                let live = s.live;
+                drop(s);
+                if live {
+                    let gov = if on { "performance" } else { "schedutil" };
+                    busy_while("x:perfmode", move || { crate::system::helper(&["governor", gov]); });
+                }
+                toast(&ui, if on { "Performance mode on" } else { "Performance mode off (schedutil)" });
+            }
         } else if key == "x:autobright" {
             crate::ctl_bright::set(&ui, on);
         } else if key == "x:autorotate" {
@@ -1747,11 +1772,13 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
                     st.store.data.prefs.insert("cpu_khz".into(), k.to_string());
                     st.store.save();
                     if st.live {
-                        // /var/lib/cheip belongs to root: the shell's own write
-                        // failed in silence and cpu-apply never saw the new speed
-                        // (overclock stuck at 1.19 GHz). The helper writes the
-                        // file and applies it
-                        busy_while("sl:cpu", move || { crate::system::helper(&["perf", &k.to_string()]); });
+                        // Scale fastest-cluster kHz to cpu0's range so cheip-helper's
+                        // percentage cap sets all clusters proportionally (e.g. 2.21 GHz = 100%).
+                        let fast_top = khz_list("cpuinfo_max_freq").into_iter().max().unwrap_or(k);
+                        let cpu0_top = khz_list_dir(std::path::Path::new("/sys/devices/system/cpu/cpu0/cpufreq"), "cpuinfo_max_freq")
+                            .into_iter().max().unwrap_or(fast_top);
+                        let scaled = ((k as u64) * (cpu0_top as u64) / (fast_top.max(1) as u64)).max(300_000) as u32;
+                        busy_while("sl:cpu", move || { crate::system::helper(&["perf", &scaled.to_string()]); });
                     }
                     drop(st);
                     refresh(&ui);
