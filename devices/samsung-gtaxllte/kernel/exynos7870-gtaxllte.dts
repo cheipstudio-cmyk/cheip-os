@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Samsung Galaxy Tab A 10.1 (2016) LTE, SM-T585 (gtaxllte) device tree source
+ *
+ * First bring-up: only what is needed to boot and log in over USB.
+ * Screen = DECON + DSI + HX8279D panel, GPU, eMMC, USB, buttons, PMIC, touch.
+ * Touch (stmfts), then Wi-Fi, SD card, battery, sound and modem come later, one per boot.
+ *
+ * Hardware facts from the vendor (GPL) device tree exynos7870-gtaxl_common.dtsi
+ * and exynos7870-gtaxllte_eur_open_05.dts; layout follows exynos7870-a6lte.dts
+ * from gitlab.com/exynos7870-mainline/mainline-patches.
+ */
+
+/dts-v1/;
+#include "exynos7870.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	model = "Samsung Galaxy Tab A 10.1 (2016) LTE";
+	compatible = "samsung,gtaxllte", "samsung,exynos7870";
+	chassis-type = "tablet";
+
+	/*
+	 * Read by dtbTool-exynos: the Samsung bootloader picks a DTB by chip
+	 * and board revision. 0..255 matches every revision of this tablet.
+	 */
+	model_info-chip = <7870>;
+	model_info-hw_rev = <0>;
+	model_info-hw_rev_end = <255>;
+
+	aliases {
+		mmc0 = &mmc0;
+		serial2 = &serial2;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		stdout-path = &serial2;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&key_power &key_voldown &key_volup &key_home>;
+
+		key-power {
+			label = "gpio-keys: KEY_POWER";
+			gpios = <&gpa0 0 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_POWER>;
+			wakeup-source;
+		};
+
+		key-voldown {
+			label = "gpio-keys: KEY_VOLUMEDOWN";
+			gpios = <&gpa2 1 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_VOLUMEDOWN>;
+		};
+
+		key-volup {
+			label = "gpio-keys: KEY_VOLUMEUP";
+			gpios = <&gpa2 0 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_VOLUMEUP>;
+		};
+
+		key-home {
+			label = "gpio-keys: KEY_HOMEPAGE";
+			gpios = <&gpa1 7 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_HOMEPAGE>;
+		};
+	};
+
+	/* touchscreen power, GPIO-switched (vendor board DT eur_open_05) */
+	tsp_dvdd: regulator-tsp-dvdd {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_dvdd";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&gpd1 4 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	tsp_avdd: regulator-tsp-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_avdd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpd1 6 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	/* 2 GB, as in the vendor device tree */
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x0 0x40000000 0x3e400000>,
+		      <0x0 0x80000000 0x40000000>;
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <1>;
+		ranges;
+
+		/*
+		 * Kernel log survives a crash: /sys/fs/pstore. Same address as
+		 * the TWRP kernel (omni_gtaxllte, Linux 3.18), so TWRP shows our
+		 * console log after a failed boot. 3.18 puts the console right
+		 * after one 16 KiB dmesg record (0x4000); newer kernels give the
+		 * dmesg records everything not used by the other zones, so the
+		 * ftrace zone is made 8 KiB to put our console at 0x4000 too.
+		 */
+		ramoops@46a00000 {
+			compatible = "ramoops";
+			reg = <0x0 0x46a00000 0x8000>;
+			record-size = <0x4000>;
+			console-size = <0x1000>;
+			ftrace-size = <0x2000>;
+			pmsg-size = <0x1000>;
+			no-map;
+		};
+
+		/* left on screen by the bootloader, scanned out until DECON starts */
+		cont_splash_mem: framebuffer@67000000 {
+			reg = <0x0 0x67000000 (1200 * 1920 * 4)>;
+			iommu-addresses = <&decon 0x67000000 (1200 * 1920 * 4)>;
+			no-map;
+		};
+
+		/* video codec firmware, secure in the vendor tree: keep Linux out */
+		mfc@ae600000 {
+			reg = <0x0 0xae600000 0x400000>;
+			no-map;
+		};
+	};
+};
+
+&hsi2c0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	status = "okay";
+
+	/*
+	 * S2MPU05. Only the regulators the kernel must manage are listed;
+	 * the others stay as the bootloader left them. Voltages from the
+	 * vendor tree (not a6lte: LDO29/30/33 power cameras/sensors here).
+	 */
+	pmic@66 {
+		compatible = "samsung,s2mpu05-pmic";
+		reg = <0x66>;
+		interrupt-parent = <&gpa0>;
+		interrupts = <2 IRQ_TYPE_LEVEL_LOW>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&pmic_irq>;
+
+		regulators {
+			vdd_buck1: buck1 {
+				regulator-name = "vdd_buck1";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_buck2: buck2 {
+				regulator-name = "vdd_buck2";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_buck3: buck3 {
+				regulator-name = "vdd_buck3";
+				regulator-min-microvolt = <500000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_buck4: buck4 {
+				regulator-name = "vdd_buck4";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <1500000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			vdd_buck5: buck5 {
+				regulator-name = "vdd_buck5";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <2100000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* usbdrd: vdd33. Fixed at what stock runs (TWRP, 2026-12-08) */
+			vdd_ldo8: ldo8 {
+				regulator-name = "vdd_ldo8";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3000000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* mmc0 (eMMC): vmmc. Fixed at what stock runs */
+			vdd_ldo26: ldo26 {
+				regulator-name = "vemmc";
+				regulator-min-microvolt = <2850000>;
+				regulator-max-microvolt = <2850000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* mmc0 (eMMC): vqmmc. Fixed at what stock runs */
+			vdd_ldo27: ldo27 {
+				regulator-name = "vqemmc";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			/* LCD_1P8: panel logic supply (vendor board DT, LDO35) */
+			vdd_ldo35: ldo35 {
+				regulator-name = "vdd_lcd_1p8";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-ramp-delay = <12000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+		};
+	};
+};
+
+/*
+ * Display: DECON (with its SYSMMU; the splash stays mapped 1:1, see
+ * iommu-addresses above) -> DSIM -> HX8279D panel. The drivers are
+ * modules, loaded by udev; panfrost is still kept from loading at boot.
+ */
+&decon {
+	memory-region = <&cont_splash_mem>;
+
+	status = "okay";
+};
+
+/* Mali-T830 MP1 (panfrost) */
+&gpu {
+	status = "okay";
+};
+
+&dsi {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* vendor hx8279d_wuxga: timing,pms = <3 226 1>, 26 MHz in, ~980 MHz */
+	samsung,burst-clock-frequency = <980000000>;
+	samsung,esc-clock-frequency = <16000000>;
+	samsung,pll-clock-frequency = <26000000>;
+
+	status = "okay";
+
+	panel@0 {
+		compatible = "samsung,gtaxl-boe-hx8279d";
+		reg = <0>;
+
+		vdd-supply = <&vdd_ldo35>;
+		/* vendor decon_board: gpio_buck_en, gpio_lcd_rst */
+		enable-gpios = <&gpd3 4 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpd4 1 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&i2c1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	samsung,i2c-sda-delay = <100>;
+	samsung,i2c-max-bus-freq = <400000>;
+
+	status = "okay";
+
+	/* STMicro FTS1A096 (FTS version 5): stmfts with 0001-Input-stmfts-support-FTS-version-5-controllers.patch */
+	touchscreen@49 {
+		compatible = "st,fts1a096", "st,stmfts";
+		reg = <0x49>;
+		interrupt-parent = <&gpa0>;
+		interrupts = <4 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touch_irq>;
+		vdd-supply = <&tsp_dvdd>;
+		avdd-supply = <&tsp_avdd>;
+		touchscreen-size-x = <1200>;
+		touchscreen-size-y = <1920>;
+	};
+};
+
+&mmc0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sd0_clk &sd0_cmd &sd0_rdqs &sd0_bus1 &sd0_bus4 &sd0_bus8>;
+
+	vmmc-supply = <&vdd_ldo26>;
+	vqmmc-supply = <&vdd_ldo27>;
+
+	fifo-depth = <64>;
+	samsung,dw-mshc-ciu-div = <3>;
+	samsung,dw-mshc-sdr-timing = <0 4>;
+	samsung,dw-mshc-ddr-timing = <2 4>;
+	non-removable;
+
+	status = "okay";
+};
+
+&oscclk {
+	clock-frequency = <26000000>;
+};
+
+&pinctrl_alive {
+	key_power: key-power-pins {
+		samsung,pins = "gpa0-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR1>;
+	};
+
+	key_voldown: key-voldown-pins {
+		samsung,pins = "gpa2-1";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR1>;
+	};
+
+	key_volup: key-volup-pins {
+		samsung,pins = "gpa2-0";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR1>;
+	};
+
+	key_home: key-home-pins {
+		samsung,pins = "gpa1-7";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR1>;
+	};
+
+	touch_irq: touch-irq-pins {
+		samsung,pins = "gpa0-4";
+		samsung,pin-function = <EXYNOS_PIN_FUNC_EINT>;
+		samsung,pin-pud = <EXYNOS_PIN_PULL_NONE>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR1>;
+	};
+
+	pmic_irq: pmic-irq-pins {
+		samsung,pins = "gpa0-2";
+		samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+		samsung,pin-drv = <EXYNOS5433_PIN_DRV_FAST_SR4>;
+	};
+};
+
+&serial2 {
+	status = "okay";
+};
+
+&usbdrd {
+	vdd33-supply = <&vdd_ldo8>;
+
+	status = "okay";
+};
