@@ -81,13 +81,15 @@ jobs:
         working-directory: linux
         run: |
           # The initramfs and the card carry the modules of ANOTHER build, so a patched driver
-          # only takes effect when it is inside the kernel image.
+          # only takes effect when it is inside the kernel image. CFG80211 is "depends on
+          # RFKILL || !RFKILL", and RFKILL is a module in the base config, so it has to go in too
+          # (without it cfg80211, mac80211 and wcn36xx all stay =m and this step fails).
           ./scripts/config --file .config \
             -e RMI4_CORE -e RMI4_I2C -e RMI4_F1A \
-            -e CFG80211 -e MAC80211 -e WCN36XX -e QCOM_WCNSS_PIL
+            -e RFKILL -e CFG80211 -e MAC80211 -e WCN36XX -e QCOM_WCNSS_PIL
           make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
           bad=0
-          for o in RMI4_CORE RMI4_I2C RMI4_F1A CFG80211 MAC80211 WCN36XX QCOM_WCNSS_PIL; do
+          for o in RMI4_CORE RMI4_I2C RMI4_F1A RFKILL CFG80211 MAC80211 WCN36XX QCOM_WCNSS_PIL; do
             v="$(sed -n "s/^CONFIG_$o=//p" .config)"
             echo "CONFIG_$o=${v:-unset}"
             [ "$v" = y ] || bad=1
@@ -144,6 +146,9 @@ jobs:
       # replace the 735 ones in the release.
       - name: Lumia 830 device tree (tesla + scripts/dtb-lumia.py)
         if: inputs.device == 'tesla'
+        env:
+          # the iris compatible for the 19.2 MHz test (0013) is only written when the patches are on
+          CHEIP_TEST_IRIS: ${{ inputs.patches && '1' || '' }}
         run: |
           set -e
           T=linux/arch/arm/boot/dts/qcom/qcom-msm8926-microsoft-tesla.dtb

@@ -383,8 +383,10 @@ def main():
         # patch kernel-iris-3660-19p2.patch; "qcom,wcn3660" stays second so
         # wcn36xx still picks the right RF type. WITHOUT that kernel patch the
         # driver matches plain wcn3660 = 48 MHz crystal: the Wi-Fi core did not
-        # start in that earlier test (start timed out), so only use both together
-        if '"microsoft,tesla"' in dts:
+        # start in that earlier test (start timed out), so only use both together.
+        # Not proven on the phone yet: it only applies when the test build asks for it
+        # (CHEIP_TEST_IRIS, set by the Kernel debug workflow with patches=true)
+        if '"microsoft,tesla"' in dts and os.environ.get("CHEIP_TEST_IRIS"):
             iris = set_prop(iris, "compatible", '"qcom,wcn3660-xo19p2", "qcom,wcn3660"')
         body = body[:i] + iris + body[e:]
         i = body.index("wcnss {")
