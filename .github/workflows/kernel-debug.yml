@@ -147,13 +147,20 @@ jobs:
       - name: Lumia 830 device tree (tesla + scripts/dtb-lumia.py)
         if: inputs.device == 'tesla'
         env:
+          GH_TOKEN: ${{ github.token }}
           # the iris compatible for the 19.2 MHz test (0013) is only written when the patches are on
           CHEIP_TEST_IRIS: ${{ inputs.patches && '1' || '' }}
         run: |
           set -e
-          T=linux/arch/arm/boot/dts/qcom/qcom-msm8926-microsoft-tesla.dtb
-          test -f "$T"
-          python3 scripts/dtb-lumia.py "$T" tesla-lumia.dtb
+          # The tesla DTB of the kernel tarball has no Pronto/Wi-Fi nodes (the release kernel adds them),
+          # so the base is the tesla DTB in the stable release image, as scripts/fix-extlinux.sh does
+          gh release download "v$(tr -d ' \n' < STABLE)" --repo "$GITHUB_REPOSITORY" -p dist-qcom-msm8226.img.xz -O img.xz
+          xz -dc img.xz | dd of=boot.part bs=512 skip=2048 count=997376 iflag=fullblock status=none
+          rm img.xz
+          debugfs -R "dump /initramfs initramfs" boot.part
+          debugfs -R "dump /qcom-msm8926-microsoft-tesla.dtb tesla-base.dtb" boot.part
+          test -s tesla-base.dtb
+          python3 scripts/dtb-lumia.py tesla-base.dtb tesla-lumia.dtb
           test -s tesla-lumia.dtb
           dtc -q -I dtb -O dts tesla-lumia.dtb > tesla-lumia.dts
           if [ "${{ inputs.patches }}" = "true" ]; then
@@ -169,10 +176,7 @@ jobs:
           ROOT_UUID: ${{ inputs.root_uuid }}
         run: |
           set -e
-          gh release download "v$(tr -d ' \n' < STABLE)" --repo "$GITHUB_REPOSITORY" -p dist-qcom-msm8226.img.xz -O img.xz
-          xz -dc img.xz | dd of=boot.part bs=512 skip=2048 count=997376 iflag=fullblock status=none
-          rm img.xz
-          debugfs -R "dump /initramfs initramfs" boot.part
+          # initramfs and the device tree come from the previous step
           cat linux/arch/arm/boot/zImage tesla-lumia.dtb > zimage-dtb
           U="pmos_boot_uuid=${BOOT_UUID:-7380b564-bd4e-492b-9367-e37300a2f96b} pmos_root_uuid=${ROOT_UUID:-3315d630-fb3a-490e-a111-e8bcfb0f6bd4} pmos_rootfsopts=defaults"
           mkdir -p out
