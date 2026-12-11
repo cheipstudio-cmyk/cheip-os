@@ -1,0 +1,28 @@
+{
+  "name": "Samsung Galaxy A70 (SM-A705FN)",
+  "codename": "samsung-a70q",
+  "arch": "aarch64",
+  "pmos_device": "samsung-a70q",
+  "status": "port",
+  "maintainer": "fkaramaliyev",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "audio",
+    "bluetooth",
+    "battery",
+    "charging",
+    "usb",
+    "volume-keys",
+    "rotation",
+    "camera",
+    "modem",
+    "calls",
+    "suspend"
+  ],
+  "install": "heimdall",
+  "notes": "SM6150 (Snapdragon 675: 2x Kryo 460 Gold 2.0 GHz + 6x Kryo 460 Silver 1.7 GHz), 6 GB RAM, Adreno 612, 6.7\" 1080x2400 Super AMOLED, 128 GB UFS, microSD. postmarketOS has the device in testing with a close-to-mainline kernel (pmos_device samsung-a70q), so the plan is the same as oneplus-fajita: the postmarketOS kernel with no patches here first, the shell on plain linuxkms backends (msm DPU, not the Lumia MDP ones). Samsung has no fastboot: the bootloader is unlocked from Developer options (OEM unlocking) and Download mode, and images are written with Heimdall (or Odin) as sparse images, the boot image to SYSTEM and the root image to USERDATA, as the postmarketOS wiki describes. Not booted yet: works stays empty until it is tested on the phone. Test phone: SM-A705FN, region CAU, bootloader A705FNXXU5DXD2 (binary 5), Android 11, bootloader still locked (2026-12-09)."
+}

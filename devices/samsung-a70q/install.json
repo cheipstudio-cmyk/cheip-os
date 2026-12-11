@@ -1,0 +1,67 @@
+{
+  "_": "Install steps for the Samsung Galaxy A70 (a70q). Not tested yet: written from the postmarketOS steps for this phone and checked on the phone before the port leaves the draft. Android is replaced.",
+  "methods": {
+    "heimdall": {
+      "name": {
+        "en": "Install to the internal memory (Heimdall)",
+        "az": "Daxili yaddaşa quraşdırma (Heimdall)"
+      },
+      "summary": {
+        "en": "Replaces Android. The boot image goes to the SYSTEM partition and Cheip OS to USERDATA.",
+        "az": "Android-i əvəz edir. Boot şəkli SYSTEM bölməsinə, Cheip OS isə USERDATA bölməsinə yazılır."
+      },
+      "requirements": {
+        "en": [
+          "Galaxy A70 SM-A705F, SM-A705FN or SM-A705GM (Snapdragon 675). Not the A70s (SM-A707)",
+          "The bootloader unlocked: Developer options, OEM unlocking, then in Download mode a long press on Volume Up",
+          "Heimdall and img2simg (android-tools) on the computer, and a USB data cable",
+          "The stock firmware for your model and region kept on the computer, to go back",
+          "A backup: unlocking and installing erase everything on the phone"
+        ],
+        "az": [
+          "Galaxy A70 SM-A705F, SM-A705FN və ya SM-A705GM (Snapdragon 675). A70s (SM-A707) deyil",
+          "Bootloader açılmış olmalıdır: Developer options, OEM unlocking, sonra Download mode-da Volume Up-a uzun basmaq",
+          "Kompüterdə Heimdall və img2simg (android-tools), bir də USB data kabeli",
+          "Geri qayıtmaq üçün modelinizə və regionunuza uyğun stok proşivka kompüterdə saxlanmalıdır",
+          "Ehtiyat nüsxə: unlock və quraşdırma telefondakı hər şeyi silir"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Make the images sparse",
+            "az": "Şəkilləri sparse formatına çevirin"
+          },
+          "body": {
+            "en": "The phone's partitions take sparse images only: `img2simg samsung-a70q-boot.img boot-sparse.img` and `img2simg samsung-a70q.img root-sparse.img`.",
+            "az": "Telefonun bölmələri yalnız sparse şəkilləri qəbul edir: `img2simg samsung-a70q-boot.img boot-sparse.img` və `img2simg samsung-a70q.img root-sparse.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Start Download mode",
+            "az": "Download mode-u açın"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Up + Volume Down and plug in the USB cable. Press Volume Up once on the warning screen.",
+            "az": "Telefon sönülü halda Volume Up + Volume Down düymələrini basılı saxlayın və USB kabeli taxın. Xəbərdarlıq ekranında Volume Up-ı bir dəfə basın."
+          }
+        },
+        {
+          "title": {
+            "en": "Write Cheip OS",
+            "az": "Cheip OS-u yazın"
+          },
+          "body": {
+            "en": "`heimdall flash --SYSTEM boot-sparse.img --USERDATA root-sparse.img`. The phone restarts into Cheip OS when it is done.",
+            "az": "`heimdall flash --SYSTEM boot-sparse.img --USERDATA root-sparse.img`. Bitəndə telefon Cheip OS ilə yenidən başlayır."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Start Download mode and write the stock firmware for your model and region with Odin (AP, BL, CP and CSC).",
+        "az": "Download mode-u açın və modelinizə və regionunuza uyğun stok proşivkanı Odin ilə yazın (AP, BL, CP və CSC)."
+      }
+    }
+  }
+}
