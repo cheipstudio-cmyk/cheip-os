@@ -4,15 +4,15 @@
 _flavor=postmarketos-qcom-sm4450
 pkgname=linux-$_flavor
 pkgver=6.18
-pkgrel=77
+pkgrel=80
 pkgdesc="Mainline kernel for SM4450 devices"
 arch="aarch64"
 _carch="arm64"
 url="https://kernel.org"
 license="GPL-2.0-only"
-options="!strip !check !tracedeps pmb:cross-native pmb:kconfigcheck-community"
+options="!strip !check !tracedeps pmb:cross-native"
 makedepends="bash bc bison devicepkg-dev findutils flex openssl-dev perl
-	gmp-dev mpc1-dev mpfr-dev xz zstd python3 dtc"
+	gmp-dev mpc1-dev mpfr-dev xz zstd python3 dtc pahole elfutils-dev linux-headers"
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
 	0001-sky-boot-probes.patch
 	0002-sm4450-ufs.patch
