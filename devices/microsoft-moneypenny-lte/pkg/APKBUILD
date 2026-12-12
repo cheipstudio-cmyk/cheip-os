@@ -8,9 +8,11 @@ arch="noarch"
 license="GPL-3.0-or-later"
 depends="cheip-shell"
 options="!check"
-source="cheip-sleep"
+source="cheip-sleep cheip-modem-setup"
 
 package() {
 	# Sleep with the screen off: the shell asks for it (ctl_sleep.rs)
 	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
+	# The modem's APN and usage, before its radio goes on (cheip-firmware)
+	install -Dm755 "$srcdir"/cheip-modem-setup "$pkgdir"/usr/libexec/cheip/cheip-modem-setup
 }
