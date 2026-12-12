@@ -3,7 +3,10 @@
 # variables for one target, picked by CHEIP_ARCH (armv7, the default, or
 # aarch64). Sourced with SYSROOT set; sets RTARGET (the Rust target).
 #
-# armv7:   Lumia 735 and other Snapdragon 400 phones, Cortex-A7 with NEON
+# armv7:   Lumia 735 (Cortex-A7) and Galaxy Nexus (OMAP4460, Cortex-A9).
+#          Built for the Cortex-A9: the A7 runs its code, while a
+#          Cortex-A7 target emits hardware divide (sdiv/udiv) and VFPv4
+#          (vfma) that crash with "Illegal instruction" on the A9
 # aarch64: 64-bit phones (LG G8X, Snapdragon 855, Mi MAX 3). Tuned for
 #          Cortex-A53: ARMv8.0, so it runs on every 64-bit ARM core. A
 #          Cortex-A55 target (ARMv8.2) emits LSE atomics (ldadd, cas) that
@@ -14,8 +17,8 @@ case "$CHEIP_ARCH" in
 	armv7)
 		T=armv7-alpine-linux-musleabihf
 		RTARGET=armv7-unknown-linux-musleabihf
-		CPUFLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard"
-		RUSTCPU="-C target-cpu=cortex-a7 -C target-feature=+neon,+vfp4"
+		CPUFLAGS="-mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard"
+		RUSTCPU="-C target-cpu=cortex-a9 -C target-feature=+neon"
 		;;
 	aarch64)
 		T=aarch64-alpine-linux-musl
