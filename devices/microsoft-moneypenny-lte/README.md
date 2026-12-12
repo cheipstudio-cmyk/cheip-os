@@ -22,6 +22,7 @@ take it over.
 | Power and volume keys | 0.6.35 (Dec 10) |
 | Wi-Fi (WPA2) | 0.6.35 (Dec 10), with a fix like the one in 0.6.36 |
 | Bluetooth headphones (A2DP) | 0.6.35 (Dec 10), with sound changes not sent here yet |
+| Automatic sleep; power key and alarms wake it (package below) | 0.6.35 (Dec 12), with a shell built from 0.6.42 |
 
 All on one RM-1027, with the maintainer's own builds of the shell on top of
 that version.
@@ -38,7 +39,6 @@ maintainer's own changes to the shared kernel and shell:
 | Needs a shared change | Checked on (2026) |
 |---|---|
 | Brightness slider, backlight off with the screen (WLED driver and a fix to it) | 0.6.35 (Dec 11) |
-| Sleep with the screen off, alarms wake it (a sleep service) | 0.6.35 (Dec 11) |
 | Rear camera (CAMSS and CCS drivers, a camera path in the shell, more in the device tree) | 0.6.35 (Dec 12) |
 
 Not yet: modem, proximity (the touchscreen's, no Linux driver). Not tested:
@@ -83,6 +83,10 @@ EFIESP partition in Mass Storage mode, and the image was written over
 fastboot with the card in the phone. On Dec 12 the 0.6.42 image was written
 with a card reader. The install page itself has not been tried with a 636.
 
+**Automatic sleep** needs the phone's own package, built with each release
+once this folder is in:
+`doas apk add cheip-device-microsoft-moneypenny-lte`.
+
 **Back to Windows Phone:** in Mass Storage mode copy `BCD.cheipbak` over
 `BCD` in `EFIESP\efi\Microsoft\Boot`, or use "Start Windows Phone by
 default" on the install page.
@@ -99,6 +103,11 @@ default" on the install page.
   735's), the vibrator on LDO28 and the unused I2C bus (QUP4) removed. Then
   `scripts/dtb-lumia.py` adds SMP, GPU, Wi-Fi and audio as on the 735: the
   636 ACPI MADT has the same parking mailboxes (0x301000 + n * 0x1000).
+- [`pkg/`](pkg/): the package `cheip-device-microsoft-moneypenny-lte`, with
+  `cheip-sleep` (suspend-to-idle). The shell calls it after 30 s with the
+  screen off; it stays awake on a cable, while sound plays, while packages
+  install and while the modem is registered. Log: `/var/log/cheip-sleep.txt`;
+  `touch /var/lib/cheip/no-sleep` switches it off.
 - [`build.sh`](build.sh): puts that tree in the boot partition of the shared
   image.
 
@@ -114,6 +123,12 @@ default" on the install page.
   WLED), the shared kernel is built without `BACKLIGHT_QCOM_WLED`. With the
   driver on and its two-string register bug fixed the slider is smooth
   (0.6.35, own kernel, Dec 11).
+- An alarm or a timer rings with the screen black until the power key is
+  pressed, asleep or not. Needs a shared change (#185).
+- Asleep, Wi-Fi is off: messages arrive when the phone wakes, at the latest
+  after an hour. It is back about 1.5 s after waking (0.6.35, Dec 12).
+- The power saved by sleeping has not been measured. The cores only reach
+  WFI, not a deeper state.
 - The sound card ("Lumia 735") registers late, about 80 seconds after boot on
   0.6.42 and two minutes on 0.6.35; sounds before that are silent.
 - Wi-Fi fails to start a few times in the first minute of the first boot,
