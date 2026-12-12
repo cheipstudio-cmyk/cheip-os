@@ -1,0 +1,17 @@
+# Maintainer: mas-ony <3462700+mas-ony@users.noreply.github.com>
+pkgname=cheip-device-google-bonito
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt"
+source="bonito-grow.start"
+options="!check"
+
+package() {
+	install -Dm755 "$srcdir"/bonito-grow.start "$pkgdir"/etc/local.d/bonito-grow.start
+}
+
+sha512sums="SKIP"
