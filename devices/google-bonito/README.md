@@ -42,4 +42,5 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
 - [`build.sh`](build.sh): picks the Samsung-screen kernel for the image.
 - [`pkg/`](pkg): the `cheip-device-google-bonito` package. At the first
   start it grows the file system to the whole storage (Nura's startup only
-  grows the partition).
+  grows the partition). It also brings OpenRC in before the shell: without
+  that, the Cheip services are installed but never start.

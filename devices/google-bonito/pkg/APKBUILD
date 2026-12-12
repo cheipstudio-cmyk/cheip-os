@@ -6,7 +6,9 @@ pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt"
+# openrc first: apk installs in this order, and the setup scripts of the two
+# Cheip packages need its rc-update to make their services start at boot
+depends="openrc cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt"
 source="bonito-grow.start"
 options="!check"
 
