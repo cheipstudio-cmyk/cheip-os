@@ -51,6 +51,11 @@ pub fn set(lang: &str) {
     let _ = slint::select_bundled_translation(if found.is_some() { lang } else { "" });
 }
 
+/// The current language is written right to left
+pub fn rtl() -> bool {
+    matches!(current().as_str(), "ar" | "he" | "fa" | "ur")
+}
+
 /// The current language code ("en" when none is set)
 pub fn current() -> String {
     CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(c, _)| c.clone()).unwrap_or_else(|| "en".into())
@@ -62,5 +67,9 @@ pub fn tr(s: &str) -> String {
     if s.is_empty() {
         return String::new();
     }
-    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|(_, m)| m.get(s).cloned()).unwrap_or_else(|| s.to_string())
+    // a text turned to say "tablet" (system::dev_text) is found under the
+    // "phone" text the translations hold
+    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
+        .and_then(|(_, m)| m.get(s).cloned().or_else(|| if s.contains("tablet") { m.get(&s.replace("tablet", "phone")).cloned() } else { None }))
+        .unwrap_or_else(|| s.to_string())
 }
