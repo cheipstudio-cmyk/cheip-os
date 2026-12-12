@@ -40,8 +40,10 @@ maintainer's own changes to the shared kernel and shell:
 |---|---|
 | Brightness slider, backlight off with the screen (WLED driver and a fix to it) | 0.6.35 (Dec 11) |
 | Rear camera (CAMSS and CCS drivers, a camera path in the shell, more in the device tree) | 0.6.35 (Dec 12) |
+| Mobile data, LTE band 3 (modem firmware decrypted at the first starts, SIM activation, a call to `cheip-modem-setup` from `cheip-firmware`, a SIM with PIN2 no longer taken for locked) | 0.6.35 (Dec 12) |
 
-Not yet: modem, proximity (the touchscreen's, no Linux driver). Not tested:
+Not yet: calls (a call on an LTE-only network was refused by the modem,
+Dec 12), proximity (the touchscreen's, no Linux driver). Not tested: SMS,
 headphone jack, microphone. Never: automatic brightness, the phone has no
 light sensor.
 
@@ -107,7 +109,10 @@ default" on the install page.
   `cheip-sleep` (suspend-to-idle). The shell calls it after 30 s with the
   screen off; it stays awake on a cable, while sound plays, while packages
   install and while the modem is registered. Log: `/var/log/cheip-sleep.txt`;
-  `touch /var/lib/cheip/no-sleep` switches it off.
+  `touch /var/lib/cheip/no-sleep` switches it off. And `cheip-modem-setup`:
+  copies the APN of the saved mobile connection to the modem and makes it
+  data centric, before its radio goes on. It does nothing until
+  `cheip-firmware` calls it (shared change, above).
 - [`build.sh`](build.sh): puts that tree in the boot partition of the shared
   image.
 
