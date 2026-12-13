@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build a reference MT6768 mainline kernel tree.
-# This is a build-system smoke test, NOT an RMX3191 boot image.
+# Build a reference MT6768 mainline kernel tree with local RMX3191 patches.
+# This is a compile test, NOT an RMX3191 boot image.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,7 +27,8 @@ if [[ ! -d "$KERNEL_SRC/.git" ]]; then
         "$KERNEL_REPO" "$KERNEL_SRC"
 else
     git -C "$KERNEL_SRC" fetch --depth=1 origin "$KERNEL_REF"
-    git -C "$KERNEL_SRC" checkout --detach FETCH_HEAD
+    git -C "$KERNEL_SRC" reset --hard FETCH_HEAD
+    git -C "$KERNEL_SRC" clean -fd
 fi
 
 if [[ "$LLVM" == "1" ]]; then
@@ -41,6 +42,14 @@ else
         exit 1
     }
 fi
+
+shopt -s nullglob
+PATCHES=("$SCRIPT_DIR"/patches/*.patch)
+for patch in "${PATCHES[@]}"; do
+    echo "Applying $(basename "$patch")"
+    git -C "$KERNEL_SRC" apply --check "$patch"
+    git -C "$KERNEL_SRC" apply "$patch"
+done
 
 mkdir -p "$KERNEL_OUT"
 echo "Kernel source: $KERNEL_SRC"
@@ -59,5 +68,5 @@ make -C "$KERNEL_SRC" O="$KERNEL_OUT" ARCH="$ARCH" \
 echo
 echo "Reference build completed."
 echo "Kernel: $KERNEL_OUT/arch/arm64/boot/Image.gz"
-echo "DTBs:   $KERNEL_OUT/arch/arm64/boot/dts/mediatek/"
-echo "WARNING: no RMX3191-specific DTS exists yet; do not flash these outputs."
+echo "RMX3191 DTB: $KERNEL_OUT/arch/arm64/boot/dts/mediatek/mt6768-realme-rmx3191.dtb"
+echo "WARNING: this DTS is an initial skeleton, not boot-tested; do not flash."
