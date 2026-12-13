@@ -31,28 +31,37 @@ This port is tracked in issue #221 and draft pull request #222.
 
 ## Hardware
 
-From Realme's published Android 11 source for this family
-(`realme-kernel-opensource/realme8_C25_C25s_Narzo30_Narzo50A_AndroidR_kernel_source`;
-the vendor tree names the platform `mt6768` and the project `even`: `2167A`,
-`2167B`, `2167C`, `2167D`, `216AF`, `216B0`, `216B1`):
+Two sources, the firmware first because it is what the phone actually runs:
 
-| Part | What the vendor tree says | Mainline state |
+1. **The phone's own firmware:** [cumaRull/RMX3191-DUMP-FW](https://github.com/cumaRull/RMX3191-DUMP-FW)
+   (`boot.img`, `dtbo.img`, decompiled DTS, `ikconfig`). Build
+   `RMX3191_11.A.01_0010_202203182203`, kernel **4.14.186**, project
+   `20761`, RUI 2.
+2. **Realme's published kernel source** for this family
+   (`realme-kernel-opensource/realme8_C25_C25s_Narzo30_Narzo50A_AndroidR_kernel_source`,
+   platform `mt6768`, project `even`: `2167A`, `2167B`, `2167C`, `2167D`,
+   `216AF`, `216B0`, `216B1`). Good for driver source, but a different
+   project: where the two disagree, the dump wins.
+
+| Part | What the firmware says | Mainline state |
 |---|---|---|
 | SoC | MediaTek MT6769V/CB (Helio G70), 2x A75 + 6x A55, vendor name `mt6768` | no DTS; mt6765 clk/pinctrl only |
 | GPU | Mali-G52 2EEMC2 | Panfrost driver exists, untested here |
 | PMIC | MediaTek MT6358 (`mediatek/mt6358.dtsi`) | `mt6358-regulator` exists |
-| Charger | MT6370 (Type-C/PD) plus TI BQ2589x as primary and SY6974 as slave; internal gauge (`qcom,external_gauge` is commented out) | `mt6370-charger`/regulator/TCPC exist; no gauge driver |
+| Charger | **SY6974** (`CONFIG_CHARGER_SY6974=y`); the BQ2589x node in the source DTS is not built. MT6370 provides backlight (`BLED`), flash (`FLED`), DSV and LDOs; its charger/TCPC are off. Battery level from the internal MTK gauge (v30) | no `sy6974` driver; `bq25890` is the closest (SY6974 is BQ2589x-like); `mt6370-backlight` exists; no gauge driver |
 | Storage | eMMC 5.1 | `mtk-sd` driver, needs the SoC clocks/pinctrl |
-| Display | 720x1600, **3-lane** DSI, RGB888, video mode (command mode switch), PLL 360 MHz / 735 Mbps. Three panel variants by production: Ilitek ILT7807S (HLT), Ilitek ILI9882N (Truly), Novatek NT36525B (BOE). Bias SM5109/OCP2130 at i2c0 `0x3e` | `mtk_dsi` exists; panel driver missing |
-| Touch | **SPI2**, IRQ GPIO 1, reset GPIO 23; "noflash" module that can be Ilitek ILI9882N/ILI9881H, Novatek NT36525B, Focaltech FT8006S or Himax HX83102D | mainline has I2C touch drivers for some of these parts, not this SPI module |
-| Wi-Fi/BT | integrated MT6768 connsys (`mediatek,mt6768-consys`), not a separate PCIe/USB chip | no connsys driver; `mt76` does not cover it |
+| Display | 720x1600, **3-lane** DSI, RGB888, video mode (command mode switch), PLL 360 MHz / 735 Mbps. Three LCM drivers are built: `nt36525b_hlt_psc_ac_boe`, `ilt9882n_truly_even`, `ilt7807s_hlt_even`. Bias SM5109/OCP2130 at i2c0 `0x3e` | `mtk_dsi` exists; panel driver missing |
+| Touch | **SPI2**, IRQ GPIO 1, reset GPIO 23. This firmware builds only **Ilitek ILI9882N** (`CONFIG_TOUCHPANEL_ILITEK_ILITEK9882N=y`) through OPPO's TP framework; the DTBO also lists Novatek NT36525B, Focaltech FT8006S and Himax HX83102D compatibles, not built here | no mainline driver for this SPI module |
+| Wi-Fi/BT | integrated MT6768 connsys (`CONFIG_MTK_COMBO_CHIP="CONSYS_6768"`), not a separate PCIe/USB chip | no connsys driver; `mt76` does not cover it |
 | Modem | MT6768 ccci | not supported in mainline on this SoC |
-| NFC | NXP on i2c3 `0x28` | no driver in mainline |
+| NFC | NXP PN553 (`CONFIG_NFC_PN553_DEVICES=y`), DT node `nxp,pn544` on i2c3 `0x28` | no driver in mainline |
 | Camera | project camera dtsi (`cust_mt6769_camera_even.dtsi`), MT6768 ISP | not supported in mainline on this SoC |
 
-The panel and touch are **multi-source**: which part a phone has depends on
-the production batch, so a port has to support all the listed variants (or
-detect them at runtime, as the vendor driver does).
+The **panel is multi-source**: three LCM drivers are built and the phone has
+brightness tables for "truly" and "hlt" panels, so the part differs by
+production batch. The touch controller in the dump is ILI9882N, but the
+DTBO keeps the other compatibles, so check the panel number and touch chip
+on the actual unit before writing one driver.
 
 ## Bring-up order
 
@@ -68,8 +77,8 @@ on the screen or over USB. Follow `docs/PORTING.md`, step 2, in this order:
 5. Display: simple framebuffer from the bootloader first, then `mtk-drm` + DSI
    and the panel driver (three panel variants, see above)
 6. Touch (SPI2 module, four possible controllers) and backlight
-7. Charging and battery (MT6370 + BQ2589x/SY6974; battery level is the
-   hardest part, there is no mainline gauge)
+7. Charging and battery (SY6974 charger, MT6370 backlight/LDOs; battery
+   level is the hardest part, there is no mainline gauge)
 8. Wi-Fi, Bluetooth — needs a connsys driver that does not exist yet
 9. Panfrost GPU
 10. Audio, sensors, modem, camera (in that order, as far as mainline allows)
