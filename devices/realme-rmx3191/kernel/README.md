@@ -59,7 +59,7 @@ the SoC family as completely unsupported.
 From this directory:
 
 ```sh
-./build.sh
+bash build.sh
 ```
 
 Requirements: Git, Make, GCC cross compiler for AArch64 (default
