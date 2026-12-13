@@ -1346,7 +1346,7 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
     }
     let file = format!("/etc/NetworkManager/system-connections/cheip-{uuid}.nmconnection");
     let body = format!(
-        "[connection]\nid={}\nuuid={uuid}\ntype=wifi\nautoconnect=true\n\n[wifi]\nmode=infrastructure\nssid={bytes}\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk={psk}\n\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n",
+        "[connection]\nid={}\nuuid={uuid}\ntype=wifi\nautoconnect=true\n\n[wifi]\nmode=infrastructure\nssid={bytes}\npowersave=2\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk={psk}\n\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n",
         ssid.replace(['\n', '\r'], " ")
     );
     {
@@ -1362,7 +1362,31 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
         f.write_all(body.as_bytes()).map_err(|_| "Connection failed".to_string())?;
     }
     let _ = Command::new("nmcli").args(["connection", "load", &file]).output();
-    let out = Command::new("nmcli").args(["--wait", "40", "connection", "up", "uuid", &uuid]).output().map_err(|_| "NetworkManager not available".to_string())?;
+    // NetworkManager asks for the password again at every activation even
+    // when the keyfile has it: hand it over in a root-only passwd file (the
+    // password never goes on a command line)
+    let pwfile = format!("/run/cheip-wifi-{uuid}.pw");
+    let have_pw = {
+        use std::io::Write;
+        let mut o = fs::OpenOptions::new();
+        o.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        match o.open(&pwfile) {
+            Ok(mut f) => f.write_all(format!("802-11-wireless-security.psk:{psk}\n").as_bytes()).is_ok(),
+            Err(_) => false,
+        }
+    };
+    let mut args: Vec<&str> = vec!["--wait", "40", "connection", "up", "uuid", uuid.as_str()];
+    if have_pw {
+        args.push("passwd-file");
+        args.push(pwfile.as_str());
+    }
+    let out = Command::new("nmcli").args(&args).output().map_err(|_| "NetworkManager not available".to_string())?;
+    let _ = fs::remove_file(&pwfile);
     if out.status.success() {
         Ok(())
     } else {
