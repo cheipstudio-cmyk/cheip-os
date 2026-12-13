@@ -1,0 +1,33 @@
+{
+  "name": "Realme C25",
+  "codename": "realme-rmx3191",
+  "arch": "aarch64",
+  "chip": "MediaTek Helio G70 (MT6769V/CB)",
+  "ram": "4 GB or more",
+  "pmos_device": "realme-rmx3191",
+  "status": "port",
+  "maintainer": "itskuhaze",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "backlight",
+    "gpu",
+    "storage",
+    "usb",
+    "charging",
+    "battery",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "modem",
+    "camera",
+    "sensors",
+    "rotation",
+    "vibration",
+    "buttons",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "notes": "Work in progress, nothing boots yet: mainline Linux has no MT6769 support (not even mt6765), so the SoC has to be brought up before this can be a normal device port. Vendor kernel sources for RMX3191 (Android 11, kernel 4.14) are the only starting point. Bootloader: Realme In-Depth Test, then fastboot; no lk2nd (Qualcomm only). GPU is a Mali-G52 2EEMC2, which Panfrost covers upstream but Cheip OS has not run on Mali yet. See README.md and kernel/README.md for the bring-up order."
+}
