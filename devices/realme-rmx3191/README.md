@@ -13,11 +13,11 @@ Realme C25, model **RMX3191**. MediaTek Helio G70 (**MT6769V/CB**), arm64,
 under postmarketOS. The blocker for the C25 is one step earlier:
 
 - **No MT6769 support in mainline.** Current `torvalds/linux` has no
-  `arch/arm64/boot/dts/mediatek/mt6769.dtsi` and no `mt6765.dtsi` either.
-  The MediaTek SoCs present there are older or different parts (`mt6795`,
-  `mt6797`, `mt6779`, `mt8183`, …). Clocks, pinctrl, the MT6358 PMIC,
-  storage and display for this SoC have to be written and sent upstream
-  first.
+  `mt6769`/`mt6768`/`mt6765` device tree at all. Only the mt6765
+  clock and pinctrl drivers exist (`clk-mt6765.c`,
+  `pinctrl-mt6765.c`); they are the closest reference, not a base you can
+  boot. The MediaTek SoCs with a full DTS upstream are older or different
+  parts (`mt6795`, `mt6797`, `mt6779`, `mt8183`, …).
 - **Bootloader.** Unlock with Realme's *In-Depth Test* app, then `fastboot`.
   Availability changes by region and Realme UI version, so it must be
   checked on the actual phone. There is no lk2nd path: lk2nd is
@@ -27,40 +27,50 @@ under postmarketOS. The blocker for the C25 is one step earlier:
 
 The project owner's answer to the Realme C21 request (Helio G35, MT6765 —
 the same situation) is in issue #82: *"possible but needs extra work"*.
-There is no C25 issue or pull request yet; open Realme requests are #82
-(C21) and #91 (Narzo 50).
+This port is tracked in issue #221 and draft pull request #222.
 
 ## Hardware
 
-| Part | Chip | Mainline state |
-|---|---|---|
-| SoC | MediaTek MT6769V/CB (Helio G70), 2x A75 + 6x A55 | not supported |
-| GPU | Mali-G52 2EEMC2 | Panfrost driver exists, untested here |
-| PMIC | MediaTek MT6358 | driver exists for other MT676x boards, not wired up for this SoC |
-| Storage | eMMC 5.1 | `mtk-sd` driver, needs the SoC clocks/pinctrl |
-| Display | 720x1600 MIPI-DSI panel | `mtk-drm`/DSI driver, panel needs a DT node |
-| Touch | unknown until the vendor DTB is read | generic driver likely |
-| Wi-Fi/BT | MediaTek combo (exact part to confirm from vendor DTB) | `mt76`/`btmtk`, depends on the part |
-| Charging | MT6358 + fuel gauge (part to confirm) | driver exists |
-| Modem | MediaTek LTE | not supported in mainline on this SoC |
-| Camera | unknown | not supported in mainline on this SoC |
+From Realme's published Android 11 source for this family
+(`realme-kernel-opensource/realme8_C25_C25s_Narzo30_Narzo50A_AndroidR_kernel_source`;
+the vendor tree names the platform `mt6768` and the project `even`: `2167A`,
+`2167B`, `2167C`, `2167D`, `216AF`, `216B0`, `216B1`):
 
-Fill the unknowns from the vendor kernel sources and the RMX3191 device
-tree before writing patches.
+| Part | What the vendor tree says | Mainline state |
+|---|---|---|
+| SoC | MediaTek MT6769V/CB (Helio G70), 2x A75 + 6x A55, vendor name `mt6768` | no DTS; mt6765 clk/pinctrl only |
+| GPU | Mali-G52 2EEMC2 | Panfrost driver exists, untested here |
+| PMIC | MediaTek MT6358 (`mediatek/mt6358.dtsi`) | `mt6358-regulator` exists |
+| Charger | MT6370 (Type-C/PD) plus TI BQ2589x as primary and SY6974 as slave; internal gauge (`qcom,external_gauge` is commented out) | `mt6370-charger`/regulator/TCPC exist; no gauge driver |
+| Storage | eMMC 5.1 | `mtk-sd` driver, needs the SoC clocks/pinctrl |
+| Display | 720x1600, **3-lane** DSI, RGB888, video mode (command mode switch), PLL 360 MHz / 735 Mbps. Three panel variants by production: Ilitek ILT7807S (HLT), Ilitek ILI9882N (Truly), Novatek NT36525B (BOE). Bias SM5109/OCP2130 at i2c0 `0x3e` | `mtk_dsi` exists; panel driver missing |
+| Touch | **SPI2**, IRQ GPIO 1, reset GPIO 23; "noflash" module that can be Ilitek ILI9882N/ILI9881H, Novatek NT36525B, Focaltech FT8006S or Himax HX83102D | mainline has I2C touch drivers for some of these parts, not this SPI module |
+| Wi-Fi/BT | integrated MT6768 connsys (`mediatek,mt6768-consys`), not a separate PCIe/USB chip | no connsys driver; `mt76` does not cover it |
+| Modem | MT6768 ccci | not supported in mainline on this SoC |
+| NFC | NXP on i2c3 `0x28` | no driver in mainline |
+| Camera | project camera dtsi (`cust_mt6769_camera_even.dtsi`), MT6768 ISP | not supported in mainline on this SoC |
+
+The panel and touch are **multi-source**: which part a phone has depends on
+the production batch, so a port has to support all the listed variants (or
+detect them at runtime, as the vendor driver does).
 
 ## Bring-up order
 
 The first goal is not Cheip OS: it is **any** mainline kernel that prints
 on the screen or over USB. Follow `docs/PORTING.md`, step 2, in this order:
 
-1. pinctrl + clock drivers for MT6769 (topckgen, infracfg, apmixedsys)
+1. pinctrl + clock drivers for MT6769 (use `clk-mt6765.c` /
+   `pinctrl-mt6765.c` as the reference; the register layout is close but not
+   identical)
 2. MT6358 PMIC: regulators, RTC, power/resin keys
 3. UART and `mtk-sd` (eMMC), so the phone can boot to a shell
 4. USB peripheral mode (`mtu3` + USB PHY) for `ssh user@172.16.42.1`
 5. Display: simple framebuffer from the bootloader first, then `mtk-drm` + DSI
-6. Touch, backlight
-7. Charging and battery
-8. Wi-Fi, Bluetooth
+   and the panel driver (three panel variants, see above)
+6. Touch (SPI2 module, four possible controllers) and backlight
+7. Charging and battery (MT6370 + BQ2589x/SY6974; battery level is the
+   hardest part, there is no mainline gauge)
+8. Wi-Fi, Bluetooth — needs a connsys driver that does not exist yet
 9. Panfrost GPU
 10. Audio, sensors, modem, camera (in that order, as far as mainline allows)
 
@@ -97,8 +107,9 @@ To go back: `fastboot flash boot stock-boot.img` and restore the backup.
 
 ## Before opening a pull request
 
-- Replace `itskuhaze` in `device.json` with the GitHub user who owns
-  the port; a device without a maintainer goes back to testing.
+- The maintainer is `itskuhaze`; a device without a maintainer goes back to
+  testing.
 - Run `python3 tools/device_check.py devices/realme-rmx3191`.
 - Open the pull request only when the phone boots and the folder matches
-  `docs/OFFICIAL-PORTS.md`; draft is fine while the work goes on.
+  `docs/OFFICIAL-PORTS.md`; draft is fine while the work goes on (this is
+  draft pull request #222).
