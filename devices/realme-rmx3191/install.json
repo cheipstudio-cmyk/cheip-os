@@ -1,0 +1,58 @@
+{
+  "_": "DRAFT: no Cheip OS image exists for the Realme C25 (RMX3191) yet. These steps describe the intended flow and are not shown in the installer while the device status is 'port'.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot) — draft"
+      },
+      "summary": {
+        "en": "Replaces Android. Not usable yet: the C25 has no booting mainline kernel, so this is the flow the port aims at."
+      },
+      "requirements": {
+        "en": [
+          "Realme C25 (RMX3191), not the C25s or C25y",
+          "Bootloader unlocked through Realme's In-Depth Test app",
+          "A USB data cable and fastboot on the computer",
+          "The stock boot image backed up, and a copy of your data: userdata is erased"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Back up the stock boot image"
+          },
+          "body": {
+            "en": "With the bootloader unlocked, read the boot partition before writing anything: `fastboot fetch boot stock-boot.img` if this bootloader supports it, otherwise dump it from recovery. Keep the file: it is the way back to Android."
+          }
+        },
+        {
+          "title": {
+            "en": "Try without flashing"
+          },
+          "body": {
+            "en": "`fastboot boot boot.img` starts Cheip OS once, without touching the phone. If this bootloader refuses, continue with the next step."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image"
+          },
+          "body": {
+            "en": "`fastboot flash boot boot.img`"
+          }
+        },
+        {
+          "title": {
+            "en": "Write Cheip OS to userdata"
+          },
+          "body": {
+            "en": "`fastboot flash userdata cheip-os-realme-rmx3191.img` — the exact partition names will be confirmed on the phone before this draft becomes real."
+          }
+        }
+      ],
+      "revert": {
+        "en": "`fastboot flash boot stock-boot.img` and reformat userdata, or restore the Android backup."
+      }
+    }
+  }
+}
