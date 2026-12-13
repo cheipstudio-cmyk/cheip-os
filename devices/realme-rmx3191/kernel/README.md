@@ -65,7 +65,9 @@ bash build.sh
 Requirements: Git, Make, GCC cross compiler for AArch64 (default
 `aarch64-linux-gnu-`), bc, bison, flex, OpenSSL development headers and
 libelf development headers. Set `CROSS_COMPILE`, `LLVM=1`, `JOBS`,
-`WORK_DIR` or `KERNEL_REF` to override defaults.
+`WORK_DIR` or `KERNEL_REF` to override defaults. The script resets and cleans
+its dedicated `KERNEL_SRC` checkout before rebuilding; do not point
+`KERNEL_SRC` at a working tree containing personal changes.
 
 The script uses `mt6768_defconfig` and builds `Image.gz` plus all DTBs from
 the reference tree. Its output is a **toolchain/build-system smoke test**:
