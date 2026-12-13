@@ -13,7 +13,6 @@ remain intentionally unconfigured until verified against the exact device.
 
 This is a compile-testable DTS skeleton, not a boot-tested device port.
 
-Signed-off-by: itskuhaze <itskuhaze@users.noreply.github.com>
 ---
  arch/arm64/boot/dts/mediatek/Makefile            |  1 +
  .../boot/dts/mediatek/mt6768-realme-rmx3191.dts  | 37 ++++++++++++++++++++++
