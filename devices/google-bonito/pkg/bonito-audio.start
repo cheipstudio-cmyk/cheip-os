@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pixel 3a XL: switch on the speakers and the built-in microphone (UCM), once
+# per boot. There is no sound server on Cheip OS to do it.
+for i in 1 2 3 4 5 6 7 8 9 10; do
+	grep -q "Google Pixel 3a" /proc/asound/cards 2>/dev/null && break
+	sleep 2
+done
+alsaucm -c "Google Pixel 3a" set _verb VoiceCall set _enadev Speakers set _enadev Microphone > /var/log/cheip-bonito-audio.txt 2>&1

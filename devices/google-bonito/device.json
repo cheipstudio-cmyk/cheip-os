@@ -5,8 +5,8 @@
   "pmos_device": "google-bonito",
   "status": "port",
   "maintainer": "mas-ony",
-  "works": [],
-  "missing": [],
+  "works": ["display", "touch", "gpu", "wifi", "usb", "battery", "storage", "power-key", "volume-keys", "audio-speaker"],
+  "missing": ["headphone-jack"],
   "install": "fastboot",
-  "notes": "SDM670 (Snapdragon 670), 4 GB RAM, 64 GB eMMC, Adreno 615, 1080x2160 OLED, A/B slots, no microSD. Samsung screen (sofef00) only: build.sh picks Nura's sdc kernel, phones with the Tianma screen (nt37700f) need the tianma one. Mainline kernel from postmarketOS (linux-postmarketos-qcom-sdm670), no kernel patches. The stock bootloader starts the boot image directly: no lk2nd. 2026-12-12, on one phone (a pre-production unit, EVT1.0): plain Nura starts, the screen shows its login and USB networking works. Cheip OS has not been started on it yet, so works and missing are still empty. The device package grows the file system at the first start: Nura's startup only grows the partition."
+  "notes": "SDM670 (Snapdragon 670), 4 GB RAM, 64 GB eMMC, Adreno 615, 1080x2160 OLED, A/B slots, no microSD. Samsung screen (sofef00) only: build.sh picks Nura's sdc kernel, phones with the Tianma screen (nt37700f) need the tianma one. Mainline kernel from postmarketOS (linux-postmarketos-qcom-sdm670), no kernel patches. The stock bootloader starts the boot image directly: no lk2nd. Tested 2026-12-14 on one phone (a pre-production unit, EVT1.0). Sound: both speakers play, one app at a time (the q6asm driver cannot feed dmix); the microphone opens but nobody has listened to a recording yet. Not tried yet: Bluetooth devices, camera, calls, SMS, mobile data, suspend, rotation, vibration, flashlight, a full charge. The device package grows the file system at the first start: in some images Nura's startup grows only the partition."
 }

@@ -5,8 +5,9 @@ OLED, A/B slots, no microSD. 64-bit (aarch64). The kernel is the
 postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
-Status: `port`, just started (12/2026). Plain Nura (postmarketOS) starts on
-the phone; Cheip OS has not been tried on it yet.
+Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
+Wi-Fi and both speakers work. Headphones stay silent for now: the sound does
+not move to the jack. Cameras, calls, SMS and suspend have not been tried.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -41,6 +42,8 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
 - [`device.json`](device.json): status and what works.
 - [`build.sh`](build.sh): picks the Samsung-screen kernel for the image.
 - [`pkg/`](pkg): the `cheip-device-google-bonito` package. At the first
-  start it grows the file system to the whole storage (Nura's startup only
-  grows the partition). It also brings OpenRC in before the shell: without
-  that, the Cheip services are installed but never start.
+  start it grows the file system to the whole storage (in some images Nura's
+  startup grows only the partition). At every start it switches on the
+  speakers and the microphone, and it gives Cheip OS one volume for both
+  speakers; one app can play at a time. It also brings OpenRC in before the
+  shell: without that, the Cheip services are installed but never start.
