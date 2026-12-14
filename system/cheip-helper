@@ -198,13 +198,19 @@ case "${1:-}" in
 		umask 0177
 		{
 			printf '[connection]\nid=%s\nuuid=%s\ntype=wifi\nautoconnect=true\n\n' "$(printf '%s' "$SSID" | tr '\r\n' '  ')" "$UUID"
-			printf '[wifi]\nmode=infrastructure\nssid=%s\n\n' "$BYTES"
+			printf '[wifi]\nmode=infrastructure\nssid=%s\npowersave=2\n\n' "$BYTES"
 			printf '[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n\n' "$PSK"
 			printf '[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n'
 		} > "$FILE"
 		chmod 600 "$FILE"
 		nmcli connection load "$FILE" >/dev/null 2>&1 || true
-		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" 2>&1); then
+		# NetworkManager asks for the password again at every activation even
+		# when the keyfile has it: hand it over in a passwd file that only root
+		# can read (the password still never goes on a command line)
+		PWF="$TMPD/pw"
+		printf '802-11-wireless-security.psk:%s\n' "$PSK" > "$PWF"
+		chmod 600 "$PWF"
+		if ERR=$(nmcli --wait 40 connection up uuid "$UUID" passwd-file "$PWF" 2>&1); then
 			exit 0
 		fi
 		nmcli connection delete uuid "$UUID" >/dev/null 2>&1 || true
