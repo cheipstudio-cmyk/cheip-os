@@ -6,8 +6,9 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-Wi-Fi, both speakers and wired headphones work. Cameras, calls, SMS, mobile
-data and suspend have not been tried.
+Wi-Fi, both speakers, wired headphones and the microphone work. Recordings
+start with a short click (a setting the kernel's device tree lacks). Cameras,
+calls, SMS, mobile data and suspend have not been tried.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung

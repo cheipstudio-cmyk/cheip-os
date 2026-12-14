@@ -35,6 +35,10 @@ volume() {
 		# two runs: the profile refuses both outputs in one
 		alsaucm -c "$card" set _verb VoiceCall set _enadev Headphones
 		alsaucm -c "$card" set _verb VoiceCall set _enadev Speakers set _enadev Microphone
+		# apps record in mono and nothing raises the level for them: the highest
+		# level, and the microphone in both channels (one of them was silence)
+		put "ADC1 Capture Volume" 63
+		put "Sto1 ADC MIXR DMIC Switch" 1
 		plug
 		while read -r change; do
 			case $change in
