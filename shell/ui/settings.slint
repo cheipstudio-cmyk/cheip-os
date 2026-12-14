@@ -1053,12 +1053,12 @@ export component SettingsApp inherits Rectangle {
         Header { text: @tr("   Color style"); }
         Segmented { items: ["Tonal", "Vibrant", "Expressive", "Neutral", "Mono"]; selected: Style.scheme; height: 48px; picked(i) => { Style.set-scheme(i); } }
         Rectangle { height: 8px; }
-        // AMOLED: black everywhere (wallpaper too), the Lumia colours above
+        // AMOLED: black everywhere (wallpaper too), the wallpaper colours above
         SwitchItem {
             first: true; last: true;
-            label: @tr("AMOLED black"); detail: @tr("Black everywhere, wallpaper included, with Lumia colours");
+            label: @tr("AMOLED black"); detail: @tr("Black everywhere, wallpaper included; the colours follow the wallpaper");
             on: Style.scheme == 5;
-            toggled(v) => { Style.set-palette(0); Style.set-scheme(v ? 5 : 0); }
+            toggled(v) => { Style.set-scheme(v ? 5 : 0); }
         }
         Header { text: @tr("   Theme"); }
         Segmented { items: ["Dark", "Light", "Auto"]; selected: Style.theme-mode; height: 48px; picked(i) => { Style.set-theme(i); } }

@@ -28,30 +28,9 @@ pub const BASIC: [(&str, u32); 12] = [
     ("Cyan", 0x22b8e0),
 ];
 
-/// AMOLED (colour style 5): black everywhere, the wallpaper included, and the
-/// accent is one of the Windows Phone colours, as bright as on a Lumia
+/// AMOLED (colour style 5): black surfaces, the wallpaper included; the
+/// accent and the containers still come from the wallpaper palette
 pub const AMOLED: i32 = 5;
-pub const LUMIA: [(&str, u32); 15] = [
-    ("Lime", 0xa4c400),
-    ("Green", 0x60a917),
-    ("Emerald", 0x00c853),
-    ("Teal", 0x00aba9),
-    ("Cyan", 0x1ba1e2),
-    ("Cobalt", 0x2d7cff),
-    ("Violet", 0xaa00ff),
-    ("Pink", 0xf472d0),
-    ("Magenta", 0xd80073),
-    ("Crimson", 0xe0103c),
-    ("Red", 0xe51400),
-    ("Orange", 0xfa6800),
-    ("Amber", 0xf0a30a),
-    ("Yellow", 0xe3c800),
-    ("Mauve", 0x9b7fd1),
-];
-
-fn lumia(palette: i32) -> u32 {
-    LUMIA[(palette.max(0) as usize) % LUMIA.len()].1
-}
 
 thread_local! {
     /// Colori estratti da ogni sfondo, calcolati una volta
@@ -243,9 +222,6 @@ fn wallpaper_seeds(ui: &AppWindow, wp: i32) -> Vec<Rgb> {
 
 /// Colore sorgente scelto: i primi sono dallo sfondo, poi i colori base
 pub fn source(ui: &AppWindow, wp: i32, palette: i32) -> Rgb {
-    if ui.global::<Style>().get_scheme() == AMOLED {
-        return rgb(lumia(palette));
-    }
     let ws = wallpaper_seeds(ui, wp);
     let p = palette.max(0) as usize;
     if p < ws.len() {
@@ -272,8 +248,10 @@ pub fn scheme(src: Rgb, kind: i32, dark: bool) -> DynamicScheme {
 pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     let amoled = kind == AMOLED;
     let dark = dark || amoled;
-    let src = if amoled { rgb(lumia(palette)) } else { source(ui, wp, palette) };
-    let s = scheme(src, if amoled { 1 } else { kind }, dark);
+    let src = source(ui, wp, palette);
+    // AMOLED keeps the wallpaper's colours (kind 5 falls back to the
+    // default TonalSpot scheme); only the surfaces are blacked below
+    let s = scheme(src, kind, dark);
     let t = ui.global::<Theme>();
     t.set_dark(dark);
     t.set_primary(col(s.primary()));
@@ -327,7 +305,7 @@ pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     t.set_inverse_surface(col(n.inverse_surface()));
     t.set_inverse_on_surface(col(n.inverse_on_surface()));
     if amoled {
-        amoled_overrides(&t, lumia(palette));
+        amoled_overrides(&t);
     }
     ui.global::<Style>().set_amoled(amoled);
     swatches(ui, dark, wp, palette, kind);
@@ -345,7 +323,7 @@ pub fn apply(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
     g.set_wp_image(full);
     g.set_wp_blur(FULL_BLUR.with(|c| c.borrow().1.clone()));
     g.set_wp_ink(if light { Color::from_rgb_u8(0x1b, 0x1b, 0x1f) } else { Color::from_rgb_u8(255, 255, 255) });
-    g.set_wp_accent(if amoled { hex(lumia(palette)) } else { col(if light { on_wp.on_primary_fixed_variant() } else { on_wp.primary_fixed() }) });
+    g.set_wp_accent(col(if light { on_wp.on_primary_fixed_variant() } else { on_wp.primary_fixed() }));
     // for the Cheip apps that run as their own program
     let _ = std::fs::write(crate::theme_file::path(), theme_export::export(&t));
 
@@ -355,29 +333,9 @@ fn hex(c: u32) -> Color {
     Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
-fn mix(a: u32, b: u32, t: f32) -> Color {
-    let ch = |s: u32| -> (f32, f32, f32) { (((s >> 16) & 255) as f32, ((s >> 8) & 255) as f32, (s & 255) as f32) };
-    let (ar, ag, ab) = ch(a);
-    let (br, bg, bb) = ch(b);
-    let m = |x: f32, y: f32| (x + (y - x) * t).round().clamp(0.0, 255.0) as u8;
-    Color::from_rgb_u8(m(ar, br), m(ag, bg), m(ab, bb))
-}
-
-/// Black surfaces, grey containers just lifted off the black, the Lumia
-/// colour itself as the accent (black or white text on it, whichever reads)
-fn amoled_overrides(t: &Theme, c: u32) {
-    let lum = 0.2126 * ((c >> 16) & 255) as f32 + 0.7152 * ((c >> 8) & 255) as f32 + 0.0722 * (c & 255) as f32;
-    let on = if lum > 140.0 { hex(0x000000) } else { hex(0xffffff) };
-    t.set_primary(hex(c));
-    t.set_on_primary(on);
-    t.set_primary_container(mix(c, 0x000000, 0.62));
-    t.set_on_primary_container(mix(c, 0xffffff, 0.55));
-    t.set_secondary(mix(c, 0xffffff, 0.35));
-    t.set_secondary_container(hex(0x1c1c1c));
-    t.set_on_secondary_container(mix(c, 0xffffff, 0.6));
-    t.set_tertiary(mix(c, 0xffffff, 0.45));
-    t.set_tertiary_container(mix(c, 0x000000, 0.7));
-    t.set_on_tertiary_container(mix(c, 0xffffff, 0.6));
+/// Black surfaces and grey containers for the AMOLED style; the accent and
+/// its containers are the wallpaper-derived ones, not replaced
+fn amoled_overrides(t: &Theme) {
     t.set_surface(hex(0x000000));
     t.set_surface_dim(hex(0x000000));
     t.set_surface_bright(hex(0x262626));
@@ -390,27 +348,10 @@ fn amoled_overrides(t: &Theme, c: u32) {
     t.set_on_surface_variant(hex(0xb4b4b4));
     t.set_outline(hex(0x6e6e6e));
     t.set_outline_variant(hex(0x2e2e2e));
-    t.set_inverse_primary(mix(c, 0x000000, 0.4));
 }
 
 /// Anteprime dei colori disponibili per la pagina Sfondo e stile
 fn swatches(ui: &AppWindow, dark: bool, wp: i32, palette: i32, kind: i32) {
-    if kind == AMOLED {
-        let v: Vec<Swatch> = LUMIA
-            .iter()
-            .enumerate()
-            .map(|(i, (n, c))| Swatch {
-                id: i as i32,
-                label: (*n).into(),
-                primary: hex(*c),
-                secondary: hex(0x000000),
-                tertiary: mix(*c, 0xffffff, 0.45),
-                selected: i as i32 == palette.max(0) % LUMIA.len() as i32,
-            })
-            .collect();
-        ui.global::<Style>().set_swatches(ModelRc::new(VecModel::from(v)));
-        return;
-    }
     let ws = wallpaper_seeds(ui, wp);
     let mut v = Vec::new();
     let all: Vec<(String, Rgb)> = ws

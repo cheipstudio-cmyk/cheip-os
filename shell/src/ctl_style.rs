@@ -18,7 +18,7 @@ pub fn is_dark(mode: i32) -> bool {
 pub fn apply_from(ui: &AppWindow, st: &State) {
     let c = &st.store.data.style;
     let g = ui.global::<Style>();
-    // source() reads the scheme (AMOLED takes the Lumia colours)
+    // source() reads the scheme (AMOLED keeps the wallpaper colours)
     g.set_scheme(c.scheme);
     crate::style::apply(ui, is_dark(c.theme_mode) || c.scheme == crate::style::AMOLED, c.wallpaper, c.palette, c.scheme);
     g.set_theme_mode(c.theme_mode);

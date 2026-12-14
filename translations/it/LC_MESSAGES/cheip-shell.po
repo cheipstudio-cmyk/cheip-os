@@ -7,7 +7,7 @@ msgstr ""
 msgid "Version "
 msgstr "Versione "
 
-#: shell/ui/appopts.slint:90 shell/ui/files.slint:720 shell/ui/screens.slint:2322
+#: shell/ui/appopts.slint:90 shell/ui/files.slint:720 shell/ui/screens.slint:2324
 msgid "Install"
 msgstr "Installa"
 
@@ -298,7 +298,7 @@ msgstr "Nessuna città con questo nome"
 msgid "Clock"
 msgstr "Orologio"
 
-#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2271
+#: shell/ui/clock.slint:491 shell/ui/clock.slint:517 shell/ui/screens.slint:2273
 msgid "Timer"
 msgstr "Timer"
 
@@ -750,7 +750,7 @@ msgstr "Scrivi una risposta"
 msgid "Power off"
 msgstr "Spegni"
 
-#: shell/ui/main.slint:947 shell/ui/screens.slint:2322
+#: shell/ui/main.slint:947 shell/ui/screens.slint:2324
 msgid "Restart"
 msgstr "Riavvia"
 
@@ -766,7 +766,7 @@ msgstr "Riavvio"
 msgid "Powering off"
 msgstr "Spegnimento"
 
-#: shell/ui/main.slint:994 shell/ui/screens.slint:2312 shell/ui/settings.slint:333
+#: shell/ui/main.slint:994 shell/ui/screens.slint:2314 shell/ui/settings.slint:333
 msgid "Cheip OS "
 msgstr "Cheip OS "
 
@@ -1466,59 +1466,59 @@ msgstr "Aggiungi riquadri"
 msgid "Every tile is in use"
 msgstr "Tutti i riquadri sono già in uso"
 
-#: shell/ui/screens.slint:2258
+#: shell/ui/screens.slint:2260
 msgid "No notifications"
 msgstr "Nessuna notifica"
 
-#: shell/ui/screens.slint:2258 shell/ui/settings.slint:319 shell/src/ctl_settings.rs:762
+#: shell/ui/screens.slint:2260 shell/ui/settings.slint:319 shell/src/ctl_settings.rs:762
 msgid "Notifications"
 msgstr "Notifiche"
 
-#: shell/ui/screens.slint:2261 shell/ui/screens.slint:2697
+#: shell/ui/screens.slint:2263 shell/ui/screens.slint:2699
 msgid "Clear all"
 msgstr "Cancella tutto"
 
-#: shell/ui/screens.slint:2271
+#: shell/ui/screens.slint:2273
 msgid "Timer paused"
 msgstr "Timer in pausa"
 
-#: shell/ui/screens.slint:2284
+#: shell/ui/screens.slint:2286
 msgid "Stopwatch  "
 msgstr "Cronometro  "
 
-#: shell/ui/screens.slint:2289
+#: shell/ui/screens.slint:2291
 msgid "Next alarm  "
 msgstr "Prossima sveglia  "
 
-#: shell/ui/screens.slint:2322
+#: shell/ui/screens.slint:2324
 msgid "Check"
 msgstr "Controlla"
 
-#: shell/ui/screens.slint:2431 shell/ui/screens.slint:2691
+#: shell/ui/screens.slint:2433 shell/ui/screens.slint:2693
 msgid " MB"
 msgstr " MB"
 
-#: shell/ui/screens.slint:2431
+#: shell/ui/screens.slint:2433
 msgid "Killed"
 msgstr "Chiusa"
 
-#: shell/ui/screens.slint:2431
+#: shell/ui/screens.slint:2433
 msgid "Built in"
 msgstr "Di sistema"
 
-#: shell/ui/screens.slint:2627
+#: shell/ui/screens.slint:2629
 msgid "No recent apps"
 msgstr "Nessuna app recente"
 
-#: shell/ui/screens.slint:2644
+#: shell/ui/screens.slint:2646
 msgid " MB freed"
 msgstr " MB liberati"
 
-#: shell/ui/screens.slint:2644
+#: shell/ui/screens.slint:2646
 msgid " MB used"
 msgstr " MB usati"
 
-#: shell/ui/screens.slint:2691
+#: shell/ui/screens.slint:2693
 msgid "Swap "
 msgstr "Swap "
 
@@ -2127,8 +2127,8 @@ msgid "AMOLED black"
 msgstr "Nero AMOLED"
 
 #: shell/ui/settings.slint:1059
-msgid "Black everywhere, wallpaper included, with Lumia colours"
-msgstr "Nero ovunque, sfondo compreso, con i colori Lumia"
+msgid "Black everywhere, wallpaper included; the colours follow the wallpaper"
+msgstr "Nero ovunque, sfondo incluso; i colori seguono lo sfondo"
 
 #: shell/ui/settings.slint:1063
 msgid "   Theme"
@@ -4246,7 +4246,7 @@ msgstr "Opzioni sviluppatore"
 msgid "Frame rate, test updates"
 msgstr "Frequenza di aggiornamento, aggiornamenti di prova"
 
-#: shell/src/ctl_settings.rs:844 shell/src/system.rs:1635
+#: shell/src/ctl_settings.rs:844 shell/src/system.rs:1659
 msgid "Restart into Windows Phone"
 msgstr "Riavvia in Windows Phone"
 
@@ -4402,7 +4402,7 @@ msgstr "Preferenze delle app ripristinate, alcune valgono dopo un riavvio"
 msgid "All data erased"
 msgstr "Tutti i dati cancellati"
 
-#: shell/src/ctl_settings.rs:885 shell/src/system.rs:1633 shell/src/system.rs:1639
+#: shell/src/ctl_settings.rs:885 shell/src/system.rs:1657 shell/src/system.rs:1663
 msgid "About phone"
 msgstr "Info sul telefono"
 
@@ -4442,15 +4442,15 @@ msgstr "Per lo più soleggiato"
 msgid "%1 of %2 cores, up to %3"
 msgstr "%1 di %2 core, fino a %3"
 
-#: shell/src/system.rs:1634
+#: shell/src/system.rs:1658
 msgid "restart the phone"
 msgstr "riavvia il telefono"
 
-#: shell/src/system.rs:1636
+#: shell/src/system.rs:1660
 msgid "headphones and a phone number"
 msgstr "cuffie e un numero di telefono"
 
-#: shell/src/system.rs:1637
+#: shell/src/system.rs:1661
 msgid "This phone has a 32-bit processor"
 msgstr "Questo telefono ha un processore a 32 bit"
 
