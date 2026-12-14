@@ -6,8 +6,8 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-Wi-Fi and both speakers work. Headphones stay silent for now: the sound does
-not move to the jack. Cameras, calls, SMS and suspend have not been tried.
+Wi-Fi, both speakers and wired headphones work. Cameras, calls, SMS, mobile
+data and suspend have not been tried.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -43,7 +43,9 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
 - [`build.sh`](build.sh): picks the Samsung-screen kernel for the image.
 - [`pkg/`](pkg): the `cheip-device-google-bonito` package. At the first
   start it grows the file system to the whole storage (in some images Nura's
-  startup grows only the partition). At every start it switches on the
-  speakers and the microphone, and it gives Cheip OS one volume for both
-  speakers; one app can play at a time. It also brings OpenRC in before the
-  shell: without that, the Cheip services are installed but never start.
+  startup grows only the partition). At every start it switches the sound on
+  and then follows the headphone plug: music always goes to both outputs, and
+  the speakers are off while a plug is in, so a song carries on. Ringtones and
+  alarms then play only in the headphones. One volume moves everything, one
+  app can play at a time. The package also brings OpenRC in before the shell:
+  without that, the Cheip services are installed but never start.
