@@ -55,6 +55,10 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   alarms then play only in the headphones. One volume moves everything, one
   app can play at a time. The package also brings OpenRC in before the shell:
   without that, the Cheip services are installed but never start.
+- [`pkg/shell.env`](pkg/shell.env): tells the shell that it draws with the GPU
+  (`CHEIP_RENDERER=gpu`; its linuxkms-femtovg backend does not say so). Without
+  it apps' pictures go through the processor and Cheip Web drew everything on
+  the CPU: YouTube stuttered full screen. With it, videos play smoothly.
 - Cameras: the package pulls in libcamera, whose software ISP does the
   colours on the GPU. Rear Sony IMX363: photos 4024×3024; front IMX355:
   3272×2464; the viewfinder runs at about 30 frames a second, video
