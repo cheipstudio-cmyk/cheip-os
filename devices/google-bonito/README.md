@@ -11,8 +11,8 @@ start with a short click (a setting the kernel's device tree lacks). Both
 cameras give pictures, but upside down (a Camera app bug,
 [#265](https://github.com/cheipstudio-cmyk/cheip-os/issues/265)) and only
 for a while (see Known problems). Sleep works when started by hand; the shell
-has not yet put the phone to sleep through the helper below. Calls and SMS
-work with a SIM card; mobile data gets a 4G signal but no internet yet.
+has not yet put the phone to sleep through the helper below. Calls, SMS and
+mobile data (4G) work with a SIM card.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
