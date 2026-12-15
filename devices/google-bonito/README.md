@@ -84,12 +84,14 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   only from the charger's first change, and before that it guesses from the
   current with the sign the wrong way round for this PMIC. Reading the
   charger's status once when the driver starts should fix it (not tried:
-  it needs a kernel built here or a fixed postmarketOS kernel).
+  it needs a kernel built here or a fixed postmarketOS kernel). Reported:
+  [sdm670-mainline#13](https://gitlab.com/sdm670-mainline/linux/-/work_items/13).
 - The camera picture stops after some seconds to a minute or two inside the
   Camera app; leaving the app and opening it again brings it back. All four
   raw buffers then stay queued in the kernel's camera driver (camss VFE 17x),
   which never looks at the overflow and violation bits it reads. Alone,
   without the app's drawing, the same pipeline ran 2 × 90 s without a stall.
+  Reported: [sdm670-mainline#14](https://gitlab.com/sdm670-mainline/linux/-/work_items/14).
 - At full charge the gauge shows 99% (the charger stops at 4.40 V).
 - At start-up a Cheip OS script scans every I2C bus, the two camera buses
   too: the kernel log gets a burst of `i2c-qcom-cci ... timeout` lines.
