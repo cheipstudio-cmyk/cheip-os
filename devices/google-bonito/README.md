@@ -6,9 +6,11 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-Wi-Fi, both speakers, wired headphones and the microphone work. Recordings
-start with a short click (a setting the kernel's device tree lacks). Cameras,
-calls, SMS, mobile data and suspend have not been tried.
+Wi-Fi, both speakers, wired headphones, the microphone and both cameras work.
+Recordings start with a short click (a setting the kernel's device tree
+lacks). Sleep works when started by hand; the shell has not yet put the phone
+to sleep through the helper below. Calls, SMS and mobile data have not been
+tried.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -50,3 +52,34 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   alarms then play only in the headphones. One volume moves everything, one
   app can play at a time. The package also brings OpenRC in before the shell:
   without that, the Cheip services are installed but never start.
+- Cameras: the package pulls in libcamera, whose software ISP does the
+  colours on the GPU. Rear Sony IMX363: photos 4024×3024; front IMX355:
+  3272×2464; the viewfinder runs at about 30 frames a second, video
+  (960×1280, H.264 on the processor) at about 16. No autofocus: the lens
+  motor (LC898219XI) answers, libcamera has no focus for it. The white
+  balance needs about two seconds after each start of a camera, so a photo
+  taken at once is greenish.
+- [`pkg/cheip-sleep`](pkg/cheip-sleep): the automatic sleep (suspend-to-idle)
+  the shell asks for after 30 s with the screen off. The alarm clock chip
+  wakes the phone; the power button and the cable are wake-up sources too,
+  not tried yet. Two things it takes care of: the sensors live in the audio DSP and talk to `hexagonrpcd`, which
+  stops before sleeping (frozen, it made the DSP crash on waking, and the
+  sound card was gone until a restart); and waking turns the panel back on
+  at full brightness, so the helper turns it off again unless the power
+  button woke the phone. It stays awake on a cable, with a SIM card in
+  (whether a call can wake the phone has not been tried), while sound plays
+  or the flashlight is on. Log: `/var/log/cheip-sleep.log`.
+
+## Known problems
+
+- After a restart the battery's charging status is wrong until the cable is
+  plugged in or pulled out once: "discharging" on the cable, "charging" on
+  the battery. The fuel gauge driver (`qcom_fg`) takes the charger's status
+  only from the charger's first change, and before that it guesses from the
+  current with the sign the wrong way round for this PMIC. Reading the
+  charger's status once when the driver starts should fix it (not tried:
+  it needs a kernel built here or a fixed postmarketOS kernel).
+- At full charge the gauge shows 99% (the charger stops at 4.40 V).
+- At start-up a Cheip OS script scans every I2C bus, the two camera buses
+  too: the kernel log gets a burst of `i2c-qcom-cci ... timeout` lines.
+  Harmless.

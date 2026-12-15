@@ -1,21 +1,24 @@
 # Maintainer: mas-ony <3462700+mas-ony@users.noreply.github.com>
 pkgname=cheip-device-google-bonito
 pkgver=0.1.0
-pkgrel=3
-pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage, sound"
+pkgrel=4
+pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage, sound, cameras, sleep"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
 # openrc first: apk installs in this order, and the setup scripts of the two
-# Cheip packages need its rc-update to make their services start at boot
-depends="openrc cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt"
-source="bonito-grow.start bonito-audio.start 50-bonito.conf"
+# Cheip packages need its rc-update to make their services start at boot.
+# libcamera: the Camera app (its software ISP does the colours on the GPU)
+depends="openrc cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt
+	libcamera libcamera-gstreamer libcamera-ipa"
+source="bonito-grow.start bonito-audio.start 50-bonito.conf cheip-sleep"
 options="!check"
 
 package() {
 	install -Dm755 "$srcdir"/bonito-grow.start "$pkgdir"/etc/local.d/bonito-grow.start
 	install -Dm755 "$srcdir"/bonito-audio.start "$pkgdir"/etc/local.d/bonito-audio.start
 	install -Dm644 "$srcdir"/50-bonito.conf "$pkgdir"/etc/alsa/conf.d/50-bonito.conf
+	install -Dm755 "$srcdir"/cheip-sleep "$pkgdir"/usr/libexec/cheip/cheip-sleep
 }
 
 sha512sums="SKIP"
