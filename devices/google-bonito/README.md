@@ -6,11 +6,13 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-Wi-Fi, both speakers, wired headphones, the microphone and both cameras work.
-Recordings start with a short click (a setting the kernel's device tree
-lacks). Sleep works when started by hand; the shell has not yet put the phone
-to sleep through the helper below. Calls, SMS and mobile data have not been
-tried.
+Wi-Fi, both speakers, wired headphones and the microphone work. Recordings
+start with a short click (a setting the kernel's device tree lacks). Both
+cameras give pictures, but upside down (a Camera app bug,
+[#265](https://github.com/cheipstudio-cmyk/cheip-os/issues/265)) and only
+for a while (see Known problems). Sleep works when started by hand; the shell
+has not yet put the phone to sleep through the helper below. Calls, SMS and
+mobile data are not part of this port yet.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -44,6 +46,7 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
 
 - [`device.json`](device.json): status and what works.
 - [`build.sh`](build.sh): picks the Samsung-screen kernel for the image.
+- [`install.json`](install.json): the same install steps, for the web installer.
 - [`pkg/`](pkg): the `cheip-device-google-bonito` package. At the first
   start it grows the file system to the whole storage (in some images Nura's
   startup grows only the partition). At every start it switches the sound on
@@ -58,7 +61,10 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   (960×1280, H.264 on the processor) at about 16. No autofocus: the lens
   motor (LC898219XI) answers, libcamera has no focus for it. The white
   balance needs about two seconds after each start of a camera, so a photo
-  taken at once is greenish.
+  taken at once is greenish. The Camera app turns the picture clockwise by the
+  sensor's `rotation`, which the kernel defines counter-clockwise: both
+  cameras show it upside down until
+  [#265](https://github.com/cheipstudio-cmyk/cheip-os/issues/265) is fixed.
 - [`pkg/cheip-sleep`](pkg/cheip-sleep): the automatic sleep (suspend-to-idle)
   the shell asks for after 30 s with the screen off. The alarm clock chip
   wakes the phone; the power button and the cable are wake-up sources too,
@@ -79,6 +85,11 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   current with the sign the wrong way round for this PMIC. Reading the
   charger's status once when the driver starts should fix it (not tried:
   it needs a kernel built here or a fixed postmarketOS kernel).
+- The camera picture stops after some seconds to a minute or two inside the
+  Camera app; leaving the app and opening it again brings it back. All four
+  raw buffers then stay queued in the kernel's camera driver (camss VFE 17x),
+  which never looks at the overflow and violation bits it reads. Alone,
+  without the app's drawing, the same pipeline ran 2 × 90 s without a stall.
 - At full charge the gauge shows 99% (the charger stops at 4.40 V).
 - At start-up a Cheip OS script scans every I2C bus, the two camera buses
   too: the kernel log gets a burst of `i2c-qcom-cci ... timeout` lines.
