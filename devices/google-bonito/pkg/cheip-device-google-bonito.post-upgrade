@@ -1,5 +1,5 @@
 #!/bin/sh
-# The light sensor sits behind the audio DSP: iio-sensor-proxy reads it
-# through libssc, for the shell's adaptive brightness
+# The sensors sit behind the audio DSP: iio-sensor-proxy reads them
+# through libssc, for the shell's adaptive brightness and auto-rotate
 rc-update add iio-sensor-proxy default >/dev/null 2>&1
 exit 0

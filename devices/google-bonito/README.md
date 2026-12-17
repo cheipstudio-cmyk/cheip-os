@@ -17,9 +17,10 @@ answer touches, drawn with software graphics, but have no sound and no
 video picture: Cheip OS has neither yet
 ([#295](https://github.com/cheipstudio-cmyk/cheip-os/issues/295)). Their message
 boxes and menus show only with the shell fix in
-[#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294). The light sensor works and
-adaptive brightness follows it; rotation, proximity and the compass, behind
-the same DSP, are not set up yet.
+[#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294). The light, motion and
+proximity sensors work: adaptive brightness and auto-rotate follow them.
+Nothing in Cheip OS reads the proximity sensor yet, and there is no compass
+(see Sensors below).
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -62,14 +63,19 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   alarms then play only in the headphones. One volume moves everything, one
   app can play at a time. The package also brings OpenRC in before the shell:
   without that, the Cheip services are installed but never start.
-- Light sensor: the sensors sit behind the audio DSP. The package pulls in
+- Sensors: they sit behind the audio DSP. The package pulls in
   `iio-sensor-proxy` (with `libssc`, which talks to the DSP's sensor core)
-  and its install scripts start it at boot; the shell reads the light level
-  from it. postmarketOS's own rules offer only the light sensor and the
-  compass to it. On a phone that gets the package as an update, the sensor
-  shows up after the next restart (the rule needs the DSP device found
-  again). Not tried yet: the sensor after sleep, when `cheip-sleep` has
-  stopped `hexagonrpcd`.
+  and its install scripts start it at boot. postmarketOS's own rule offers
+  it the light sensor and the compass;
+  [`pkg/81-bonito-sensors.rules`](pkg/81-bonito-sensors.rules) adds the
+  motion and proximity sensors (their axes need no mount matrix). The
+  shell's adaptive brightness and auto-rotate follow them. The proximity
+  sensor answers (near, far), but nothing in Cheip OS reads it yet. No
+  compass: `iio-sensor-proxy` asks the DSP for a rotation vector (`rotv`),
+  which this setup does not offer. On a phone that gets the package as an
+  update, the sensors show up after the next restart (the rules need the
+  DSP device found again). Not tried yet: the sensors after sleep, when
+  `cheip-sleep` has stopped `hexagonrpcd`.
 - [`pkg/shell.env`](pkg/shell.env): tells the shell that it draws with the GPU
   (`CHEIP_RENDERER=gpu`; its linuxkms-femtovg backend does not say so). Without
   it apps' pictures go through the processor and Cheip Web drew everything on
