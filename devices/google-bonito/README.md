@@ -17,7 +17,9 @@ answer touches, drawn with software graphics, but have no sound and no
 video picture: Cheip OS has neither yet
 ([#295](https://github.com/cheipstudio-cmyk/cheip-os/issues/295)). Their message
 boxes and menus show only with the shell fix in
-[#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294).
+[#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294). The light sensor works and
+adaptive brightness follows it; rotation, proximity and the compass, behind
+the same DSP, are not set up yet.
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -60,6 +62,14 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   alarms then play only in the headphones. One volume moves everything, one
   app can play at a time. The package also brings OpenRC in before the shell:
   without that, the Cheip services are installed but never start.
+- Light sensor: the sensors sit behind the audio DSP. The package pulls in
+  `iio-sensor-proxy` (with `libssc`, which talks to the DSP's sensor core)
+  and its install scripts start it at boot; the shell reads the light level
+  from it. postmarketOS's own rules offer only the light sensor and the
+  compass to it. On a phone that gets the package as an update, the sensor
+  shows up after the next restart (the rule needs the DSP device found
+  again). Not tried yet: the sensor after sleep, when `cheip-sleep` has
+  stopped `hexagonrpcd`.
 - [`pkg/shell.env`](pkg/shell.env): tells the shell that it draws with the GPU
   (`CHEIP_RENDERER=gpu`; its linuxkms-femtovg backend does not say so). Without
   it apps' pictures go through the processor and Cheip Web drew everything on

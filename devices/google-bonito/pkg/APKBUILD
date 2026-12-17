@@ -2,15 +2,18 @@
 pkgname=cheip-device-google-bonito
 pkgver=0.1.0
 pkgrel=6
-pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage, sound, cameras, sleep, Android apps"
+pkgdesc="Cheip OS on the Google Pixel 3a XL: the system fills the storage, sound, cameras, sleep, Android apps, light sensor"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
 # openrc first: apk installs in this order, and the setup scripts of the two
 # Cheip packages need its rc-update to make their services start at boot.
 # libcamera: the Camera app (its software ISP does the colours on the GPU)
+# iio-sensor-proxy: the light sensor behind the audio DSP (libssc), for the
+# shell's adaptive brightness; the post-install scripts start it at boot
 depends="openrc cheip-shell postmarketos-ui-cheip e2fsprogs-extra findmnt
-	libcamera libcamera-gstreamer libcamera-ipa"
+	libcamera libcamera-gstreamer libcamera-ipa iio-sensor-proxy"
+install="$pkgname.post-install $pkgname.post-upgrade"
 source="bonito-grow.start bonito-audio.start bonito-android.start 50-bonito.conf cheip-sleep shell.env"
 options="!check"
 
