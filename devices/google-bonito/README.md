@@ -22,7 +22,10 @@ boxes and menus show only with the shell fix in
 [#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294). The light, motion and
 proximity sensors work: adaptive brightness and auto-rotate follow them.
 Nothing in Cheip OS reads the proximity sensor yet, and there is no compass
-(see Sensors below).
+(see Sensors below). Bluetooth works: a headset pairs and plays music from
+Cheip OS's own apps, but the shell follows it only after a restart, and web
+pages play no sound to it
+([#297](https://github.com/cheipstudio-cmyk/cheip-os/issues/297)).
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
