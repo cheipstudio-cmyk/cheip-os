@@ -6,8 +6,9 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-Wi-Fi, both speakers, wired headphones and the microphone work. Recordings
-start with a short click (a setting the kernel's device tree lacks). Both
+vibration, Wi-Fi, both speakers, wired headphones and the microphone work.
+Recordings start with a short click (a setting the kernel's device tree
+lacks). Both
 cameras give pictures, but upside down (a Camera app bug,
 [#265](https://github.com/cheipstudio-cmyk/cheip-os/issues/265)) and only
 for a while (see Known problems). Sleep works when started by hand; the shell
