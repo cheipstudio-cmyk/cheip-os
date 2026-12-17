@@ -12,7 +12,12 @@ cameras give pictures, but upside down (a Camera app bug,
 [#265](https://github.com/cheipstudio-cmyk/cheip-os/issues/265)) and only
 for a while (see Known problems). Sleep works when started by hand; the shell
 has not yet put the phone to sleep through the helper below. Calls, SMS and
-mobile data (4G) work with a SIM card.
+mobile data (4G) work with a SIM card. Android apps (Waydroid) open and
+answer touches, drawn with software graphics, but have no sound and no
+video picture: Cheip OS has neither yet
+([#295](https://github.com/cheipstudio-cmyk/cheip-os/issues/295)). Their message
+boxes and menus show only with the shell fix in
+[#294](https://github.com/cheipstudio-cmyk/cheip-os/pull/294).
 
 **Two screens.** The phone was sold with a Samsung (`sofef00`) or a Tianma
 (`nt37700f`) screen, each with its own kernel. This port builds the Samsung
@@ -59,6 +64,14 @@ gives the postmarketOS debug shell over USB (`telnet 172.16.42.1`).
   (`CHEIP_RENDERER=gpu`; its linuxkms-femtovg backend does not say so). Without
   it apps' pictures go through the processor and Cheip Web drew everything on
   the CPU: YouTube stuttered full screen. With it, videos play smoothly.
+- [`pkg/bonito-android.start`](pkg/bonito-android.start): what Android apps
+  need here, at every start. It tells the shell that the GPU's memory is the
+  RAM (`/run/cheip-vram`): with the Lumia's 64 MB the shell took its own
+  300 MB of GPU buffers for a full memory and shut Android down. It keeps
+  Android on software graphics (`/var/lib/cheip/android-soft`): on the GPU
+  its windows never show up in the shell. And it gives Android a start-up
+  line with `androidboot.mode=normal`: switched on by its charger, the phone
+  says `charger`, and Android then shows only a charging screen.
 - Cameras: the package pulls in libcamera, whose software ISP does the
   colours on the GPU. Rear Sony IMX363: photos 4024×3024; front IMX355:
   3272×2464; the viewfinder runs at about 30 frames a second, video
