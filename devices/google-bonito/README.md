@@ -6,8 +6,8 @@ postmarketOS mainline one (`linux-postmarketos-qcom-sdm670`), with no
 patches here. The stock bootloader starts the boot image directly: no lk2nd.
 
 Status: `port` (12/2026), tried on one phone. The screen, touch, buttons,
-vibration, the flashlight, Wi-Fi, both speakers, wired headphones and the
-microphone work.
+vibration, the flashlight, Wi-Fi, both speakers, wired headphones, the
+microphone and hardware video decoding (Venus, used by the browser) work.
 Recordings start with a short click (a setting the kernel's device tree
 lacks). Both
 cameras give pictures, but upside down (a Camera app bug,
