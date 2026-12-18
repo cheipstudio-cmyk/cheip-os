@@ -18,10 +18,10 @@
     "power-key",
     "volume-keys",
     "home-key",
-    "camera",
     "browser",
     "android-apps",
-    "updates"
+    "updates",
+    "gps"
   ],
   "missing": [
     "modem",
@@ -29,7 +29,7 @@
     "power-off",
     "rotation",
     "sensors",
-    "gps"
+    "camera"
   ],
   "install": "fastboot",
   "notes": "MSM8917, Adreno 308 (freedreno), 540x960. Not on postmarketOS yet: this port runs on KaitoKID's Debian 13 arm64 with youheng7185's mainline kernel (linux_j2y18lte) and lk2nd in the boot partition; lk2nd reads extlinux from the ext2 cache partition and starts Debian from userdata. Android apps through Waydroid (LineageOS 20). Updates come from the port's own signed GitHub releases (Settings > System update). Builds and scripts: https://github.com/Kyoto-v1/j2pro-port"

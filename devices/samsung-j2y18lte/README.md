@@ -12,11 +12,11 @@ SM-J250F: MSM8917 (Snapdragon 425, four Cortex-A53), 1.5 GB RAM, Adreno 308,
 ## What works
 
 Display, touch, GPU (freedreno), Wi-Fi, charging and battery level, USB,
-power/volume/home keys, camera preview (libcamera with the GPU soft ISP),
-browser, Android apps through Waydroid (LineageOS 20), updates over the air.
+power/volume/home keys, GPS, browser, Android apps through Waydroid
+(LineageOS 20), updates over the air.
 
 Not yet: calls and SMS (the modem registers, calls do not connect),
-flashlight, power off (restart works), rotation and sensors, GPS.
+camera, flashlight, power off (restart works), rotation and sensors.
 
 ## Install
 
