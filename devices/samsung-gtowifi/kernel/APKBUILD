@@ -17,8 +17,33 @@ _carch="arm64"
 url="https://github.com/yarons/linux_msm89x7"
 license="GPL-2.0-only"
 options="!strip !check !tracedeps pmb:cross-native"
-makedepends="bash bc bison devicepkg-dev findutils flex openssl-dev perl
-	gmp-dev mpc1-dev mpfr-dev xz zstd python3 dtc postmarketos-installkernel"
+# linux-headers: with CONFIG_MODULE_SIG the build compiles scripts/sign-file,
+# which includes <asm-generic/int-ll64.h>; only Alpine's linux-headers
+# provides that header inside the buildroot (distros ship it through
+# linux-libc-dev, which is why the failure never shows elsewhere).
+# pahole + elfutils-dev: CONFIG_DEBUG_INFO_BTF — pahole generates the
+# vmlinux BTF and resolve_btfids links against libelf.
+makedepends="
+	bash
+	bc
+	bison
+	devicepkg-dev
+	dtc
+	elfutils-dev
+	findutils
+	flex
+	gmp-dev
+	linux-headers
+	mpc1-dev
+	mpfr-dev
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	xz
+	zstd
+"
 source="
 	https://github.com/yarons/linux_msm89x7/archive/$_commit.tar.gz
 	config-$_flavor.$arch
