@@ -6,6 +6,9 @@ set -e
 D=$(dirname "$(readlink -f "$0")")
 APORTS=${1:-$(pmbootstrap config aports)}
 
+# upstream archived the first sm-t290 port with these package names; one
+# name per folder is a pmbootstrap rule (details in build/prepare-aports.sh)
+sh "$D/build/prepare-aports.sh" "$APORTS"
 mkdir -p "$APORTS/device/testing"
 # the device package is also copied by the workflow (devices/$DEV/device-*);
 # doing it here keeps `sh devices/samsung-gtowifi/build.sh` working alone
