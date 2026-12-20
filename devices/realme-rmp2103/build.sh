@@ -60,7 +60,8 @@ if [ ! -s "$TARBALL" ]; then
     if [ -n "${GITHUB_TOKEN:-}" ]; then
       curl -fsSL --location-trusted \
         -H "Authorization: Bearer $GITHUB_TOKEN" \
-        -o "$TARBALL.tmp" "$URL" || true
+        -o "/tmp/ksrc.tmp" "$URL" || true
+      [ -s "/tmp/ksrc.tmp" ] && mv "/tmp/ksrc.tmp" "$TARBALL.tmp"
     else
       curl -fsSL -o "/tmp/ksrc.tmp" "$URL" || true
       [ -s "/tmp/ksrc.tmp" ] && mv "/tmp/ksrc.tmp" "$TARBALL.tmp"
