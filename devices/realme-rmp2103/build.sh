@@ -33,14 +33,16 @@ cp -r "$HERE/pmaports/$KERN" "$DEST/$KERN"
 cp "$HERE/kernel/config-realme-rmp2103.aarch64" "$DEST/$KERN/"
 cp "$HERE"/kernel/*.patch "$DEST/$KERN/"
 
+# GitHub sometimes answers 429 when fetching the kernel source. Wait and retry.
+sleep 120
 i=0
 until $PMB checksum "$KERN" "$DEV"; do
   i=$((i + 1))
-  if [ "$i" -ge 5 ]; then
+  if [ "$i" -ge 10 ]; then
     echo "checksum failed after $i tries" >&2
     exit 1
   fi
-  echo "checksum failed (try $i), retrying in 60s" >&2
-  sleep 60
+  echo "checksum failed (try $i), retrying in 120s" >&2
+  sleep 120
 done
 $PMB -y build --arch aarch64 "$KERN" "$DEV"
