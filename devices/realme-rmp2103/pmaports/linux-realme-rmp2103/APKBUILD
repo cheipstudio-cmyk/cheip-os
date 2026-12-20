@@ -1,0 +1,79 @@
+# Kernel config based on: arch/arm64/configs/defconfig + kernel/config-additions
+# of devices/realme-rmp2103 (tested on the tablet in E18..E70 with gcc).
+# Maintainer: vicentolabs <vicentolabs@users.noreply.github.com>
+_flavor="realme-rmp2103"
+pkgname=linux-$_flavor
+pkgver=7.4.0_rc6
+pkgrel=0
+pkgdesc="Mainline kernel for the realme Pad RMP2103 (MediaTek MT6768)"
+arch="aarch64"
+_carch="arm64"
+url="https://github.com/mt6768-mainline/linux"
+license="GPL-2.0-only"
+options="
+	!check
+	!strip
+	!tracedeps
+	pmb:cross-native
+"
+makedepends="
+	bison
+	clang
+	elfutils-dev
+	findutils
+	flex
+	linux-headers
+	lld
+	llvm
+	openssl-dev
+	pahole
+	perl
+	postmarketos-installkernel
+	python3
+	zstd
+"
+
+# Pinned commit of mt6768-mainline/linux, branch cleanup (7.4.0-rc6).
+_tag="3691632d783d102dda1b201378ad84b2cc276d45"
+_config="config-$_flavor.$arch"
+source="
+	https://github.com/mt6768-mainline/linux/archive/$_tag.tar.gz
+	$_config
+	0001-fs-pstore-blk-wait-for-block-device.patch
+	0002-fs-pstore-zone-flush-buffered-log-after-recovery.patch
+	0003-soc-mediatek-mtk-dvfsrc-continue-when-smc-init-fails.patch
+	0004-drm-panel-himax-hx83102-add-realme-rmp2103-hx83.patch
+	0005-backlight-add-sgm37604a-driver.patch
+	0006-input-touchscreen-himax-hx83102e.patch
+	0007-arm64-dts-mediatek-add-realme-rmp2103.patch
+"
+builddir="$srcdir/linux-$_tag"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 HOSTLDFLAGS="-fuse-ld=lld" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	make dtbs_install modules_install zinstall \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot/ \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/"$_flavor"/kernel.release
+}
+
+sha512sums=""

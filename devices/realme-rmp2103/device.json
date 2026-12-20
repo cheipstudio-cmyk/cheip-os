@@ -1,0 +1,27 @@
+{
+  "name": "realme Pad",
+  "codename": "realme-rmp2103",
+  "arch": "aarch64",
+  "chip": "MediaTek MT8786V/CA (Helio G80 tablet SKU), MT6768 platform",
+  "ram": "4 GB",
+  "pmos_device": "realme-rmp2103",
+  "status": "port",
+  "maintainer": "vicentolabs",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "usb",
+    "charging",
+    "wifi",
+    "gpu",
+    "rotation",
+    "bluetooth",
+    "audio",
+    "camera",
+    "suspend",
+    "shell"
+  ],
+  "install": "fastboot",
+  "files": "Read from the tablet itself. 2026-12-13 with adb: model RMP2103, product RMP2103EEA, device RE54C1L1, build RMP2103_11_A.18, Android 11, kernel 4.14.186 vendor, ro.board.platform mt6768, ro.boot.hardware mt8786 revision 11, region EEA/EUEX, dynamic partitions, AVB 1.1, bootloader unlocked (fastboot unlocked=yes, ro.boot.flash.locked=0) and now rooted with Magisk v31.1 on a patched boot image. Hardware confirmed with root on 2026-12-14: display 1200x2000 at 60 Hz, one mode only; panel Himax HX83 with firmware name hx83_hdp_dsi_vdo_txd (video mode), touch Goodix GT9886, main charger SGM41510 at i2c5 0x6b, USB PD controller WT6670F at i2c7 0x37, PMIC mt6358, speaker amps aw881xx and aw883xx on i2c6, NFC on i2c3 0x08, proximity aw9610x SAR, Wi-Fi and Bluetooth on MediaTek MT6631 (no mainline driver). Device tree: devices/realme-rmp2103/mt6768-realme-rmp2103.dts, a draft built on mt6768-mainline/linux branch cleanup (mt6768.dtsi + mt6768-realme-monet.dts) and the stock dts read from dtbo.img. Panel driver to adapt: panel-himax-hx83102.c (video mode). Touch driver: Himax HX83102E on SPI (himax_hx83102e.c). Wi-Fi model RMP2102 will be its own codename realme-rmp2102. Port layout (2026-12-20): postmarketOS device package device-realme-rmp2103 + kernel package linux-realme-rmp2103 (mt6768-mainline/linux pinned commit, kernel/*.patch, kernel/config-realme-rmp2103.aarch64) + build.sh, as the Port images workflow expects. First goal: USB network (172.16.42.1) through the postmarketOS initramfs."
+}
