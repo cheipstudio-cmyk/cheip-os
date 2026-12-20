@@ -43,7 +43,7 @@ mkdir -p "$CACHE"
 TAG=$(sed -n 's/^_tag="\([^"]*\)"/\1/p' "$DEST/$KERN/APKBUILD" | head -n1)
 [ -n "$TAG" ] || { echo "could not read _tag from APKBUILD" >&2; exit 1; }
 TARBALL="$CACHE/$TAG.tar.gz"
-URL="https://github.com/mt6768-mainline/linux/archive/$TAG.tar.gz"
+URL="https://github.com/vicentolabs/cheip-os/releases/download/kernel-source/kernel-mt6768-3691632d.tar.gz"
 if [ ! -s "$TARBALL" ]; then
   i=0
   until [ -s "$TARBALL" ]; do
