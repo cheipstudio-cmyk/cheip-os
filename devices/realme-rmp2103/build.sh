@@ -38,8 +38,11 @@ cp "$HERE"/kernel/*.patch "$DEST/$KERN/"
 #    download it here with the runner token when it is available. A cached
 #    file makes abuild checksum/build skip the network entirely.
 WORK=$($PMB config work)
+echo "WORK=[$WORK]" >&2
 CACHE="$WORK/cache_distfiles"
 mkdir -p "$CACHE"
+ls -ld "$CACHE" >&2
+touch "$CACHE/.wtest" && echo "cache writable" >&2 && rm -f "$CACHE/.wtest"
 TAG=$(sed -n 's/^_tag="\([^"]*\)"/\1/p' "$DEST/$KERN/APKBUILD" | head -n1)
 [ -n "$TAG" ] || { echo "could not read _tag from APKBUILD" >&2; exit 1; }
 TARBALL="$CACHE/$TAG.tar.gz"
@@ -53,18 +56,19 @@ if [ ! -s "$TARBALL" ]; then
       exit 1
     fi
     echo "downloading kernel source (try $i)" >&2
-    rm -f "$TARBALL.tmp"
+    rm -f "$TARBALL.tmp" "/tmp/ksrc.tmp"
     if [ -n "${GITHUB_TOKEN:-}" ]; then
       curl -fsSL --location-trusted \
         -H "Authorization: Bearer $GITHUB_TOKEN" \
         -o "$TARBALL.tmp" "$URL" || true
     else
-      curl -fsSL -o "$TARBALL.tmp" "$URL" || true
+      curl -fsSL -o "/tmp/ksrc.tmp" "$URL" || true
+      [ -s "/tmp/ksrc.tmp" ] && mv "/tmp/ksrc.tmp" "$TARBALL.tmp"
     fi
     if [ -s "$TARBALL.tmp" ]; then
       mv "$TARBALL.tmp" "$TARBALL"
     else
-      rm -f "$TARBALL.tmp"
+      rm -f "$TARBALL.tmp" "/tmp/ksrc.tmp"
       echo "download failed, retrying in 60s" >&2
       sleep 60
     fi
