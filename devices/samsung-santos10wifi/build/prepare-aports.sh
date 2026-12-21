@@ -32,3 +32,22 @@ if ! grep -q '^deviceinfo_initfs_compression=' "$DI/deviceinfo"; then
 fi
 pmbootstrap checksum device-samsung-santos10wifi
 grep -n "initfs_compression" "$DI/deviceinfo"
+
+# The initramfs, on kernel 3.x only (no other device is touched):
+# - losetup --direct-io=on oopses in the loop thread (get_user_pages_fast):
+#   the root never mounts and the tablet sits at the logo
+# - resize_root_partition: parted resizepart on the loop device hangs; the
+#   device package grows the filesystem online instead
+I="$A/main/postmarketos-initramfs"
+if ! grep -q 'cheip: kernel 3.x' "$I/init_functions.sh"; then
+	sed -i '/^\tlocal losetup_args="--show -Pf --direct-io=on"$/a \
+\t# cheip: kernel 3.x oopses with direct I/O on a loop device\
+\tcase "$(uname -r)" in [0-3].*) losetup_args="--show -Pf" ;; esac' "$I/init_functions.sh"
+	sed -i '/^resize_root_partition() {$/a \
+\t# cheip: kernel 3.x: parted resizepart hangs on the loop device\
+\tcase "$(uname -r)" in [0-3].*) echo "Resize root partition: skipped (kernel $(uname -r))"; return ;; esac' "$I/init_functions_2nd.sh"
+	r=$(sed -n 's/^pkgrel=//p' "$I/APKBUILD")
+	sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$I/APKBUILD"
+fi
+grep -c 'cheip: kernel 3.x' "$I/init_functions.sh" "$I/init_functions_2nd.sh"
+pmbootstrap checksum postmarketos-initramfs

@@ -45,24 +45,34 @@ postmarketOS 3.4.34 kernel and builds Cheip OS for 32-bit x86.
 
 ## Kernel 3.4 workarounds
 
-Done in this port's build:
+All in this folder, nothing done by hand:
 
-- gzip initramfs (`prepare-aports.sh`): the kernel has no zstd.
-- `0001-x86-boot-gnu89.patch`: the kernel builds with GCC 15.
-
-Done by hand on the test device, not yet in the build:
-
-- `init_functions.sh` in the initramfs: `losetup` without `--direct-io=on`
-  (the loop thread oopses in `get_user_pages_fast`), and no
-  `resize_root_partition` (`parted resizepart` on a loop device hangs);
-  the root filesystem was grown online once booted.
-- NetworkManager cannot add addresses on this kernel (netlink `EINVAL`):
-  IPv4/IPv6 off in NetworkManager, a dispatcher script runs `udhcpc` on
-  `wlan0` up.
-- `SLINT_SCALE_FACTOR=1.1` in `/var/lib/cheip/shell.env` (1280x800 at 150 ppi).
-- `go_hispeed_load` 60 for the `interactive` governor (it was 99: the shell
-  drew its frames at 800 MHz), from `/etc/local.d`.
+- `build/prepare-aports.sh` (pmaports, before the build):
+  - the kernel source moved to santos10-dev (same tarball, same sha512);
+  - `kernel/0001-x86-boot-gnu89.patch`: the kernel builds with GCC 15;
+  - gzip initramfs: the kernel has no zstd (it reboots at the logo);
+  - `postmarketos-initramfs`, on kernel 3.x only: `losetup` without
+    `--direct-io=on` (the loop thread oopses in `get_user_pages_fast` and the
+    root never mounts), and no `resize_root_partition` (`parted resizepart`
+    on the loop device hangs).
+- `pkg/` (package `cheip-device-samsung-santos10wifi`, updated over the air):
+  - NetworkManager cannot add addresses on this kernel (netlink `EINVAL`):
+    IPv4/IPv6 off in NetworkManager, a dispatcher script runs `udhcpc` on
+    `wlan0` up;
+  - `go_hispeed_load` 60 for the `interactive` governor (it was 99: the
+    shell drew its frames at 800 MHz);
+  - the root filesystem grows online to fill its partition at boot;
+  - `SLINT_SCALE_FACTOR=1.1` (1280x800 at 150 ppi).
 - The framebuffer stays at 32 bpp: the panel does not honour 16 bpp.
+
+## Build
+
+`build.sh <pmaports-dir> <repo-dir>` builds the kernel, the device package
+of pmaports, the firmware package (the port is archived: not on the
+mirror) and the initramfs, for x86. It needs the x86 build of the shared
+system. `build.sh <pmaports-dir> <repo-dir> odin` also installs the image
+(password from `CHEIP_INSTALL_PASSWORD`) and packs `cheip-santos10wifi.tar.md5`
+for the AP slot of Odin.
 
 ## Drawing speed
 
