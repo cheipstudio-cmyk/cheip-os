@@ -23,10 +23,22 @@ pmbootstrap --no-ccache -y install --no-fde --password "$CHEIP_INSTALL_PASSWORD"
 OUT=$(mktemp -d)
 pmbootstrap export "$OUT"
 cd "$OUT"
+# kernel 3.4 boots a gzip initramfs only (zstd: reboot loop at the logo)
+[ "$(head -c 2 "$(readlink -f initramfs)" | od -An -tx1 | tr -d ' ')" = 1f8b ] || {
+	echo "the initramfs is not gzip: device-samsung-santos10wifi is stale" >&2; exit 1; }
 # Odin writes each file to the partition of the same name in the PIT
 cp -L boot.img boot.img.odin && mv boot.img.odin boot.img
-img2simg "$(readlink -f samsung-santos10wifi.img)" system.img
-tar -H ustar -cf cheip-santos10wifi.tar boot.img system.img
-md5sum -t cheip-santos10wifi.tar >> cheip-santos10wifi.tar
+# the export is already an Android sparse image (deviceinfo_flash_sparse):
+# Odin takes it as it is, and img2simg would wrap it a second time
+IMG=$(readlink -f samsung-santos10wifi.img)
+if [ "$(head -c 4 "$IMG" | od -An -tx1 | tr -d ' ')" = 3aff26ed ]; then
+	cp "$IMG" system.img
+else
+	img2simg "$IMG" system.img
+fi
+tar -H ustar --owner=0 --group=0 -cf cheip-santos10wifi.tar boot.img system.img
+SUM=$(md5sum cheip-santos10wifi.tar | cut -d' ' -f1)
+printf '%s  cheip-santos10wifi.tar\n' "$SUM" >> cheip-santos10wifi.tar
 mv cheip-santos10wifi.tar "$REPO/cheip-santos10wifi.tar.md5"
+rm -f boot.img system.img
 echo "$REPO/cheip-santos10wifi.tar.md5"

@@ -33,8 +33,8 @@
             "it": "Prepara il pacchetto per Odin"
           },
           "body": {
-            "en": "From the release, take `samsung-santos10wifi-boot.img` and `samsung-santos10wifi.img.xz`. On Linux or WSL: `xz -d samsung-santos10wifi.img.xz`, `mv samsung-santos10wifi-boot.img boot.img`, `img2simg samsung-santos10wifi.img system.img`, `tar -H ustar -cf cheip.tar boot.img system.img`, `md5sum -t cheip.tar >> cheip.tar`, `mv cheip.tar cheip.tar.md5`. The names boot.img and system.img matter: Odin writes each file to the partition of that name.",
-            "it": "Dalla release prendi `samsung-santos10wifi-boot.img` e `samsung-santos10wifi.img.xz`. Su Linux o WSL: `xz -d samsung-santos10wifi.img.xz`, `mv samsung-santos10wifi-boot.img boot.img`, `img2simg samsung-santos10wifi.img system.img`, `tar -H ustar -cf cheip.tar boot.img system.img`, `md5sum -t cheip.tar >> cheip.tar`, `mv cheip.tar cheip.tar.md5`. I nomi boot.img e system.img contano: Odin scrive ogni file nella partizione con quel nome."
+            "en": "From the release, take `samsung-santos10wifi-boot.img` and `samsung-santos10wifi.img.xz`. On Linux or WSL: `xz -d samsung-santos10wifi.img.xz`, `mv samsung-santos10wifi-boot.img boot.img`, `mv samsung-santos10wifi.img system.img` (it is already a sparse image: no img2simg), `tar -H ustar --owner=0 --group=0 -cf cheip.tar boot.img system.img`, `md5sum -t cheip.tar >> cheip.tar`, `mv cheip.tar cheip.tar.md5`. The names boot.img and system.img matter: Odin writes each file to the partition of that name.",
+            "it": "Dalla release prendi `samsung-santos10wifi-boot.img` e `samsung-santos10wifi.img.xz`. Su Linux o WSL: `xz -d samsung-santos10wifi.img.xz`, `mv samsung-santos10wifi-boot.img boot.img`, `mv samsung-santos10wifi.img system.img` (è già un'immagine sparse: niente img2simg), `tar -H ustar --owner=0 --group=0 -cf cheip.tar boot.img system.img`, `md5sum -t cheip.tar >> cheip.tar`, `mv cheip.tar cheip.tar.md5`. I nomi boot.img e system.img contano: Odin scrive ogni file nella partizione con quel nome."
           }
         },
         {

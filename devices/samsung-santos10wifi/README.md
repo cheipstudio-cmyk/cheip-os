@@ -58,12 +58,18 @@ All in this folder, nothing done by hand:
 - `pkg/` (package `cheip-device-samsung-santos10wifi`, updated over the air):
   - NetworkManager cannot add addresses on this kernel (netlink `EINVAL`):
     IPv4/IPv6 off in NetworkManager, a dispatcher script runs `udhcpc` on
-    `wlan0` up;
+    `wlan0` up; NetworkManager does not apply `ipv4.method` from its
+    defaults, so a boot script sets it to `disabled` on each Wi-Fi profile
+    as it is saved;
   - `go_hispeed_load` 60 for the `interactive` governor (it was 99: the
     shell drew its frames at 800 MHz);
-  - the root filesystem grows online to fill its partition at boot;
+  - the root filesystem grows online to fill its partition at boot (the
+    shell grows the partition on the first boot; the loop device shows the
+    new size from the second boot);
   - `SLINT_SCALE_FACTOR=1.1` (1280x800 at 150 ppi).
 - The framebuffer stays at 32 bpp: the panel does not honour 16 bpp.
+- Known issue: a large transfer over the USB network (tens of MB at full
+  speed) restarts the tablet. Copy big files over Wi-Fi.
 
 ## Build
 

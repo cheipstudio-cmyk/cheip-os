@@ -27,8 +27,12 @@ grep -n "patch" "$K/APKBUILD" | head -20
 # The 3.4 kernel unpacks gzip and lzma initramfs only (RD_GZIP, RD_LZMA),
 # while mkinitfs now defaults to zstd: the tablet reboots in a loop at the logo
 DI=$(dirname "$(ls "$A"/device/*/device-samsung-santos10wifi/deviceinfo | head -n 1)")
-if ! grep -q '^deviceinfo_initfs_compression=' "$DI/deviceinfo"; then
-	printf '\n# kernel 3.4: no zstd initramfs\ndeviceinfo_initfs_compression="gzip"\n' >> "$DI/deviceinfo"
+# (pkgrel goes up too: otherwise pmbootstrap keeps a package built before)
+if ! grep -q 'cheip: kernel 3.4' "$DI/deviceinfo"; then
+	sed -i '/^deviceinfo_initfs_compression=/d' "$DI/deviceinfo"
+	printf '\n# cheip: kernel 3.4 unpacks no zstd initramfs\ndeviceinfo_initfs_compression="gzip"\n' >> "$DI/deviceinfo"
+	r=$(sed -n 's/^pkgrel=//p' "$DI/APKBUILD")
+	sed -i "s/^pkgrel=.*/pkgrel=$((r + 100))/" "$DI/APKBUILD"
 fi
 pmbootstrap checksum device-samsung-santos10wifi
 grep -n "initfs_compression" "$DI/deviceinfo"
