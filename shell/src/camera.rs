@@ -23,6 +23,47 @@ pub struct CamInfo {
     pub model: String,
     /// Largest frame the sensor gives (0 when unknown)
     pub max: (u32, u32),
+    /// The picture inside that frame, when the sensor also sends its border
+    active: Option<Rect>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[repr(C)]
+struct Rect {
+    left: i32,
+    top: i32,
+    width: u32,
+    height: u32,
+}
+
+#[cfg(any(feature = "native", test))]
+impl Rect {
+    // Only map native coordinates when the largest frame includes the full
+    // array. A smaller frame may already be cropped or binned by the sensor.
+    fn borders(self, max: (u32, u32), output: (u32, u32)) -> Option<[i32; 4]> {
+        let (w, h) = max;
+        let (ow, oh) = output;
+        if w <= 8 || h == 0 || ow == 0 || oh == 0 || ow > w || oh > h || self.width == 0 || self.height == 0 {
+            return None;
+        }
+        let left = u32::try_from(self.left).ok()?;
+        let top = u32::try_from(self.top).ok()?;
+        let right = w.checked_sub(left)?.checked_sub(self.width)?;
+        let bottom = h.checked_sub(top)?.checked_sub(self.height)?;
+        // libcamera 0.8 EGL RAW10 projects from (0,0) using the larger
+        // scale factor. Its maximum output excludes eight trailing pixels.
+        // libcamerasrc doesn't identify CPU fallback. This conservative
+        // trim also covers its centred window (four extra pixels at full size).
+        let scale = (ow as f64 / (w - 8) as f64).max(oh as f64 / h as f64).min(1.0);
+        let [l, r, t, b] = [left, right, top, bottom].map(|v| (v as f64 * scale).ceil() as u32);
+        // Keep the shared preview and I420 recording dimensions even.
+        let r = r.checked_add((l + r) % 2)?;
+        let b = b.checked_add((t + b) % 2)?;
+        if l + r >= ow || t + b >= oh || (l | r | t | b) == 0 {
+            return None;
+        }
+        Some([l as i32, r as i32, t as i32, b as i32])
+    }
 }
 
 impl CamInfo {
@@ -60,8 +101,8 @@ pub fn list() -> Vec<CamInfo> {
             .and_then(|c| c.split(|b| *b == 0).next().map(|s| String::from_utf8_lossy(s).to_string()))
             .map(|c| c.rsplit(',').next().unwrap_or("").to_string())
             .unwrap_or_default();
-        let max = max_size(&Path::new("/dev").join(&name)).unwrap_or((0, 0));
-        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max });
+        let (max, active) = max_size(&Path::new("/dev").join(&name)).unwrap_or_default();
+        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max, active });
     }
     let rank = |c: &CamInfo| (c.front, c.lens_label() != "1×", c.id.clone());
     out.sort_by_key(rank);
@@ -76,7 +117,7 @@ fn read_u32(p: &Path) -> Option<u32> {
 
 /// The largest frame size the sensor lists on its pad 0
 #[cfg(feature = "native")]
-fn max_size(dev: &Path) -> Option<(u32, u32)> {
+fn max_size(dev: &Path) -> Option<((u32, u32), Option<Rect>)> {
     use std::os::fd::AsRawFd;
     #[repr(C)]
     #[derive(Default)]
@@ -126,11 +167,35 @@ fn max_size(dev: &Path) -> Option<(u32, u32)> {
             }
         }
     }
-    (best.0 > 0).then_some(best)
+    #[repr(C)]
+    #[derive(Default)]
+    struct Selection {
+        which: u32,
+        pad: u32,
+        target: u32,
+        flags: u32,
+        rect: Rect,
+        stream: u32,
+        reserved: [u32; 7],
+    }
+    const G_SELECTION: u32 = (3 << 30) | ((std::mem::size_of::<Selection>() as u32) << 16) | (0x56 << 8) | 61;
+    const CROP: u32 = 0;
+    const CROP_DEFAULT: u32 = 1;
+    const NATIVE_SIZE: u32 = 3;
+    let selection = |target| {
+        let mut s = Selection { which: WHICH_ACTIVE, target, ..Default::default() };
+        // SAFETY: Selection matches Linux v4l2_subdev_selection on pad 0.
+        (unsafe { libc::ioctl(f.as_raw_fd(), G_SELECTION as _, &mut s) } == 0).then_some(s.rect)
+    };
+    let native = Rect { width: best.0, height: best.1, ..Rect::default() };
+    let active = selection(CROP).filter(|r| {
+        selection(NATIVE_SIZE) == Some(native) && selection(CROP_DEFAULT) == Some(*r) && r.borders(best, best).is_some()
+    });
+    (best.0 > 0).then_some((best, active))
 }
 
 #[cfg(not(feature = "native"))]
-fn max_size(_dev: &Path) -> Option<(u32, u32)> {
+fn max_size(_dev: &Path) -> Option<((u32, u32), Option<Rect>)> {
     None
 }
 
@@ -146,6 +211,47 @@ pub fn flip_method(deg: u32, mirror: bool) -> &'static str {
         (180, true) => "vertical-flip",
         _ => "upper-right-diagonal",
     }
+}
+
+/// Turn an RGBA frame `deg` clockwise, then mirror it left-right if asked.
+/// In small squares: a quarter turn that walks whole lines misses the cache
+/// at every pixel, and on a slow CPU that alone held the preview at 4 fps.
+pub fn turn(w: u32, h: u32, rgba: Vec<u8>, deg: u32, mirror: bool) -> (u32, u32, Vec<u8>) {
+    let deg = deg % 360;
+    let (sw, sh) = (w as usize, h as usize);
+    if (deg == 0 && !mirror) || sw == 0 || sh == 0 || rgba.len() != sw * sh * 4 {
+        return (w, h, rgba);
+    }
+    let (dw, dh) = if deg == 90 || deg == 270 { (sh, sw) } else { (sw, sh) };
+    // the source pixel of the top left corner, and the steps from there to
+    // the next one on the right and to the one below
+    let (iw, ih) = (sw as isize, sh as isize);
+    let (mut first, mut right, down) = match deg {
+        90 => ((ih - 1) * iw, -iw, 1),
+        180 => (ih * iw - 1, -1, -iw),
+        270 => (iw - 1, iw, -1),
+        _ => (0, 1, iw),
+    };
+    if mirror {
+        first += right * (dw as isize - 1);
+        right = -right;
+    }
+    let mut out = vec![0u8; rgba.len()];
+    const B: usize = 16;
+    for by in (0..dh).step_by(B) {
+        for bx in (0..dw).step_by(B) {
+            let ex = (bx + B).min(dw);
+            for y in by..(by + B).min(dh) {
+                let mut from = first + right * bx as isize + down * y as isize;
+                for px in out[(y * dw + bx) * 4..(y * dw + ex) * 4].chunks_exact_mut(4) {
+                    let i = from as usize * 4;
+                    px.copy_from_slice(&rgba[i..i + 4]);
+                    from += right;
+                }
+            }
+        }
+    }
+    (dw as u32, dh as u32, out)
 }
 
 /// ~/Pictures/IMG_20261207_153012.jpg (a _2, _3... when taken in the same second)
@@ -237,7 +343,7 @@ pub use real::{Preview, Rec, Still};
 
 #[cfg(feature = "native")]
 mod real {
-    use super::{flip_method, CamInfo};
+    use super::{flip_method, turn, CamInfo};
     use crate::media;
     use gstreamer as gst;
     use gstreamer::prelude::*;
@@ -253,6 +359,25 @@ mod real {
         let src = make("libcamerasrc")?;
         src.set_property("camera-name", &cam.id);
         Ok(src)
+    }
+
+    // Crop in sensor orientation, before either rotation or the recording tee.
+    fn picture(pipe: &gst::Pipeline, cam: &CamInfo, w: u32, h: u32) -> Result<gst::Element, String> {
+        let src = source(cam)?;
+        let caps = make("capsfilter")?;
+        caps.set_property("caps", rgba_caps(w, h));
+        pipe.add_many([&src, &caps]).map_err(|e| e.to_string())?;
+        src.link(&caps).map_err(|e| e.to_string())?;
+        let Some(edges) = cam.active.and_then(|r| r.borders(cam.max, (w, h))) else {
+            return Ok(caps);
+        };
+        let crop = make("videocrop")?;
+        for (name, pixels) in ["left", "right", "top", "bottom"].into_iter().zip(edges) {
+            crop.set_property(name, pixels);
+        }
+        pipe.add(&crop).map_err(|e| e.to_string())?;
+        caps.link(&crop).map_err(|e| e.to_string())?;
+        Ok(crop)
     }
 
     fn rgba_caps(w: u32, h: u32) -> gst::Caps {
@@ -308,13 +433,12 @@ mod real {
                 return Err("GStreamer not available".into());
             }
             let pipe = gst::Pipeline::new();
-            let src = source(cam)?;
-            let caps = make("capsfilter")?;
-            caps.set_property("caps", rgba_caps(1280, 960));
-            let flip = make("videoflip")?;
-            flip.set_property_from_str("method", flip_method(rot, mirror));
-            let sink = appsink(on_frame);
-            pipe.add_many([&src, &caps, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+            let picture = picture(&pipe, cam, 1280, 960)?;
+            let sink = appsink(move |w, h, data| {
+                let (w, h, data) = turn(w, h, data, rot, mirror);
+                on_frame(w, h, data)
+            });
+            pipe.add(&sink).map_err(|e| e.to_string())?;
             let recording = rec.is_some();
             if let Some(r) = rec {
                 let tee = make("tee")?;
@@ -333,14 +457,19 @@ mod real {
                 let enc = make("openh264enc")?;
                 enc.set_property("bitrate", 8_000_000u32);
                 enc.set_property_from_str("complexity", "low");
+                let cores = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4);
+                enc.set_property("multi-thread", cores as u32);
+                enc.set_property_from_str("slice-mode", "auto");
                 let parse = make("h264parse")?;
                 let mux = make("mp4mux")?;
                 let file = make("filesink")?;
                 file.set_property("location", r.path.to_string_lossy().to_string());
                 pipe.add_many([&tee, &q1, &q2, &vflip, &conv, &i420, &enc, &parse, &mux, &file]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&src, &caps, &tee]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&tee, &q1, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
-                gst::Element::link_many([&tee, &q2, &vflip, &conv, &i420, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&picture, &tee]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&tee, &q1, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+                // turned after the conversion: videoflip is several times
+                // faster on I420 planes than on RGBA
+                gst::Element::link_many([&tee, &q2, &conv, &i420, &vflip, &enc, &parse, &mux]).map_err(|e| e.to_string())?;
                 mux.link(&file).map_err(|e| e.to_string())?;
                 if r.audio {
                     let asrc = make("alsasrc")?;
@@ -354,7 +483,7 @@ mod real {
                     gst::Element::link_many([&asrc, &aconv, &ares, &acaps, &aq, &aenc, &mux]).map_err(|e| e.to_string())?;
                 }
             } else {
-                gst::Element::link_many([&src, &caps, &flip, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+                gst::Element::link_many([&picture, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             }
             pipe.set_state(gst::State::Playing).map_err(|e| format!("camera did not start: {e}"))?;
             Ok(Preview { pipe, recording, started: Instant::now() })
@@ -416,12 +545,10 @@ mod real {
 
         fn try_size(cam: &CamInfo, w: u32, h: u32, settle: u32) -> Result<(u32, u32, Vec<u8>), String> {
             let pipe = gst::Pipeline::new();
-            let src = source(cam)?;
-            let caps = make("capsfilter")?;
-            caps.set_property("caps", rgba_caps(w, h));
+            let picture = picture(&pipe, cam, w, h)?;
             let sink = gst_app::AppSink::builder().max_buffers(2).drop(true).sync(false).build();
-            pipe.add_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
-            gst::Element::link_many([&src, &caps, sink.upcast_ref()]).map_err(|e| e.to_string())?;
+            pipe.add(&sink).map_err(|e| e.to_string())?;
+            gst::Element::link_many([&picture, sink.upcast_ref()]).map_err(|e| e.to_string())?;
             let stop = |p: &gst::Pipeline| {
                 let _ = p.set_state(gst::State::Null);
             };
@@ -453,5 +580,50 @@ mod real {
             stop(&pipe);
             frame.ok_or_else(|| format!("{w}x{h}: no frame"))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{turn, Rect};
+    use image::imageops::{flip_horizontal, rotate180, rotate270, rotate90};
+
+    #[test]
+    fn turn_matches_the_image_crate() {
+        // sizes that do not fill the last square
+        for (w, h) in [(37u32, 21u32), (16, 48), (1, 5)] {
+            let src = image::RgbaImage::from_fn(w, h, |x, y| image::Rgba([x as u8, y as u8, (x * y) as u8, 255]));
+            for deg in [0, 90, 180, 270] {
+                for mirror in [false, true] {
+                    let want = match deg {
+                        90 => rotate90(&src),
+                        180 => rotate180(&src),
+                        270 => rotate270(&src),
+                        _ => src.clone(),
+                    };
+                    let want = if mirror { flip_horizontal(&want) } else { want };
+                    let (gw, gh, got) = turn(w, h, src.clone().into_raw(), deg, mirror);
+                    assert_eq!((gw, gh), want.dimensions(), "{w}x{h} {deg} {mirror}");
+                    assert_eq!(got, want.into_raw(), "{w}x{h} {deg} {mirror}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn turn_leaves_a_bad_frame_alone() {
+        assert_eq!(turn(4, 4, vec![1, 2, 3], 90, false), (4, 4, vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn active_picture_borders() {
+        let full = (4080, 3028);
+        let active = Rect { left: 48, top: 2, width: 4032, height: 3024 };
+        assert_eq!(active.borders(full, (4072, 3028)), Some([48, 0, 2, 2]));
+        assert_eq!(active.borders(full, (1280, 960)), Some([16, 0, 1, 1]));
+        assert_eq!(Rect { left: -1, ..active }.borders(full, full), None);
+        assert_eq!(Rect { width: 4080, ..active }.borders(full, full), None);
+        assert_eq!(Rect { width: 4080, height: 3028, ..Rect::default() }.borders(full, full), None);
+        assert_eq!(Rect { left: 8, top: 8, width: 3264, height: 2448 }.borders((3264, 2448), (1280, 960)), None);
     }
 }
