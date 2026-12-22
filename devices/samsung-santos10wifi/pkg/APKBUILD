@@ -1,7 +1,7 @@
 # Device fixes for Cheip OS on the Galaxy Tab 3 10.1 Wi-Fi (GT-P5210, santos10wifi)
 pkgname=cheip-device-samsung-santos10wifi
 pkgver=0.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Cheip OS: Galaxy Tab 3 10.1 Wi-Fi (samsung-santos10wifi) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"

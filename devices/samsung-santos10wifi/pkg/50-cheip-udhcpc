@@ -6,7 +6,9 @@ PID=/run/udhcpc.$IFACE.pid
 case "$ACTION" in
 up)
 	[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null
-	udhcpc -i "$IFACE" -b -p "$PID" -s /usr/share/udhcpc/default.script -x hostname:"$(hostname)" >/dev/null 2>&1
+	# a round of 4 tries 2 s apart, then 3 s of pause (not 20): after a
+	# reconnection the first requests often get no answer
+	udhcpc -i "$IFACE" -b -t 4 -T 2 -A 3 -p "$PID" -s /usr/share/udhcpc/default.script -x hostname:"$(hostname)" >/dev/null 2>&1
 	;;
 down|pre-down)
 	[ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null
