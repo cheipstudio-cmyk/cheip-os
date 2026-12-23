@@ -1,0 +1,31 @@
+# Reference: <https://postmarketos.org/devicepkg>
+# Device package of the realme Pad RMP2103 (MT8786 / MT6768) for postmarketOS.
+maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
+pkgname=device-realme-rmp2103
+pkgdesc="realme Pad RMP2103 (LTE)"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-realme-rmp2103
+	mkbootimg
+	postmarketos-base
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums=""

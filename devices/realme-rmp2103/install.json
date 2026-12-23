@@ -1,0 +1,62 @@
+{
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)",
+        "es": "Instalar en la memoria interna (fastboot)"
+      },
+      "summary": {
+        "en": "Draft: replaces Android on the tablet. Not tested on a tablet yet. Make a full backup first.",
+        "es": "Borrador: reemplaza Android en la tablet. Sin probar todavía. Haz una copia de seguridad completa antes."
+      },
+      "requirements": {
+        "en": [
+          "The bootloader unlocked",
+          "A USB data cable, fastboot on the computer",
+          "The stock firmware of the tablet saved somewhere safe",
+          "The bootloader must accept the images: this device has no lk2nd"
+        ],
+        "es": [
+          "Bootloader desbloqueado",
+          "Cable USB de datos y fastboot en el ordenador",
+          "El firmware de fábrica de la tablet guardado en un sitio seguro",
+          "El cargador debe aceptar las imágenes: este modelo no tiene lk2nd"
+        ]
+      },
+      "steps": [
+        {
+          "title": { "en": "Start fastboot", "es": "Entrar en fastboot" },
+          "body": {
+            "en": "With the tablet on, run `adb reboot bootloader`.",
+            "es": "Con la tablet encendida, ejecuta `adb reboot bootloader`."
+          }
+        },
+        {
+          "title": { "en": "Write the boot image", "es": "Escribir la imagen de arranque" },
+          "body": {
+            "en": "`fastboot flash boot boot.img`",
+            "es": "`fastboot flash boot boot.img`"
+          }
+        },
+        {
+          "title": { "en": "Write the system image", "es": "Escribir la imagen del sistema" },
+          "body": {
+            "en": "`fastboot flash userdata realme-rmp2103.img`",
+            "es": "`fastboot flash userdata realme-rmp2103.img`"
+          }
+        },
+        {
+          "title": { "en": "Start the tablet", "es": "Encender la tablet" },
+          "body": {
+            "en": "`fastboot reboot`. The first boot takes about a minute.",
+            "es": "`fastboot reboot`. El primer arranque tarda alrededor de un minuto."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Write the stock boot image back: `fastboot flash boot boot.img` from the firmware backup.",
+        "es": "Vuelve a escribir la imagen de arranque de fábrica: `fastboot flash boot boot.img` de la copia de seguridad."
+      }
+    }
+  }
+}
