@@ -1,0 +1,11 @@
+name: tmp sign trial
+on: {push: {branches: [tmp-sign]}}
+permissions: {contents: read, actions: read}
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: device-packages, path: device-packages, run-id: 51416826675, github-token: "${{ github.token }}"}
+      - run: bash -x tools/try_device_signing.sh device-packages
