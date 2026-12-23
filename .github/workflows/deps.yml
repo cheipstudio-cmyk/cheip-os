@@ -25,14 +25,15 @@ jobs:
       - name: apk works out the packages
         run: |
           # our own packages and the ones only postmarketOS has are left out
-          D=$(for f in cheip-shell postmarketos-ui-cheip; do sed -n 's/^depends="\(.*\)"$/\1/p' packaging/$f/APKBUILD; done | tr ' ' '\n' | grep -vE '^(cheip-|postmarketos-|!|$)' | sort -u | tr '\n' ' ')
+          D=$(for f in cheip-shell postmarketos-ui-cheip; do (cd packaging/$f && bash -c '. ./APKBUILD; echo $depends'); done | tr ' ' '\n' | grep -vE '^(cheip-|postmarketos-|!|$)' | sort -u | tr '\n' ' ')
           echo "$D"
           docker run --rm -e D="$D" -e A=${{ matrix.arch }} alpine:edge sh -c '
             M=https://dl-cdn.alpinelinux.org/alpine/edge
             mkdir -p /r/etc/apk && cp -r /etc/apk/keys /r/etc/apk/
             cp /usr/share/apk/keys/$A/* /r/etc/apk/keys/ 2>/dev/null || true
-            apk --root /r --arch $A --initdb -X $M/main -X $M/community -X $M/testing update
+            apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing add --initdb
             # a name Alpine does not have comes from postmarketOS: reported, not an error
             ok=""; for p in $D; do n=${p%%[<>=~]*}; if [ -n "$(apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing search -x "$n" 2>/dev/null)" ]; then ok="$ok $p"; else echo "::notice::not in Alpine: $p"; fi; done
             apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing add --simulate alpine-base $ok > /tmp/o 2>&1; rc=$?
-            tail -25 /tmp/o; exit $rc'
+            apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing add --simulate alpine-base $(echo $ok | sed "s/ xclip / /") 2>&1 | grep -v Installing | sed "s/^/NOXCLIP /"; #tmp
+            tail -25 /tmp/o; echo "packages: $(grep -c Installing /tmp/o)"; exit $rc'
