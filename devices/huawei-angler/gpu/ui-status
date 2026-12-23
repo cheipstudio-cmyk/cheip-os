@@ -1,0 +1,65 @@
+#!/bin/sh
+set -u
+G=/angler-gpu
+echo "root=$(awk '$2=="/" {print $3}' /proc/mounts)"
+echo "usb=$(cat /sys/class/udc/*/state)"
+up=$(cut -d. -f1 /proc/uptime)
+echo "uptime=$up"
+echo "driver=$(basename "$(readlink /sys/class/drm/card0/device/driver)")"
+echo "watchdog=$(pidof watchdog)"
+if [ -r /sys/class/backlight/angler/device/stats ]; then
+	echo "kicks-packets-errors=$(cat /sys/class/backlight/angler/device/stats)"
+else
+	echo "kicker=$(pidof mem)"
+fi
+if [ -e /sys/class/net/wlan0 ] && [ "$(basename "$(readlink /sys/class/net/wlan0/device/driver)")" = brcmfmac ]; then
+	echo wifi=wlan0
+fi
+fw=$G/lib/firmware
+if [ "$(cat /sys/module/firmware_class/parameters/path)" = "$fw" ] &&
+   [ -s "$fw/brcm/brcmfmac4358-pcie.bin" ] &&
+   [ -s "$fw/brcm/brcmfmac4358-pcie.huawei,angler.txt" ] &&
+   [ -s "$fw/regulatory.db" ] && [ -s "$fw/regulatory.db.p7s" ]; then
+	echo wifi-firmware=ready
+fi
+[ ! -r /sys/class/rtc/rtc0/since_epoch ] || echo rtc=present
+[ ! -x /usr/local/sbin/angler-rtc ] || echo rtc-helper=present
+[ ! -e /sys/class/bluetooth/hci0 ] || echo bluetooth=hci0
+grep -q 'Angler PMI8994 vibrator' /proc/bus/input/devices && echo haptics=present
+for color in red green blue; do
+	for led in /sys/class/leds/*"$color":indicator*; do
+		[ ! -e "$led" ] || echo "led=$color"
+	done
+done
+grep -E 'A53 nominal=|target' /var/log/angler-cpufreq.log 2>/dev/null |tail -2
+cat "$G/result"
+pid=$(pidof cheip-shell) || exit 0
+case "$pid" in *" "*) exit 1 ;; esac
+echo "shell=$pid"
+tr '\000' '\n' <"/proc/$pid/environ" |grep -E '^SLINT_(BACKEND|SCALE_FACTOR)='
+for n in gpu-ui-started gpu-ui-fails; do
+	echo "$n=$(cat /run/user/1000/$n 2>/dev/null)"
+done
+for fd in /proc/"$pid"/fd/*; do
+	case "$(readlink "$fd")" in
+	/dev/dri/*)
+		echo "drm=$(readlink "$fd")"
+		grep -E '^drm-(driver|engine-gpu|resident-|memory-)' "/proc/$pid/fdinfo/${fd##*/}"
+		;;
+	esac
+done
+file=/var/log/cheip-shell.log
+offset=$(cat "$G/log-offset")
+if [ -f "$file" ]; then
+	[ "$(wc -c <"$file")" -ge "$offset" ] || offset=0
+	renderer=$(tail -c "+$((offset + 1))" "$file" |
+		grep -E 'Using (FemtoVG OpenGL|Software) renderer' |tail -1)
+	echo "${renderer:-renderer=pending}"
+	case "$renderer" in
+	*"Using FemtoVG OpenGL renderer"*)
+		[ -f "$G/gl-$pid" ] || echo "$up" >"$G/gl-$pid"
+		echo "gl-first-seen=$(cat "$G/gl-$pid")" ;;
+	esac
+fi
+awk -v pid="$pid" '$2==pid {print "client=" $2 " master=" $4}' /sys/kernel/debug/dri/0/clients
+grep -E '^[[:space:]]*(active=|enable=|mode: ")' /sys/kernel/debug/dri/0/state |head -4

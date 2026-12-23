@@ -1,0 +1,274 @@
+From: Cheip OS angler port
+Subject: [PATCH] drm: msm: bring up A430 patch 1 on the fixed Angler power domain
+
+Use the GPU node for SRAM lookup. Require graphics memory and an
+IOMMU address space for this revision, including headless mode with
+simpledrm. Offset zero is valid. The shared supplier holds the EBI and
+OCMEMGX votes. Bound the SP/TP transition before loading microcode.
+Keep the first fixed OPP active for this opt-in target. Enable CP and
+fence diagnostics only when the test requests a430_diag=1.
+
+--- a/drivers/gpu/drm/msm/adreno/a4xx_catalog.c
++++ b/drivers/gpu/drm/msm/adreno/a4xx_catalog.c
+@@ -32,7 +32,7 @@
+ 		.inactive_period = DRM_MSM_INACTIVE_PERIOD,
+ 		.init  = a4xx_gpu_init,
+ 	}, {
+-		.chip_ids = ADRENO_CHIP_IDS(0x04030002),
++		.chip_ids = ADRENO_CHIP_IDS(0x04030001, 0x04030002),
+ 		.family = ADRENO_4XX,
+ 		.revn  = 430,
+ 		.fw = {
+--- a/drivers/gpu/drm/msm/adreno/adreno_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/adreno_gpu.c
+@@ -1130,7 +1130,7 @@
+ 
+ void adreno_gpu_ocmem_cleanup(struct adreno_ocmem *adreno_ocmem)
+ {
+-	if (adreno_ocmem && adreno_ocmem->base)
++	if (adreno_ocmem && adreno_ocmem->hdl)
+ 		ocmem_free(adreno_ocmem->ocmem, OCMEM_GRAPHICS,
+ 			   adreno_ocmem->hdl);
+ }
+--- a/drivers/gpu/drm/msm/adreno/adreno_device.c
++++ b/drivers/gpu/drm/msm/adreno/adreno_device.c
+@@ -118,7 +118,11 @@
+ 		goto err_put_rpm;
+ 	}
+ 
+-	pm_runtime_put_autosuspend(&pdev->dev);
++	/* The first MSM8994 operating point cannot collapse independently
++	 * of the shared GPU translation contexts.
++	 */
++	if (adreno_gpu->chip_id != 0x04030001)
++		pm_runtime_put_autosuspend(&pdev->dev);
+ 
+ #ifdef CONFIG_DEBUG_FS
+ 	if (gpu->funcs->debugfs_init) {
+@@ -264,13 +268,13 @@
+ 	.unbind = adreno_unbind,
+ };
+ 
+-static void adreno_device_register_headless(void)
++static void adreno_device_register_headless(struct device *parent)
+ {
+ 	/* on imx5, we don't have a top-level mdp/dpu node
+ 	 * this creates a dummy node for the driver for that case
+ 	 */
+ 	struct platform_device_info dummy_info = {
+-		.parent = NULL,
++		.parent = parent,
+ 		.name = "msm",
+ 		.id = -1,
+ 		.res = NULL,
+@@ -286,13 +290,17 @@
+ {
+ 
+ 	int ret;
++	bool headless = of_property_read_bool(pdev->dev.of_node, "qcom,headless");
++
++	if (headless && !device_iommu_mapped(&pdev->dev))
++		return dev_err_probe(&pdev->dev, -ENODEV, "headless GPU requires an IOMMU\n");
+ 
+ 	ret = component_add(&pdev->dev, &a3xx_ops);
+ 	if (ret)
+ 		return ret;
+ 
+-	if (of_device_is_compatible(pdev->dev.of_node, "amd,imageon"))
+-		adreno_device_register_headless();
++	if (of_device_is_compatible(pdev->dev.of_node, "amd,imageon") || headless)
++		adreno_device_register_headless(headless ? &pdev->dev : NULL);
+ 
+ 	return 0;
+ }
+--- a/drivers/gpu/drm/msm/adreno/a4xx_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/a4xx_gpu.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /* Copyright (c) 2014 The Linux Foundation. All rights reserved.
+  */
++#include <linux/iopoll.h>
+ #include "a4xx_gpu.h"
+ 
+ #define A4XX_INT0_MASK \
+@@ -21,6 +22,60 @@
+ extern bool hang_debug;
+ static void a4xx_dump(struct msm_gpu *gpu);
+ static bool a4xx_idle(struct msm_gpu *gpu);
++
++/* Opt-in only for the disposable two-submit VN2 test. */
++static bool a430_diag;
++module_param(a430_diag, bool, 0400);
++MODULE_PARM_DESC(a430_diag, "Trace A430.1 CP startup and fence progress");
++
++static bool a430_tracing(struct msm_gpu *gpu)
++{
++	return a430_diag && to_adreno_gpu(gpu)->chip_id == 0x04030001;
++}
++
++static void a430_snapshot(struct msm_gpu *gpu, const char *phase, u32 seqno)
++{
++	struct msm_ringbuffer *ring = gpu->rb[0];
++
++	dev_info(&gpu->pdev->dev,
++		 "A430 %s rptr=%u wptr=%u sw_wptr=%u RBBM_STATUS=%08x INT=%08x seqno=%u fence=%u\n",
++		 phase, gpu_read(gpu, REG_A4XX_CP_RB_RPTR),
++		 gpu_read(gpu, REG_A4XX_CP_RB_WPTR), get_wptr(ring),
++		 gpu_read(gpu, REG_A4XX_RBBM_STATUS),
++		 gpu_read(gpu, REG_A4XX_RBBM_INT_0_STATUS),
++		 seqno, ring->memptrs->fence);
++}
++
++static bool a430_wait_me(struct msm_gpu *gpu)
++{
++	struct msm_ringbuffer *ring = gpu->rb[0];
++	u32 rptr;
++	bool idle;
++
++	a430_snapshot(gpu, "CP_ME_INIT flushed", 0);
++	/* Give the first fetch two extra seconds before the usual idle check. */
++	if (read_poll_timeout(gpu_read, rptr, rptr == get_wptr(ring),
++			      100, 2000000, false, gpu, REG_A4XX_CP_RB_RPTR))
++		a430_snapshot(gpu, "CP_ME_INIT still pending", 0);
++	idle = a4xx_idle(gpu);
++	a430_snapshot(gpu, idle ? "CP_ME_INIT idle" : "CP_ME_INIT failed", 0);
++	return idle;
++}
++
++static void a430_sample_fence(struct msm_gpu *gpu, u32 seqno)
++{
++	struct msm_ringbuffer *ring = gpu->rb[0];
++	u32 fence;
++	int ret;
++
++	a430_snapshot(gpu, "submit", seqno);
++	/* Observe the GPU write without signalling or retiring the fence.
++	 * Bound time under gpu->lock. Normal IRQ and hangcheck still apply.
++	 */
++	ret = read_poll_timeout(READ_ONCE, fence, fence == seqno,
++				100, 10000, false, ring->memptrs->fence);
++	a430_snapshot(gpu, ret ? "fence pending" : "fence observed", seqno);
++}
+ 
+ static void a4xx_submit(struct msm_gpu *gpu, struct msm_gem_submit *submit)
+ {
+@@ -67,6 +122,9 @@
+ 	OUT_RING(ring, submit->seqno);
+ 
+ 	adreno_flush(gpu, ring, REG_A4XX_CP_RB_WPTR);
++	/* Recovery replays submits with the ring spinlock and IRQs off. */
++	if (a430_tracing(gpu) && !irqs_disabled())
++		a430_sample_fence(gpu, submit->seqno);
+ }
+ 
+ /*
+@@ -157,6 +215,9 @@
+ {
+ 	struct msm_ringbuffer *ring = gpu->rb[0];
+ 
++	if (a430_tracing(gpu))
++		a430_snapshot(gpu, "CP_ME_INIT begin", 0);
++
+ 	OUT_PKT3(ring, CP_ME_INIT, 17);
+ 	OUT_RING(ring, 0x000003f7);
+ 	OUT_RING(ring, 0x00000000);
+@@ -177,6 +238,8 @@
+ 	OUT_RING(ring, 0x00000000);
+ 
+ 	adreno_flush(gpu, ring, REG_A4XX_CP_RB_WPTR);
++	if (a430_tracing(gpu))
++		return a430_wait_me(gpu);
+ 	return a4xx_idle(gpu);
+ }
+ 
+@@ -341,6 +404,9 @@
+ 	for (i = 1; i < len; i++)
+ 		gpu_write(gpu, REG_A4XX_CP_PFP_UCODE_DATA, ptr[i]);
+ 
++	if (adreno_gpu->chip_id == 0x04030001)
++		dev_info(&gpu->pdev->dev, "Loaded firmware a420_pm4.fw and a420_pfp.fw\n");
++
+ 	/* clear ME_HALT to start micro engine */
+ 	gpu_write(gpu, REG_A4XX_CP_ME_CNTL, 0);
+ 
+@@ -405,6 +471,14 @@
+ 
+ 	status = gpu_read(gpu, REG_A4XX_RBBM_INT_0_STATUS);
+ 	DBG("%s: Int status %08x", gpu->name, status);
++	if (a430_tracing(gpu)) {
++		u32 errors = status & A4XX_INT0_MASK & ~(A4XX_INT0_CACHE_FLUSH_TS |
++			A4XX_INT0_CP_IB1_INT | A4XX_INT0_CP_IB2_INT | A4XX_INT0_CP_RB_INT);
++
++		dev_info_ratelimited(&gpu->pdev->dev,
++				     "A430 IRQ status=%08x errors=%08x fence=%u\n",
++				     status, errors, gpu->rb[0]->memptrs->fence);
++	}
+ 
+ 	if (status & A4XX_INT0_CP_REG_PROTECT_FAULT) {
+ 		uint32_t reg = gpu_read(gpu, REG_A4XX_CP_PROTECT_STATUS);
+@@ -581,27 +655,24 @@
+ 		unsigned int reg;
+ 		/* Set the default register values; set SW_COLLAPSE to 0 */
+ 		gpu_write(gpu, REG_A4XX_RBBM_POWER_CNTL_IP, 0x778000);
+-		do {
+-			udelay(5);
+-			reg = gpu_read(gpu, REG_A4XX_RBBM_POWER_STATUS);
+-		} while (!(reg & A4XX_RBBM_POWER_CNTL_IP_SP_TP_PWR_ON));
++		ret = read_poll_timeout(gpu_read, reg,
++					reg != U32_MAX && (reg & A4XX_RBBM_POWER_CNTL_IP_SP_TP_PWR_ON),
++					5, 2000, true, gpu, REG_A4XX_RBBM_POWER_STATUS);
++		if (ret) {
++			msm_gpu_pm_suspend(gpu);
++			return ret;
++		}
+ 	}
+ 	return 0;
+ }
+ 
+ static int a4xx_pm_suspend(struct msm_gpu *gpu) {
+ 	struct adreno_gpu *adreno_gpu = to_adreno_gpu(gpu);
+-	int ret;
+-
+-	ret = msm_gpu_pm_suspend(gpu);
+-	if (ret)
+-		return ret;
+-
+ 	if (adreno_is_a430(adreno_gpu)) {
+ 		/* Set the default register values; set SW_COLLAPSE to 1 */
+ 		gpu_write(gpu, REG_A4XX_RBBM_POWER_CNTL_IP, 0x778001);
+ 	}
+-	return 0;
++	return msm_gpu_pm_suspend(gpu);
+ }
+ 
+ static int a4xx_get_timestamp(struct msm_gpu *gpu, uint64_t *value)
+@@ -688,10 +759,16 @@
+ 							     a4xx_registers;
+ 
+ 	/* if needed, allocate gmem: */
+-	ret = adreno_gpu_ocmem_init(dev->dev, adreno_gpu,
++	ret = adreno_gpu_ocmem_init(&pdev->dev, adreno_gpu,
+ 				    &a4xx_gpu->ocmem);
+ 	if (ret)
+ 		goto fail;
++
++	if (adreno_gpu->chip_id == 0x04030001 &&
++	    (!a4xx_gpu->ocmem.hdl || !gpu->aspace || gpu->fast_rate != 180000000)) {
++		ret = -ENODEV;
++		goto fail;
++	}
+ 
+ 	adreno_gpu->uche_trap_base = 0xffff0000ffff0000ull;
+ 
+@@ -710,6 +787,11 @@
+ 		}
+ 	}
+ 
++	if (adreno_gpu->chip_id == 0x04030001) {
++		dev_info(&pdev->dev, "Adreno A430.1 ready at 180 MHz with IOMMU and GMEM\n");
++		return gpu;
++	}
++
+ 	icc_path = devm_of_icc_get(&pdev->dev, "gfx-mem");
+ 	if (IS_ERR(icc_path)) {
+ 		ret = PTR_ERR(icc_path);

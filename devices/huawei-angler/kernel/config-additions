@@ -1,0 +1,54 @@
+# Merged on top of the pmaports config of linux-postmarketos-qcom-msm8994 (6.16)
+# Screen: the bootloader's framebuffer, read by simpledrm until MDSS/DSI are upstream
+# CONFIG_FB_SIMPLE is not set
+CONFIG_DRM=y
+CONFIG_DRM_SIMPLEDRM=y
+CONFIG_DRM_FBDEV_EMULATION=y
+# USB gadget (network + serial console) for bring-up from a computer
+CONFIG_USB_LIBCOMPOSITE=y
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_ECM=y
+CONFIG_USB_CONFIGFS_NCM=y
+CONFIG_USB_CONFIGFS_ACM=y
+CONFIG_USB_F_ECM=y
+CONFIG_USB_F_ACM=y
+CONFIG_USB_U_ETHER=y
+CONFIG_USB_U_SERIAL=y
+# The display refresh and the clock tools poke MDP/PLL registers from userspace
+# CONFIG_STRICT_DEVMEM is not set
+# CONFIG_IO_STRICT_DEVMEM is not set
+# Kernel log kept in RAM across a reset (lk2nd passes the region on)
+CONFIG_PSTORE=y
+CONFIG_PSTORE_RAM=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
+# PM8994 PMIC watchdog: the only reset that works (PS_HOLD does not)
+CONFIG_PM8916_WATCHDOG=y
+CONFIG_REGULATOR_QCOM_SMD_RPM=y
+CONFIG_INPUT_EVDEV=y
+# Touchscreen: Synaptics S3718AR over RMI4 on blsp1_i2c2
+CONFIG_RMI4_CORE=y
+CONFIG_RMI4_I2C=y
+CONFIG_RMI4_F11=y
+CONFIG_RMI4_F12=y
+CONFIG_RMI4_F55=y
+# PMI8994 charger (SMBCHG) and fuel gauge
+CONFIG_CHARGER_QCOM_SMBCHG=y
+CONFIG_BATTERY_QCOM_PMI8994_FG=y
+# Wi-Fi: BCM4358 on PCIe RC1, built in so it probes from the initramfs
+CONFIG_PCIE_QCOM=y
+CONFIG_PHY_QCOM_QMP=y
+CONFIG_PHY_QCOM_QMP_PCIE=y
+CONFIG_RFKILL=y
+CONFIG_CFG80211=y
+CONFIG_BRCMFMAC=y
+CONFIG_BRCMFMAC_PCIE=y
+# CONFIG_FW_LOADER_USER_HELPER_FALLBACK is not set
+
+# kernel/everyday.sh adds the verified RTC, haptics, RGB, Bluetooth and
+# modular CCI fragments on rootfs boots. Leave CAMSS and ADSP experiments out.
+# CONFIG_VIDEO_QCOM_CAMSS is not set
+# CONFIG_QCOM_Q6V5_PAS is not set
+
+# Driver core debugging logs a line per drawn frame through the OPP table
+# CONFIG_DEBUG_DRIVER is not set
