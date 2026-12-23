@@ -234,6 +234,9 @@ export global Sys {
     in-out property <bool> has-light: false;
     // an accelerometer with a driver: Auto-rotate can work (Display settings)
     in-out property <bool> has-accel: true;
+    in-out property <bool> has-charge-limit: false;
+    in-out property <bool> charge-limit: false;
+    callback set-charge-limit(bool);
     in-out property <bool> bat-ready: true;
     in-out property <bool> media-active: false;
     callback media-volume-changed(float);

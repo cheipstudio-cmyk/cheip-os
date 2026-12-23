@@ -3615,6 +3615,18 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         _s.store.save();
         play_system(crate::feedback::Sound::Ring(t), sys.get_volume().max(0.3));
     }));
+    sysg2.on_set_charge_limit(with!(ui, st, |ui, s, on| {
+        ui.global::<Sys>().set_charge_limit(on);
+        s.store.data.prefs.insert("charge_limit".into(), if on { "1" } else { "0" }.into());
+        s.store.save();
+        let cap = if s.live { Some(ui.global::<Sys>().get_battery()) } else { None };
+        let live = s.live;
+        drop(s);
+        if live {
+            sys::apply_charge_limit(if on { 80 } else { 100 }, cap);
+        }
+        toast(&ui, if on { "Smart charging on (80% limit)" } else { "Smart charging off (100%)" });
+    }));
     // The big widget
     {
         let sysg = ui.global::<Sys>();
@@ -4282,6 +4294,13 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let ab = pf("autobright").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_bright(ab);
         sysg.set_has_light(crate::system::has_light_sensor());
+        let has_cl = s.live && sys::has_charge_limit();
+        sysg.set_has_charge_limit(has_cl);
+        let cl = pf("charge_limit").map(|v| v > 0.5).unwrap_or(false);
+        sysg.set_charge_limit(cl);
+        if has_cl {
+            sys::apply_charge_limit(if cl { 80 } else { 100 }, None);
+        }
         if ab && s.live {
             crate::ctl_bright::apply(ui, true);
         }

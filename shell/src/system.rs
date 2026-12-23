@@ -1379,6 +1379,27 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
 
 // ---------- Audio ----------
 
+/// True if the charger driver supports Smart Charging (`charge_behaviour`)
+pub fn has_charge_limit() -> bool {
+    class_dirs("power_supply").iter().any(|d| d.join("charge_behaviour").exists())
+}
+
+/// Write the target limit percentage (`80` or `100`) and apply immediately if permitted
+pub fn apply_charge_limit(limit: u8, cap: Option<i32>) {
+    let limit_file = crate::files::home().join(".local/share/cheip/charge-limit");
+    if let Some(p) = limit_file.parent() {
+        let _ = fs::create_dir_all(p);
+    }
+    let _ = fs::write(&limit_file, format!("{limit}\n"));
+    let want = if limit < 100 && cap.is_some_and(|c| c >= limit as i32) { "inhibit-charge" } else { "auto" };
+    for d in class_dirs("power_supply") {
+        let cb = d.join("charge_behaviour");
+        if cb.exists() {
+            let _ = fs::write(cb, format!("{want}\n"));
+        }
+    }
+}
+
 /// Volume ALSA 0..1 (la shell gira fuori dalla sessione utente, niente PipeWire)
 pub fn volume() -> Option<f32> {
     let ctl = mixer_control()?;
