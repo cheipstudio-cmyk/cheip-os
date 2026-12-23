@@ -1,0 +1,87 @@
+name: tmp devpk
+'on':
+  push:
+    branches:
+    - tmp-devpk
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CHEIP_APK_KEY: ''
+      R2_BUCKET: ''
+      GITHUB_TOKEN: ''
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: pmbootstrap
+      run: 'sudo apt-get update -qq
+
+        sudo apt-get install -y -qq git openssl python3 kpartx
+
+        git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git
+        "$HOME/pmbootstrap"
+
+        python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+
+        mkdir -p "$HOME/.local/bin"
+
+        ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+        export PATH="$HOME/.local/bin:$PATH"
+
+        yes "" | pmbootstrap init || true
+
+        echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+
+        echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+
+        '
+    - name: Build
+      run: "mkdir -p device-packages \"$APORTS/cheip\"\npython3 tools/device_packages.py\
+        \ list > device-packages/list.txt\ncat device-packages/list.txt\n# Device\
+        \ packages depend on cheip-shell (and the UI), which the\n# release job builds,\
+        \ not this one. pmbootstrap builds dependencies\n# first even with -i, so\
+        \ empty stand-ins with those names are built\n# here and thrown away: the\
+        \ device package keeps its real depends=.\n# (0.6.41: \"dependency not found\"\
+        ; 0.6.42 with the real aports: the\n# shell's own build failed in this job)\n\
+        # The same for firmware that postmarketOS keeps in its archive\n# (Galaxy\
+        \ Nexus) or makes only for the phone's processor (Redmi 4A):\n# nothing of\
+        \ it goes into our package, and a name not found here left\n# the whole package\
+        \ out\nfor p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro\
+        \ firmware-qcom-adreno-a300; do\n  # one folder for each name, or pmbootstrap\
+        \ builds nothing at all\n  find \"$APORTS\" -mindepth 2 -maxdepth 3 -type\
+        \ d -name \"$p\" -prune -exec rm -rf {} +\n  mkdir -p \"$APORTS/cheip/$p\"\
+        \n  printf '%s\\n' \"pkgname=$p\" \"pkgver=0.0.0\" \"pkgrel=0\" \"pkgdesc=\\\
+        \"stand-in for building device packages\\\"\" \\\n    \"url=https://github.com/cheipstudio-cmyk/cheip-os\"\
+        \ \"arch=\\\"noarch\\\"\" \"license=\\\"GPL-3.0-or-later\\\"\" \"options=\\\
+        \"!check\\\"\" \\\n    'package() { install -Dm644 /dev/null \"$pkgdir/usr/share/doc/$pkgname/stand-in\"\
+        ; }' > \"$APORTS/cheip/$p/APKBUILD\"\ndone\nwhile read -r code arch dir; do\n\
+        \  pkg=\"cheip-device-$code\"\n  rm -rf \"$APORTS/cheip/$pkg\" && cp -r \"\
+        $dir\" \"$APORTS/cheip/$pkg\"\n  # sources kept in a files/ folder next to\
+        \ the APKBUILD (S4, Nexus 5):\n  # abuild looks for them beside it, so \"\
+        abuild checksum\" failed\n  if [ -d \"$dir/files\" ]; then cp -r \"$dir\"\
+        /files/. \"$APORTS/cheip/$pkg/\"; fi\n  if pmbootstrap checksum \"$pkg\" &&\
+        \ pmbootstrap build -i \"$pkg\"; then\n    f=$(find \"$WORK\"/packages -name\
+        \ \"$pkg-[0-9]*.apk\" | head -n 1)\n    if [ -n \"$f\" ]; then mkdir -p \"\
+        device-packages/$arch\" && cp \"$f\" \"device-packages/$arch/\" && echo \"\
+        ::notice::$pkg built\"; fi\n  else\n    echo \"::warning::$pkg did not build:\
+        \ left out of this release\"\n    tail -n 30 \"$WORK/log.txt\" || true\n \
+        \ fi\ndone < device-packages/list.txt\nls -R device-packages\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: device-packages
+        path: device-packages/
+        retention-days: 7
+    - name: check
+      run: for a in armv7 aarch64; do for f in device-packages/$a/*.apk; do c=$(basename
+        "$f" | sed -E "s/^cheip-device-(.*)-[0-9][^-]*-r[0-9]+\.apk$/\1/"); python3
+        tools/device_packages.py unsign "$f" /tmp/x.apk "$c" 2>&1 | sed "s/^/RES /";
+        done; done
