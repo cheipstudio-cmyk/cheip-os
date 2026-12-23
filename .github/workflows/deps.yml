@@ -35,5 +35,4 @@ jobs:
             # a name Alpine does not have comes from postmarketOS: reported, not an error
             ok=""; for p in $D; do n=${p%%[<>=~]*}; if [ -n "$(apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing search -x "$n" 2>/dev/null)" ]; then ok="$ok $p"; else echo "::notice::not in Alpine: $p"; fi; done
             apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing add --simulate alpine-base $ok > /tmp/o 2>&1; rc=$?
-            apk --root /r --arch $A -X $M/main -X $M/community -X $M/testing add --simulate alpine-base $(echo $ok | sed "s/ xclip / /") 2>&1 | grep -v Installing | sed "s/^/NOXCLIP /"; #tmp
             tail -25 /tmp/o; echo "packages: $(grep -c Installing /tmp/o)"; exit $rc'
