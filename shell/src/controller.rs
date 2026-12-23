@@ -517,6 +517,31 @@ pub fn toast(ui: &AppWindow, text: &str) {
     TOAST.with(|x| *x.borrow_mut() = Some(t));
 }
 
+/// The screen on for something to see now (an alarm or a timer ringing),
+/// as the power key turns it on. Nothing to do when it is on already
+pub fn wake_screen() {
+    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    if !s.screen_off {
+        return;
+    }
+    s.screen_off = false;
+    crate::keys::touch_activity();
+    ui.global::<Shell>().set_screen_off(false);
+    if s.live {
+        sys::set_screen(true);
+        std::thread::spawn(|| {
+            sys::helper(&["ui", "on"]);
+        });
+    }
+    drop(s);
+    // out of standby: the app on screen draws again, none is closed
+    crate::ctl_bright::screen_on();
+    #[cfg(feature = "native")]
+    crate::ctl_wl::screen(&ui, true);
+    STANDBY.with(|x| *x.borrow_mut() = None);
+}
+
 /// Squillo continuo per la chiamata in arrivo
 pub fn start_ring(st: &mut State) {
     if st.ring_timer.is_some() {
@@ -810,7 +835,9 @@ pub fn on_key(k: crate::keys::Key) {
             // a real double press: the second one between 90 and 650 ms after
             // the first (faster is a bounce of the same press, it opened the
             // camera on a single press)
-            let gap = LAST_POWER.with(|l| now_ms.saturating_sub(l.get()));
+            // 0: no press yet. The clock starts at the first press, which looked
+            // like a bounce of itself and was ignored
+            let gap = LAST_POWER.with(|l| if l.get() == 0 { u64::MAX } else { now_ms.saturating_sub(l.get()) });
             if gap < 90 {
                 return;
             }
