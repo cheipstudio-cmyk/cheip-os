@@ -1,0 +1,495 @@
+Subject: [PATCH] wifi-fwdl: async TX, group keys, stop DMA before unbind
+
+TX no longer waits for each frame; group frames decrypted in software; the RX rings are stopped
+before their buffers are freed (12 unbinds under traffic, no stray writes).
+Known problem: packet loss that comes and goes, worse under load.
+
+How tested: Redmi 9A (M2006C3LG), Linux 7.4.0-rc7.
+---
+diff --git a/drivers/misc/wifi-fwdl/wifi-fwdl-fullmac.c b/drivers/misc/wifi-fwdl/wifi-fwdl-fullmac.c
+index 067907e8e..9d0d3ef4f 100644
+--- a/drivers/misc/wifi-fwdl/wifi-fwdl-fullmac.c
++++ b/drivers/misc/wifi-fwdl/wifi-fwdl-fullmac.c
+@@ -48,6 +48,8 @@
+ #include <linux/string.h>
+ #include <linux/workqueue.h>
+ #include <net/cfg80211.h>
++#include <crypto/aead.h>
++#include <linux/scatterlist.h>
+ #if 0 /* fullmac driver: softmac disabled */
+ #include <net/mac80211.h>
+ #endif
+@@ -123,7 +125,7 @@
+ #define RX_DATA_EXT		0x4580
+ 
+ #define TX_RING_SZ		256
+-#define TX_DATA_SZ		64
++#define TX_DATA_SZ		256	/* was 64: payload reuse distance; vendor ring is 256 */
+ #define RX_EVT_SZ		16
+ #define RX_DATA_SZ		256
+ #define TX_PKT_BUF_SZ		(64 + 2048)
+@@ -822,6 +824,7 @@ struct wfwdl {
+ 	size_t patch_size;
+ 	size_t ram_size;
+ 	int irq;
++	bool dma_live;		/* the chip may hold our DMA addresses */
+ 
+ 	struct mutex cmd_mutex;
+ 	struct mutex scan_mutex;
+@@ -1265,6 +1268,34 @@ static int wfwdl_ensure_driver_own(struct wfwdl *w)
+ 	return 0;
+ }
+ 
++/* The RX rings point the chip at our buffers for as long as RX DMA runs: stop it
++ * and wait for it to go idle before they are freed, or received frames land in
++ * pages that already belong to someone else.  False: still busy, keep the memory.
++ */
++static bool wfwdl_dma_stop(struct wfwdl *w)
++{
++	u32 glo = 0;
++	int i;
++
++	if (!w->dma_live)
++		return true;
++
++	wfwdl_ensure_driver_own(w);
++	wr(w, WPDMA_INT_MSK, 0);
++	wr(w, WPDMA_GLO_CFG, rd(w, WPDMA_GLO_CFG) & ~(BIT(0) | BIT(2)));
++	for (i = 0; i < 200; i++) {
++		glo = rd(w, WPDMA_GLO_CFG);
++		if (!(glo & (BIT(0) | BIT(1) | BIT(2) | BIT(3)))) {
++			w->dma_live = false;
++			pr_crit("WFWD: DMA stopped glo=0x%x\n", glo);
++			return true;
++		}
++		usleep_range(500, 1000);
++	}
++	pr_crit("WFWD: DMA still busy glo=0x%x, leaking its buffers\n", glo);
++	return false;
++}
++
+ static int wfwdl_pdma_setup(struct wfwdl *w)
+ {
+ 	dma_addr_t txdma, rxdma;
+@@ -1736,10 +1767,10 @@ static int wfwdl_tx_data_frame(struct wfwdl *w, const u8 *frame, u32 len,
+ 	idx = rd(w, TX_DATA_CIDX) & (TX_DATA_SZ - 1);
+ 	val = rd(w, TX_DATA_DIDX) & (TX_DATA_SZ - 1);
+ 	next = (idx + 1) & (TX_DATA_SZ - 1);
+-	if (val != idx || !(READ_ONCE(w->data_tx_desc[idx].w1) & BIT(31))) {
++	/* async TX (vendor halWpdmaFillTxRing): ring full when the next slot
++	 * reaches DIDX; the slot itself must have been fetched (DMADONE). */
++	if (next == val || !(READ_ONCE(w->data_tx_desc[idx].w1) & BIT(31))) {
+ 		spin_unlock_irqrestore(&w->tx_data_lock, flags);
+-		if (val != idx && !READ_ONCE(w->removing))
+-			schedule_work(&w->tx_stall_work);
+ 		return -EBUSY;
+ 	}
+ 	txd = w->data_tx_buf + idx * TX_DATA_BUF_SZ;
+@@ -1764,7 +1795,10 @@ static int wfwdl_tx_data_frame(struct wfwdl *w, const u8 *frame, u32 len,
+ 		 (protect ? WFWD_TX_PROTECTED_FRAME : 0) |
+ 		 (WFWD_TX_RETRY_LIMIT << WFWD_TX_REMAINING_COUNT_SHIFT));
+ 
+-	put_le16(txd + TX_MAC_TXD_SZ, WFWD_MSDU_ID | WFWD_MSDU_ID_VLD);
++	/* MSDU ID is a firmware token, busy until its TX_DONE: one fixed ID for
++	 * every frame wedged the data path as soon as two frames overlapped
++	 * (seen once a fast, non-lockdep kernel was used).  Use a per-slot ID. */
++	put_le16(txd + TX_MAC_TXD_SZ, ((idx + 1) & 0x7fff) | WFWD_MSDU_ID_VLD);
+ 	put_le32(txd + TX_MAC_TXD_SZ + 8, lower_32_bits(frame_dma));
+ 	/* Vendor fillTxDescAppendByHostV2() keeps the full 64-bit address:
+ 	 * addr2 carries DMA bits 32..34.  Using lower_32_bits() here makes
+@@ -1774,7 +1808,8 @@ static int wfwdl_tx_data_frame(struct wfwdl *w, const u8 *frame, u32 len,
+ 		 (len & WFWD_TXD_LEN_MASK_V2) |
+ 		 ((frame_dma >> WFWD_TXD_ADDR2_SHIFT) & WFWD_TXD_ADDR2_MASK) |
+ 		 WFWD_TXD_LEN_ML_V2);
+-	/* mac80211 TX status completion matches this sequence in TX_DONE. */
++	/* mac80211 TX status completion matches this sequence in TX_DONE.
++	 * (Tried gen4m-like retry 30 + no SN on 2026-12-19: more stalls, reverted.) */
+ 	sn = atomic_inc_return(&w->mgmt_sn) & WFWD_TX_SN_MASK;
+ 	put_le16(txd + 14, WFWD_TX_SN_VALID | sn);
+ 	if (sn_out)
+@@ -1785,26 +1820,13 @@ static int wfwdl_tx_data_frame(struct wfwdl *w, const u8 *frame, u32 len,
+ 		 w->data_tx_buf_dma + idx * TX_DATA_BUF_SZ, TX_HDR_SZ);
+ 	wmb();
+ 	wr(w, TX_DATA_CIDX, next);
+-
+-	for (i = 0; i < 2000; i++) {
+-		val = rd(w, TX_DATA_DIDX) & (TX_DATA_SZ - 1);
+-		if (val == next && (READ_ONCE(w->data_tx_desc[idx].w1) & BIT(31))) {
+-			dma_rmb();
+-			spin_unlock_irqrestore(&w->tx_data_lock, flags);
+-			return 0;
+-		}
+-		udelay(10);
+-	}
+-	val = READ_ONCE(w->data_tx_desc[idx].w1);
+ 	spin_unlock_irqrestore(&w->tx_data_lock, flags);
+-
+-	pr_crit("WFWD: data TX timeout len=%u cidx=0x%x didx=0x%x w1=0x%x\n",
+-		len, next, rd(w, TX_DATA_DIDX) & (TX_DATA_SZ - 1), val);
+-	if (!READ_ONCE(w->removing))
+-		schedule_work(&w->tx_stall_work);
+-	return -ETIMEDOUT;
++	(void)i;
++	return 0;
+ }
+ 
++static void wfwdl_msdu_token_free(struct wfwdl *w, u16 id) { }
++
+ static int wfwdl_send_basic_config(struct wfwdl *w)
+ {
+ 	u8 payload[12] = { 0 };
+@@ -2064,6 +2086,30 @@ static int wfwdl_send_cmd(struct wfwdl *w, u8 cid, const void *payload, u32 len)
+ 	return ret;
+ }
+ 
++
++/* RX packet filter (gen4 CMD_ID_SET_RX_FILTER 0x0a, struct CMD_RX_PACKET_FILTER).
++ * Without it the firmware drops all group-addressed frames: no ARP requests,
++ * no mDNS/IPv6 ND, so other hosts cannot reach us.  Directed | multicast |
++ * all-multicast | broadcast, as the vendor gen4m driver sets for a station. */
++#define CMD_ID_SET_RX_FILTER		0x0a
++#define WFWD_RX_FILTER_STA		0x0000000f
++struct wfwdl_cmd_rx_filter {
++	__le32 filter;
++	u8 reserved[64];
++} __packed;
++
++static int wfwdl_cmd_rx_filter(struct wfwdl *w)
++{
++	struct wfwdl_cmd_rx_filter cmd;
++	int ret;
++
++	memset(&cmd, 0, sizeof(cmd));
++	cmd.filter = cpu_to_le32(WFWD_RX_FILTER_STA);
++	ret = wfwdl_send_cmd(w, CMD_ID_SET_RX_FILTER, &cmd, sizeof(cmd));
++	pr_crit("WFWD: rx filter 0x%x -> %d\n", WFWD_RX_FILTER_STA, ret);
++	return ret;
++}
++
+ static int wfwdl_cmd_bss_activate(struct wfwdl *w, bool active)
+ {
+ 	struct wfwdl_cmd_bss_activate cmd;
+@@ -2315,11 +2361,16 @@ static int wfwdl_cmd_key(struct wfwdl *w, bool add, bool pairwise, u8 cipher,
+ 
+ 	memset(&cmd, 0, sizeof(cmd));
+ 	cmd.add_remove = add ? 1 : 0;
+-	cmd.tx_key = add ? 1 : 0;
++	/* gen4: only the pairwise key is a transmit key (IS_TRANSMIT_KEY); a
++	 * station GTK is receive-only, and its peer is the broadcast address
++	 * (mtk_cfg80211_add_key uses BC_MAC when cfg80211 gives no mac_addr). */
++	cmd.tx_key = (add && pairwise) ? 1 : 0;
+ 	cmd.key_type = pairwise ? 1 : 0;
+ 	cmd.authenticator = 0;
+-	if (peer)
++	if (peer && pairwise)
+ 		memcpy(cmd.peer, peer, ETH_ALEN);
++	else if (!pairwise)
++		eth_broadcast_addr(cmd.peer);
+ 	cmd.bss_index = WFWD_BSS_INDEX;
+ 	cmd.algorithm = cipher;
+ 	cmd.key_id = key_index;
+@@ -2930,6 +2981,7 @@ static void wfwdl_conn_work(struct work_struct *work)
+ 	wfwdl_cmd_ch_privilege_abort(w);
+ 	wfwdl_cmd_indicate_pm_bss(w, true, assoc_id, bcn_int, dtim);
+ 	wfwdl_cmd_power_save_mode(w, ps_profile);
++	wfwdl_cmd_rx_filter(w);
+ 	wfwdl_conn_finish(w, 0, false, reason);
+ 	return;
+ 
+@@ -3272,6 +3324,146 @@ static void wfwdl_softmac_rx(struct wfwdl *w, const u8 *frame, u16 len,
+ }
+ #endif
+ 
++
++/*
++ * Software CCMP for group-addressed RX.  This firmware path installs the GTK
++ * (CMD_ID_ADD_REMOVE_KEY returns OK) but still hands broadcast/multicast data
++ * frames up encrypted (Protected bit set, sec_mode 0, CCMP header present), so
++ * without this no ARP request, mDNS or IPv6 ND ever reaches the stack and other
++ * hosts cannot find us.  We keep the GTK from cfg80211 add_key and decrypt
++ * CCMP-128 group frames here, with a per-key PN replay check.
++ */
++struct wfwdl_gtk {
++	struct crypto_aead *tfm;
++	u64 last_pn;
++	bool valid;
++};
++static struct wfwdl_gtk wfwdl_gtks[4];
++static DEFINE_MUTEX(wfwdl_gtk_lock);
++
++static void wfwdl_gtk_set(u8 idx, const u8 *key, u8 key_len)
++{
++	struct crypto_aead *tfm;
++
++	if (idx >= ARRAY_SIZE(wfwdl_gtks) || key_len != 16)
++		return;
++	tfm = crypto_alloc_aead("ccm(aes)", 0, CRYPTO_ALG_ASYNC);
++	if (IS_ERR(tfm)) {
++		pr_crit("WFWD: gtk: no ccm(aes): %ld\n", PTR_ERR(tfm));
++		return;
++	}
++	if (crypto_aead_setkey(tfm, key, key_len) ||
++	    crypto_aead_setauthsize(tfm, 8)) {
++		crypto_free_aead(tfm);
++		return;
++	}
++	mutex_lock(&wfwdl_gtk_lock);
++	if (wfwdl_gtks[idx].tfm)
++		crypto_free_aead(wfwdl_gtks[idx].tfm);
++	wfwdl_gtks[idx].tfm = tfm;
++	wfwdl_gtks[idx].last_pn = 0;
++	wfwdl_gtks[idx].valid = true;
++	mutex_unlock(&wfwdl_gtk_lock);
++	pr_crit("WFWD: software GTK idx=%u installed\n", idx);
++}
++
++/* Decrypt a CCMP-128 protected 802.11 data frame in place.  On success the
++ * CCMP header and MIC are removed, the Protected bit cleared and the new
++ * length returned; negative errno otherwise. */
++static int wfwdl_ccmp_decrypt(u8 *frame, int len, int hdr_len)
++{
++	struct wfwdl_gtk *g;
++	struct aead_request *req;
++	struct scatterlist sg[1];
++	u8 aad[32], iv[16], *ccmp = frame + hdr_len, *data, *kbuf;
++	u16 fc = get_unaligned_le16(frame), mfc, sc;
++	bool qos = ieee80211_is_data_qos(cpu_to_le16(fc));
++	bool a4 = (fc & IEEE80211_FCTL_TODS) && (fc & IEEE80211_FCTL_FROMDS);
++	int aad_len, data_len, ret;
++	u8 keyidx, tid = 0;
++	u64 pn;
++
++	if (len < hdr_len + 8 + 8 || !(ccmp[3] & 0x20))
++		return -EINVAL;
++	keyidx = ccmp[3] >> 6;
++	pn = (u64)ccmp[0] | ((u64)ccmp[1] << 8) | ((u64)ccmp[4] << 16) |
++	     ((u64)ccmp[5] << 24) | ((u64)ccmp[6] << 32) | ((u64)ccmp[7] << 40);
++	if (qos)
++		tid = frame[24 + (a4 ? 6 : 0)] & 0x0f;
++
++	mutex_lock(&wfwdl_gtk_lock);
++	g = &wfwdl_gtks[keyidx];
++	if (!g->valid || !g->tfm) {
++		mutex_unlock(&wfwdl_gtk_lock);
++		return -ENOKEY;
++	}
++	if (pn <= g->last_pn) {
++		mutex_unlock(&wfwdl_gtk_lock);
++		return -EALREADY;	/* replay */
++	}
++
++	/* CCM IV: flags (L' = 1) | nonce = priority | A2 | PN5..PN0 | counter */
++	memset(iv, 0, sizeof(iv));
++	iv[0] = 1;
++	iv[1] = tid;
++	memcpy(iv + 2, frame + 10, ETH_ALEN);
++	iv[8] = ccmp[7]; iv[9] = ccmp[6]; iv[10] = ccmp[5];
++	iv[11] = ccmp[4]; iv[12] = ccmp[1]; iv[13] = ccmp[0];
++
++	/* AAD: masked FC | A1 | A2 | A3 | masked SC | [A4] | [QoS TID] */
++	mfc = fc & ~(IEEE80211_FCTL_RETRY | IEEE80211_FCTL_PM | IEEE80211_FCTL_MOREDATA);
++	if (qos)
++		mfc &= ~0x0070;
++	mfc |= IEEE80211_FCTL_PROTECTED;
++	put_unaligned_le16(mfc, aad);
++	memcpy(aad + 2, frame + 4, 18);	/* A1 A2 A3 */
++	sc = get_unaligned_le16(frame + 22) & 0x000f;
++	put_unaligned_le16(sc, aad + 20);
++	aad_len = 22;
++	if (a4) {
++		memcpy(aad + aad_len, frame + 24, ETH_ALEN);
++		aad_len += ETH_ALEN;
++	}
++	if (qos) {
++		aad[aad_len++] = tid;
++		aad[aad_len++] = 0;
++	}
++
++	data = ccmp + 8;
++	data_len = len - hdr_len - 8;	/* ciphertext + MIC */
++	/* scatterlists must not point at the (vmapped) stack or a frame buffer
++	 * the crypto code cannot map: work on one linear kmalloc copy. */
++	kbuf = kmalloc(aad_len + data_len, GFP_KERNEL);
++	req = aead_request_alloc(g->tfm, GFP_KERNEL);
++	if (!kbuf || !req) {
++		kfree(kbuf);
++		aead_request_free(req);
++		mutex_unlock(&wfwdl_gtk_lock);
++		return -ENOMEM;
++	}
++	memcpy(kbuf, aad, aad_len);
++	memcpy(kbuf + aad_len, data, data_len);
++	sg_init_one(sg, kbuf, aad_len + data_len);
++	aead_request_set_callback(req, 0, NULL, NULL);
++	aead_request_set_ad(req, aad_len);
++	aead_request_set_crypt(req, sg, sg, data_len, iv);
++	ret = crypto_aead_decrypt(req);
++	aead_request_free(req);
++	if (!ret) {
++		g->last_pn = pn;
++		memcpy(data, kbuf + aad_len, data_len - 8);
++	}
++	kfree(kbuf);
++	mutex_unlock(&wfwdl_gtk_lock);
++	if (ret)
++		return ret;
++
++	/* drop the CCMP header and MIC, clear Protected */
++	memmove(ccmp, data, data_len - 8);
++	put_unaligned_le16(fc & ~IEEE80211_FCTL_PROTECTED, frame);
++	return len - 8 - 8;
++}
++
+ /* Convert a decrypted 802.11 data frame (or an already translated 802.3
+  * frame) into an skb and hand it to the stack.  Only the common infrastructure
+  * three-address form is handled; A-MSDU and mesh/WDS corner cases are dropped.
+@@ -3311,6 +3503,27 @@ static void wfwdl_rx_data(struct wfwdl *w, const u8 *frame, u16 len,
+ 	if (len < hdr_len + 8)
+ 		return;
+ 
++	if ((fc & IEEE80211_FCTL_PROTECTED) && !ri->sec_mode &&
++	    is_multicast_ether_addr(frame + 4)) {
++		static u8 dec[1536] __aligned(4);
++		int dlen;
++
++		if (len > sizeof(dec))
++			return;
++		memcpy(dec, frame, len);
++		dlen = wfwdl_ccmp_decrypt(dec, len, hdr_len);
++		if (dlen < 0) {
++			if (dlen != -EALREADY)
++				pr_crit_ratelimited("WFWD: group CCMP decrypt failed %d\n", dlen);
++			return;
++		}
++		frame = dec;
++		len = dlen;
++		fc = get_unaligned_le16(frame);
++		if (len < hdr_len + 8)
++			return;
++	}
++
+ 	/* LLC/SNAP: aa aa 03 00 00 00 <ethertype> */
+ 	if (frame[hdr_len] != 0xaa || frame[hdr_len + 1] != 0xaa ||
+ 	    frame[hdr_len + 2] != 0x03 || frame[hdr_len + 3] ||
+@@ -3361,8 +3574,40 @@ static void wfwdl_rx_data(struct wfwdl *w, const u8 *frame, u16 len,
+ /* Beacons/probe responses feed cfg80211, auth/assoc responses drive the FSM,
+  * and data frames go to the netdev.  Both RX rings can carry any of these.
+  */
++
++/* MSDU report = hardware "TX free done" (RX packet type 6).  Each listed MSDU ID is a TX
++ * token whose payload the MAC no longer needs. */
++#define WFWD_RX_PKT_TYPE(buf)		(((buf)[3] >> 5) & 0x7)
++#define WFWD_RX_PKT_TYPE_MSDU_REPORT	6
++static atomic_t wfwdl_msdu_reports = ATOMIC_INIT(0);
++static atomic_t wfwdl_msdu_freed = ATOMIC_INIT(0);
++static void wfwdl_msdu_token_free(struct wfwdl *w, u16 id);
++
++static void wfwdl_msdu_report(struct wfwdl *w, const u8 *buf, u16 rx_len)
++{
++	u32 dw0 = get_unaligned_le32(buf), dw1 = get_unaligned_le32(buf + 4);
++	u16 n = (dw0 >> 16) & 0x7f, i;
++	u8 ver = (dw1 >> 16) & 0x7;
++	int nrep = atomic_inc_return(&wfwdl_msdu_reports);
++
++	if (nrep <= 5 || !(nrep % 1000))
++		pr_info("WFWD: MSDU report #%d len=%u count=%u ver=%u first=%08x freed_total=%d\n",
++			nrep, rx_len, n, ver, n ? get_unaligned_le32(buf + 8) : 0,
++			atomic_read(&wfwdl_msdu_freed));
++	for (i = 0; i < n && 8 + 4 * (i + 1) <= rx_len; i++) {
++		u16 id = get_unaligned_le32(buf + 8 + 4 * i) & 0x7fff;
++
++		atomic_inc(&wfwdl_msdu_freed);
++		wfwdl_msdu_token_free(w, id);
++	}
++}
++
+ static void wfwdl_handle_rx_frame(struct wfwdl *w, const u8 *buf, u16 rx_len)
+ {
++	if (rx_len >= 8 && WFWD_RX_PKT_TYPE(buf) == WFWD_RX_PKT_TYPE_MSDU_REPORT) {
++		wfwdl_msdu_report(w, buf, rx_len);
++		return;
++	}
+ 	static u32 dbg_probe;
+ 	u8 frame[1536] __aligned(4);
+ 	struct wfwdl_rx_info ri;
+@@ -4207,6 +4452,11 @@ static void wfwdl_handle_event(struct wfwdl *w, const u8 *buf)
+ 	if (rx_len < 16)
+ 		return;
+ 
++	if (WFWD_RX_PKT_TYPE(buf) == WFWD_RX_PKT_TYPE_MSDU_REPORT) {
++		wfwdl_msdu_report(w, buf, rx_len);
++		return;
++	}
++
+ 	/* Keep verbose event dumps only for unknown/unexpected events; known
+ 	 * events are handled below with compact logs.  During association we
+ 	 * still need to catch auth/assoc frames that arrive on RX ring 1.
+@@ -4520,8 +4770,12 @@ static irqreturn_t wfwdl_irq_thread(int irq, void *dev_id)
+ 		u32 sw_sta = rd(w, MCU2HOST_SW_INT_STA);
+ 
+ 		if (sw_sta & ERROR_DETECT_MASK)
+-			pr_crit_ratelimited("WFWD: MCU2HOST SW error=0x%x\n",
+-					    sw_sta);
++			pr_crit("WFWD: MCU2HOST SW error=0x%x dmashdl=%08x/%08x "
++				"ple=%08x/%08x/%08x/%08x pse=%08x/%08x/%08x\n",
++				sw_sta, rd(w, 0x6100), rd(w, 0x6140),
++				rd(w, 0x8100), rd(w, 0x8114), rd(w, 0x8300),
++				rd(w, 0x8360), rd(w, 0xC100), rd(w, 0xC114),
++				rd(w, 0xC028));
+ 		wr(w, MCU2HOST_SW_INT_STA, ERROR_DETECT_MASK);
+ 	}
+ 
+@@ -5286,6 +5540,7 @@ static int wfwdl_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
+ 	} else {
+ 		w->key_group = true;
+ 		w->group_key_id = key_index;
++		wfwdl_gtk_set(key_index, params->key, params->key_len);
+ 		if (!w->enc_cipher) {
+ 			w->enc_cipher = fw_cipher;
+ 			w->enc_enabled = enc_enabled;
+@@ -5579,6 +5834,7 @@ static int wfwdl_net_open(struct net_device *ndev)
+ 	if (!READ_ONCE(w->associated))
+ 		netif_carrier_off(ndev);
+ 	netif_start_queue(ndev);
++	wfwdl_cmd_rx_filter(w);
+ 	pr_crit("WFWD: netdev %s opened mac=%pM\n", ndev->name, w->mac_addr);
+ 	return 0;
+ }
+@@ -5954,6 +6210,7 @@ static int wfwdl_probe(struct platform_device *pdev)
+ 
+ 	pr_crit("WFWD: dma buffers allocated\n");
+ 
++	w->dma_live = true;
+ 	ret = wfwdl_pdma_setup(w);
+ 	if (ret)
+ 		goto err_free;
+@@ -6010,6 +6267,8 @@ static int wfwdl_probe(struct platform_device *pdev)
+ 
+ err_free:
+ 	wfwdl_cfg80211_exit(w);
++	if (!wfwdl_dma_stop(w))
++		goto err_unmap;
+ 	for (i = 0; i < RX_DATA_SZ; i++)
+ 		if (w->data_buf[i])
+ 			dma_free_coherent(&pdev->dev, RX_DATA_BUF_SZ,
+@@ -6057,7 +6316,12 @@ static void wfwdl_remove(struct platform_device *pdev)
+ 	if (!w)
+ 		return;
+ 
++	/* devm would free it only after the rings are gone */
++	if (w->irq > 0)
++		devm_free_irq(&pdev->dev, w->irq, w);
+ 	wfwdl_cfg80211_exit(w);
++	if (!wfwdl_dma_stop(w))
++		goto unmap;
+ 
+ 	for (i = 0; i < RX_DATA_SZ; i++)
+ 		if (w->data_buf[i])
+@@ -6093,6 +6357,7 @@ static void wfwdl_remove(struct platform_device *pdev)
+ 		dma_free_coherent(&pdev->dev, TX_RING_SZ * sizeof(*w->tx_desc),
+ 				  w->tx_desc, w->tx_desc_dma);
+ 
++unmap:
+ 	if (w->emi)
+ 		iounmap(w->emi);
+ 	if (w->consys_mcu)

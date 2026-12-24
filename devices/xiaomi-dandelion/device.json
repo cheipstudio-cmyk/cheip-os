@@ -1,0 +1,13 @@
+{
+  "name": "Xiaomi Redmi 9A",
+  "codename": "xiaomi-dandelion",
+  "arch": "aarch64",
+  "soc": "MediaTek Helio G25 (MT6762G, MT6765 family)",
+  "ram": "2 GB",
+  "status": "port",
+  "maintainer": "zortald",
+  "works": ["boot", "display", "touch", "usb", "gpu", "gpu-ui", "battery", "charging", "cpufreq", "storage", "bluetooth", "audio-speaker", "microphone", "vibration", "flashlight", "volume-keys", "power-key", "ambient-light"],
+  "missing": ["wifi", "rotation", "suspend", "android-apps", "headphone-jack", "camera", "modem", "gps"],
+  "install": "fastboot",
+  "notes": "Cheip OS 0.6.46 runs on a mainline-based 7.4 kernel (Linux-Mainline-on-MT6765 plus the patches in kernel/), drawn by the PowerVR GE8320 (linuxkms-femtovg, 720x1600, 60 Hz). Checked under Cheip OS: boot, display, touch, GPU, battery status, Wi-Fi connection. The rest was checked on the same phone and kernel under plain Alpine, not yet through the Cheip OS apps. Wi-Fi connects by itself but is listed as missing: packet loss comes and goes (0 to 70 percent), it can drop and stay off, and restarting the driver under NetworkManager hung the phone. The kernel and the GPU driver are built by hand, there is no ready image yet."
+}
