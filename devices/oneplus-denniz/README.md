@@ -122,6 +122,28 @@ Missing / not ported yet:
   fuel gauge, TFA9874 speaker amps, AW8697 haptics and the Panfrost G77
   product-ID fix.
 
+## Install
+
+This port is still in bring-up and is not yet in the Cheip OS installer.
+The web installer steps for the eventual image are in `install.json`; the
+manual way to try a locally built image is:
+
+1. Unlock the bootloader and keep the stock signed `dtbo` flashed. Never
+   erase or overwrite `dtbo`, `persist`, `modem`, `nvram`, `nvcfg`,
+   `nvdata`, `super`, `lk` or `seccfg`.
+2. Build the kernel and postmarketOS device package with
+   `sh build.sh` (and set `DENNIZ_FIRMWARE_DIR` to a local directory
+   containing the stock connsys blobs to include Wi-Fi/Bluetooth firmware
+   in the test image). Build/export a test image with pmbootstrap.
+3. With the phone in fastboot, write the boot image and the rootfs image:
+   `fastboot flash boot <boot>.img` and `fastboot flash userdata <rootfs>.img`.
+   `userdata` is overwritten; back up anything you need first.
+4. `fastboot reboot`. The first boot takes longer while the filesystem grows
+   and USB networking appears; SSH over USB NCM at `user@172.16.42.1`.
+
+To go back, flash a stock OxygenOS `boot` image and restore `userdata` from
+a backup or a stock ROM.
+
 ## Bring-up notes
 
 The DTB must be built with symbols (`DTC_FLAGS_... += -@`) so LK can apply
