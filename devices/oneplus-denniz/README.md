@@ -1,0 +1,89 @@
+# OnePlus Nord 2 5G (`oneplus-denniz`)
+
+MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080×2400 AMOLED,
+8/128 GB UFS, non-A/B partitions. 64-bit (`aarch64`).
+
+Status: **port in progress / bring-up**. Mainline Linux boots from the stock
+OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
+`userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
+networking and charging work in postmarketOS; battery capacity, Wi-Fi/BT,
+audio, modem, camera, sensors and suspend are still missing. It is not yet
+installable through the Cheip OS installer.
+
+## Hardware notes
+
+- Panel: Samsung **AMS643YE05** AMOLED (vendor driver name
+  `oplus20615_samsung_ams643ye05_1080p_dsi_cmd`), 1080×2400, command mode,
+  DSC. The vendor dtbo creates `panel1@0` (YE01) and `panel2@0` (YE05) under
+  `dsi@1400e000`; the DSI ports endpoint and `lcm=` cmdline select
+  `panel2@0`, so the driver must match the YE05 compatible and keep the
+  panel supplies in the base DTB for the dtbo merge.
+- Panel bias: **FAN53870** on I2C8 (`0x35`), LDO5 at 1.504 V. I2C8 uses
+  `ch_offset_default = <0x100>`: controller registers live at `base +
+  0x100`, offset 0 is the shadow/CCU bank. The mainline `i2c-mt65xx` driver
+  needs `ch_offset_default` support; without it every I2C8 transfer times
+  out and the panel cannot power up.
+- Touch: **FocalTech FT3518** on I2C0 (`0x38`), IRQ GPIO21, reset GPIO20,
+  MT6360 LDO2 (`vtp`) 3.0 V. Mainline `edt-ft5x06` probes it with the
+  generic FT5x06 path when given a `vcc` supply fallback.
+- Charger: **MT6360** on I2C5 (`0x34`). The OnePlus bootloader leaves
+  `CHG_EN` (CHG_CTRL2 bit 0) cleared and expects userspace to clear FSLP
+  and enable charging; the patch sets CHG_EN and clears FSLP/OPA at probe.
+  No battery fuel-gauge driver is ported yet.
+- USB: MTU3 gadget; a configfs ACM + RNDIS gadget gives a serial root shell
+  and `172.16.42.1/24` network for bring-up.
+- Boot chain: OnePlus LK loads `boot` and applies its signed `dtbo`
+  (entry 2) to the DTB. The stock dtbo must stay flashed; the base DTS
+  carries the 29 dummy labels its fixups reference, and must **not** have
+  fixed reserved-memory mblocks (LK checks for conflicts and loops with
+  `fatal error keep while (1)`). `ramoops` is passed on the kernel cmdline.
+
+## Current status
+
+Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
+
+- Mainline Linux 7.3.3 boot from LK (with stock dtbo)
+- postmarketOS rootfs on userdata (nested GPT, auto-resized to 103.3 GB)
+- USB RNDIS network (`usb0`, `172.16.42.1/16`) and SSH (`user@172.16.42.1`)
+- DRM/KMS display: `card1-DSI-1` connected/enabled 1080×2400, `/dev/fb0`,
+  backlight `1400e000.dsi.1`
+- Touch input (`/dev/input/event2`, FT3518/FT5x06)
+- MT6360 charging enabled (status reads Full on a full battery)
+- Minimal bring-up initramfs with ACM serial console + RNDIS shell
+
+Missing / not ported yet:
+
+- Cheip OS shell and device package (`cheip-device-oneplus-denniz`)
+- battery capacity / fuel gauge, Wi-Fi, Bluetooth, audio, modem/calls,
+  camera, sensors, GPU userspace, deep sleep
+- installer integration (this folder has no `install.json` yet)
+- `build.sh`
+
+## What's here
+
+- [`device.json`](device.json): status and hardware summary.
+- [`kernel/`](kernel): numbered kernel patches against
+  `tupo-not/linux` branch `7.3.3-mt6893-infinix-x6710`
+  (commit `20cad468a6a9e4d326a896fcfe524b30a451bb47`), plus a README with
+  the build commands. Includes the denniz DTS, defconfig, AMS643YE05 panel
+  driver, FAN53870 regulator driver, FT3518 vcc fallback, I2C ch_offset
+  support, MediaTek v2 DSI late-panel fixes and MT6360 charger enable.
+
+## Bring-up notes
+
+The DTB must be built with symbols (`DTC_FLAGS_... += -@`) so LK can apply
+the signed dtbo. The boot image must be packed with `--base 0x40000000
+--kernel_offset 0x0` (kernel text_offset is 0), with the DTB at
+`0x47c80000`. Flashing is done with `fastboot flash boot boot.img` or via
+UBports recovery `dd` to `/dev/block/by-name/boot`; never overwrite
+`persist`, `modem`, `nvram`, `nvcfg`, `nvdata`, etc.
+
+**Split initramfs is required**: a single boot image with the full ~22 MB
+kernel+ramdisk and ~8 MB XZ initramfs did not boot (LK looped before the
+kernel printed anything). The device package sets
+`deviceinfo_create_initfs_extra="true"` and
+`deviceinfo_initfs_compression="gzip"`, producing a ~16 MB `boot.img` with a
+~1.5 MB stage-1 initramfs and an `initramfs-extra` in the pmOS `/boot`
+partition. Normal boot (without `pmos.debug-shell`) keeps the RNDIS gadget
+alive across `switch_root`; the debug-shell ACM teardown path can drop USB,
+so use the debug shell only for initramfs-level debugging.

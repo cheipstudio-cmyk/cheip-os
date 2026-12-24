@@ -1,0 +1,36 @@
+# Cheip OS device package for the OnePlus Nord 2 5G.
+# Kernel: devices/oneplus-denniz/kernel (tupo-not/linux + denniz patches).
+maintainer="dehnda <dehnda@users.noreply.github.com>"
+pkgname=device-oneplus-denniz
+pkgdesc="OnePlus Nord 2 5G"
+pkgver=1
+pkgrel=0
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-postmarketos-mediatek-mt6893
+	mkbootimg
+	postmarketos-base
+"
+makedepends="devicepkg-dev"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	modules-initfs
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+9283800fa26b569ad7b26add29462b5657ff0c7b2347a8040c123ca951cfe0012573879914d6db50b5e523a0e31762db56f3c82a802406a70ec0eb8ec25cfb73  deviceinfo
+f31f003d08636c9fac3797ef83a2c64c36a1ac405e9485a3bd84fe91a3086955a2f287471873057ee117e032244af47a6f42ace20a52c780ad000ff06ea7f0e0  kernel-cmdline.conf
+814494a570d501a3ac256daef31d22dc103ced11875f84dd9957d68455d5efc0ce8268d3c8239fbb1f676fce43eb147b0b3e286c4e1de1c4ee52dca89347a974  modules-initfs
+"
