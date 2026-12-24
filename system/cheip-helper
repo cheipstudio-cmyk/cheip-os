@@ -294,10 +294,23 @@ case "${1:-}" in
 					sed -i '/^\[properties\]/a persist.sys.window_animation_scale = 0\npersist.sys.transition_animation_scale = 0.5\npersist.sys.animator_duration_scale = 0.5\ndalvik.vm.dex2oat-threads = 2\ndalvik.vm.image-dex2oat-threads = 2\npm.dexopt.first-boot = verify\npm.dexopt.boot = verify\npm.dexopt.install = quicken' $C
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
+				# The container's device list has /dev/fuse only if it was there
+				# when it was written: with fuse as a module Android had no
+				# shared storage (#408)
+				modprobe fuse 2>/dev/null || true
+				if [ -f $C ] && [ -e /dev/fuse ] && [ -f /var/lib/waydroid/lxc/waydroid/config_nodes ] && ! grep -q dev/fuse /var/lib/waydroid/lxc/waydroid/config_nodes; then
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
 				# Android Go settings: 1 GB phone. Less memory per app, fewer
 				# background services, so the shell is not starved (0.5.6: the
-				# shell restarted while Android booted)
-				if [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
+				# shell restarted while Android booted). Phones with 3 GB or more
+				# keep Android's own limits, also those that got these (#394)
+				if [ "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)" -gt 2700000 ]; then
+					if [ -f $C ] && grep -q "^ro.config.low_ram = true" $C; then
+						sed -i '/^ro.config.low_ram = true$/d; /^dalvik.vm.heapgrowthlimit = 96m$/d; /^dalvik.vm.heapsize = 192m$/d; /^ro.lmk.critical_upgrade = true$/d' $C
+						waydroid upgrade --offline >/dev/null 2>&1
+					fi
+				elif [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
 					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
 					sed -i '/^ro.config.low_ram/d; /^dalvik.vm.heapgrowthlimit/d; /^dalvik.vm.heapsize/d; /^ro.lmk.critical_upgrade/d' $C
 					sed -i '/^\[properties\]/a ro.config.low_ram = true\ndalvik.vm.heapgrowthlimit = 96m\ndalvik.vm.heapsize = 192m\nro.lmk.critical_upgrade = true' $C
@@ -332,9 +345,10 @@ case "${1:-}" in
 						a=${pair%%:*}; c=${pair#*:}
 						mountpoint -q "$W/media/0/$a" && continue
 						mkdir -p "$H/$c" "$W/media/0/$a"
-						# what Android already had there comes along once
+						# what Android already had there comes along once. The
+						# folder stays the user's: cp -a brings Android's owner
 						cp -an "$W/media/0/$a/." "$H/$c/" 2>/dev/null
-						chgrp 1023 "$H/$c" && chmod 2775 "$H/$c"
+						chown "$(stat -c %u "$H"):1023" "$H/$c" && chmod 2775 "$H/$c"
 						mount --bind "$H/$c" "$W/media/0/$a"
 					done
 				fi
@@ -410,6 +424,7 @@ case "${1:-}" in
 						echo "Unpacking $kind" >> $P.log
 						( cd $I && unzip -o $F >> $P.log 2>&1 ) && rm -f $F && ln -sf $I/$kind.img /etc/waydroid-extra/images/ && touch $C/$kind.done || { rc=1; break; }
 					done
+					modprobe fuse 2>/dev/null || true
 					if [ $rc = 0 ]; then
 						waydroid init -f -i $I >> $P.log 2>&1 || rc=$?
 					fi
@@ -839,7 +854,9 @@ case "${1:-}" in
 				fi
 				;;
 			[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
-				printf '%s\n' "# Cheip OS: sound goes to Bluetooth $t" "defaults.bluealsa.device \"$t\"" 'defaults.bluealsa.profile "a2dp"' 'pcm.!default {' '	type plug' '	slave.pcm "bluealsa"' '}' 'ctl.!default {' '	type bluealsa' '}' > /etc/asound.conf.new
+				# channels 2: bluealsa follows the sound, so a mono one switched the
+				# headphones to mono, and some earbuds play that on one side only
+				printf '%s\n' "# Cheip OS: sound goes to Bluetooth $t" "defaults.bluealsa.device \"$t\"" 'defaults.bluealsa.profile "a2dp"' 'pcm.!default {' '	type plug' '	slave { pcm "bluealsa" channels 2 }' '}' 'ctl.!default {' '	type bluealsa' '}' > /etc/asound.conf.new
 				;;
 			*) echo "uso: audio-route phone|MAC" >&2; exit 2 ;;
 		esac
@@ -1121,6 +1138,27 @@ PY
 		case "${2:-}" in ""|*[!0-9]*) echo "uso: sleep <seconds>" >&2; exit 2 ;; esac
 		[ -x /usr/libexec/cheip/cheip-sleep ] || exit 1
 		exec /usr/libexec/cheip/cheip-sleep "$2"
+		;;
+	blink)
+		# blink LED on|off: the notification light, blinked by the kernel's
+		# timer trigger (or by the LED's own chip), then back as it was
+		case "${2:-}" in *:status|*:indicator) ;; *) echo "blink: not a notification light" >&2; exit 2 ;; esac
+		L="/sys/class/leds/${2##*/}"
+		if [ "${3:-}" = on ]; then
+			was=$(sed 's/.*\[\(.*\)\].*/\1/' "$L/trigger")
+			[ "$was" = timer ] || echo "$was $(cat "$L/brightness")" > /run/cheip-blink
+			modprobe ledtrig-timer 2>/dev/null || true
+			# three colours in one LED: all of them
+			[ ! -e "$L/multi_intensity" ] || { rgb=$(sed 's/[0-9][0-9]*/255/g' "$L/multi_intensity"); echo "$rgb" > "$L/multi_intensity"; }
+			cat "$L/max_brightness" > "$L/brightness"
+			echo timer > "$L/trigger"
+			echo 500 > "$L/delay_on"
+			echo 2000 > "$L/delay_off"
+		else
+			read -r was level < /run/cheip-blink
+			echo "$was" > "$L/trigger"
+			[ "$was" != none ] || echo "$level" > "$L/brightness"
+		fi
 		;;
 	boost)
 		mkdir -p /etc/cheip

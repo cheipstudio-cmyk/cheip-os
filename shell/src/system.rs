@@ -692,6 +692,9 @@ pub fn brightness() -> Option<f32> {
 
 /// Spegne o riaccende il pannello (bl_power: 0 acceso, 4 spento)
 pub fn set_screen(on: bool) {
+    if on {
+        notif_light(false);
+    }
     if let Some(d) = backlight_dir() {
         let _ = fs::write(d.join("bl_power"), if on { "0" } else { "4" });
     }
@@ -706,6 +709,24 @@ pub fn set_key_lights(on: bool) {
         if n.contains("touchkey") || n.contains("button-backlight") || n.ends_with("kbd_backlight") {
             let max = read_trim(d.join("max_brightness")).unwrap_or_else(|| "1".into());
             let _ = fs::write(d.join("brightness"), if on { max } else { "0".into() });
+        }
+    }
+}
+
+/// The light for notifications: the LED the kernel calls a status or an
+/// indicator one. Of several colours blue, red and green tell about charging
+pub fn notif_led() -> Option<String> {
+    let names = class_dirs("leds").into_iter().filter_map(|d| Some(d.file_name()?.to_str()?.to_string()));
+    names.filter(|n| n.ends_with(":status") || n.ends_with(":indicator")).min_by_key(|n| !n.starts_with("blue"))
+}
+
+/// Blinks until the screen comes on. The kernel does the blinking (the helper
+/// sets it up), so nothing stays awake for it
+pub fn notif_light(on: bool) {
+    static LIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if LIT.swap(on, std::sync::atomic::Ordering::Relaxed) != on {
+        if let Some(led) = notif_led() {
+            std::thread::spawn(move || helper(&["blink", &led, if on { "on" } else { "off" }]));
         }
     }
 }
@@ -1122,14 +1143,26 @@ pub fn waydroid_running() -> bool {
 /// (pacchetto, nome, percorso icona)
 /// Packages that come with the Android image (LineageOS for Waydroid)
 pub fn is_android_system_app(pkg: &str) -> bool {
-    const PREFIXES: [&str; 6] = ["com.android.", "org.lineageos.", "android.", "com.google.android.", "org.codeaurora.", "com.qualcomm."];
-    PREFIXES.iter().any(|p| pkg.starts_with(p))
+    const PREFIXES: [&str; 5] = ["com.android.", "org.lineageos.", "android.", "org.codeaurora.", "com.qualcomm."];
+    // Google's apps are not in the image: someone installed them (YouTube
+    // from Aurora Store), so they belong on the home. Only the services under
+    // them are nothing to open. Chrome has a name like Android's own
+    const SERVICES: [&str; 2] = ["com.google.android.gms", "com.google.android.gsf"];
+    SERVICES.contains(&pkg) || (pkg != "com.android.chrome" && PREFIXES.iter().any(|p| pkg.starts_with(p)))
+}
+
+fn android_apps_dir() -> Option<PathBuf> {
+    Some(Path::new(&std::env::var_os("HOME")?).join(".local/share/applications"))
+}
+
+/// Changes when an Android app is installed, updated or removed, whoever did it
+pub fn android_apps_stamp() -> Option<std::time::SystemTime> {
+    fs::metadata(android_apps_dir()?).ok()?.modified().ok()
 }
 
 pub fn android_apps() -> Vec<(String, String, Option<PathBuf>)> {
     let mut out = Vec::new();
-    let Some(home) = std::env::var_os("HOME") else { return out };
-    let dir = Path::new(&home).join(".local/share/applications");
+    let Some(dir) = android_apps_dir() else { return out };
     if let Ok(it) = fs::read_dir(dir) {
         for e in it.flatten() {
             let fname = e.file_name().to_string_lossy().to_string();
@@ -1436,7 +1469,7 @@ pub fn volume() -> Option<f32> {
         // Codec digital gain (WCD9306/9302): read in dB from RX1, the slider
         // maps -40..0 dB (the summed speaker path runs 6 dB lower)
         let out = Command::new("amixer").args(["get", "RX1 Digital"]).output().ok()?;
-        return parse_db(&String::from_utf8_lossy(&out.stdout)).map(|db| db_to_level(db - HP_TOP_DB as f32));
+        return parse_db(&String::from_utf8_lossy(&out.stdout)).map(|db| db_to_level(db - hp_top_db() as f32));
     }
     if is_speaker_digital_pair(&names, &ctl) {
         if let Ok(out) = Command::new("amixer").args(["-M", "get", "Digital"]).output() {
@@ -1506,8 +1539,11 @@ pub fn db_to_level(db: f32) -> f32 {
 
 /// The top of the slider on the codec: below 0 dB, because the speaker and
 /// the headphone amplifiers distorted at full level (music crackled, 05/12).
-/// The speaker sums both channels, so it sits lower again
-const HP_TOP_DB: i32 = -4;
+/// A device whose amplifiers stay clean says so in its shell.env
+/// (CHEIP_HP_TOP_DB=0). The speaker sums both channels, so it sits lower again
+fn hp_top_db() -> i32 {
+    std::env::var("CHEIP_HP_TOP_DB").ok().and_then(|v| v.parse().ok()).unwrap_or(-4).min(0)
+}
 const SPK_TOP_DB: i32 = -12;
 
 pub fn set_volume(v: f32) {
@@ -1518,7 +1554,7 @@ pub fn set_volume(v: f32) {
         // earpiece (RX1, RX2) together, so the level does not jump when the
         // output changes. The speaker sums both channels: 6 dB less there
         let raw = level_to_db(v);
-        let d = if raw <= -84 { -84 } else { raw + HP_TOP_DB };
+        let d = if raw <= -84 { -84 } else { raw + hp_top_db() };
         let spk = if raw <= -84 { -84 } else { raw + SPK_TOP_DB };
         let spk_ctl = if ctl.starts_with("RX4") { "RX4 Digital" } else { "RX3 Digital" };
         // "--": a level like -16dB was read as options and amixer refused
@@ -1666,6 +1702,28 @@ pub fn audio_route() {
         && fs::read_to_string("/proc/asound/cards").is_ok_and(|c| c.contains("Lumia 735"));
     if have.as_deref() != Some(want.as_str()) || late_card {
         helper(&["audio-route", bt.as_deref().unwrap_or("phone")]);
+        #[cfg(feature = "native")]
+        alsa_reread();
+    }
+}
+
+/// alsa-lib reads /etc/asound.conf once per program: the shell kept the
+/// output it had found at its start, headphones connected later stayed
+/// silent. Forgotten here, the next sound that opens reads it again; one
+/// that is already playing stays where it is (#297)
+#[cfg(feature = "native")]
+fn alsa_reread() {
+    unsafe {
+        // GStreamer has not loaded it yet: nothing was read, nothing to forget
+        let lib = libc::dlopen(c"libasound.so.2".as_ptr(), libc::RTLD_NOW | libc::RTLD_NOLOAD);
+        if lib.is_null() {
+            return;
+        }
+        let forget = libc::dlsym(lib, c"snd_config_update_free_global".as_ptr());
+        if !forget.is_null() {
+            let forget: extern "C" fn() -> libc::c_int = std::mem::transmute(forget);
+            forget();
+        }
     }
 }
 
@@ -1715,6 +1773,16 @@ pub fn timezone() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn android_apps_someone_installed() {
+        for p in ["com.android.settings", "org.lineageos.eleven", "com.google.android.gms"] {
+            assert!(is_android_system_app(p), "{p}");
+        }
+        for p in ["com.aurora.store", "com.google.android.youtube", "com.android.chrome"] {
+            assert!(!is_android_system_app(p), "{p}");
+        }
+    }
+
     #[test]
     fn tablet_words() {
         TABLET.store(true, std::sync::atomic::Ordering::Relaxed);

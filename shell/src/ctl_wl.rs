@@ -109,7 +109,18 @@ fn program(app: &str) -> Option<&'static str> {
 }
 
 /// Android (Waydroid) is set up: its images are there
+/// Set up, not only downloaded: the image is there while it is still being
+/// unpacked, and an app installed then waited on an Android that could not
+/// start (#396)
 pub fn android_ready() -> bool {
+    let setting_up = std::fs::read_to_string("/run/cheip-android-setup.pid").is_ok_and(|p| {
+        let p = p.trim();
+        !p.is_empty() && std::path::Path::new("/proc").join(p).exists()
+    });
+    !setting_up && std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() && android_image()
+}
+
+fn android_image() -> bool {
     std::path::Path::new("/var/lib/waydroid/images/system.img").exists()
         || std::path::Path::new("/usr/share/waydroid-extra/images/system.img").exists()
         || std::path::Path::new("/etc/waydroid-extra/images/system.img").exists()
@@ -457,7 +468,9 @@ fn on_event(ui: &AppWindow, ev: ToUi) {
                     .or_else(|| if lower.is_empty() { PRELOAD.lock().ok().and_then(|mut p| p.take()).map(|a| a.to_string()) } else { None })
                     .or_else(|| w.pending.clone().filter(|p| lower.is_empty() || !p.contains('.') || lower.contains(&p.to_lowercase())));
                 if let Some(app) = app {
-                    if !w.windows.contains_key(&app) {
+                    // an Android app comes back in a new window after another
+                    // screen of Android covered it: that one from now on
+                    if !w.windows.contains_key(&app) || lower.starts_with("waydroid.") {
                         w.windows.insert(app.clone(), id);
                     }
                     if w.pending.as_deref() == Some(app.as_str()) {
@@ -1080,6 +1093,27 @@ fn sandbox_args(keep: &str) -> Option<Vec<String>> {
     if keep.is_empty() { plain.then_some(a) } else { nested.then_some(a) }
 }
 
+/// The user's home, and the folder a Store app has in its place
+fn homes(app: &str) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
+    let name: String = app.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
+    let own = home.join(".local/share/cheip-apps").join(name);
+    Some((home, own))
+}
+
+/// The user's own folders, which every Store app sees
+const SHARED: [&str; 6] = ["Documents", "Downloads", "Pictures", "Music", "Videos", "Movies"];
+
+/// Where a file that a Store app speaks of is for us (own_home)
+pub fn app_file(app: &str, path: &std::path::Path) -> std::path::PathBuf {
+    let own = homes(app).and_then(|(home, own)| {
+        let rest = path.strip_prefix(home).ok().filter(|r| !SHARED.iter().any(|d| r.starts_with(d)))?;
+        Some(own.join(rest))
+    });
+    // without a sandbox an app has the user's home itself
+    own.filter(|p| p.exists()).unwrap_or_else(|| path.to_path_buf())
+}
+
 /// A home of its own for a Store app, as on Android: the app's files
 /// (settings, logins, caches) live in ~/.local/share/cheip-apps/<app> and
 /// that folder is its whole home. It does not see the files of any other
@@ -1087,15 +1121,13 @@ fn sandbox_args(keep: &str) -> Option<Vec<String>> {
 /// Videos) are shared by all, and the look of the system (GTK settings,
 /// fonts) is readable
 fn own_home(app: &str) -> Vec<String> {
-    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else { return Vec::new() };
-    let name: String = app.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' }).collect();
-    let own = home.join(".local/share/cheip-apps").join(name);
+    let Some((home, own)) = homes(app) else { return Vec::new() };
     if std::fs::create_dir_all(&own).is_err() {
         return Vec::new();
     }
     let p = |x: &std::path::Path| x.to_string_lossy().to_string();
     let mut a = vec!["--bind".to_string(), p(&own), p(&home)];
-    for d in ["Documents", "Downloads", "Pictures", "Music", "Videos", "Movies"] {
+    for d in SHARED {
         if home.join(d).is_dir() {
             a.extend(["--bind".to_string(), p(&home.join(d)), p(&home.join(d))]);
         }
@@ -1296,6 +1328,7 @@ static BG_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(
 /// An outside app in the background is paused (no CPU at all, no battery);
 /// it goes on exactly where it was when shown again
 fn pause_app(app: &str, stop: bool) {
+    crate::ctl_mpris::paused(app, stop);
     let pids: Vec<u32> = PIDS.lock().map(|p| p.iter().filter(|(a, _)| a == app).map(|(_, pid)| *pid).collect()).unwrap_or_default();
     for pid in pids {
         let sig = if stop { "-STOP" } else { "-CONT" };

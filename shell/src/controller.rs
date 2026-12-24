@@ -467,6 +467,9 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
     if st.toggle_on("dnd") {
         return id;
     }
+    if st.live && st.screen_off && st.store.data.prefs.get("notiflight").is_none_or(|v| v == "1") {
+        sys::notif_light(true);
+    }
     if !in_app {
         shell.set_headsup(item);
         shell.set_headsup_shown(true);
@@ -896,6 +899,10 @@ pub fn on_key(k: crate::keys::Key) {
                 }
                 let w = ui.window().size().to_logical(ui.window().scale_factor());
                 g.invoke_open_app(target.into(), w.width / 2.0 - 28.0, w.height / 2.0 - 28.0, 56.0);
+                return;
+            }
+            // an impatient second press still means "wake up"
+            if !s.screen_off && crate::ctl_sleep::waking() {
                 return;
             }
             s.screen_off = !s.screen_off;
@@ -1474,7 +1481,21 @@ pub fn start_hw_thread() {
     let _ = std::thread::Builder::new().name("hw-reader".into()).spawn(|| {
         let mut ticks = None;
         let mut n: u32 = 0;
+        let mut apps = None;
         loop {
+            // Android apps installed from inside Android (Aurora Store, F-Droid):
+            // nobody told the home, they showed up only after some other app
+            // was opened
+            let now = sys::android_apps_stamp();
+            if now != apps {
+                apps = now;
+                let _ = slint::invoke_from_event_loop(|| {
+                    let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
+                    if let Ok(s) = st.try_borrow() {
+                        push_apps(&ui, &s);
+                    };
+                });
+            }
             let prev = hw_snapshot();
             // A panic in one reading must not stop the battery and the rest
             let Ok(hw) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_hw(&mut ticks, 5.0, n % 6 == 0, &prev))) else {
@@ -3767,11 +3788,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         }
     }));
     shell.on_widget_open(with!(ui, st, |ui, s, kind| {
+        // the app whose music the widget shows
+        let playing = ui.global::<crate::Audio>();
+        let playing = if playing.get_active() { playing.get_app() } else { "music".into() };
         let (app, page) = match kind.as_str() {
             "ram" | "disk" => ("settings", "storage"),
             "bat" => ("settings", "battery"),
             "weather" => ("weather", ""),
-            "music" => ("music", ""),
+            "music" => (playing.as_str(), ""),
             "calendar" => ("calendar", ""),
             "alarm" => ("clock", ""),
             _ => ("notes", ""),
@@ -4495,14 +4519,14 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
             if on {
                 let run = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
                 let r = std::fs::read_to_string(run.join("cheip-renderer.txt")).or_else(|_| std::fs::read_to_string("/run/cheip-renderer.txt")).unwrap_or_default();
-                let renderer = if std::env::var("CHEIP_RENDERER").map(|v| v == "software").unwrap_or(false) {
+                let f = std::fs::read_to_string(run.join("cheip-frames.txt")).or_else(|_| std::fs::read_to_string("/run/cheip-frames.txt")).unwrap_or_default();
+                let renderer = if std::env::var("CHEIP_RENDERER").map(|v| v == "software").unwrap_or(false) || f.starts_with("software") {
                     "CPU".to_string()
-                } else if r.starts_with("skia") {
+                } else if r.starts_with("skia") || f.starts_with("skia") {
                     "Skia".to_string()
                 } else {
                     "FemtoVG".to_string()
                 };
-                let f = std::fs::read_to_string(run.join("cheip-frames.txt")).or_else(|_| std::fs::read_to_string("/run/cheip-frames.txt")).unwrap_or_default();
                 let ms: Option<f64> = f.split("interval ").nth(1).and_then(|t| t.split(' ').next()).and_then(|v| v.parse().ok());
                 let cpu: Option<f64> = f.split("cpu ").nth(1).and_then(|t| t.split(' ').next()).and_then(|v| v.parse().ok());
                 sys.set_fps_text(match ms {

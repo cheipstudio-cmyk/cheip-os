@@ -2,6 +2,19 @@
 
 Short notes for people, shown on the phone before an update. Technical details live in the git history.
 
+## 0.6.47
+- The player card on the lock screen and in the shade shows the music of Linux apps too: cover, title, buttons and a line to drag
+- Android: its questions, permission pages and keyboard are seen and can be touched, apps installed inside Android show up on the home, and it keeps its storage and your folders on every phone
+- Android on phones with 3 GB of memory or more: no longer held to the limits of a 1 GB phone
+- Bluetooth headphones: new sounds follow them at once, and a mono sound plays on both sides
+- A notification light, on phones that have one: it blinks with the screen off (Settings > Notifications)
+- A second press of the power key while the phone wakes up no longer turns the screen off
+- Browser: closing it while the first page loads no longer turns the GPU off for good
+- 64-bit phones can draw with Skia: 60 frames a second in place of 30 on the Redmi 4A
+- Store: one progress line for the whole install, that no longer goes back
+- Redmi 4A: smoother browser and apps, louder speaker. Pixel 3a XL: camera pictures upright
+- New port in testing: OnePlus Nord 2 5G
+
 ## 0.6.46
 - Quick settings: the handle has its own place, no longer over the brightness slider
 - Files: the volume keys turn a video up and down, and leaving a video frees the sound for everything else
