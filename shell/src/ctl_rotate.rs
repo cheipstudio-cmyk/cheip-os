@@ -95,9 +95,9 @@ fn roll(x: f32, y: f32, z: f32, mounted: bool) -> Option<f32> {
 /// How the phone is held, from one reading: None when flat or unsure.
 /// `mounted`: the device tree says how the chip sits, so the axes follow the
 /// standard and x > 0 is the right edge up.
-/// `flips`: a tablet whose matrix turns the chip turns upside down too. Without
-/// one the kernel writes identity, which does not say which way y points
-fn orientation(x: f32, y: f32, z: f32, mounted: bool, flips: bool) -> Option<u32> {
+/// `tablet`: a tablet turns upside down too, where `mounted`. Without a matrix
+/// the kernel writes identity, which does not say which way y points
+fn orientation(x: f32, y: f32, z: f32, mounted: bool, tablet: bool) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());
     // flat on the table: nothing to decide
     if ax.max(ay) < z.abs() * 0.55 {
@@ -109,7 +109,7 @@ fn orientation(x: f32, y: f32, z: f32, mounted: bool, flips: bool) -> Option<u32
     }
     if ay > ax * 1.6 {
         // upside down stays upright on a phone, like Android
-        return Some(if flips && y < 0.0 { 180 } else { 0 });
+        return Some(if mounted && tablet && y < 0.0 { 180 } else { 0 });
     }
     None
 }
@@ -220,8 +220,7 @@ fn start_sensor() {
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
             let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
             let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
-            let flips = mounted && crate::system::TABLET.load(Ordering::Relaxed);
-            let o = orientation(x, y, z, mounted, flips);
+            let o = orientation(x, y, z, mounted, crate::system::TABLET.load(Ordering::Relaxed));
             if logged < 5 && o.is_some() && o != last {
                 eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");
                 logged += 1;
@@ -318,19 +317,21 @@ pub fn current() -> u32 {
     NOW.with(|n| n.get())
 }
 
-/// Where the rotate button goes: portrait to landscape and back, to upside down
-/// when a tablet is held that way
-fn by_hand(now: u32, sensor: u32) -> u32 {
+/// Where the rotate button goes: portrait to landscape and back. With
+/// auto-rotate on, back to upside down when a tablet is held that way
+fn by_hand(now: u32, sensor: u32, auto: bool) -> u32 {
     match (now % 180, sensor) {
         (0, _) => 90,
-        (_, 180) => 180,
+        // only with auto-rotate on: the sensor thread stores once more after it stops
+        (_, 180) if auto => 180,
         _ => 0,
     }
 }
 
-/// The rotate button: portrait to landscape and back, whatever the sensor says
+/// The rotate button: portrait to landscape and back
 pub fn rotate_by_hand(ui: &AppWindow) {
-    let next = by_hand(NOW.with(|n| n.get()), WANTED.load(Ordering::Relaxed));
+    let auto = ui.global::<Sys>().get_auto_rotate();
+    let next = by_hand(NOW.with(|n| n.get()), WANTED.load(Ordering::Relaxed), auto);
     MANUAL.store(next, Ordering::Relaxed);
     turn(ui, next);
     // the tick that ends it when the app closes, also with auto-rotate off
@@ -408,6 +409,8 @@ mod tests {
         // upside down: a tablet turns, a phone stays upright
         assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, true), Some(180));
         assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, false), Some(0));
+        // no matrix: y could point either way, a tablet stays upright
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, false, true), Some(0));
     }
 
     #[test]
@@ -421,10 +424,12 @@ mod tests {
 
     #[test]
     fn the_rotate_button_returns_to_upside_down() {
-        assert_eq!(by_hand(0, 0), 90);
-        assert_eq!(by_hand(90, 0), 0);
-        assert_eq!(by_hand(180, 180), 90);
-        assert_eq!(by_hand(90, 180), 180);
+        assert_eq!(by_hand(0, 0, true), 90);
+        assert_eq!(by_hand(90, 0, true), 0);
+        assert_eq!(by_hand(180, 180, true), 90);
+        assert_eq!(by_hand(90, 180, true), 180);
+        // auto-rotate off, with what the sensor stored while stopping
+        assert_eq!(by_hand(90, 180, false), 0);
     }
 
     #[cfg(unix)]
