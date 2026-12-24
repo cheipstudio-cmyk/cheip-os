@@ -95,7 +95,8 @@ fn roll(x: f32, y: f32, z: f32, mounted: bool) -> Option<f32> {
 /// How the phone is held, from one reading: None when flat or unsure.
 /// `mounted`: the device tree says how the chip sits, so the axes follow the
 /// standard and x > 0 is the right edge up.
-/// `flips`: a tablet whose y axis is known to point up turns upside down too
+/// `flips`: a tablet whose matrix turns the chip turns upside down too. Without
+/// one the kernel writes identity, which does not say which way y points
 fn orientation(x: f32, y: f32, z: f32, mounted: bool, flips: bool) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());
     // flat on the table: nothing to decide
@@ -152,11 +153,12 @@ fn follow_proxy() {
         let Some(c) = conn.as_mut() else { continue };
         let o = match c.get("AccelerometerOrientation") {
             Some(Val::Str(s)) => {
-                if logged < 5 && rotation(&s) != last {
+                let turned = rotation(&s, crate::system::TABLET.load(Ordering::Relaxed));
+                if logged < 5 && turned != last {
                     eprintln!("rotate: proxy says {s}");
                     logged += 1;
                 }
-                rotation(&s)
+                turned
             }
             Some(_) => None,
             None => {
@@ -204,7 +206,6 @@ fn start_sensor() {
             std::thread::sleep(std::time::Duration::from_secs(1));
         };
         let (m, mounted) = chip(&dir);
-        let standard = standard_matrix(&dir).is_some();
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
@@ -219,7 +220,7 @@ fn start_sensor() {
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
             let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
             let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
-            let flips = standard && crate::system::TABLET.load(Ordering::Relaxed);
+            let flips = mounted && crate::system::TABLET.load(Ordering::Relaxed);
             let o = orientation(x, y, z, mounted, flips);
             if logged < 5 && o.is_some() && o != last {
                 eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");
@@ -317,10 +318,19 @@ pub fn current() -> u32 {
     NOW.with(|n| n.get())
 }
 
+/// Where the rotate button goes: portrait to landscape and back, to upside down
+/// when a tablet is held that way
+fn by_hand(now: u32, sensor: u32) -> u32 {
+    match (now % 180, sensor) {
+        (0, _) => 90,
+        (_, 180) => 180,
+        _ => 0,
+    }
+}
+
 /// The rotate button: portrait to landscape and back, whatever the sensor says
 pub fn rotate_by_hand(ui: &AppWindow) {
-    let now = NOW.with(|n| n.get());
-    let next = if now % 180 == 0 { 90 } else { 0 };
+    let next = by_hand(NOW.with(|n| n.get()), WANTED.load(Ordering::Relaxed));
     MANUAL.store(next, Ordering::Relaxed);
     turn(ui, next);
     // the tick that ends it when the app closes, also with auto-rotate off
@@ -370,7 +380,7 @@ pub fn apply(ui: &AppWindow, on: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{chip, orientation, roll, IDENTITY};
+    use super::{by_hand, chip, orientation, roll, IDENTITY};
 
     #[test]
     fn matrix_of_st_accel_is_read() {
@@ -407,5 +417,21 @@ mod tests {
         for (x, mounted) in [(-s, true), (s, false)] {
             assert!((roll(x, c, 0.0, mounted).unwrap() - 10.0).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn the_rotate_button_returns_to_upside_down() {
+        assert_eq!(by_hand(0, 0), 90);
+        assert_eq!(by_hand(90, 0), 0);
+        assert_eq!(by_hand(180, 180), 90);
+        assert_eq!(by_hand(90, 180), 180);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn proxy_bottom_up_turns_only_a_tablet() {
+        use crate::sensorproxy::rotation;
+        assert_eq!(rotation("bottom-up", true), Some(180));
+        assert_eq!(rotation("bottom-up", false), Some(0));
     }
 }

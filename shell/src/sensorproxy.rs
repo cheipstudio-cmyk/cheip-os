@@ -315,10 +315,10 @@ mod imp {
     /// proxy's orientation; upside down stays upright on a phone, like Android. Right
     /// side up is the phone turned counter-clockwise: the picture turns
     /// clockwise to stay upright.
-    pub fn rotation(o: &str) -> Option<u32> {
+    pub fn rotation(o: &str, tablet: bool) -> Option<u32> {
         match o {
             "normal" => Some(0),
-            "bottom-up" => Some(if crate::system::TABLET.load(std::sync::atomic::Ordering::Relaxed) { 180 } else { 0 }),
+            "bottom-up" => Some(if tablet { 180 } else { 0 }),
             "right-up" => Some(90),
             "left-up" => Some(270),
             _ => None,
