@@ -109,7 +109,18 @@ fn program(app: &str) -> Option<&'static str> {
 }
 
 /// Android (Waydroid) is set up: its images are there
+/// Set up, not only downloaded: the image is there while it is still being
+/// unpacked, and an app installed then waited on an Android that could not
+/// start (#396)
 pub fn android_ready() -> bool {
+    let setting_up = std::fs::read_to_string("/run/cheip-android-setup.pid").is_ok_and(|p| {
+        let p = p.trim();
+        !p.is_empty() && std::path::Path::new("/proc").join(p).exists()
+    });
+    !setting_up && std::path::Path::new("/var/lib/waydroid/waydroid.cfg").exists() && android_image()
+}
+
+fn android_image() -> bool {
     std::path::Path::new("/var/lib/waydroid/images/system.img").exists()
         || std::path::Path::new("/usr/share/waydroid-extra/images/system.img").exists()
         || std::path::Path::new("/etc/waydroid-extra/images/system.img").exists()

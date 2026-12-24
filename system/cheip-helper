@@ -294,10 +294,23 @@ case "${1:-}" in
 					sed -i '/^\[properties\]/a persist.sys.window_animation_scale = 0\npersist.sys.transition_animation_scale = 0.5\npersist.sys.animator_duration_scale = 0.5\ndalvik.vm.dex2oat-threads = 2\ndalvik.vm.image-dex2oat-threads = 2\npm.dexopt.first-boot = verify\npm.dexopt.boot = verify\npm.dexopt.install = quicken' $C
 					waydroid upgrade --offline >/dev/null 2>&1
 				fi
+				# The container's device list has /dev/fuse only if it was there
+				# when it was written: with fuse as a module Android had no
+				# shared storage (#408)
+				modprobe fuse 2>/dev/null || true
+				if [ -f $C ] && [ -e /dev/fuse ] && [ -f /var/lib/waydroid/lxc/waydroid/config_nodes ] && ! grep -q dev/fuse /var/lib/waydroid/lxc/waydroid/config_nodes; then
+					waydroid upgrade --offline >/dev/null 2>&1
+				fi
 				# Android Go settings: 1 GB phone. Less memory per app, fewer
 				# background services, so the shell is not starved (0.5.6: the
-				# shell restarted while Android booted)
-				if [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
+				# shell restarted while Android booted). Phones with 3 GB or more
+				# keep Android's own limits, also those that got these (#394)
+				if [ "$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)" -gt 2700000 ]; then
+					if [ -f $C ] && grep -q "^ro.config.low_ram = true" $C; then
+						sed -i '/^ro.config.low_ram = true$/d; /^dalvik.vm.heapgrowthlimit = 96m$/d; /^dalvik.vm.heapsize = 192m$/d; /^ro.lmk.critical_upgrade = true$/d' $C
+						waydroid upgrade --offline >/dev/null 2>&1
+					fi
+				elif [ -f $C ] && ! grep -q "^ro.config.low_ram = true" $C; then
 					grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
 					sed -i '/^ro.config.low_ram/d; /^dalvik.vm.heapgrowthlimit/d; /^dalvik.vm.heapsize/d; /^ro.lmk.critical_upgrade/d' $C
 					sed -i '/^\[properties\]/a ro.config.low_ram = true\ndalvik.vm.heapgrowthlimit = 96m\ndalvik.vm.heapsize = 192m\nro.lmk.critical_upgrade = true' $C
@@ -411,6 +424,7 @@ case "${1:-}" in
 						echo "Unpacking $kind" >> $P.log
 						( cd $I && unzip -o $F >> $P.log 2>&1 ) && rm -f $F && ln -sf $I/$kind.img /etc/waydroid-extra/images/ && touch $C/$kind.done || { rc=1; break; }
 					done
+					modprobe fuse 2>/dev/null || true
 					if [ $rc = 0 ]; then
 						waydroid init -f -i $I >> $P.log 2>&1 || rc=$?
 					fi

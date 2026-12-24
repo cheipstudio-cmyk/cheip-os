@@ -735,7 +735,7 @@ component WidgetTile inherits Rectangle {
     property <string> glyph: root.kind == "ram" ? Icons.chip-f : root.kind == "bat" ? (Sys.charging ? Icons.bolt-f : Icons.battery-f)
         : root.kind == "disk" ? Icons.storage-f : root.kind == "weather" ? (Weather.glyph != "" ? Weather.glyph : Icons.sun-f)
         : root.kind == "music" ? Icons.music-f : root.kind == "calendar" ? Icons.calendar-f : root.kind == "alarm" ? Icons.alarm-f : Icons.edit-f;
-    property <string> label: root.kind == "ram" ? @tr("Memory") : root.kind == "bat" ? (Sys.charging ? @tr("Charging") : @tr("Battery"))
+    property <string> label: root.kind == "ram" ? (Sys.swap-total > 0 ? @tr("Memory and swap") : @tr("Memory")) : root.kind == "bat" ? (Sys.charging ? @tr("Charging") : @tr("Battery"))
         : root.kind == "disk" ? @tr("Storage") : root.kind == "weather" ? (Weather.place != "" ? Weather.place : @tr("Weather"))
         : root.kind == "music" ? (Audio.active ? (Audio.playing ? @tr("Playing") : @tr("Paused")) : @tr("Music"))
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].day : @tr("Calendar"))

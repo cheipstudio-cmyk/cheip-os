@@ -653,7 +653,8 @@ fn install_blocking(app: App) {
                     last = got;
                     let text = format!("Downloading {} of {}", size_text(got), size_text(total));
                     let p = got as f32 / total as f32;
-                    set_busy(&id, Some((text.clone(), p)));
+                    // one line for the whole install: it went to the end and back (#396)
+                    set_busy(&id, Some((text.clone(), p * 0.7)));
                     note(&text, Some(p * 0.7));
                 }
             }
@@ -685,7 +686,9 @@ fn install_blocking(app: App) {
         set_busy(&id, Some((verb.into(), 0.9)));
         note(verb, Some(0.9));
         let mut done = false;
-        for _ in 0..3 {
+        // an Android that never came up takes nothing: said at once, not after
+        // three more tries
+        for _ in 0..if android_booted() { 3 } else { 0 } {
             if crate::system::run("waydroid", &["app", "install", &path.to_string_lossy()]) {
                 done = true;
                 break;

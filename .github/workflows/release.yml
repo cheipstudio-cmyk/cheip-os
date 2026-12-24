@@ -288,7 +288,11 @@ jobs:
           # (Galaxy Nexus) or makes only for the phone's processor (Redmi 4A):
           # nothing of it goes into our package, and a name not found here left
           # the whole package out
-          for p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro firmware-qcom-adreno-a300; do
+          # And for the postmarketOS package of a device that postmarketOS does
+          # not have: it comes from the port's own folder (OnePlus Nord 2)
+          own=$(sed -nE 's/^depends="(.*)"$/\1/p' devices/*/APKBUILD devices/*/pkg/APKBUILD 2>/dev/null | tr ' ' '\n' | grep -E '^device-[a-z0-9-]+$' | sort -u | while read -r p; do
+            [ -n "$(find "$APORTS" -mindepth 2 -maxdepth 3 -type d -name "$p" -prune)" ] || echo "$p"; done)
+          for p in cheip-shell postmarketos-ui-cheip firmware-samsung-maguro firmware-qcom-adreno-a300 $own; do
             # one folder for each name, or pmbootstrap builds nothing at all
             find "$APORTS" -mindepth 2 -maxdepth 3 -type d -name "$p" -prune -exec rm -rf {} +
             mkdir -p "$APORTS/cheip/$p"

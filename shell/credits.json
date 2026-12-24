@@ -84,7 +84,7 @@
     },
     {
       "who": "mas-ony",
-      "did": "Google Pixel 3a XL port, app windows drawn in the right order",
+      "did": "Google Pixel 3a XL port, app windows drawn in the right order, sound on Bluetooth headphones",
       "apps": []
     },
     {
@@ -141,8 +141,11 @@
     },
     {
       "who": "Ydnerr",
-      "did": "Xiaomi Redmi 4A port, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, sound and background fixes",
-      "apps": []
+      "did": "Xiaomi Redmi 4A port, player card for the music of every app, Android's windows, notification light, navigation with the phone's own keys, Linux apps on more phones, touch keys below the screen, tidier recent apps, smooth quick settings, Skia on 64-bit phones, sound and background fixes",
+      "apps": [
+        "code",
+        "files"
+      ]
     },
     {
       "who": "pham-noah",
@@ -194,6 +197,11 @@
     {
       "who": "doanhxd",
       "did": "Razer Phone 2 port (started)",
+      "apps": []
+    },
+    {
+      "who": "dehnda",
+      "did": "OnePlus Nord 2 5G port",
       "apps": []
     }
   ]
