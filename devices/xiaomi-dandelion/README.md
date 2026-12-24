@@ -36,6 +36,27 @@ runs on the GPU at the panel's 60 Hz.
 ✅ checked under Cheip OS · ☑️ checked on this phone and kernel under plain Alpine, not yet through the Cheip OS apps ·
 🚧 unreliable · ❌ missing
 
+## Install
+
+Draft: **there is no image to download yet**. These are the steps used on the porter's phone with a hand-built system.
+Everything on the phone is erased. Back up first and charge to at least 50 %.
+
+1. Unlock the bootloader.
+2. Build the kernel and the GPU driver and copy the firmware from your own phone (sections below). Pack an Alpine or
+   postmarketOS root filesystem with `cheip-shell`, `postmarketos-ui-cheip`, `cheip-device-xiaomi-dandelion` and
+   `/opt/mesa-gl`.
+3. With the phone off, hold Volume Down + Power: fastboot. Connect the cable.
+4. Write the images (`vbmeta.img` is the stock one):
+
+   ```sh
+   fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+   fastboot flash boot boot.img
+   fastboot flash userdata rootfs.simg
+   fastboot reboot
+   ```
+
+Never write to `preloader`, `lk`, `nvram`, `nvdata` or `md1img`. Back to MIUI: flash the stock fastboot ROM for dandelion.
+
 ## Kernel
 
 Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765), commit
