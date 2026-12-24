@@ -6,8 +6,8 @@ MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080×2400 AMOLED,
 Status: **port in progress / bring-up**. Mainline Linux boots from the stock
 OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
 `userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
-networking, charging and the BQ28Z610 battery fuel gauge work in
-postmarketOS; Wi-Fi/BT, audio, modem, camera, sensors and suspend are still
+networking, charging, the BQ28Z610 battery fuel gauge, Wi-Fi and Bluetooth
+work in postmarketOS; audio, modem, camera, sensors and suspend are still
 missing. It is not yet
 installable through the Cheip OS installer.
 
@@ -33,6 +33,15 @@ installable through the Cheip OS installer.
   No battery fuel-gauge driver is ported yet.
 - USB: MTU3 gadget; a configfs ACM + RNDIS gadget gives a serial root shell
   and `172.16.42.1/24` network for bring-up.
+- Wi-Fi/Bluetooth: MTK connsys (MT6635, CONNAC2X2_SOC3_0) with `wlan0`,
+  `wlan1`, `p2p0`, `ap0` and `hci0`. The built-in mainline drivers request
+  `conninfra.cfg`, `WIFI_RAM_CODE_soc3_0_1a_1.bin`, `soc3_0_ram_*`,
+  `BT_FW.cfg` and the stock NVRAM blobs. `90-denniz-nvram.sh` runs in the
+  initramfs, mounts `nvdata` read-only and writes
+  `APCFG/APRDEB/WIFI` and `BT_Addr` into `/sys/kernel/mtk_nvram/*` before
+  the drivers' deferred loaders time out; the firmware files must be staged
+  in `/lib/firmware/postmarketos` (and `conninfra.cfg` in `/lib/firmware`)
+  before running `mkinitfs`. These stock vendor blobs are not in the repo.
 - Boot chain: OnePlus LK loads `boot` and applies its signed `dtbo`
   (entry 2) to the DTB. The stock dtbo must stay flashed; the base DTS
   carries the 29 dummy labels its fixups reference, and must **not** have
@@ -53,13 +62,17 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
   voltage, current, charge, temperature and cycle count (`capacity=64`,
   `status=Charging`, 8.16 V dual-cell pack)
+- Wi-Fi: `wlan0`/`wlan1`/`phy0`, firmware download succeeds and
+  `nmcli device wifi list` scans nearby networks
+- Bluetooth: `hci0` (BD address from nvdata `7E:9F:46:B1:57:64`), BlueZ
+  powers it on and `bluetoothctl scan on` discovers devices (`bluez`,
+  `bluez-openrc`, `bluez-btmgmt` installed for testing)
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
 
 - Cheip OS shell and device package (`cheip-device-oneplus-denniz`)
-- Wi-Fi, Bluetooth, audio, modem/calls, camera, sensors, GPU userspace,
-  deep sleep
+- audio, modem/calls, camera, sensors, GPU userspace, deep sleep
 - installer integration (this folder has no `install.json` yet)
 - `build.sh`
 
