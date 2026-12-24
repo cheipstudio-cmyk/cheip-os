@@ -7,8 +7,8 @@ Status: **port in progress / bring-up**. Mainline Linux boots from the stock
 OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
 `userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
 networking, charging, the BQ28Z610 battery fuel gauge, Wi-Fi, Bluetooth
-and speaker audio work in postmarketOS; microphone/headset audio, modem,
-camera, sensors and suspend are still missing. It is not yet
+speaker audio and haptics work in postmarketOS; microphone/headset audio,
+modem, camera, sensors and suspend are still missing. It is not yet
 installable through the Cheip OS installer.
 
 ## Hardware notes
@@ -71,6 +71,12 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   `0x0c74`) driven by AFE I2S3 through a `mediatek,mt6893-denniz-mt6359`
   sound card (`mt6893_mt6359`); 48 kHz S16_LE stereo test tone is audible.
   MT6359 PMIC codec child node added; microphone/headset routing not tested
+- Haptics: Awinic AW8697 LRA driver on I2C9 (`0x5a`), reset GPIO110,
+  IRQ GPIO135. Chip ID reads `0x97`, F0 calibration trims to `0x09`, and
+  FF_RUMBLE effects drive the motor (checked by reading GLBSTATE 0x07 while
+  playing). I2C9 uses `imp_iic_wrap_e` clock index 1 and the shared APDMA
+  clock `0x49`; the vendor DT's index 2 / DMA index `0x70` do not exist in
+  the mainline clock providers.
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
@@ -90,7 +96,7 @@ Missing / not ported yet:
   the build commands. Includes the denniz DTS, defconfig, AMS643YE05 panel
   driver, FAN53870 regulator driver, FT3518 vcc fallback, I2C ch_offset
   support, MediaTek v2 DSI late-panel fixes, MT6360 charger enable and
-  BQ28Z610 fuel gauge DT node.
+  BQ28Z610 fuel gauge DT node, TFA9874 speaker amps and AW8697 haptics.
 
 ## Bring-up notes
 
