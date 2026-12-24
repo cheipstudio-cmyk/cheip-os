@@ -6,9 +6,9 @@ MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080×2400 AMOLED,
 Status: **port in progress / bring-up**. Mainline Linux boots from the stock
 OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
 `userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
-networking, charging, the BQ28Z610 battery fuel gauge, Wi-Fi and Bluetooth
-work in postmarketOS; audio, modem, camera, sensors and suspend are still
-missing. It is not yet
+networking, charging, the BQ28Z610 battery fuel gauge, Wi-Fi, Bluetooth
+and speaker audio work in postmarketOS; microphone/headset audio, modem,
+camera, sensors and suspend are still missing. It is not yet
 installable through the Cheip OS installer.
 
 ## Hardware notes
@@ -67,12 +67,17 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - Bluetooth: `hci0` (BD address from nvdata `7E:9F:46:B1:57:64`), BlueZ
   powers it on and `bluetoothctl scan on` discovers devices (`bluez`,
   `bluez-openrc`, `bluez-btmgmt` installed for testing)
+- Audio: dual NXP TFA9874 speaker amps on I2C8 (`0x34`, `0x37`, revision
+  `0x0c74`) driven by AFE I2S3 through a `mediatek,mt6893-denniz-mt6359`
+  sound card (`mt6893_mt6359`); 48 kHz S16_LE stereo test tone is audible.
+  MT6359 PMIC codec child node added; microphone/headset routing not tested
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
 
 - Cheip OS shell and device package (`cheip-device-oneplus-denniz`)
-- audio, modem/calls, camera, sensors, GPU userspace, deep sleep
+- microphone/headset/call audio, modem/calls, camera, sensors, GPU
+  userspace, deep sleep
 - installer integration (this folder has no `install.json` yet)
 - `build.sh`
 
