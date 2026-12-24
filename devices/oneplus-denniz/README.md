@@ -119,8 +119,9 @@ Missing / not ported yet:
   driver, FAN53870 regulator driver, FT3518 vcc fallback and vendor report
   protocol, I2C ch_offset and per-transfer control fixes, I2C0 clock-divider
   fix, MediaTek v2 DSI late-panel fixes, MT6360 charger enable, BQ28Z610
-  fuel gauge, TFA9874 speaker amps, AW8697 haptics and the Panfrost G77
-  product-ID fix.
+  fuel gauge, TFA9874 speaker amps, AW8697 haptics, the Panfrost G77
+  product-ID fix and a longer NVRAM staging retry window so the built-in
+  connsys drivers pick up the blobs staged by the initramfs hook.
 
 ## Install
 
