@@ -1,0 +1,12 @@
+#!/bin/sh
+# Speaker route. There is no PipeWire here to apply the UCM profile
+(
+	i=0
+	while ! grep -q S84 /proc/asound/cards 2>/dev/null; do i=$((i+1)); [ $i -lt 40 ] || exit 0; sleep 1; done
+	alsaucm -c hw:0 set _verb HiFi set _enadev Speaker
+	# "Master" exists only after the device was opened once
+	amixer -q -c S84 cget name="Master Playback Volume" >/dev/null 2>&1 || {
+		dd if=/dev/zero bs=19200 count=1 2>/dev/null | aplay -q -t raw -f S16_LE -r 48000 -c 2 -
+		amixer -q -c S84 set Master 50%
+	}
+) >/run/mondrianwifi-sound.log 2>&1 &
