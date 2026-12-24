@@ -47,11 +47,13 @@ installable through the Cheip OS installer.
   `BT_FW.cfg` and the stock NVRAM blobs. `90-denniz-nvram.sh` runs in the
   initramfs, mounts `nvdata` read-only and writes
   `APCFG/APRDEB/WIFI` and `BT_Addr` into `/sys/kernel/mtk_nvram/*` before
-  the drivers' deferred loaders time out; the firmware files must be staged
-  in `/lib/firmware/postmarketos` (and `conninfra.cfg` in `/lib/firmware`)
-  before running `mkinitfs`. The driver requests `wifi.cfg`, shipped as a
-  copy of the stock `wifi_20831.cfg`. These stock vendor blobs are not in
-  the repo. NetworkManager is configured to manage `wlan0` only (`wlan1`,
+  the drivers' deferred loaders time out. `deviceinfo_super_partitions`
+  maps the stock `super` logical partitions with `make-dynpart-mappings`;
+  `90-denniz-connsys-firmware.sh` mounts the vendor partition read-only and
+  stages the connsys files (including the `wifi.cfg` alias of
+  `wifi_20831.cfg`) into the initramfs and rootfs
+  `/lib/firmware/postmarketos` paths. No vendor blobs are committed to the
+  repository. NetworkManager is configured to manage `wlan0` only (`wlan1`,
   `ap0` and `p2p0` are unmanaged).
 - Boot chain: OnePlus LK loads `boot` and applies its signed `dtbo`
   (entry 2) to the DTB. The stock dtbo must stay flashed; the base DTS
@@ -75,7 +77,8 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
   voltage, current, charge, temperature and cycle count (`capacity=64`,
   `status=Charging`, 8.16 V dual-cell pack)
-- Wi-Fi: `wlan0`/`wlan1`/`phy0`; firmware download succeeds,
+- Wi-Fi: `wlan0`/`wlan1`/`phy0`; firmware is extracted at boot from the
+  stock `super` vendor partition (no local firmware package required),
   NetworkManager scans 2.4/5 GHz, associates to WPA2 access points,
   completes DHCP and passes traffic (gateway/Internet ping and HTTP) across
   deep-sleep wake and reconnect. The kernel patch restores the MTK WFDMA TX
@@ -98,8 +101,6 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 Missing / not ported yet:
 
 - microphone/headset/call audio, modem/calls, camera, sensors, NFC, deep sleep
-- boot-time connsys firmware extraction from the stock vendor partition
-  (Wi-Fi/BT currently need the local untracked firmware package)
 - installer/release integration: the Cheip OS shell runs locally on the
   device, but the port is not yet built and tested as an official image
 
@@ -108,9 +109,9 @@ Missing / not ported yet:
 - [`device.json`](device.json): status and hardware summary.
 - [`build.sh`](build.sh): copies the device and kernel packages into pmaports
   and builds `linux-postmarketos-mediatek-mt6893` and
-  `device-oneplus-denniz` with pmbootstrap. Set `DENNIZ_FIRMWARE_DIR` to the
-  untracked stock-firmware directory to also build a local
-  `firmware-oneplus-denniz` package (never committed).
+  `device-oneplus-denniz` with pmbootstrap. Wi-Fi/Bluetooth firmware is
+  extracted from the stock `super` vendor partition at boot; no local blob
+  package is needed.
 - [`device-oneplus-denniz/`](device-oneplus-denniz): postmarketOS device
   package: deviceinfo (mainline boot image layout, split gzip initramfs),
   kernel cmdline, and the initramfs NVRAM/firmware hooks.
@@ -139,10 +140,10 @@ manual way to try a locally built image is:
 1. Unlock the bootloader and keep the stock signed `dtbo` flashed. Never
    erase or overwrite `dtbo`, `persist`, `modem`, `nvram`, `nvcfg`,
    `nvdata`, `super`, `lk` or `seccfg`.
-2. Build the kernel and postmarketOS device package with
-   `sh build.sh` (and set `DENNIZ_FIRMWARE_DIR` to a local directory
-   containing the stock connsys blobs to include Wi-Fi/Bluetooth firmware
-   in the test image). Build/export a test image with pmbootstrap.
+2. Build the kernel and postmarketOS device package with `sh build.sh`.
+   Build/export a test image with pmbootstrap. Keep the stock `super`
+   partition intact: Wi-Fi/Bluetooth firmware is read from its `vendor`
+   logical partition on boot.
 3. With the phone in fastboot, write the boot image and the rootfs image:
    `fastboot flash boot <boot>.img` and `fastboot flash userdata <rootfs>.img`.
    `userdata` is overwritten; back up anything you need first.

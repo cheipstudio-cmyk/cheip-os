@@ -33,6 +33,10 @@ deviceinfo_append_dtb="false"
 deviceinfo_flash_sparse="true"
 deviceinfo_flash_fastboot_partition_kernel="boot"
 deviceinfo_flash_fastboot_partition_rootfs="userdata"
+# Stock Android super partition containing the vendor logical partition with
+# the MT6893 connsys firmware blobs (mapped by make-dynpart-mappings in the
+# initramfs).
+deviceinfo_super_partitions="/dev/disk/by-partlabel/super"
 # Do not list dtbo here: the stock dtbo is required and must not be overwritten.
 
 # Kernel related
