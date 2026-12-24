@@ -4,7 +4,7 @@ maintainer="dehnda <dehnda@users.noreply.github.com>"
 pkgname=device-oneplus-denniz
 pkgdesc="OnePlus Nord 2 5G"
 pkgver=1
-pkgrel=0
+pkgrel=1
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 license="MIT"
 arch="aarch64"
@@ -21,6 +21,7 @@ source="
 	modules-initfs
 	90-denniz-nvram.sh
 	90-denniz-firmware.files
+	99-denniz-wifi.conf
 "
 
 build() {
@@ -34,6 +35,8 @@ package() {
 		"$pkgdir"/usr/share/mkinitfs/hooks/90-denniz-nvram.sh
 	install -Dm644 "$srcdir"/90-denniz-firmware.files \
 		"$pkgdir"/usr/share/mkinitfs/files/90-denniz-firmware.files
+	install -Dm644 "$srcdir"/99-denniz-wifi.conf \
+		"$pkgdir"/etc/NetworkManager/conf.d/99-denniz-wifi.conf
 }
 
 sha512sums="
@@ -41,5 +44,6 @@ sha512sums="
 2462c356fbbe1f250264385c5b00d45f898cba14091a7d4a46e565036183ded5f38c59fa957295e5a47acb2862ba25dea5a3ac1a4d5013edc898ac17b35fb976  kernel-cmdline.conf
 814494a570d501a3ac256daef31d22dc103ced11875f84dd9957d68455d5efc0ce8268d3c8239fbb1f676fce43eb147b0b3e286c4e1de1c4ee52dca89347a974  modules-initfs
 d10f889f925088fad37b6b1407ff734fd9e2ac0f3833064b0b93464a5eed66f2e96cd50b2077eb58e39b40a326d9f2e3e8554fff2d97cd9be2b24f266cae8825  90-denniz-nvram.sh
-1c5894cfe977dc7cbfc851eba741f012a15955dc75177967eddf392309b9ab35867149617867ad1b6c5f3e8ce22478dfc5dd068f6141a3b8e82ab4c8a87141cb  90-denniz-firmware.files
+6bec6c11edcdc953dbf58627ec8354bb09ef2892b025190164226ca3c7eda0529b67fd0a23ab9697a56b8ede9a2037b10ebca42766db4b7e37ad1f668b1ae911  90-denniz-firmware.files
+f2899402fbb0644faa702ffd4f24c09d6848b3c4ab168ee4632ecf4561bfb96c32b6e6cfc217c89f5b62974e8f5f54afd920a26d0af8066ac8db6ce5bc191637  99-denniz-wifi.conf
 "

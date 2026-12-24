@@ -49,7 +49,10 @@ installable through the Cheip OS installer.
   `APCFG/APRDEB/WIFI` and `BT_Addr` into `/sys/kernel/mtk_nvram/*` before
   the drivers' deferred loaders time out; the firmware files must be staged
   in `/lib/firmware/postmarketos` (and `conninfra.cfg` in `/lib/firmware`)
-  before running `mkinitfs`. These stock vendor blobs are not in the repo.
+  before running `mkinitfs`. The driver requests `wifi.cfg`, shipped as a
+  copy of the stock `wifi_20831.cfg`. These stock vendor blobs are not in
+  the repo. NetworkManager is configured to manage `wlan0` only (`wlan1`,
+  `ap0` and `p2p0` are unmanaged).
 - Boot chain: OnePlus LK loads `boot` and applies its signed `dtbo`
   (entry 2) to the DTB. The stock dtbo must stay flashed; the base DTS
   carries the 29 dummy labels its fixups reference, and must **not** have
@@ -72,8 +75,11 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
   voltage, current, charge, temperature and cycle count (`capacity=64`,
   `status=Charging`, 8.16 V dual-cell pack)
-- Wi-Fi: `wlan0`/`wlan1`/`phy0`, firmware download succeeds and
-  `nmcli device wifi list` scans nearby networks
+- Wi-Fi: `wlan0`/`wlan1`/`phy0`; firmware download succeeds,
+  NetworkManager scans 2.4/5 GHz, associates to WPA2 access points,
+  completes DHCP and passes traffic (gateway/Internet ping and HTTP) across
+  deep-sleep wake and reconnect. The kernel patch restores the MTK WFDMA TX
+  rings that firmware backup/restore leaves unprogrammed after deep sleep.
 - Bluetooth: `hci0` (BD address from nvdata `7E:9F:46:B1:57:64`), BlueZ
   powers it on and `bluetoothctl scan on` discovers devices (`bluez`,
   `bluez-openrc`, `bluez-btmgmt` installed for testing)
@@ -120,8 +126,9 @@ Missing / not ported yet:
   protocol, I2C ch_offset and per-transfer control fixes, I2C0 clock-divider
   fix, MediaTek v2 DSI late-panel fixes, MT6360 charger enable, BQ28Z610
   fuel gauge, TFA9874 speaker amps, AW8697 haptics, the Panfrost G77
-  product-ID fix and a longer NVRAM staging retry window so the built-in
-  connsys drivers pick up the blobs staged by the initramfs hook.
+  product-ID fix, a longer NVRAM staging retry window so the built-in
+  connsys drivers pick up the blobs staged by the initramfs hook, and
+  MT6893 WFDMA TX-ring restoration after deep sleep for WPA2 data TX.
 
 ## Install
 

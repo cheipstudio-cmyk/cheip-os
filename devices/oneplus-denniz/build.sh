@@ -70,6 +70,8 @@ package() {
 		"$pkgdir"/usr/lib/firmware/postmarketos/txpowerctrl.cfg
 	install -Dm644 "$srcdir/txpowerctrl_20831.cfg" \
 		"$pkgdir"/usr/lib/firmware/postmarketos/txpowerctrl_20831.cfg
+	install -Dm644 "$srcdir/wifi_20831.cfg" \
+		"$pkgdir"/usr/lib/firmware/postmarketos/wifi.cfg
 	install -Dm644 "$srcdir/conninfra.cfg" "$pkgdir"/usr/lib/firmware/conninfra.cfg
 	install -Dm644 "$srcdir/conninfra.cfg" \
 		"$pkgdir"/usr/lib/firmware/postmarketos/conninfra.cfg

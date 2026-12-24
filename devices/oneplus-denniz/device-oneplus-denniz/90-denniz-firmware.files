@@ -11,3 +11,4 @@
 /usr/lib/firmware/postmarketos/soc3_0_ram_bt_1a_1_hdr.bin!optional
 /usr/lib/firmware/postmarketos/txpowerctrl.cfg!optional
 /usr/lib/firmware/postmarketos/wifi_20831.cfg!optional
+/usr/lib/firmware/postmarketos/wifi.cfg!optional
