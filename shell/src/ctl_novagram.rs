@@ -300,7 +300,7 @@ pub fn preview(ui: &Win) {
 /// into the Novagram window
 mod video {
     use super::Win;
-    use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+    use slint::ComponentHandle;
     use std::cell::RefCell;
 
     thread_local! {
@@ -310,13 +310,15 @@ mod video {
     pub fn open(ui: &Win, path: &str) -> bool {
         close();
         let weak = std::sync::Mutex::new(ui.as_weak());
-        let p = crate::player::Player::new(720, move |w, h, data| {
+        let p = crate::player::Player::new(720, move |frame| {
             let weak = weak.lock().map(|g| g.clone()).ok();
             let _ = slint::invoke_from_event_loop(move || {
                 let Some(ui) = weak.and_then(|w| w.upgrade()) else { return };
                 let n = ui.global::<crate::Nova>();
                 if n.get_video_on() {
-                    n.set_video_frame(Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&data, w, h)));
+                    if let Some(picture) = frame.into_image() {
+                        n.set_video_frame(picture);
+                    }
                 }
             });
         });

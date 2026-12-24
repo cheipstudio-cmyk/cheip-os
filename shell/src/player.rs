@@ -1,10 +1,31 @@
 //! Lettore audio/video su GStreamer (playbin). I fotogrammi video escono da
-//! un appsink in RGBA e arrivano alla UI tramite la callback `on_frame`.
+//! un appsink e arrivano alla UI tramite la callback `on_frame`: in RGBA dai
+//! decoder software, come DMABuf per la GPU da quelli hardware.
 //! Sul Lumia non c'è decodifica hardware in mainline: meglio restare sul 480p.
 
 #[cfg(not(feature = "native"))]
 #[allow(unused_imports)]
 use std::path::Path;
+
+/// One video picture on its way to the UI thread
+pub enum Frame {
+    /// width, height and RGBA rows, from a software decoder
+    Rgba(u32, u32, Vec<u8>),
+    /// a hardware decoder's buffer, for the GPU to draw at most this wide
+    #[cfg(feature = "native")]
+    Gpu(gstreamer::Sample, u32),
+}
+
+impl Frame {
+    /// Call on the UI thread: the GPU draws with the renderer's context
+    pub fn into_image(self) -> Option<slint::Image> {
+        match self {
+            Frame::Rgba(w, h, data) => Some(slint::Image::from_rgba8(slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&data, w, h))),
+            #[cfg(feature = "native")]
+            Frame::Gpu(sample, max_width) => crate::video_gpu::image(&sample, max_width),
+        }
+    }
+}
 
 pub enum Event {
     None,
@@ -22,7 +43,7 @@ pub use stub::Player;
 /// Demo web: niente decodifica, il tempo avanza a ogni controllo del timer (250 ms)
 #[cfg(not(feature = "native"))]
 mod stub {
-    use super::Event;
+    use super::{Event, Frame};
     use std::cell::Cell;
     use std::path::Path;
 
@@ -35,7 +56,7 @@ mod stub {
     impl Player {
         pub fn new<F>(_max_width: u32, _on_frame: F) -> Result<Self, String>
         where
-            F: Fn(u32, u32, Vec<u8>) + Send + Sync + 'static,
+            F: Fn(Frame) + Send + Sync + 'static,
         {
             Ok(Player { playing: false, pos: Cell::new(0.0), dur: 0 })
         }
@@ -91,8 +112,8 @@ mod stub {
 
 #[cfg(feature = "native")]
 mod real {
-use super::Event;
-use crate::media;
+use super::{Event, Frame};
+use crate::{media, video_gpu};
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app as gst_app;
@@ -100,8 +121,30 @@ use std::path::Path;
 
 pub struct Player {
     playbin: gst::Element,
-    _sink: gst_app::AppSink,
+    sink: gst_app::AppSink,
+    max_width: u32,
+    /// the sink also takes a hardware decoder's DMABuf, for the GPU
+    gpu: std::cell::Cell<bool>,
     playing: bool,
+}
+
+/// What the appsink takes: RGBA at most `max_width` across (videoconvert and
+/// videoscale make it, and videoscale keeps the proportions), and before that,
+/// when the GPU can draw it, a hardware decoder's buffer as it is
+fn sink_caps(max_width: u32, gpu: bool) -> gst::Caps {
+    let mut caps = gst::Caps::new_empty();
+    let list = caps.make_mut();
+    if gpu {
+        let nv12 = gst::Structure::builder("video/x-raw").field("format", "DMA_DRM").field("drm-format", "NV12").build();
+        list.append_structure_full(nv12, Some(gst::CapsFeatures::new(["memory:DMABuf"])));
+    }
+    let rgba = gst::Structure::builder("video/x-raw")
+        .field("format", "RGBA")
+        .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
+        .field("width", gst::IntRange::new(16, max_width as i32))
+        .build();
+    list.append_structure(rgba);
+    caps
 }
 
 /// Media volume of the players, against the hardware level (the system
@@ -128,27 +171,28 @@ pub fn set_media_gain(g: f32) {
 impl Player {
     pub fn new<F>(max_width: u32, on_frame: F) -> Result<Self, String>
     where
-        F: Fn(u32, u32, Vec<u8>) + Send + Sync + 'static,
+        F: Fn(Frame) + Send + Sync + 'static,
     {
         if !media::gst_ready() {
             return Err("GStreamer non disponibile".into());
         }
         let playbin = gst::ElementFactory::make("playbin").build().map_err(|e| e.to_string())?;
         let (bin, sink) = media::video_branch(None)?;
-        // Il limite di larghezza lo mette videoscale tramite le caps dell'appsink
-        sink.set_caps(Some(
-            &gst::Caps::builder("video/x-raw")
-                .field("format", "RGBA")
-                .field("pixel-aspect-ratio", gst::Fraction::new(1, 1))
-                .field("width", gst::IntRange::new(16, max_width as i32))
-                .build(),
-        ));
+        let gpu = video_gpu::available();
+        sink.set_caps(Some(&sink_caps(max_width, gpu)));
+        if gpu {
+            video_gpu::offer_video_meta(&sink);
+            // playsink's colour balance takes frames in system memory only
+            playbin.set_property_from_str("flags", "video+audio+text+soft-volume+deinterlace");
+        }
         sink.set_callbacks(
             gst_app::AppSinkCallbacks::builder()
                 .new_sample(move |s| {
                     let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                    if let Some((w, h, data)) = media::sample_rgba(&sample) {
-                        on_frame(w, h, data);
+                    if sample.caps().and_then(|c| c.features(0)).is_some_and(|f| f.contains("memory:DMABuf")) {
+                        on_frame(Frame::Gpu(sample, max_width));
+                    } else if let Some((w, h, data)) = media::sample_rgba(&sample) {
+                        on_frame(Frame::Rgba(w, h, data));
                     }
                     Ok(gst::FlowSuccess::Ok)
                 })
@@ -162,7 +206,7 @@ impl Player {
         }
         playbin.set_property("volume", gain());
         PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
-        Ok(Player { playbin, _sink: sink, playing: false })
+        Ok(Player { playbin, sink, max_width, gpu: gpu.into(), playing: false })
     }
 
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
@@ -213,6 +257,13 @@ impl Player {
 
     /// Da chiamare ogni tanto dal thread della UI
     pub fn poll(&self) -> Event {
+        // the GPU refused a frame: the same file again, through the software path
+        if self.gpu.get() && video_gpu::failed() {
+            self.gpu.set(false);
+            self.sink.set_caps(Some(&sink_caps(self.max_width, false)));
+            let _ = self.playbin.set_state(gst::State::Null);
+            let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
+        }
         let Some(bus) = self.playbin.bus() else { return Event::None };
         while let Some(msg) = bus.pop() {
             match msg.view() {
@@ -258,8 +309,10 @@ mod tests {
         std::env::set_var("CHEIP_AUDIO_SINK", "fakesink");
         let (tx, rx) = mpsc::channel();
         let tx = std::sync::Mutex::new(tx);
-        let mut p = Player::new(480, move |w, h, data| {
-            let _ = tx.lock().unwrap().send((w, h, data.len()));
+        let mut p = Player::new(480, move |frame| {
+            if let Frame::Rgba(w, h, data) = frame {
+                let _ = tx.lock().unwrap().send((w, h, data.len()));
+            }
         })
         .unwrap();
         p.load(&src).unwrap();

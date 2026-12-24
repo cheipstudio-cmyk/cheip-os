@@ -417,13 +417,15 @@ fn ensure_player(ui: &AppWindow, st: &mut State) -> bool {
     }
     let weak = ui.as_weak();
     let weak = std::sync::Mutex::new(weak);
-    match Player::new(720, move |w, h, data| {
+    match Player::new(720, move |frame| {
         let weak = weak.lock().map(|g| g.clone()).ok();
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.and_then(|w| w.upgrade()) else { return };
             let f = ui.global::<Files>();
             if f.get_viewer() == "video" {
-                f.set_viewer_image(Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&data, w, h)));
+                if let Some(picture) = frame.into_image() {
+                    f.set_viewer_image(picture);
+                }
             }
         });
     }) {
