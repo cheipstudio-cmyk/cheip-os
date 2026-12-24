@@ -4,11 +4,11 @@ MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080×2400 AMOLED,
 8/128 GB UFS, non-A/B partitions. 64-bit (`aarch64`).
 
 Status: **port in progress / bring-up**. Mainline Linux boots from the stock
-OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
-`userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
-networking, charging, the BQ28Z610 battery fuel gauge, Wi-Fi, Bluetooth
-speaker audio and haptics work in postmarketOS; microphone/headset audio,
-modem, camera, sensors and suspend are still missing. It is not yet
+OnePlus LK, and a Cheip OS image is installed on `userdata` with USB NCM
+networking/SSH (`user@172.16.42.1`). Display, touch, the Panfrost GPU and
+Cheip shell, USB networking, charging, the BQ28Z610 battery fuel gauge,
+Wi-Fi, Bluetooth, speaker audio and haptics work; microphone/headset audio,
+modem, camera, sensors/NFC and suspend are still missing. It is not yet
 installable through the Cheip OS installer.
 
 ## Hardware notes
@@ -26,7 +26,14 @@ installable through the Cheip OS installer.
   out and the panel cannot power up.
 - Touch: **FocalTech FT3518** on I2C0 (`0x38`), IRQ GPIO21, reset GPIO20,
   MT6360 LDO2 (`vtp`) 3.0 V. Mainline `edt-ft5x06` probes it with the
-  generic FT5x06 path when given a `vcc` supply fallback.
+  generic FT5x06 path when given a `vcc` supply fallback. I2C0 uses
+  `clock-div = <1>` (the vendor DTS value 5 made the mainline driver run
+  the bus at ~2 MHz), and the driver reads reports with the vendor FT3518
+  protocol (registers 0x01/0x10/0x3E, TD_STATUS point count, active-slot
+  release). Touch is reliable in the Cheip OS shell.
+- GPU: Mali-G77 MP9 via mainline Panfrost (`/dev/dri/renderD128`); Mesa
+  26.3.3 uses the G57-compatible product ID exposed by the kernel patch.
+  The Cheip OS shell renders on the GPU (FemtoVG) instead of llvmpipe.
 - Charger: **MT6360** on I2C5 (`0x34`). The OnePlus bootloader leaves
   `CHG_EN` (CHG_CTRL2 bit 0) cleared and expects userspace to clear FSLP
   and enable charging; the patch sets CHG_EN and clears FSLP/OPA at probe.
@@ -58,7 +65,9 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - USB RNDIS network (`usb0`, `172.16.42.1/16`) and SSH (`user@172.16.42.1`)
 - DRM/KMS display: `card1-DSI-1` connected/enabled 1080×2400, `/dev/fb0`,
   backlight `1400e000.dsi.1`
-- Touch input (FT3518/FT5x06)
+- Touch input (FT3518/FT5x06) with reliable taps and drags
+- GPU rendering through Panfrost and the Cheip OS shell (FemtoVG GPU
+  renderer, booted from userdata)
 - MT6360 charging enabled (status reads Full on a full battery)
 - BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
   voltage, current, charge, temperature and cycle count (`capacity=64`,
@@ -82,10 +91,11 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 
 Missing / not ported yet:
 
-- microphone/headset/call audio, modem/calls, camera, sensors, deep sleep
+- microphone/headset/call audio, modem/calls, camera, sensors, NFC, deep sleep
 - boot-time connsys firmware extraction from the stock vendor partition
   (Wi-Fi/BT currently need the local untracked firmware package)
-- a tested Cheip OS shell image and installer run
+- installer/release integration: the Cheip OS shell runs locally on the
+  device, but the port is not yet built and tested as an official image
 
 ## What's here
 
@@ -106,9 +116,11 @@ Missing / not ported yet:
   `tupo-not/linux` branch `7.3.3-mt6893-infinix-x6710`
   (commit `20cad468a6a9e4d326a896fcfe524b30a451bb47`), plus a README with
   the build commands. Includes the denniz DTS, defconfig, AMS643YE05 panel
-  driver, FAN53870 regulator driver, FT3518 vcc fallback, I2C ch_offset
-  support, MediaTek v2 DSI late-panel fixes, MT6360 charger enable,
-  BQ28Z610 fuel gauge, TFA9874 speaker amps and AW8697 haptics.
+  driver, FAN53870 regulator driver, FT3518 vcc fallback and vendor report
+  protocol, I2C ch_offset and per-transfer control fixes, I2C0 clock-divider
+  fix, MediaTek v2 DSI late-panel fixes, MT6360 charger enable, BQ28Z610
+  fuel gauge, TFA9874 speaker amps, AW8697 haptics and the Panfrost G77
+  product-ID fix.
 
 ## Bring-up notes
 

@@ -5,7 +5,7 @@
 maintainer="dehnda <dehnda@users.noreply.github.com>"
 pkgname=linux-postmarketos-mediatek-mt6893
 pkgver=7.3.3
-pkgrel=0
+pkgrel=1
 pkgdesc="Mainline Linux 7.3.3 for MT6893 (OnePlus Nord 2 5G)"
 arch="aarch64"
 _carch="arm64"
@@ -44,6 +44,10 @@ source="
 	0010-ASoC-add-TFA9874-speaker-amps-and-mt6893-denniz-card.patch
 	0011-Input-add-AW8697-LRA-haptics-on-denniz.patch
 	0012-arm64-configs-denniz-enable-USB-NCM-and-FunctionFS.patch
+	0013-i2c-mt65xx-program-control-register-on-every-transfer.patch
+	0014-arm64-dts-mediatek-denniz-fix-i2c0-clock-div.patch
+	0015-Input-edt-ft5x06-use-FT3518-vendor-report-protocol.patch
+	0016-drm-panfrost-expose-MT6893-G77-as-G57-product-id.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -92,4 +96,8 @@ ffb2b6a5b03591fd44dcbd3b9660b54f08e3a7c2a763a1b66bf2f6b890e196e4c9b498b59cde37bf
 80327f0e80b7e504f224f1ba43a2f14071b69ea178ef620a36d5b2c5dae04cd0e0049bbc9e9aa12f5d9a5f1f208d7509454d66b38edb9991114200f774167214  0010-ASoC-add-TFA9874-speaker-amps-and-mt6893-denniz-card.patch
 e317b990a163db238b5282193b02ba598e2df884cdf924f68aa2f3853b669339b636e9ac533c0cbb70f02f722f91eb8e718970fc81501f0f49db607c399303a8  0011-Input-add-AW8697-LRA-haptics-on-denniz.patch
 8163b0bed011ffa4991ff68a4e199ee9c8a11c36dd50b2e73974860f9533918ef24ca0dbe4960bfa01358ea28c76242dda783206b7447fd7887a3c769fac807b  0012-arm64-configs-denniz-enable-USB-NCM-and-FunctionFS.patch
+9c0bae6420137853b8c01a7c1de54bd9d4925f4aceb21dc7d11dfe77ff5cdc74f85584848e135938892a6445c8056896992fff25d0f334d6bc63f57d55753c31  0013-i2c-mt65xx-program-control-register-on-every-transfer.patch
+e2f13fe976abe2860b580c2c140dd3868ebba5005c59070c6c190ef21337b19e4c93046fd6357d6799bac70dbf007eec3e3beada47ad414941f6b50dff02a792  0014-arm64-dts-mediatek-denniz-fix-i2c0-clock-div.patch
+2380963b350719dfbc3b83e9258c45e7d2b6128fcb7303fa4fa4ff78151ab6791ab23fa4e5320f1d3ea87124c059ce97a2d607ebaab119b1bf2ab8ad911b79fb  0015-Input-edt-ft5x06-use-FT3518-vendor-report-protocol.patch
+30774ed798e0bab85b728691a630db2dae5b57a49b2f48166aad76dd6e59ff7180093abee1d7c11867c6376ff43ce370635bb55d24e0038842af2fdde61d1fd2  0016-drm-panfrost-expose-MT6893-G77-as-G57-product-id.patch
 "
