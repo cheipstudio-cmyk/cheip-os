@@ -6,8 +6,9 @@ MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080×2400 AMOLED,
 Status: **port in progress / bring-up**. Mainline Linux boots from the stock
 OnePlus LK, and a postmarketOS edge `console`/openrc rootfs is installed on
 `userdata` with USB RNDIS SSH (`user@172.16.42.1`). Display, touch, USB
-networking and charging work in postmarketOS; battery capacity, Wi-Fi/BT,
-audio, modem, camera, sensors and suspend are still missing. It is not yet
+networking, charging and the BQ28Z610 battery fuel gauge work in
+postmarketOS; Wi-Fi/BT, audio, modem, camera, sensors and suspend are still
+missing. It is not yet
 installable through the Cheip OS installer.
 
 ## Hardware notes
@@ -49,13 +50,16 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   backlight `1400e000.dsi.1`
 - Touch input (`/dev/input/event2`, FT3518/FT5x06)
 - MT6360 charging enabled (status reads Full on a full battery)
+- BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
+  voltage, current, charge, temperature and cycle count (`capacity=64`,
+  `status=Charging`, 8.16 V dual-cell pack)
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
 
 - Cheip OS shell and device package (`cheip-device-oneplus-denniz`)
-- battery capacity / fuel gauge, Wi-Fi, Bluetooth, audio, modem/calls,
-  camera, sensors, GPU userspace, deep sleep
+- Wi-Fi, Bluetooth, audio, modem/calls, camera, sensors, GPU userspace,
+  deep sleep
 - installer integration (this folder has no `install.json` yet)
 - `build.sh`
 
@@ -67,7 +71,8 @@ Missing / not ported yet:
   (commit `20cad468a6a9e4d326a896fcfe524b30a451bb47`), plus a README with
   the build commands. Includes the denniz DTS, defconfig, AMS643YE05 panel
   driver, FAN53870 regulator driver, FT3518 vcc fallback, I2C ch_offset
-  support, MediaTek v2 DSI late-panel fixes and MT6360 charger enable.
+  support, MediaTek v2 DSI late-panel fixes, MT6360 charger enable and
+  BQ28Z610 fuel gauge DT node.
 
 ## Bring-up notes
 

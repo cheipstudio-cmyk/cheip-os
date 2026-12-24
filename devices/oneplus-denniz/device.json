@@ -10,10 +10,10 @@
     "touch",
     "usb",
     "charging",
-    "console-rootfs"
+    "console-rootfs",
+    "battery"
   ],
   "missing": [
-    "battery",
     "wifi",
     "bluetooth",
     "audio",
@@ -23,5 +23,5 @@
     "suspend"
   ],
   "install": "fastboot",
-  "notes": "MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080x2400 Samsung AMS643YE05 AMOLED, FAN53870 panel bias, FocalTech FT3518 touch, MT6360 charger, UFS. Bring-up state: mainline Linux 7.3.3 (tupo-not/linux 7.3.3-mt6893-infinix-x6710 + patches in kernel/) boots from the stock OnePlus bootloader with the stock signed dtbo still flashed. Display (DRM/KMS, fbcon, backlight), touch, USB RNDIS networking, and MT6360 charging work. A postmarketOS edge console/openrc rootfs is installed on userdata (nested GPT, auto-resized to 103.3G) with SSH over USB RNDIS at 172.16.42.1. Because the single 22 MB boot image/8 MB XZ initramfs looped in LK, the device uses a split initramfs (deviceinfo_create_initfs_extra=true, gzip): a 16 MB boot.img with a 1.5 MB stage-1 initramfs plus initramfs-extra in the pmOS /boot partition."
+  "notes": "MediaTek MT6893 (Dimensity 1200-AI), 8 GB RAM, 1080x2400 Samsung AMS643YE05 AMOLED, FAN53870 panel bias, FocalTech FT3518 touch, MT6360 charger, UFS. Bring-up state: mainline Linux 7.3.3 (tupo-not/linux 7.3.3-mt6893-infinix-x6710 + patches in kernel/) boots from the stock OnePlus bootloader with the stock signed dtbo still flashed. Display (DRM/KMS, fbcon, backlight), touch, USB RNDIS networking, MT6360 charging works, and the BQ28Z610 fuel gauge on I2C7 reports capacity/voltage/current/temperature. A postmarketOS edge console/openrc rootfs is installed on userdata (nested GPT, auto-resized to 103.3G) with SSH over USB RNDIS at 172.16.42.1. Because the single 22 MB boot image/8 MB XZ initramfs looped in LK, the device uses a split initramfs (deviceinfo_create_initfs_extra=true, gzip): a 16 MB boot.img with a 1.5 MB stage-1 initramfs plus initramfs-extra in the pmOS /boot partition."
 }

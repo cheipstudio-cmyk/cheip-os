@@ -40,6 +40,7 @@ source="
 	0006-i2c-mt65xx-support-ch_offset_default.patch
 	0007-drm-mediatek-v2-handle-panel-probe-after-drm-init.patch
 	0008-power-supply-mt6360-enable-charger-at-probe.patch
+	0009-arm64-dts-mediatek-denniz-add-bq28z610-battery-gauge.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -84,4 +85,5 @@ bc18427d2e06b0411bc6a3a6abd6a9648abbe485dffc7509926a858b67633166cdbf39c7ee059f95
 056e2c1df01366cd45c17e4558df617176bcbdad014a1dd8253442a5c863b0590c83a8da27deb09607f8e8572f93ac7f43b364bb566442d43426f25d5369cab2  0006-i2c-mt65xx-support-ch_offset_default.patch
 e3403e502a1c98010271e9c748c14ff5054e2e0eecf688de1055dcba1ff1f65f12ae2d90bfd403d5d20bbdd090b96f349dd2ddf732dae4102fdfef56542d44da  0007-drm-mediatek-v2-handle-panel-probe-after-drm-init.patch
 66b4b65cbfbc1f66b427df9a1c0c5f8a1694a440ecb8592d93cd2f34522da1d078e2973cfd808c6ebb2686946354167867438fccb6334ba07e6bab97e2ea4e69  0008-power-supply-mt6360-enable-charger-at-probe.patch
+ffb2b6a5b03591fd44dcbd3b9660b54f08e3a7c2a763a1b66bf2f6b890e196e4c9b498b59cde37bf808c5560e66cf8d51117c9aa616aa722b910862613035577  0009-arm64-dts-mediatek-denniz-add-bq28z610-battery-gauge.patch
 "
