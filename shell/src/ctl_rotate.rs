@@ -11,7 +11,7 @@ use crate::controller::{remember, shared, ui_handle};
 use crate::{AppWindow, Shell, Sys};
 use slint::ComponentHandle;
 
-/// Wanted rotation from the sensor, degrees (0, 90, 270)
+/// Wanted rotation from the sensor, degrees (0, 90, 180, 270)
 static WANTED: AtomicU32 = AtomicU32::new(0);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 static SCREEN_ON: AtomicBool = AtomicBool::new(true);
@@ -77,8 +77,9 @@ pub fn roll_deg() -> Option<f32> {
 
 /// How the phone is held, from one reading: None when flat or unsure.
 /// `mounted`: the device tree says how the chip sits, so the axes follow the
-/// standard and x > 0 is the right edge up
-fn orientation(x: f32, y: f32, z: f32, mounted: bool) -> Option<u32> {
+/// standard and x > 0 is the right edge up.
+/// `flips`: a tablet whose y axis is known to point up turns upside down too
+fn orientation(x: f32, y: f32, z: f32, mounted: bool, flips: bool) -> Option<u32> {
     let (ax, ay) = (x.abs(), y.abs());
     // flat on the table: nothing to decide
     if ax.max(ay) < z.abs() * 0.55 {
@@ -89,8 +90,8 @@ fn orientation(x: f32, y: f32, z: f32, mounted: bool) -> Option<u32> {
         return Some(if (x > 0.0) != mounted { 270 } else { 90 });
     }
     if ay > ax * 1.6 {
-        // upside down stays upright, like Android
-        return Some(0);
+        // upside down stays upright on a phone, like Android
+        return Some(if flips && y < 0.0 { 180 } else { 0 });
     }
     None
 }
@@ -186,7 +187,8 @@ fn start_sensor() {
             std::thread::sleep(std::time::Duration::from_secs(1));
         };
         let m = mount_matrix(&dir);
-        let mounted = standard_matrix(&dir).is_some() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let standard = standard_matrix(&dir).is_some();
+        let mounted = standard && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         eprintln!("rotate: accelerometer at {}, mount {:?}", dir.display(), m);
         let (mut last, mut same) = (None, 0);
         let mut logged = 0;
@@ -201,7 +203,8 @@ fn start_sensor() {
             let x = m[0][0] * rx + m[0][1] * ry + m[0][2] * rz;
             let y = m[1][0] * rx + m[1][1] * ry + m[1][2] * rz;
             let z = m[2][0] * rx + m[2][1] * ry + m[2][2] * rz;
-            let o = orientation(x, y, z, mounted);
+            let flips = standard && crate::system::TABLET.load(Ordering::Relaxed);
+            let o = orientation(x, y, z, mounted, flips);
             if logged < 5 && o.is_some() && o != last {
                 eprintln!("rotate: x {x} y {y} z {z} -> {o:?}");
                 logged += 1;
@@ -293,7 +296,7 @@ fn tick() {
     turn(&ui, want);
 }
 
-/// Degrees the interface is turned now (0, 90, 270)
+/// Degrees the interface is turned now (0, 90, 180, 270)
 pub fn current() -> u32 {
     NOW.with(|n| n.get())
 }
@@ -301,7 +304,7 @@ pub fn current() -> u32 {
 /// The rotate button: portrait to landscape and back, whatever the sensor says
 pub fn rotate_by_hand(ui: &AppWindow) {
     let now = NOW.with(|n| n.get());
-    let next = if now == 0 { 90 } else { 0 };
+    let next = if now % 180 == 0 { 90 } else { 0 };
     MANUAL.store(next, Ordering::Relaxed);
     turn(ui, next);
     // the tick that ends it when the app closes, also with auto-rotate off
@@ -366,11 +369,14 @@ mod tests {
     #[test]
     fn sides_follow_the_mount_matrix() {
         // readings of a Galaxy Tab A 10.5: right edge up, left edge up, upright
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true), Some(90));
-        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true), Some(270));
-        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true), Some(0));
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, true, false), Some(90));
+        assert_eq!(orientation(-15566.0, -1912.0, -2141.0, true, false), Some(270));
+        assert_eq!(orientation(-880.0, 8473.0, 8782.0, true, false), Some(0));
         // no mount matrix: as on the Lumia 735
-        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false), Some(270));
-        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true), None);
+        assert_eq!(orientation(16139.0, 1106.0, 2013.0, false, false), Some(270));
+        assert_eq!(orientation(-250.0, -1490.0, -15870.0, true, false), None);
+        // upside down: a tablet turns, a phone stays upright
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, true), Some(180));
+        assert_eq!(orientation(-880.0, -8473.0, 8782.0, true, false), Some(0));
     }
 }
