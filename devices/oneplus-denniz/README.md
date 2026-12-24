@@ -30,7 +30,8 @@ installable through the Cheip OS installer.
 - Charger: **MT6360** on I2C5 (`0x34`). The OnePlus bootloader leaves
   `CHG_EN` (CHG_CTRL2 bit 0) cleared and expects userspace to clear FSLP
   and enable charging; the patch sets CHG_EN and clears FSLP/OPA at probe.
-  No battery fuel-gauge driver is ported yet.
+  The BQ28Z610 fuel gauge is on I2C7 (`0x55`) via the mainline `bq27xxx`
+  driver.
 - USB: MTU3 gadget; a configfs ACM + RNDIS gadget gives a serial root shell
   and `172.16.42.1/24` network for bring-up.
 - Wi-Fi/Bluetooth: MTK connsys (MT6635, CONNAC2X2_SOC3_0) with `wlan0`,
@@ -57,7 +58,7 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 - USB RNDIS network (`usb0`, `172.16.42.1/16`) and SSH (`user@172.16.42.1`)
 - DRM/KMS display: `card1-DSI-1` connected/enabled 1080×2400, `/dev/fb0`,
   backlight `1400e000.dsi.1`
-- Touch input (`/dev/input/event2`, FT3518/FT5x06)
+- Touch input (FT3518/FT5x06)
 - MT6360 charging enabled (status reads Full on a full battery)
 - BQ28Z610 fuel gauge on I2C7 (`0x55`): `bq28z610-0` reports capacity,
   voltage, current, charge, temperature and cycle count (`capacity=64`,
@@ -81,22 +82,33 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 
 Missing / not ported yet:
 
-- Cheip OS shell and device package (`cheip-device-oneplus-denniz`)
-- microphone/headset/call audio, modem/calls, camera, sensors, GPU
-  userspace, deep sleep
-- installer integration (this folder has no `install.json` yet)
-- `build.sh`
+- microphone/headset/call audio, modem/calls, camera, sensors, deep sleep
+- boot-time connsys firmware extraction from the stock vendor partition
+  (Wi-Fi/BT currently need the local untracked firmware package)
+- a tested Cheip OS shell image and installer run
 
 ## What's here
 
 - [`device.json`](device.json): status and hardware summary.
+- [`build.sh`](build.sh): copies the device and kernel packages into pmaports
+  and builds `linux-postmarketos-mediatek-mt6893` and
+  `device-oneplus-denniz` with pmbootstrap. Set `DENNIZ_FIRMWARE_DIR` to the
+  untracked stock-firmware directory to also build a local
+  `firmware-oneplus-denniz` package (never committed).
+- [`device-oneplus-denniz/`](device-oneplus-denniz): postmarketOS device
+  package: deviceinfo (mainline boot image layout, split gzip initramfs),
+  kernel cmdline, and the initramfs NVRAM/firmware hooks.
+- [`pkg/`](pkg): `cheip-device-oneplus-denniz` package (shell display
+  settings).
+- [`install.json`](install.json): fastboot install steps (keep the stock
+  dtbo; write only `boot` and `userdata`).
 - [`kernel/`](kernel): numbered kernel patches against
   `tupo-not/linux` branch `7.3.3-mt6893-infinix-x6710`
   (commit `20cad468a6a9e4d326a896fcfe524b30a451bb47`), plus a README with
   the build commands. Includes the denniz DTS, defconfig, AMS643YE05 panel
   driver, FAN53870 regulator driver, FT3518 vcc fallback, I2C ch_offset
-  support, MediaTek v2 DSI late-panel fixes, MT6360 charger enable and
-  BQ28Z610 fuel gauge DT node, TFA9874 speaker amps and AW8697 haptics.
+  support, MediaTek v2 DSI late-panel fixes, MT6360 charger enable,
+  BQ28Z610 fuel gauge, TFA9874 speaker amps and AW8697 haptics.
 
 ## Bring-up notes
 
