@@ -1,0 +1,21 @@
+# Cheip OS tweaks for the OnePlus Nord 2 5G (oneplus-denniz).
+# The kernel, device tree and postmarketOS device hooks are in the
+# linux-postmarketos-mediatek-mt6893 and device-oneplus-denniz packages.
+pkgname=cheip-device-oneplus-denniz
+pkgver=0.1
+pkgrel=0
+pkgdesc="Cheip OS: OnePlus Nord 2 5G (oneplus-denniz) display and session settings"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="MIT"
+depends="cheip-shell device-oneplus-denniz"
+options="!check"
+source="shell.env"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+}
+
+sha512sums="
+2f2ec925e13c791844044cfdffca7add0a8a7fa123fd537d2aa65b19d6a6467155021af22d2db1e1fe3fc2f68fce445180c9db4c0af29e62d0a67b5bdac8ed21  shell.env
+"
