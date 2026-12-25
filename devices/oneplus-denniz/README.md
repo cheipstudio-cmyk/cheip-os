@@ -7,9 +7,10 @@ Status: **port in progress / bring-up**. Mainline Linux boots from the stock
 OnePlus LK, and a Cheip OS image is installed on `userdata` with USB NCM
 networking/SSH (`user@172.16.42.1`). Display, touch, the Panfrost GPU and
 Cheip shell, USB networking, charging, the BQ28Z610 battery fuel gauge,
-Wi-Fi, Bluetooth, speaker audio and haptics work; microphone/headset audio,
-modem, camera, sensors/NFC and suspend are still missing. It is not yet
-installable through the Cheip OS installer.
+Wi-Fi, Bluetooth, speaker audio, haptics, the alert slider and s2idle
+suspend work; microphone/headset audio, modem, camera, ambient-light/
+proximity sensors and NFC are still missing. It is not yet installable
+through the Cheip OS installer.
 
 ## Hardware notes
 
@@ -110,12 +111,26 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   playing). I2C9 uses `imp_iic_wrap_e` clock index 1 and the shared APDMA
   clock `0x49`; the vendor DT's index 2 / DMA index `0x70` do not exist in
   the mainline clock providers.
+- Alert slider: two Magnachip **MXM1120** Hall sensors on I2C9 (`0x0c`
+  down, `0x0d` up), already present in the stock dtbo merge. The mainline
+  driver powers them, initialises the 80 Hz 10-bit measurement mode, polls
+  every 100 ms while awake and reports top/middle/bottom as `EV_ABS`
+  `ABS_SND_PROFILE` (`SILENT`/`VIBRATE`/`RING`). The `up - down` raw
+  difference is about +70 at the top, +3 in the middle and -67 at the
+  bottom; a 30-count threshold with a two-sample debounce selects the
+  position. Polling is disabled during s2idle and restarted on resume;
+  `/sys/bus/i2c/devices/9-000c/raw` and `9-000d/raw` show the raw values.
+  The front ambient-light/proximity sensor is a **TCS3701** handled by the
+  MTK SCP sensor hub/NanoHub firmware, and the MN29005 rear ALS node in the
+  dtbo has `available_sensor = <0>` on this project, so no AP-I2C light
+  sensor is populated.
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
 
-- microphone/headset/call audio, modem/calls, camera, sensors, NFC, deep
-  SoC suspend (s2idle works; WiFi WoW/broad wakeup not implemented)
+- microphone/headset/call audio, modem/calls, camera, ambient-light and
+  proximity sensors (TCS3701 behind the MTK SCP sensor hub/NanoHub), NFC,
+  deep SoC suspend (s2idle works; WiFi WoW/broad wakeup not implemented)
 - installer/release integration: the Cheip OS shell runs locally on the
   device, but the port is not yet built and tested as an official image
 
@@ -145,8 +160,9 @@ Missing / not ported yet:
   product-ID fix, a longer NVRAM staging retry window so the built-in
   connsys drivers pick up the blobs staged by the initramfs hook, MT6893
   WFDMA TX-ring restoration after deep sleep for WPA2 data TX, touch
-  suspend/resume optional-regulator guards, and keeping the WiFi host IRQ
-  out of the wakeup path so s2idle suspends reliably.
+  suspend/resume optional-regulator guards, keeping the WiFi host IRQ out
+  of the wakeup path so s2idle suspends reliably, and the MXM1120 alert
+  slider driver.
 
 ## Install
 

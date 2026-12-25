@@ -5,7 +5,7 @@
 maintainer="dehnda <dehnda@users.noreply.github.com>"
 pkgname=linux-postmarketos-mediatek-mt6893
 pkgver=7.3.3
-pkgrel=4
+pkgrel=5
 pkgdesc="Mainline Linux 7.3.3 for MT6893 (OnePlus Nord 2 5G)"
 arch="aarch64"
 _carch="arm64"
@@ -52,6 +52,7 @@ source="
 	0018-mediatek-wlan-restore-TX-rings-after-deep-sleep.patch
 	0019-Input-edt-ft5x06-guard-optional-regulators-in-suspend.patch
 	0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
+	0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -87,7 +88,7 @@ package() {
 
 sha512sums="
 9ac8bb05246701840b7d2f5d89c05fa5473c30b466bc3c091e0b415d03b52d97a585c0119a043240fb2b38d5a6478a3dc78513a8864addaea400bfa87e25eb44  linux-20cad468a6a9e4d326a896fcfe524b30a451bb47.tar.gz
-dc4fba1433784e85043bf35dc06c9d4bd4a5f340a83eb1fcc3b8bc0ca8e9e228bbb902bdda8be4d434aeda1b0352cd95ba7a61275cc8544943b0d267c084db43  config-postmarketos-mediatek-mt6893.aarch64
+c5aac7cc3383543ef1abd9815d63f548a38f9ec129cb076d7045ea15635c4aa4120a24ec4fd115e0421e0729b560c1a7cd5c31a2158b19ae91dc24dc2528e619  config-postmarketos-mediatek-mt6893.aarch64
 a4d25508c930cb54e34fcb94e2e800d0a7cf409275b847f58dc084ff3189de744883cf1f9f49c3eeff3561144cf100dacc6ab913c372c05531d4442ccc00b920  0001-arm64-dts-mediatek-add-OnePlus-Nord-2-5G-denniz.patch
 7aa25c6d69ec7dd6f5b553b6dd423cd938883c2b055e07e84d9b6275fb27eb5c63bb962a82fa173297a809af8bb2be44080dfab3e3d78914a5482b909afb4c85  0002-arm64-configs-add-denniz-defconfig.patch
 063e41b62a4c8bba06d876d0b66a6162176f91f5b6b89d4fee1f59e967a9235bbf4d7b4b3911efc609cd50b8913a1e0c2dcd84dfcc08b2de6248b3c24182e6b0  0003-drm-panel-add-Samsung-AMS643YE05-AMOLED-panel.patch
@@ -108,4 +109,5 @@ f66d30c72ce1b6360d079f4c836810f71d04b934d3d0ae5a233f6d00a73c7ddaca8182065c01cb38
 d8f1affe10777bb81257e41dea99903d802cb2042525739df8effaa07dad2aa8fcae6ae4e35a3a45839c8886ff1fef12c1bcb0390166545c0ad2f2f9ebc1e1df  0018-mediatek-wlan-restore-TX-rings-after-deep-sleep.patch
 2b6c8d6d872b88031fa8ad86429b75620a0519c1ab01fb720f08624704ee891da8c1f164ae767e2a77b42ee9b3a73354647a12e9de08077f254b0ceff7cdc7a7  0019-Input-edt-ft5x06-guard-optional-regulators-in-suspend.patch
 ee8e2c2a1323a9fedbabb1ddc0a19598256cf8b06c4738c75dd3b042ada4d541acf5a2722c044e90038e9c99830c69f225a700d88bb761443f4230042dffa53f  0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
+76e80125252d217cbda6eaeb0b32a911f09b710556e5ea5db3da0fb4f755d23de742ade7f264e0fab81f13531ca7d22a728d0e2eee8ac18302d100e92bf3c36b  0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 "
