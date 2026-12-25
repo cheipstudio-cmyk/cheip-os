@@ -7,7 +7,7 @@ Without --yes-wipe the phone only runs its checks. The cable's network card
 must carry the address that installer gives it (02:00:00:b2:00:02): any other
 gadget on 172.16.42.1 is refused.
 """
-import base64, hashlib, os, re, socket, subprocess, sys, time
+import base64, glob, hashlib, os, re, socket, subprocess, sys, time
 
 PHONE, PORT, MAC = "172.16.42.1", 5556, "02:00:00:b2:00:02"
 image, boot = sys.argv[1:3]
@@ -17,7 +17,7 @@ go = "--yes-wipe" in sys.argv
 def cable():
     """The Flip3's own link: other phones can use the same addresses."""
     if sys.platform == "linux":
-        names = [n for n in os.listdir("/sys/class/net") if open(f"/sys/class/net/{n}/address").read().strip() == MAC]
+        names = [f.split("/")[4] for f in glob.glob("/sys/class/net/*/address") if open(f).read().strip() == MAC]
         if len(names) != 1:
             sys.exit(f"the Flip3's link ({MAC}) is not there: found {len(names)}")
         return names[0]

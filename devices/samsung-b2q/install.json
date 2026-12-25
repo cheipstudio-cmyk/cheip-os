@@ -55,7 +55,7 @@
             "en": "Write them"
           },
           "body": {
-            "en": "`adb reboot download`, then all four in one go: `heimdall flash --VBMETA vbmeta.img --DTBO dtbo-empty.img --BOOT u-boot.img --RECOVERY installer.img`. The phone restarts into the installer, 172.16.42.1 on the USB cable."
+            "en": "`adb reboot download`, then all four in one go: `heimdall flash --VBMETA vbmeta.img --DTBO archlinux-zflip3-2026.11.18-dtbo-empty.img --BOOT archlinux-zflip3-2026.11.18-u-boot.img --RECOVERY archlinux-zflip3-2026.11.18-installer.img`. The phone restarts into the installer, 172.16.42.1 on the USB cable."
           }
         },
         {

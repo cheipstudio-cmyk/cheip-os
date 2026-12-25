@@ -26,6 +26,7 @@ what Cheip OS needs.
   controller's clock vote at boot ("AFE failed to vote"). The second
   microphone works
 - Fingerprint reader, deep sleep
+- The modem shows up only two or three minutes after the start
 - Outer screen: it stays dark, and closing the phone does nothing. A draft of
   the shell part is in
   [issue 450](https://github.com/cheipstudio-cmyk/cheip-os/issues/450)
