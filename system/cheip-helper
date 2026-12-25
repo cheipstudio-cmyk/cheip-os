@@ -32,6 +32,18 @@ oc_dtb() {
 	rm -f "$TMPD"/cheip-oc.dtb
 }
 
+# Mobile data netdevs (wwan*/rmnet*): bring them down and forget old
+# addresses so a fresh mobile-data session starts cleanly. QMI/AT ports
+# have no netdev entry and stay untouched.
+wwan_reset_links() {
+	for i in /sys/class/net/wwan* /sys/class/net/rmnet*; do
+		[ -e "$i" ] || continue
+		n=${i##*/}
+		ip link set dev "$n" down >/dev/null 2>&1 || true
+		ip addr flush dev "$n" >/dev/null 2>&1 || true
+	done
+}
+
 case "${1:-}" in
 	update)
 		# Progress for the shell: apk writes "done/total" lines to fd 3.
@@ -219,6 +231,60 @@ case "${1:-}" in
 		rm -f "$FILE"
 		printf '%s\n' "$ERR" >&2
 		exit 1
+		;;
+	wifi)
+		# Wi-Fi on or off: NetworkManager radio state, rfkill and the
+		# wcn36xx core recovery when the firmware refuses its start
+		case "${2:-}" in
+			off)
+				timeout 20 nmcli radio wifi off >/dev/null 2>&1 || true
+				for i in $(seq 1 10); do
+					[ "$(nmcli radio wifi 2>/dev/null || true)" = disabled ] && break
+					sleep 1
+				done
+				rfkill block wifi 2>/dev/null || true
+				;;
+			on)
+				rfkill unblock wifi 2>/dev/null || true
+				timeout 20 nmcli radio wifi on >/dev/null 2>&1 || true
+				for i in $(seq 1 10); do
+					[ "$(nmcli radio wifi 2>/dev/null || true)" = enabled ] && break
+					sleep 1
+				done
+				if [ -e /sys/class/net/wlan0 ]; then
+					ws=""
+					for i in 1 2 3; do
+						ws=$(nmcli -t -f DEVICE,STATE dev 2>/dev/null | sed -n 's/^wlan0://p' || true)
+						case "$ws" in
+							""|unavailable) sleep 1 ;;
+							*) break ;;
+						esac
+					done
+					if [ "$ws" = unavailable ] && readlink -f /sys/class/net/wlan0/device/driver 2>/dev/null | grep -q wcn36xx; then
+						"$0" wifi-recover >/dev/null 2>&1 || true
+					fi
+				fi
+				;;
+			*) echo "uso: wifi on|off" >&2; exit 2 ;;
+		esac
+		;;
+	wifi-recover)
+		# Wi-Fi is on but the Lumia firmware refused the chip's start
+		# (wcn36xx hal_start status 38): restart the Wi-Fi core only, so the
+		# audio DSP keeps running
+		modprobe qcom_wcnss_pil 2>/dev/null; modprobe wcn36xx 2>/dev/null
+		for r in /sys/class/remoteproc/remoteproc*; do
+			grep -qiE "pronto|wcnss" "$r/name" "$r/firmware" 2>/dev/null || continue
+			[ "$(cat "$r/state")" = running ] && { echo stop > "$r/state"; sleep 3; }
+			echo start > "$r/state"
+		done
+		for i in $(seq 1 20); do ip link show wlan0 >/dev/null 2>&1 && break; sleep 2; done
+		ip link set wlan0 up 2>/dev/null
+		nmcli radio wifi on 2>/dev/null
+		for i in $(seq 1 15); do
+			nmcli -t -f DEVICE,STATE dev 2>/dev/null | grep -q '^wlan0:\(connected\|disconnected\)$' && break
+			sleep 1
+		done
 		;;
 	wifi-restart)
 		# Settings > Network: the Wi-Fi core is not answering. The audio DSP
@@ -681,14 +747,60 @@ case "${1:-}" in
 		"$0" cpu-apply
 		;;
 	bt)
-		# Bluetooth on or off for real: the radio (rfkill) and the adapter
-		# power in BlueZ. 0.6.10 called rfkill as the user: it failed in
-		# silence and the switch went back off
+		# Bluetooth on or off for real: reset the radio, the HCI transport
+		# and the services (BlueZ and bluealsa) so off->on starts from a
+		# clean state, not from a stale adapter or PCM cache
 		case "${2:-}" in
-			on) rfkill unblock bluetooth; sleep 0.5; timeout 8 bluetoothctl power on >/dev/null 2>&1
+			off)
+				timeout 8 bluetoothctl power off >/dev/null 2>&1
+				rc-service bluealsa stop >/dev/null 2>&1 || true
+				rc-service bluetooth stop >/dev/null 2>&1 || true
+				rfkill block bluetooth
+				;;
+			on)
+				rc-service bluealsa stop >/dev/null 2>&1 || true
+				rc-service bluetooth stop >/dev/null 2>&1 || true
+				rfkill unblock bluetooth
+				# physical layer: rebind the HCI transport device behind
+				# each adapter (Lumia: btqcomsmd, other phones their own),
+				# so a controller left wedged by the soft block starts fresh
+				for h in /sys/class/bluetooth/hci*; do
+					[ -e "$h/device/driver" ] || continue
+					drv=$(readlink -f "$h/device/driver" 2>/dev/null) || continue
+					dev=$(readlink -f "$h/device" 2>/dev/null) || continue
+					[ -w "$drv/unbind" ] && [ -w "$drv/bind" ] || continue
+					echo "${dev##*/}" > "$drv/unbind" 2>/dev/null
+					sleep 1
+					echo "${dev##*/}" > "$drv/bind" 2>/dev/null
+				done
+				rfkill unblock bluetooth
+				for i in $(seq 1 20); do
+					ls /sys/class/bluetooth/hci* >/dev/null 2>&1 && break
+					sleep 1
+				done
+				# service layer: fresh bluetoothd, adapter powered on, then
+				# bluealsa; wait for the D-Bus controller and retry power on
+				rc-service bluetooth start >/dev/null 2>&1 || true
+				for i in $(seq 1 20); do
+					timeout 5 bluetoothctl show 2>/dev/null | grep -q '^Controller ' && break
+					sleep 1
+				done
+				ok=0
+				for i in 1 2 3 4 5; do
+					if timeout 8 bluetoothctl power on >/dev/null 2>&1 ||
+					   timeout 5 bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
+						ok=1
+						break
+					fi
+					sleep 1
+				done
 				# the name chosen in Settings > About
-				[ -s /var/lib/cheip/devname ] && timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 ;;
-			off) timeout 8 bluetoothctl power off >/dev/null 2>&1; rfkill block bluetooth ;;
+				if [ -s /var/lib/cheip/devname ]; then
+					timeout 6 bluetoothctl system-alias "$(head -n 1 /var/lib/cheip/devname)" >/dev/null 2>&1 || true
+				fi
+				rc-service bluealsa start >/dev/null 2>&1 || true
+				[ "$ok" = 1 ] || exit 1
+				;;
 			*) echo "uso: bt on|off" >&2; exit 2 ;;
 		esac
 		;;
@@ -698,6 +810,97 @@ case "${1:-}" in
 		# with the arguments the shell passes
 		shift
 		exec bluetoothctl "$@"
+		;;
+	wwan)
+		# Mobile data on or off: reset NetworkManager's WWAN radio, the
+		# WWAN/rmnet data netdevs and the modem/NetworkManager data state,
+		# keeping calls, SMS and IMS on the modem alive
+		case "${2:-}" in
+			off)
+				# release the active data bearer before disabling the radio
+				# (skip the slow nmcli down when no data session is active)
+				if nmcli -t -f NAME,TYPE con show --active 2>/dev/null | grep -q '^Mobile data:gsm$'; then
+					timeout 15 nmcli connection down "Mobile data" >/dev/null 2>&1 || true
+				fi
+				timeout 20 nmcli radio wwan off >/dev/null 2>&1 || true
+				for i in $(seq 1 10); do
+					[ "$(nmcli radio wwan 2>/dev/null || true)" = disabled ] && break
+					sleep 1
+				done
+				# a data bearer left behind (NetworkManager missed it) would
+				# block the next activation: clear it now without touching
+				# IMS/voice (a missing SIM/bearer is a no-op)
+				if timeout 5 mmcli -m any -K 2>/dev/null | grep -q 'modem.generic.bearers *: /'; then
+					timeout 15 mmcli -m any --simple-disconnect >/dev/null 2>&1 || true
+				fi
+				wwan_reset_links
+				;;
+			on)
+				# physical data path: clear old addresses/routes if the radio
+				# was off before bringing WWAN back up
+				if [ "$(nmcli radio wwan 2>/dev/null || true)" != enabled ]; then
+					wwan_reset_links
+				fi
+				# rmtfs is the modem's storage; if it is gone the modem
+				# cannot answer QMI/data, so start it (never restart it)
+				if ! pidof rmtfs >/dev/null 2>&1 && command -v rc-service >/dev/null 2>&1; then
+					rc-service rmtfs start >/dev/null 2>&1 || true
+					sleep 2
+				fi
+				# service layer: NetworkManager must be answering
+				if ! timeout 5 nmcli -t general status >/dev/null 2>&1; then
+					if rc-service networkmanager status >/dev/null 2>&1; then
+						rc-service networkmanager restart >/dev/null 2>&1 || true
+					else
+						rc-service networkmanager start >/dev/null 2>&1 || true
+					fi
+					for i in $(seq 1 15); do
+						timeout 5 nmcli -t general status >/dev/null 2>&1 && break
+						sleep 1
+					done
+				fi
+				# NetworkManager WWAN radio on, wait until accepted
+				timeout 20 nmcli radio wwan on >/dev/null 2>&1 || true
+				for i in $(seq 1 10); do
+					[ "$(nmcli radio wwan 2>/dev/null || true)" = enabled ] && break
+					sleep 1
+				done
+				rfkill unblock wwan 2>/dev/null || true
+				# ModemManager: make sure it sees the modem, restarting it
+				# only when it is missing or not answering
+				if ! timeout 10 mmcli -L 2>/dev/null | grep -q 'ModemManager1/Modem/'; then
+					if rc-service modemmanager status >/dev/null 2>&1; then
+						rc-service modemmanager restart >/dev/null 2>&1 || true
+					else
+						killall ModemManager >/dev/null 2>&1 || true
+						sleep 1
+					fi
+					for i in $(seq 1 15); do
+						timeout 5 mmcli -L 2>/dev/null | grep -q 'ModemManager1/Modem/' && break
+						sleep 1
+					done
+				fi
+				# ModemManager may leave the modem disabled after a PIN:
+				# enable it for data (a missing SIM is left as it is)
+				mstate=$(timeout 5 mmcli -m any -K 2>/dev/null | sed -n 's/^modem.generic.state *: //p' || true)
+				if [ "$mstate" = disabled ]; then
+					timeout 15 mmcli -m any -e >/dev/null 2>&1 || true
+				fi
+				# wait briefly for the gsm device to leave unavailable unless
+				# the modem reports a missing SIM
+				missing=$(timeout 5 mmcli -m any -K 2>/dev/null | grep -c 'sim-missing' || true)
+				if [ "$missing" = 0 ]; then
+					for i in $(seq 1 10); do
+						gs=$(nmcli -t -f DEVICE,TYPE,STATE dev 2>/dev/null | awk -F: '$2=="gsm" {print $3; exit}' || true)
+						case "$gs" in
+							""|unavailable) sleep 1 ;;
+							*) break ;;
+						esac
+					done
+				fi
+				;;
+			*) echo "uso: wwan on|off" >&2; exit 2 ;;
+		esac
 		;;
 	modem)
 		# reprobe: ModemManager looks at the modem again (a SIM put in
@@ -744,14 +947,50 @@ case "${1:-}" in
 		esac
 		;;
 	airplane)
-		# every radio off (on) or back on (off)
+		# Airplane mode: stop every radio through its own reset path and
+		# bring the management/radio services back in the right order.
+		# Wi-Fi, Bluetooth and mobile data are restarted by the shell only
+		# if they were on before, after "airplane off" has run.
 		case "${2:-}" in
-			on) rfkill block all ;;
-			off) rfkill unblock all ;;
+			on)
+				"$0" wwan off >/dev/null 2>&1 || true
+				"$0" bt off >/dev/null 2>&1 || true
+				"$0" wifi off >/dev/null 2>&1 || true
+				# modem radio off; the modem stays discoverable by
+				# ModemManager so airplane off can re-enable it
+				timeout 15 mmcli -m any -d >/dev/null 2>&1 || true
+				# IMS/call daemon belongs to the radio stack: stop it
+				if command -v rc-service >/dev/null 2>&1; then
+					rc-service cheip-phone stop >/dev/null 2>&1 || true
+				fi
+				rfkill block all
+				[ ! -x /usr/libexec/cheip/cheip-airplane ] || /usr/libexec/cheip/cheip-airplane on
+				;;
+			off)
+				rfkill unblock all
+				rfkill unblock wifi 2>/dev/null || true
+				rfkill unblock bluetooth 2>/dev/null || true
+				rfkill unblock wwan 2>/dev/null || true
+				# modem back after disable; wait for ModemManager to see it
+				# and retry enable while it re-probes the QMI port
+				for i in $(seq 1 15); do
+					timeout 5 mmcli -L 2>/dev/null | grep -q 'ModemManager1/Modem/' && break
+					sleep 1
+				done
+				for i in 1 2 3 4 5; do
+					timeout 15 mmcli -m any -e >/dev/null 2>&1 || true
+					ms=$(timeout 5 mmcli -m any -K 2>/dev/null | sed -n 's/^modem.generic.state *: //p' || true)
+					[ -n "$ms" ] && [ "$ms" != disabled ] && break
+					sleep 1
+				done
+				# IMS/call daemon after the modem is enabled
+				if command -v rc-service >/dev/null 2>&1; then
+					rc-service cheip-phone start >/dev/null 2>&1 || true
+				fi
+				[ ! -x /usr/libexec/cheip/cheip-airplane ] || /usr/libexec/cheip/cheip-airplane off
+				;;
 			*) echo "uso: airplane on|off" >&2; exit 2 ;;
 		esac
-		# radios without an rfkill switch: the device ships its own part
-		[ ! -x /usr/libexec/cheip/cheip-airplane ] || /usr/libexec/cheip/cheip-airplane "$2"
 		;;
 	flag)
 		# Marker files the shell keeps in /var/lib/cheip (it is a normal user,

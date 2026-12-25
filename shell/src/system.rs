@@ -872,44 +872,80 @@ pub fn android_booted() -> bool {
     false
 }
 
-pub fn radio(kind: &str, on: bool) {
-    // NetworkManager per wifi e dati, rfkill per il bluetooth
-    match kind {
-        // off the UI thread: NetworkManager can take seconds to answer
-        "wifi" => {
-            std::thread::spawn(move || {
-                run("nmcli", &["radio", "wifi", if on { "on" } else { "off" }]);
-                if on {
-                    wifi_autoconnect();
-                }
-            });
-        }
-        "wwan" => {
-            std::thread::spawn(move || {
-                run("nmcli", &["radio", "wwan", if on { "on" } else { "off" }]);
-                if on {
-                    // the mobile connection with the operator's APN, made once
-                    crate::modem::ensure_data_connection();
-                    run("nmcli", &["connection", "up", "Mobile data"]);
-                }
-            });
-        }
-        "bluetooth" => {
-            // through the helper (root): rfkill and the BlueZ adapter power
-            let on = on;
-            std::thread::spawn(move || {
-                helper(&["bt", if on { "on" } else { "off" }]);
-            });
-        }
-        "all" => {
-            // airplane mode: rfkill needs root, as for Bluetooth
-            let on = on;
-            std::thread::spawn(move || {
-                helper(&["airplane", if on { "off" } else { "on" }]);
-            });
-        }
-        _ => {}
+/// Radio operations go through the helper and must not race each other
+/// (toggle Wi-Fi and Bluetooth together, or exit airplane while restoring)
+static RADIO_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn wifi_action(on: bool) {
+    helper(&["wifi", if on { "on" } else { "off" }]);
+    if on {
+        wifi_autoconnect();
     }
+}
+
+fn wwan_action(on: bool) {
+    helper(&["wwan", if on { "on" } else { "off" }]);
+    if !on {
+        return;
+    }
+    for attempt in 0..6 {
+        if crate::modem::ensure_data_connection()
+            && run("nmcli", &["--wait", "10", "connection", "up", "Mobile data"])
+        {
+            break;
+        }
+        if attempt < 5 {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+    }
+}
+
+fn bt_action(on: bool) {
+    helper(&["bt", if on { "on" } else { "off" }]);
+    // check the sound route at once instead of waiting for the 15 s audio loop
+    audio_route();
+}
+
+pub fn radio(kind: &str, on: bool) {
+    let kind = kind.to_string();
+    // off the UI thread: NetworkManager and the helpers can take seconds
+    std::thread::spawn(move || {
+        let _guard = RADIO_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        match kind.as_str() {
+            "wifi" => wifi_action(on),
+            "wwan" => wwan_action(on),
+            "bluetooth" => bt_action(on),
+            "all" => {
+                helper(&["airplane", if on { "off" } else { "on" }]);
+            }
+            _ => {}
+        }
+    });
+}
+
+/// Enter or leave airplane mode. Leaving restarts each radio the shell
+/// remembered as on before airplane mode (`wifi`, `bt`, `dati`); the helper
+/// first resets the whole radio stack and restarts modem/IMS services.
+pub fn airplane(on: bool, wifi: bool, bt: bool, dati: bool) {
+    std::thread::spawn(move || {
+        let _guard = RADIO_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if on {
+            helper(&["airplane", "on"]);
+            audio_route();
+        } else {
+            helper(&["airplane", "off"]);
+            if wifi {
+                wifi_action(true);
+            }
+            if bt {
+                bt_action(true);
+            }
+            if dati {
+                wwan_action(true);
+            }
+            audio_route();
+        }
+    });
 }
 
 /// A wireless network interface exists (driver and firmware loaded)
@@ -1087,6 +1123,29 @@ pub fn self_ticks() -> Option<u64> {
     let rest = &s[s.rfind(')')? + 2..];
     let f: Vec<&str> = rest.split_whitespace().collect();
     Some(f.get(11)?.parse::<u64>().ok()? + f.get(12)?.parse::<u64>().ok()?)
+}
+
+/// Wi-Fi is on, but the Lumia firmware refused the chip's start
+/// (`wcn36xx` hal_start status 38): NetworkManager leaves wlan0 unavailable
+/// and every scan comes back empty until the Wi-Fi core is restarted
+pub fn wifi_chip_stuck() -> bool {
+    if !wifi_on() {
+        return false;
+    }
+    let wcn = fs::read_link("/sys/class/net/wlan0/device/driver")
+        .map(|p| p.to_string_lossy().contains("wcn36xx"))
+        .unwrap_or(false);
+    if !wcn {
+        return false;
+    }
+    Command::new("nmcli")
+        .args(["-t", "-f", "DEVICE,STATE", "dev"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| {
+            let mut f = l.splitn(2, ':');
+            f.next() == Some("wlan0") && f.next() == Some("unavailable")
+        }))
+        .unwrap_or(false)
 }
 
 pub fn wifi_on() -> bool {
