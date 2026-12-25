@@ -12,11 +12,11 @@
 <p align="center"><i>Taken from the phone's own screen, drawn by its GPU.</i></p>
 
 A 2020 budget phone on a mainline-based Linux 7.4 kernel. Cheip OS starts by itself, touch works and the interface
-runs on the GPU at the panel's 60 Hz.
+runs on the GPU.
 
-> [!WARNING]
-> Port in progress. There is no ready image yet: the kernel and the GPU driver are built by hand. Wi-Fi is not
-> dependable yet.
+> [!NOTE]
+> There is no image to download yet: [`build.sh`](build.sh) builds the kernel and the GPU driver, the root filesystem is
+> put together by hand (Install).
 
 ## What works
 
@@ -24,17 +24,20 @@ runs on the GPU at the panel's 60 Hz.
 |:-:|---|---|
 | ✅ | Boot, display, touch | 720×1600, 60 Hz |
 | ✅ | GPU | PowerVR GE8320, OpenGL ES |
-| ✅ | Battery and charging status, USB | |
-| ☑️ | Speaker, earpiece, microphone | |
-| ☑️ | Vibration, flashlight, keys | |
-| ☑️ | Light, proximity, accelerometer | auto-rotate not tried yet |
-| ☑️ | Bluetooth | LE scan only |
-| 🚧 | Wi-Fi (2.4 GHz) | connects by itself, then loses packets (0 to 70 %) or drops; restarting the driver under NetworkManager hung the phone |
+| ✅ | Wi-Fi (2.4 GHz) | 2.4 to 3.1 MB/s down, 1.6 to 2 MB/s up, moves between access points |
+| ✅ | System update | 0.6.40 to 0.6.46 over the air |
+| ✅ | Speaker, volume | a tone played by the phone, measured with its own microphone |
+| ✅ | Flashlight, brightness | from the quick settings |
+| ✅ | Battery and charging status, USB, volume and power keys | |
+| ☑️ | Earpiece, vibration, light, proximity, accelerometer | auto-rotate not tried yet |
+| ☑️ | Bluetooth | turns on and finds devices; audio not tried |
 | ❌ | Suspend, headphone jack, Android apps | not done |
 | ❌ | Cameras, modem, GPS | no driver |
 
-✅ checked under Cheip OS · ☑️ checked on this phone and kernel under plain Alpine, not yet through the Cheip OS apps ·
-🚧 unreliable · ❌ missing
+✅ checked under Cheip OS · ☑️ checked on this phone and kernel, not yet through the Cheip OS apps · ❌ missing
+
+Networks that require protected management frames (WPA3, "PMF required") do not work: the Wi-Fi driver has no support for
+them.
 
 ## Install
 
@@ -42,15 +45,20 @@ Draft: **there is no image to download yet**. These are the steps used on the po
 Everything on the phone is erased. Back up first and charge to at least 50 %.
 
 1. Unlock the bootloader.
-2. Build the kernel and the GPU driver and copy the firmware from your own phone (sections below). Pack an Alpine or
-   postmarketOS root filesystem with `cheip-shell`, `postmarketos-ui-cheip`, `cheip-device-xiaomi-dandelion` and
-   `/opt/mesa-gl`.
+2. Copy the firmware from your own phone (below) and build, as root on aarch64 Alpine (a container is fine):
+
+   ```sh
+   FW=<firmware dir> sh devices/xiaomi-dandelion/build.sh out     # out/boot.img, out/mesa-gl.tar.gz
+   ```
+
+   Pack an Alpine or postmarketOS root filesystem (ext4) with `cheip-shell`, `postmarketos-ui-cheip`,
+   `cheip-device-xiaomi-dandelion`, `mesa-gl.tar.gz` unpacked in `/opt` and the touch firmware in `/lib/firmware`.
 3. With the phone off, hold Volume Down + Power: fastboot. Connect the cable.
 4. Write the images (`vbmeta.img` is the stock one):
 
    ```sh
    fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
-   fastboot flash boot boot.img
+   fastboot flash boot out/boot.img
    fastboot flash userdata rootfs.simg
    fastboot reboot
    ```
@@ -59,7 +67,7 @@ Never write to `preloader`, `lk`, `nvram`, `nvdata` or `md1img`. Back to MIUI: f
 
 ## Kernel
 
-Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765), commit
+`build.sh` does all of this. Base: [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765), commit
 `00bf501d5d6c` (7.4-rc7), then [`kernel/`](kernel) in order, with `config-xiaomi-dandelion.aarch64` as `.config`:
 
 ```sh
@@ -82,22 +90,38 @@ Found the hard way on this phone; not tried on other models.
 
 ## Firmware
 
-Not here: it is not ours to share. Copy it from your own phone's stock `vendor` partition: `soc1_0_ram_bt_1_1_hdr.bin`,
-`soc1_0_ram_wifi_1_1_hdr.bin`, `soc1_0_ram_mcu_1_1_hdr.bin`, `soc1_0_patch_mcu_1_1_hdr.bin`,
-`WIFI_RAM_CODE_soc1_0_1_1.bin` (built into the kernel) and `novatek_ts_hlt_fw.bin` (touch, `/lib/firmware`). GPU:
-`rogue_22.87.104.18_v1.fw` from Imagination's linux-firmware, branch `powervr`.
+Not here: it is not ours to share. `build.sh` wants these in `FW`:
+
+- from your own phone's stock `vendor` partition: `soc1_0_ram_bt_1_1_hdr.bin`, `soc1_0_ram_wifi_1_1_hdr.bin`,
+  `soc1_0_ram_mcu_1_1_hdr.bin`, `soc1_0_patch_mcu_1_1_hdr.bin`, `WIFI_RAM_CODE_soc1_0_1_1.bin`;
+- `stock.dtb`: the `dtb` that `unpack_bootimg` takes out of your stock `boot.img` (LK wants one there);
+- `rogue_22.87.104.18_v1.fw` from Imagination's linux-firmware, branch `powervr`.
+
+The touchscreen needs `novatek_ts_hlt_fw.bin`, also from `vendor`, in `/lib/firmware` of the root filesystem.
 
 ## GPU
 
 Alpine's Mesa has no driver for the GE8320. Used here: the Gallium `powervr` driver of
-[mesa-pvr-ge8320](https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320), branch `ci/enable-gallium-powervr`
-(`36bb74ad963`), plus [`mesa/0001`](mesa), built with `-Dgallium-drivers=powervr -Dvulkan-drivers= -Dplatforms=wayland`
-into `/opt/mesa-gl`. `shell.env` uses it when it is there and the CPU renderer otherwise.
+[mesa-pvr-ge8320](https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320), commit `36bb74ad963`, plus [`mesa/`](mesa).
+`build.sh` builds it; `shell.env` uses `/opt/mesa-gl` when it is there and the CPU renderer otherwise.
+
+Frame rate of the quick settings opening and closing, measured as page flips:
+
+| | frames per second |
+|---|---|
+| released shell (FemtoVG), driver as it was | 14 |
+| released shell, driver with the patches here | 23 |
+| shell built with Skia (`--features device-skia`) | 33 |
+
+Pages of the home screen and Settings scroll at 60 most of the time with Skia. The released 64-bit shell has no Skia.
+`shell.env` takes one from `/opt/cheip-skia/cheip-shell` when `/opt/cheip-skia/version` names the installed version
+(`0.6.46-r0`), so an update never leaves an old shell running.
 
 ## The package
 
-[`pkg/`](pkg) is `cheip-device-xiaomi-dandelion`: screen backend, speaker and microphone routing, sensor ranges, the phone's
-own Bluetooth address (read from its `nvdata` partition at every start), Wi-Fi settings. Built with abuild, installed and
+[`pkg/`](pkg) is `cheip-device-xiaomi-dandelion`: screen backend, speaker and microphone routing, a `Master` volume, sensor
+ranges, the phone's own Bluetooth address (read from its `nvdata` partition at every start), Wi-Fi settings, and what a
+system update brings (`ota-packages`: without it the update asked for the Lumia kernel and failed). Built with abuild, installed and
 checked after a restart on the porter's phone; not built by a release yet.
 
 ## Known traps

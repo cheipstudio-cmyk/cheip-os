@@ -1,7 +1,7 @@
 # Maintainer: zortald <10535561+zortald@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-dandelion
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Cheip OS on the Redmi 9A (dandelion): screen backend, audio routing, sensors, Wi-Fi and Bluetooth settings"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
