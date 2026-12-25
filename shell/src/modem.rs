@@ -436,17 +436,28 @@ modem.3gpp.operator-name                     : TIM";
     }
 }
 
+/// Is the "Mobile data" connection in `nmcli -t -f NAME connection show`?
+/// None when the command failed, so nobody adds one on a guess
+fn mobile_listed(out: Option<(bool, String)>) -> Option<bool> {
+    let (ok, text) = out?;
+    if !ok {
+        return None;
+    }
+    Some(text.lines().any(|l| l.trim() == "Mobile data"))
+}
+
 /// Mobile data: NetworkManager needs a mobile connection with the operator's
 /// APN. Made once, from the operator code of the SIM and the public list of
 /// APNs (mobile-broadband-provider-info): nothing to type for the owner
 pub fn ensure_data_connection() -> bool {
-    let have = Command::new("nmcli")
-        .args(["-t", "-f", "NAME", "connection", "show"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.trim() == "Mobile data"))
-        .unwrap_or(false);
-    if have {
-        return true;
+    let list = Command::new("nmcli").args(["-t", "-f", "NAME", "connection", "show"]).output();
+    match mobile_listed(list.as_ref().ok().map(|o| (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string()))) {
+        Some(true) => return true,
+        // NetworkManager did not answer (busy during a radio reset): not
+        // knowing is not "there is none" (a second connection with another
+        // operator's APN was added this way, and mobile data failed)
+        None => return false,
+        Some(false) => {}
     }
     let kv = mmcli(&["-m", "any", "-K"]).map(|s| parse_kv(&s)).unwrap_or_default();
     let code = kv.get("modem.3gpp.operator-code").cloned().unwrap_or_default();
@@ -491,6 +502,17 @@ pub fn apn_in(xml: &str, mcc: &str, mnc: &str) -> Option<String> {
 
 #[cfg(test)]
 mod apn_tests {
+    #[test]
+    fn mobile_connection_listing() {
+        use super::mobile_listed;
+        assert_eq!(mobile_listed(Some((true, "Home\nMobile data\n".into()))), Some(true));
+        assert_eq!(mobile_listed(Some((true, "Home\n".into()))), Some(false));
+        assert_eq!(mobile_listed(Some((true, String::new()))), Some(false));
+        // nmcli failed or could not start: unknown, never "none"
+        assert_eq!(mobile_listed(Some((false, String::new()))), None);
+        assert_eq!(mobile_listed(None), None);
+    }
+
     #[test]
     fn finds_internet_apn() {
         let xml = r#"<serviceproviders><country code="it">
