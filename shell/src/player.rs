@@ -11,9 +11,9 @@ use std::path::Path;
 pub enum Frame {
     /// width, height and RGBA rows, from a software decoder
     Rgba(u32, u32, Vec<u8>),
-    /// a hardware decoder's buffer, for the GPU to draw at most this wide
+    /// a hardware decoder's buffer, for the GPU to draw at most this wide into its player's textures
     #[cfg(feature = "native")]
-    Gpu(gstreamer::Sample, u32),
+    Gpu(gstreamer::Sample, u32, std::sync::Weak<std::sync::Mutex<crate::video_gpu::Output>>),
 }
 
 impl Frame {
@@ -22,7 +22,11 @@ impl Frame {
         match self {
             Frame::Rgba(w, h, data) => Some(slint::Image::from_rgba8(slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(&data, w, h))),
             #[cfg(feature = "native")]
-            Frame::Gpu(sample, max_width) => crate::video_gpu::image(&sample, max_width),
+            Frame::Gpu(sample, max_width, output) => {
+                let output = output.upgrade()?; // the player is gone
+                let mut output = output.lock().unwrap_or_else(|e| e.into_inner());
+                output.image(&sample, max_width)
+            }
         }
     }
 }
@@ -123,7 +127,9 @@ pub struct Player {
     playbin: gst::Element,
     sink: gst_app::AppSink,
     max_width: u32,
-    /// the sink also takes a hardware decoder's DMABuf, for the GPU
+    /// this player's GPU textures; None where the renderer cannot draw a decoder's buffers
+    output: Option<std::sync::Arc<std::sync::Mutex<video_gpu::Output>>>,
+    /// the sink takes a hardware decoder's DMABuf for the file being played
     gpu: std::cell::Cell<bool>,
     playing: bool,
 }
@@ -180,6 +186,8 @@ impl Player {
         let (bin, sink) = media::video_branch(None)?;
         let gpu = video_gpu::available();
         sink.set_caps(Some(&sink_caps(max_width, gpu)));
+        let output = gpu.then(std::sync::Arc::<std::sync::Mutex<video_gpu::Output>>::default);
+        let textures = output.as_ref().map(std::sync::Arc::downgrade).unwrap_or_default();
         if gpu {
             video_gpu::offer_video_meta(&sink);
             // playsink's colour balance takes frames in system memory only
@@ -190,7 +198,7 @@ impl Player {
                 .new_sample(move |s| {
                     let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                     if sample.caps().and_then(|c| c.features(0)).is_some_and(|f| f.contains("memory:DMABuf")) {
-                        on_frame(Frame::Gpu(sample, max_width));
+                        on_frame(Frame::Gpu(sample, max_width, textures.clone()));
                     } else if let Some((w, h, data)) = media::sample_rgba(&sample) {
                         on_frame(Frame::Rgba(w, h, data));
                     }
@@ -206,12 +214,13 @@ impl Player {
         }
         playbin.set_property("volume", gain());
         PLAYBINS.lock().unwrap_or_else(|e| e.into_inner()).push(playbin.downgrade());
-        Ok(Player { playbin, sink, max_width, gpu: gpu.into(), playing: false })
+        Ok(Player { playbin, sink, max_width, output, gpu: gpu.into(), playing: false })
     }
 
     pub fn load(&mut self, path: &Path) -> Result<(), String> {
         let uri = media::file_uri(path).ok_or("percorso non valido")?;
         let _ = self.playbin.set_state(gst::State::Null);
+        self.try_gpu();
         self.playbin.set_property("uri", &uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
@@ -221,10 +230,20 @@ impl Player {
     /// A stream or a podcast episode on the network (http, https)
     pub fn load_uri(&mut self, uri: &str) -> Result<(), String> {
         let _ = self.playbin.set_state(gst::State::Null);
+        self.try_gpu();
         self.playbin.set_property("uri", uri);
         self.playbin.set_state(gst::State::Playing).map_err(|e| e.to_string())?;
         self.playing = true;
         Ok(())
+    }
+
+    /// Every file gets its own try on the GPU, whatever the last one did
+    fn try_gpu(&self) {
+        let Some(output) = &self.output else { return };
+        output.lock().unwrap_or_else(|e| e.into_inner()).failed = false;
+        if !self.gpu.replace(true) {
+            self.sink.set_caps(Some(&sink_caps(self.max_width, true)));
+        }
     }
 
     pub fn is_playing(&self) -> bool {
@@ -257,12 +276,17 @@ impl Player {
 
     /// Da chiamare ogni tanto dal thread della UI
     pub fn poll(&self) -> Event {
-        // the GPU refused a frame: the same file again, through the software path
-        if self.gpu.get() && video_gpu::failed() {
+        // the GPU could not draw this player's frame: the same file again, from the start, in software
+        let refused = |o: &std::sync::Arc<std::sync::Mutex<video_gpu::Output>>| o.lock().unwrap_or_else(|e| e.into_inner()).failed;
+        if self.gpu.get() && self.output.as_ref().is_some_and(refused) {
             self.gpu.set(false);
             self.sink.set_caps(Some(&sink_caps(self.max_width, false)));
-            let _ = self.playbin.set_state(gst::State::Null);
-            let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
+            // a stopped player stays stopped, or it would take the sound card again
+            let (_, now, next) = self.playbin.state(gst::ClockTime::ZERO);
+            if now >= gst::State::Paused || next >= gst::State::Paused {
+                let _ = self.playbin.set_state(gst::State::Null);
+                let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
+            }
         }
         let Some(bus) = self.playbin.bus() else { return Event::None };
         while let Some(msg) = bus.pop() {
@@ -279,6 +303,27 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         let _ = self.playbin.set_state(gst::State::Null);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refused_frame_leaves_a_stopped_player_stopped_until_the_next_file() {
+        if !media::gst_ready() {
+            return;
+        }
+        let mut p = Player::new(64, |_| {}).unwrap();
+        let output = std::sync::Arc::<std::sync::Mutex<video_gpu::Output>>::default();
+        output.lock().unwrap().failed = true;
+        (p.output, p.gpu) = (Some(output.clone()), true.into());
+        p.poll();
+        assert!(!p.gpu.get(), "back to the software path");
+        assert_eq!(p.playbin.state(gst::ClockTime::ZERO).1, gst::State::Null);
+        let _ = p.load_uri("file:///nonexistent");
+        assert!(p.gpu.get() && !output.lock().unwrap().failed, "the next file tries the GPU again");
     }
 }
 

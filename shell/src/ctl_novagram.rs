@@ -309,6 +309,7 @@ mod video {
 
     pub fn open(ui: &Win, path: &str) -> bool {
         close();
+        ui.global::<crate::Nova>().set_video_frame(Default::default());
         let weak = std::sync::Mutex::new(ui.as_weak());
         let p = crate::player::Player::new(720, move |frame| {
             let weak = weak.lock().map(|g| g.clone()).ok();
