@@ -1093,6 +1093,8 @@ fn show(ui: &AppWindow, st: &State) {
                 match p.as_str() {
                     "wifi" => scan(ui, None),
                     "storage" => storage_scan(ui, st),
+                    // also read again after a change: a write that failed shows
+                    "battery" => ui.global::<Sys>().set_charge_limit(sys::charge_limit()),
                     _ => {}
                 }
             }
@@ -1134,7 +1136,7 @@ const GEN_PAGES: [&str; 15] = ["network", "devices", "apps", "notifications", "d
 const CUSTOM_INDEX: [(&str, &str, &str); 10] = [
     ("wifi", "Wi-Fi", "internet wireless network password connect"),
     ("sound", "Sound & vibration", "volume ringtone ringer vibrate vibration silent mute sounds"),
-    ("battery", "Battery", "charge charging level power percentage saver"),
+    ("battery", "Battery", "charge charging level power percentage saver protect limit"),
     ("storage", "Storage", "disk space files memory free"),
     ("android", "Android apps", "waydroid android apk"),
     ("update", "System update", "ota version update upgrade"),
@@ -1422,6 +1424,15 @@ pub fn wire(ui: &AppWindow, st: &Shared) {
     apply_frame_rate(ui, &st.borrow());
     // Auto-rotate on the Display page: only with a sensor that has a driver
     ui.global::<Sys>().set_has_accel(!st.borrow().live || hw().accel);
+    ui.global::<Sys>().on_set_charge_limit({
+        let w = ui.as_weak();
+        move |v| {
+            if let Some(ui) = w.upgrade() {
+                ui.global::<Sys>().set_charge_limit(v);
+            }
+            busy_then("x:chargelimit", move || (!sys::helper(&["charge-limit", &v.to_string()])).then(|| crate::i18n::tr("Could not set the battery limit")));
+        }
+    });
 
     s.on_storage_scan(with!(ui, st, |ui, s| {
         storage_scan(&ui, &s);
