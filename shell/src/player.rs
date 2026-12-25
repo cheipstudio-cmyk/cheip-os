@@ -141,7 +141,13 @@ fn sink_caps(max_width: u32, gpu: bool) -> gst::Caps {
     let mut caps = gst::Caps::new_empty();
     let list = caps.make_mut();
     if gpu {
-        let nv12 = gst::Structure::builder("video/x-raw").field("format", "DMA_DRM").field("drm-format", "NV12").build();
+        // progressive only: video a decoder declares interlaced goes the RGBA way, where playbin
+        // deinterlaces it. GStreamer 1.28's v4l2slh264dec declares all its video progressive
+        let nv12 = gst::Structure::builder("video/x-raw")
+            .field("format", "DMA_DRM")
+            .field("drm-format", "NV12")
+            .field("interlace-mode", "progressive")
+            .build();
         list.append_structure_full(nv12, Some(gst::CapsFeatures::new(["memory:DMABuf"])));
     }
     let rgba = gst::Structure::builder("video/x-raw")
@@ -274,24 +280,59 @@ impl Player {
         let _ = self.playbin.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT, t);
     }
 
+    /// The same file again, from the start, as RGBA. A stopped player stays stopped, or it
+    /// would take the sound card again
+    fn to_software(&self) {
+        self.gpu.set(false);
+        self.sink.set_caps(Some(&sink_caps(self.max_width, false)));
+        let (_, now, next) = self.playbin.state(gst::ClockTime::ZERO);
+        if now > gst::State::Null || next > gst::State::Null {
+            let _ = self.playbin.set_state(gst::State::Null);
+            let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
+        }
+    }
+
+    /// The sink has negotiated system memory, so an error now is not the GPU path's
+    fn in_memory(&self) -> bool {
+        let caps = self.sink.static_pad("sink").and_then(|pad| pad.current_caps());
+        caps.is_some_and(|c| !c.features(0).is_some_and(|f| f.contains("memory:DMABuf")))
+    }
+
+    /// Tests have no GPU: as if this file came over DMABuf
+    #[cfg(test)]
+    pub(super) fn on_gpu(&mut self) -> std::sync::Arc<std::sync::Mutex<video_gpu::Output>> {
+        let output = std::sync::Arc::<std::sync::Mutex<video_gpu::Output>>::default();
+        (self.output, self.gpu) = (Some(output.clone()), true.into());
+        output
+    }
+
+    /// Tests: as when negotiation fails and the sink never gets caps
+    #[cfg(test)]
+    pub(super) fn unnegotiate(&self) {
+        let _ = self.sink.static_pad("sink").map(|pad| pad.set_active(false));
+    }
+
+    #[cfg(test)]
+    pub(super) fn post_error(&self) {
+        let _ = self.playbin.post_message(gst::message::Error::new(gst::CoreError::Negotiation, "a test"));
+    }
+
     /// Da chiamare ogni tanto dal thread della UI
     pub fn poll(&self) -> Event {
-        // the GPU could not draw this player's frame: the same file again, from the start, in software
+        // the GPU could not draw this player's frame
         let refused = |o: &std::sync::Arc<std::sync::Mutex<video_gpu::Output>>| o.lock().unwrap_or_else(|e| e.into_inner()).failed;
         if self.gpu.get() && self.output.as_ref().is_some_and(refused) {
-            self.gpu.set(false);
-            self.sink.set_caps(Some(&sink_caps(self.max_width, false)));
-            // a stopped player stays stopped, or it would take the sound card again
-            let (_, now, next) = self.playbin.state(gst::ClockTime::ZERO);
-            if now >= gst::State::Paused || next >= gst::State::Paused {
-                let _ = self.playbin.set_state(gst::State::Null);
-                let _ = self.playbin.set_state(if self.playing { gst::State::Playing } else { gst::State::Paused });
-            }
+            self.to_software();
         }
         let Some(bus) = self.playbin.bus() else { return Event::None };
         while let Some(msg) = bus.pop() {
             match msg.view() {
                 gst::MessageView::Eos(_) => return Event::Eos,
+                // not every element takes a decoder's buffers: a video gets one more try as RGBA
+                gst::MessageView::Error(e) if self.gpu.get() && !self.in_memory() && self.playbin.property::<i32>("n-video") > 0 => {
+                    eprintln!("video: {} on the GPU path, using the software path", e.error());
+                    self.to_software();
+                }
                 gst::MessageView::Error(e) => return Event::Error(e.error().to_string()),
                 _ => {}
             }
@@ -316,9 +357,8 @@ mod tests {
             return;
         }
         let mut p = Player::new(64, |_| {}).unwrap();
-        let output = std::sync::Arc::<std::sync::Mutex<video_gpu::Output>>::default();
+        let output = p.on_gpu();
         output.lock().unwrap().failed = true;
-        (p.output, p.gpu) = (Some(output.clone()), true.into());
         p.poll();
         assert!(!p.gpu.get(), "back to the software path");
         assert_eq!(p.playbin.state(gst::ClockTime::ZERO).1, gst::State::Null);
@@ -364,14 +404,31 @@ mod tests {
         let (w, h, len) = rx.recv_timeout(Duration::from_secs(10)).expect("nessun fotogramma");
         assert_eq!((w, h), (480, 270), "ridimensionato a 480 mantenendo le proporzioni");
         assert_eq!(len, 480 * 270 * 4);
-        let mut eos = false;
-        for _ in 0..60 {
-            std::thread::sleep(Duration::from_millis(100));
-            if let Event::Eos = p.poll() {
-                eos = true;
-                break;
-            }
-        }
-        assert!(eos, "il video da 1 s deve finire");
+        let to_eos = |p: &Player| {
+            (0..60).any(|_| {
+                std::thread::sleep(Duration::from_millis(100));
+                matches!(p.poll(), Event::Eos)
+            })
+        };
+        assert!(to_eos(&p), "il video da 1 s deve finire");
+        // the clip has ended, so from here a frame means the file started over.
+        // As if on the GPU path: a refused frame does that, as RGBA
+        while rx.try_recv().is_ok() {}
+        p.on_gpu().lock().unwrap().failed = true;
+        assert!(matches!(p.poll(), Event::None));
+        rx.recv_timeout(Duration::from_secs(10)).expect("no frame after the refused one");
+        assert!(to_eos(&p));
+        // an error while the sink has system memory is reported as it is
+        p.on_gpu();
+        p.post_error();
+        assert!(matches!(p.poll(), Event::Error(_)), "not the GPU path's error");
+        // with nothing negotiated, as when an element refuses DMABuf, the file starts over once
+        while rx.try_recv().is_ok() {}
+        p.unnegotiate();
+        p.post_error();
+        assert!(matches!(p.poll(), Event::None), "the first error restarts");
+        rx.recv_timeout(Duration::from_secs(10)).expect("no frame after the error");
+        p.post_error();
+        assert!(matches!(p.poll(), Event::Error(_)), "the next one is reported");
     }
 }

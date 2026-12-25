@@ -304,6 +304,10 @@ fn with_painter<R>(run: impl FnOnce(&Fns, &mut Painter) -> Option<R>) -> Option<
     P.try_with(|p| {
         let mut p = p.borrow_mut();
         if p.as_ref().is_none_or(|p| p.0 != theirs) {
+            // the renderer has a new context: ours for the old one goes
+            if let Some((_, Some(old))) = p.take() {
+                unsafe { (f.destroy_context)((f.current_display)(), old.ours) };
+            }
             *p = Some((theirs, Painter::new(f, theirs)));
         }
         run(f, p.as_mut()?.1.as_mut()?)
