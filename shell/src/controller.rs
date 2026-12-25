@@ -3334,6 +3334,13 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             set_saver(&ui, on);
             return;
         }
+        // While airplane mode is on the individual radios stay off
+        if s.toggle_on("airplane") && matches!(id.as_str(), "wifi" | "bt" | "dati") {
+            return;
+        }
+        let wifi_was = s.toggle_on("wifi");
+        let bt_was = s.toggle_on("bt");
+        let dati_was = s.toggle_on("dati");
         if let Some(t) = s.toggles.iter_mut().find(|t| t.id == id.as_str()) {
             t.on = !t.on;
             if live {
@@ -3348,10 +3355,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                             sys::helper(&["saver", arg]);
                         });
                     }
-                    "airplane" => {
-                        crate::modem::AIRPLANE.store(t.on, std::sync::atomic::Ordering::Relaxed);
-                        sys::radio("all", !t.on);
-                    }
+                    "airplane" => {}
                     "gps" => {
                         let on = t.on;
                         std::thread::spawn(move || {
@@ -3359,6 +3363,40 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                         });
                     }
                     _ => {}
+                }
+            }
+        }
+        if id.as_str() == "airplane" {
+            let now = s.toggle_on("airplane");
+            if now {
+                // remember which radios were on so leaving airplane restores them
+                s.store.data.prefs.insert("airplane_wifi".into(), if wifi_was { "1" } else { "0" }.into());
+                s.store.data.prefs.insert("airplane_bt".into(), if bt_was { "1" } else { "0" }.into());
+                s.store.data.prefs.insert("airplane_dati".into(), if dati_was { "1" } else { "0" }.into());
+                s.store.save();
+                for tid in ["wifi", "bt", "dati"] {
+                    if let Some(t) = s.toggles.iter_mut().find(|t| t.id == tid) {
+                        t.on = false;
+                    }
+                }
+                if live {
+                    crate::modem::AIRPLANE.store(true, std::sync::atomic::Ordering::Relaxed);
+                    sys::airplane(true, false, false, false);
+                }
+            } else {
+                let flag = |k: &str, fallback: bool| s.store.data.prefs.get(k).map(|v| v == "1").unwrap_or(fallback);
+                let wifi = flag("airplane_wifi", true);
+                let bt = flag("airplane_bt", s.store.data.prefs.get("t_bt").map(|v| v == "1").unwrap_or(false));
+                let dati = flag("airplane_dati", s.store.data.prefs.get("t_dati").map(|v| v == "1").unwrap_or(false));
+                for (tid, on) in [("wifi", wifi), ("bt", bt), ("dati", dati)] {
+                    if let Some(t) = s.toggles.iter_mut().find(|t| t.id == tid) {
+                        t.on = on;
+                    }
+                }
+                s.store.save();
+                if live {
+                    crate::modem::AIRPLANE.store(false, std::sync::atomic::Ordering::Relaxed);
+                    sys::airplane(false, wifi, bt, dati);
                 }
             }
         }
@@ -4406,6 +4444,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             .iter()
             .filter_map(|t| s.store.data.prefs.get(&format!("t_{t}")).map(|v| (t.to_string(), v == "1")))
             .collect();
+        let airplane_on = saved.iter().any(|(id, on)| id == "airplane" && *on);
         let live = s.live;
         drop(s);
         if let Ok(mut s) = st.try_borrow_mut() {
@@ -4414,17 +4453,25 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     t.on = *on;
                 }
             }
+            if airplane_on {
+                for tid in ["wifi", "bt", "dati"] {
+                    if let Some(t) = s.toggles.iter_mut().find(|t| t.id == tid) {
+                        t.on = false;
+                    }
+                }
+            }
             push_toggles(ui, &s);
         }
         if live {
+            if airplane_on {
+                crate::modem::AIRPLANE.store(true, std::sync::atomic::Ordering::Relaxed);
+                sys::airplane(true, false, false, false);
+            }
             for (id, on) in saved {
                 match id.as_str() {
-                    "bt" => sys::radio("bluetooth", on),
-                    "dati" => sys::radio("wwan", on),
-                    "airplane" if on => {
-                        crate::modem::AIRPLANE.store(true, std::sync::atomic::Ordering::Relaxed);
-                        sys::radio("all", false)
-                    }
+                    "bt" if !airplane_on => sys::radio("bluetooth", on),
+                    "dati" if !airplane_on => sys::radio("wwan", on),
+                    "airplane" if on => {}
                     "gps" if on => {
                         std::thread::spawn(|| {
                             // the modem comes up a while after the shell
