@@ -55,6 +55,17 @@ installable through the Cheip OS installer.
   `/lib/firmware/postmarketos` paths. No vendor blobs are committed to the
   repository. NetworkManager is configured to manage `wlan0` only (`wlan1`,
   `ap0` and `p2p0` are unmanaged).
+- Suspend: the kernel supports s2idle (`echo freeze`). Only the MT6358
+  PMIC IRQ is armed as a wakeup source, covering the RTC alarm and the
+  power/volume keys. The touch driver suspends safely with its optional
+  regulators guarded, and the MTK WiFi AXI host IRQ is deliberately not
+  armed for system wakeup (WoW is not implemented yet) so firmware
+  interrupts do not abort suspend; normal WiFi IRQ handling continues
+  after resume. `/usr/libexec/cheip/cheip-sleep` (shipped in
+  `cheip-device-oneplus-denniz`) is called by the Cheip shell for automatic
+  sleep when the screen is off: it sets the RTC wakealarm, refuses while
+  plugged in, while sound/flashlight/packages are active, restores the
+  backlight off state on RTC wake, and wakes the screen on power key.
 - Boot chain: OnePlus LK loads `boot` and applies its signed `dtbo`
   (entry 2) to the DTB. The stock dtbo must stay flashed; the base DTS
   carries the 29 dummy labels its fixups reference, and must **not** have
@@ -90,6 +101,9 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   `0x0c74`) driven by AFE I2S3 through a `mediatek,mt6893-denniz-mt6359`
   sound card (`mt6893_mt6359`); 48 kHz S16_LE stereo test tone is audible.
   MT6359 PMIC codec child node added; microphone/headset routing not tested
+- Suspend/s2idle: automatic sleep via `cheip-sleep` (Cheip shell helper),
+  wakes on RTC alarms and power/volume keys, WiFi reconnects and passes
+  traffic after resume; screen stays on when woken by the power key
 - Haptics: Awinic AW8697 LRA driver on I2C9 (`0x5a`), reset GPIO110,
   IRQ GPIO135. Chip ID reads `0x97`, F0 calibration trims to `0x09`, and
   FF_RUMBLE effects drive the motor (checked by reading GLBSTATE 0x07 while
@@ -100,7 +114,8 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
 
 Missing / not ported yet:
 
-- microphone/headset/call audio, modem/calls, camera, sensors, NFC, deep sleep
+- microphone/headset/call audio, modem/calls, camera, sensors, NFC, deep
+  SoC suspend (s2idle works; WiFi WoW/broad wakeup not implemented)
 - installer/release integration: the Cheip OS shell runs locally on the
   device, but the port is not yet built and tested as an official image
 
@@ -116,7 +131,7 @@ Missing / not ported yet:
   package: deviceinfo (mainline boot image layout, split gzip initramfs),
   kernel cmdline, and the initramfs NVRAM/firmware hooks.
 - [`pkg/`](pkg): `cheip-device-oneplus-denniz` package (shell display
-  settings).
+  settings and `cheip-sleep` automatic sleep helper).
 - [`install.json`](install.json): fastboot install steps (keep the stock
   dtbo; write only `boot` and `userdata`).
 - [`kernel/`](kernel): numbered kernel patches against
@@ -128,8 +143,10 @@ Missing / not ported yet:
   fix, MediaTek v2 DSI late-panel fixes, MT6360 charger enable, BQ28Z610
   fuel gauge, TFA9874 speaker amps, AW8697 haptics, the Panfrost G77
   product-ID fix, a longer NVRAM staging retry window so the built-in
-  connsys drivers pick up the blobs staged by the initramfs hook, and
-  MT6893 WFDMA TX-ring restoration after deep sleep for WPA2 data TX.
+  connsys drivers pick up the blobs staged by the initramfs hook, MT6893
+  WFDMA TX-ring restoration after deep sleep for WPA2 data TX, touch
+  suspend/resume optional-regulator guards, and keeping the WiFi host IRQ
+  out of the wakeup path so s2idle suspends reliably.
 
 ## Install
 
