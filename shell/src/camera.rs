@@ -208,12 +208,12 @@ fn max_size(_dev: &Path) -> Option<(u32, u32)> {
 
 /// The preview's size: 1280x960, or what a smaller sensor gives (the software
 /// ISP leaves a few columns out at the edge, and scales nothing up)
-fn preview_size(max: (u32, u32)) -> (u32, u32) {
-    if max.0 == 0 || (max.0 >= 1280 && max.1 >= 960) {
-        (1280, 960)
-    } else {
-        ((max.0 - 8) & !3, max.1 & !1)
+#[cfg(any(feature = "native", test))]
+fn preview_size((w, h): (u32, u32)) -> (u32, u32) {
+    if w == 0 {
+        return (1280, 960);
     }
+    (((w - 8) & !3).min(1280), (h & !1).min(960))
 }
 
 /// videoflip method for `deg` clockwise, then a left-right mirror
@@ -637,6 +637,8 @@ mod tests {
     fn a_small_sensor_gets_a_small_preview() {
         assert_eq!(preview_size((0, 0)), (1280, 960));
         assert_eq!(preview_size((4032, 3024)), (1280, 960));
+        // as wide as the preview, so the edge columns are still missing
+        assert_eq!(preview_size((1280, 960)), (1272, 960));
         // a VGA sensor
         assert_eq!(preview_size((640, 480)), (632, 480));
     }
