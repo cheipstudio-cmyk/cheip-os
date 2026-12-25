@@ -90,10 +90,12 @@ You need a Mac or Linux computer with `heimdall`, `zstd`, `python3`, `adb` and
    ```
 7. **Restart** with `reboot -f` in `telnet 172.16.42.1`.
 
-**How far this was tested:** our phone already had U-Boot and a rescue system
-built from the same linux-zflip3 sources, and `install.py` wrote Cheip OS from
-there, from a Mac. The walk from stock Android with the released files above,
-and `install.py` on Linux, have not been done yet.
+**How far this was tested:** on 2026-12-26 an image built from this folder went
+onto our phone with the released installer and `install.py` from a Mac (steps 6
+and 7). The phone was unlocked before and already had a U-Boot built from the
+same linux-zflip3 sources, and the installer was written to `recovery` from the
+running system, not with heimdall. Steps 1 to 5 in one go from stock Android,
+the released U-Boot, and `install.py` on Linux have not been done yet.
 
 **Back to Android:** Volume Up + Volume Down with the cable plugged in, then
 the complete stock firmware with Odin. Never a build with an older bootloader
