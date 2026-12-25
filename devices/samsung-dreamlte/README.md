@@ -1,0 +1,133 @@
+<h1 align="center">Cheip OS on the Samsung Galaxy S8</h1>
+
+<p align="center"><code>samsung-dreamlte</code> · SM-G950F · Exynos 8895 · Mali-G71 · 4 GB RAM</p>
+
+<p align="center">
+  <img src="screens/home.webp" width="23%" alt="Home screen on the Galaxy S8">
+  <img src="screens/shade.webp" width="23%" alt="Quick settings and notifications">
+  <img src="screens/settings.webp" width="23%" alt="Settings: battery 70 %, charging, 50 GB of storage">
+  <img src="screens/about.webp" width="23%" alt="About phone: Cheip OS 0.6.46, Samsung Galaxy S8 (SM-G950F)">
+</p>
+
+<p align="center"><i>Taken from the phone's own display buffer.</i></p>
+
+A 2017 flagship on Linux 7.4. Cheip OS starts by itself from Samsung's bootloader, the kernel drives the panel at
+1440×2960 and the interface runs on the GPU.
+
+> [!NOTE]
+> There is no image to download yet: [`build.sh`](build.sh) builds the kernel, the rescue system and the root filesystem
+> with firmware from your own phone.
+
+## What works
+
+| | Hardware | Notes |
+|:-:|---|---|
+| ✅ | Boot, display, touch | 1440×2960 at 60 Hz, about 25 s from restart to the network |
+| ✅ | GPU | Mali-G71, panfrost, OpenGL ES 3.1 |
+| ✅ | Wi-Fi | BCM4361, 5 GHz, the phone's own factory address |
+| ✅ | Bluetooth | turns on and finds devices, factory address; audio not tried |
+| ✅ | Speaker, microphone, volume | a tone played by the phone, measured with its own microphone |
+| ✅ | Cameras | rear S5K2L2 and front S5K3H1, 30 frames per second through libcamera's software ISP; rear autofocus |
+| ✅ | Sensors | accelerometer, light, proximity and pressure behind the BCM4774 hub |
+| ✅ | Battery, charging, USB network, Power key | |
+| ☑️ | Vibration, video decoder, USB-C DisplayPort, notification light, Home key under the screen | have drivers, not tried through Cheip OS |
+| ☑️ | Auto-rotate, adaptive brightness | the shell gets the sensors, the result is not checked |
+| ❌ | Android apps | the kernel has no binder yet: in 7.4 it is written in Rust |
+| ❌ | Calls, messages, mobile data, GPS | no driver for the Shannon modem |
+| ❌ | Deep sleep, headphone jack, fingerprint, NFC, flashlight in the shell | not done |
+
+✅ checked under Cheip OS · ☑️ there, not yet checked through the Cheip OS apps · ❌ missing
+
+## Install
+
+Draft: **there is no image to download yet**, and it was done only on the porter's phone, which already ran Linux. The
+Heimdall step and a first install on a phone with Android are not tested. Everything on the phone is erased, and an
+unlocked bootloader trips Knox for good. Only the Exynos **SM-G950F**.
+
+1. Back up the `EFS` partition (the IMEI and the addresses of the radios) and charge to at least 50 %.
+2. Unlock the bootloader: *OEM unlock* in the developer options.
+3. Collect the firmware (below) and build, as root on aarch64 Alpine (a container is fine, the command is at the top of
+   `build.sh`):
+
+   ```sh
+   LOCAL=<your files> sh devices/samsung-dreamlte/build.sh out
+   ```
+
+4. Download mode: with the phone off, hold Volume Down + Bixby + Power, then Volume Up.
+
+   ```sh
+   heimdall flash --BOOT out/boot.img --RECOVERY out/recovery.img
+   ```
+
+5. Start the recovery: Volume Up + Bixby + Power. It is a small system of its own, reachable over the cable with the key
+   you gave as `authorized_keys`: `ssh root@192.168.7.2`.
+6. The system is a file on `USERDATA`, `linux/rootfs-cheip.img`: an ext4 image with `rootfs.tar.gz` unpacked in it. On a
+   computer with Linux:
+
+   ```sh
+   truncate -s 16G rootfs-cheip.img && mkfs.ext4 -L cheip rootfs-cheip.img
+   mount -o loop rootfs-cheip.img /mnt && tar --numeric-owner -xzf rootfs.tar.gz -C /mnt && umount /mnt
+   ```
+
+   `USERDATA` must be an unencrypted ext4 filesystem.
+7. Press Power in the recovery: Cheip OS starts.
+
+Never write to `BOOTLOADER`, `PARAM`, `EFS`, `CPEFS` or `RADIO`. Back to Android: flash the stock firmware from Download
+mode.
+
+### When it does not start
+
+BOOT's initramfs restarts into the recovery when it cannot mount the system. There, `mount-system` checks both
+filesystems and mounts them, Power starts the system, Volume Down turns the phone off.
+
+## Firmware
+
+Not here: it is not ours to share. `build.sh` wants a folder (`LOCAL`) with files from your own phone:
+
+- `stock-boot.img`: any Samsung `boot.img` of this phone. The bootloader wants its device tree table in every boot image;
+- `firmware/`, from the stock system: `brcm/` (`brcmfmac4361-pcie.bin`, `.clm_blob`, `.txt`, `BCM4347B0.hcd`), `abox/` and
+  `calliope_*.bin` (sound), `s5p-mfc-v11.fw` (video), `exynos8895_acpm_dvfs.fw` (CPU clocks, from Samsung's kernel source),
+  `s8/bcm4774_dream_patch.txt` (sensors), `s8/companion_*` (rear camera), and `regulatory.db`;
+- optional: `authorized_keys` (your ssh key), `*.nmconnection` (Wi-Fi networks), `cheip-skia/` (below).
+
+## Kernel
+
+Linux 7.4 with [`kernel/`](kernel) in order and `config-samsung-dreamlte.aarch64`. Patches 0001 to 0053 are from the
+Galaxy S8+ port [exynos8895-mainline](https://github.com/proshiv85-byte/exynos8895-mainline) by proshiv85-byte, brought to
+7.4; `build.sh` also takes the shim for Samsung's bootloader from there. The rest is for the S8: touchscreen, microphone,
+DisplayPort, sensor hub, vibration, both cameras.
+
+### Likely useful on other Exynos 8895 phones (S8+, Note 8)
+
+- **A core turned off does not come back.** After `CPU_OFF` it is lost until the next restart, and `cheip-helper` turns
+  cores off with the screen. The kernel offers no `online` files here (0082).
+- **The bootloader takes a restart for a power-off** unless a register says otherwise: on battery the phone stays off
+  (0083).
+- **A touchscreen with a key on it** is taken for a keypad by the shell, and touches do not reset the screen timeout
+  (0084).
+- **No scan of the I2C buses.** The shell probes every address 40 s after its start. Here that is minutes of bus timeouts
+  next to the PMIC and the charger: `s8-fix-helper` turns it off after every update.
+
+## GPU
+
+The released 64-bit shell draws with FemtoVG. Page flips on the home screen at 1440×2960:
+
+| | quick settings | pages |
+|---|---|---|
+| released shell | 30 | 38 to 52 |
+| shell built with Skia (`--features device-skia`) and the patches used on the Redmi 9A port | 60 | 56 to 60 |
+
+`shell.env` uses a Skia build from `/opt/cheip-skia/cheip-shell` when `/opt/cheip-skia/version` names the installed
+version, so an update never leaves an old shell running.
+
+## What the folder adds to the system
+
+`rootfs.sh` puts [`overlay/`](overlay) over the packages: `s8-power` (memory and bus speed, keeps the battery between 40
+and 80 %), `s8-sensorhubd` with `s8-sensor-proxy` (the hub's sensors as `net.hadess.SensorProxy`), `s8-mac` (the factory
+Wi-Fi and Bluetooth addresses, read from this phone's own EFS at every start, never written), `s8-audio`. It is not a
+`cheip-device` package yet, so these files do not come with system updates.
+
+## Known traps
+
+- The battery is kept between 40 and 80 %: plugged in at 60 % the phone runs from the cable and does not charge.
+- The memory clock must stay at or below 1794 MHz: the next level hangs the phone.
