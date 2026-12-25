@@ -331,20 +331,39 @@ pub fn move_item(list: &mut Vec<String>, from: usize, to: usize) {
     list.insert(to, x);
 }
 
-/// Confronto numeri ignorando spazi e prefisso internazionale italiano
+/// The same number, however it is written: with spaces, with the country code
+/// (+90 532..., 0090 532...) or as it is dialled at home (0532..., 532...).
+/// A sender with letters (a bank, the operator) is compared by its name
 pub fn same_number(a: &str, b: &str) -> bool {
-    let norm = |s: &str| {
-        let d: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
-        d.strip_prefix("0039").or_else(|| d.strip_prefix("39").filter(|r| r.len() >= 9)).unwrap_or(&d).to_string()
-    };
-    let (x, y) = (norm(a), norm(b));
-    // senders written in letters (a bank, the operator) have no digits: the
-    // same name is the same sender, or each text made its own conversation
-    if x.is_empty() && y.is_empty() {
-        let (a, b) = (a.trim(), b.trim());
-        return !a.is_empty() && a.eq_ignore_ascii_case(b);
+    let (a, b) = (a.trim(), b.trim());
+    if [a, b].iter().any(|s| s.chars().any(char::is_alphabetic)) {
+        return a.to_lowercase() == b.to_lowercase();
     }
-    !x.is_empty() && x == y
+    // the digits, and whether they begin with a country code
+    let parse = |s: &str| {
+        let d: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+        if let Some(r) = d.strip_prefix("00") {
+            return (r.to_string(), true);
+        }
+        // Italy's code also comes without the +
+        let code = s.starts_with('+') || (d.starts_with("39") && d.len() >= 11);
+        (d, code)
+    };
+    // without the 0 dialled before it at home; short codes stay as they are
+    let home = |d: &str| d.strip_prefix('0').filter(|r| r.len() >= 7).unwrap_or(d).to_string();
+    let ((x, xc), (y, yc)) = (parse(a), parse(b));
+    if x.is_empty() || y.is_empty() {
+        return false;
+    }
+    match (xc, yc) {
+        (true, true) => x == y,
+        (false, false) => home(&x) == home(&y),
+        _ => {
+            let (full, short) = if xc { (&x, home(&y)) } else { (&y, home(&x)) };
+            // a country code has one to three digits
+            short.len() >= 7 && full.strip_suffix(short.as_str()).is_some_and(|c| (1..=3).contains(&c.len()))
+        }
+    }
 }
 
 pub struct Store {
@@ -1021,6 +1040,26 @@ mod tests {
         assert_eq!(v[0].title, "Spesa");
         assert!(s.has_events("2026-11-25"));
         assert!(!s.has_events("2026-11-26"));
+    }
+
+    #[test]
+    fn numbers_of_every_country() {
+        // Turkey, Spain, Germany, the United States, a landline in Italy
+        assert!(same_number("+90 532 123 45 67", "0532 123 45 67"));
+        assert!(same_number("00905321234567", "5321234567"));
+        assert!(same_number("0532 123 45 67", "532 123 45 67"));
+        assert!(same_number("+34 612 345 678", "612345678"));
+        assert!(same_number("+49 1512 3456789", "01512 3456789"));
+        assert!(same_number("+1 (212) 555-0123", "212-555-0123"));
+        assert!(same_number("+39 02 1234567", "02 1234567"));
+        assert!(same_number("393331234567", "+39 333 1234567"));
+        // another country, another person, a short code
+        assert!(!same_number("+90 532 123 45 67", "+49 532 123 45 67"));
+        assert!(!same_number("+90 532 123 45 67", "0532 123 45 68"));
+        assert!(!same_number("7000", "17000") && !same_number("+90 7000", "7000") && !same_number("0112", "112"));
+        // a sender in letters may have digits too
+        assert!(same_number("INFO1", "info1") && !same_number("INFO1", "1") && !same_number("A101", "B101"));
+        assert!(!same_number("", "") && !same_number("+", "+"));
     }
 
     #[test]
