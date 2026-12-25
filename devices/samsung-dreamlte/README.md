@@ -15,8 +15,8 @@ A 2017 flagship on Linux 7.4. Cheip OS starts by itself from Samsung's bootloade
 1440×2960 and the interface runs on the GPU.
 
 > [!NOTE]
-> There is no image to download yet: [`build.sh`](build.sh) builds the kernel, the rescue system and the root filesystem
-> with firmware from your own phone.
+> There is no image to download yet: [`build.sh`](build.sh) builds the kernel, the rescue system and the root filesystem.
+> The chips' firmware is not in them: the phone takes it from its own system partition.
 
 ## What works
 
@@ -46,7 +46,7 @@ unlocked bootloader trips Knox for good. Only the Exynos **SM-G950F**.
 
 1. Back up the `EFS` partition (the IMEI and the addresses of the radios) and charge to at least 50 %.
 2. Unlock the bootloader: *OEM unlock* in the developer options.
-3. Collect the firmware (below) and build, as root on aarch64 Alpine (a container is fine, the command is at the top of
+3. Build, as root on aarch64 Alpine (a container is fine, the command is at the top of
    `build.sh`):
 
    ```sh
@@ -72,7 +72,7 @@ unlocked bootloader trips Knox for good. Only the Exynos **SM-G950F**.
    `USERDATA` must be an unencrypted ext4 filesystem.
 7. Press Power in the recovery: Cheip OS starts.
 
-Never write to `BOOTLOADER`, `PARAM`, `EFS`, `CPEFS` or `RADIO`. Back to Android: flash the stock firmware from Download
+Never write to `BOOTLOADER`, `PARAM`, `EFS`, `CPEFS` or `RADIO`, and leave `SYSTEM` as it is. Back to Android: flash the stock firmware from Download
 mode.
 
 ### When it does not start
@@ -82,13 +82,25 @@ filesystems and mounts them, Power starts the system, Volume Down turns the phon
 
 ## Firmware
 
-Not here: it is not ours to share. `build.sh` wants a folder (`LOCAL`) with files from your own phone:
+The firmware of the chips is Samsung's and Broadcom's, so it is not in the images. Every S8 has it in its own `SYSTEM`
+partition, which the installation leaves alone: at the first start `s8-firmware` copies Wi-Fi, Bluetooth, sound, video and
+camera files from there, before the drivers load. The paths are those of the stock system and of LineageOS (tried with
+LineageOS 20). **Do not erase `SYSTEM`.**
 
-- `stock-boot.img`: any Samsung `boot.img` of this phone. The bootloader wants its device tree table in every boot image;
-- `firmware/`, from the stock system: `brcm/` (`brcmfmac4361-pcie.bin`, `.clm_blob`, `.txt`, `BCM4347B0.hcd`), `abox/` and
-  `calliope_*.bin` (sound), `s5p-mfc-v11.fw` (video), `exynos8895_acpm_dvfs.fw` (CPU clocks, from Samsung's kernel source),
-  `s8/bcm4774_dream_patch.txt` (sensors), `s8/companion_*` (rear camera), and `regulatory.db`;
-- optional: `authorized_keys` (your ssh key), `*.nmconnection` (Wi-Fi networks), `cheip-skia/` (below).
+Two files are not in `SYSTEM` but inside Samsung's kernel: the sensor hub's program and the CPU clock plugin. `rootfs.sh`
+takes them from Samsung's published kernel source, by commit and hash.
+
+Not every S8 is the same inside:
+
+| | made for | the other kind |
+|---|---|---|
+| Wi-Fi and Bluetooth module | Semco | Murata: write `murata` into `/etc/s8-wifi-module`; not tried, not detected yet |
+| Rear camera | Samsung S5K2L2 | Sony IMX333: no driver |
+| Front camera | Samsung S5K3H1 | Sony IMX320: no driver |
+
+`build.sh` wants a folder (`LOCAL`) with `stock-boot.img`: any Samsung `boot.img` of this phone. The bootloader wants its
+device tree table in every boot image. Optional: `authorized_keys` (your ssh key), `*.nmconnection` (Wi-Fi networks),
+`cheip-skia/` (below).
 
 ## Kernel
 
@@ -123,7 +135,7 @@ version, so an update never leaves an old shell running.
 ## What the folder adds to the system
 
 `rootfs.sh` puts [`overlay/`](overlay) over the packages: `s8-power` (memory and bus speed, keeps the battery between 40
-and 80 %), `s8-sensorhubd` with `s8-sensor-proxy` (the hub's sensors as `net.hadess.SensorProxy`), `s8-mac` (the factory
+and 80 %), `s8-sensorhubd` with `s8-sensor-proxy` (the hub's sensors as `net.hadess.SensorProxy`), `s8-firmware` (above), `s8-mac` (the factory
 Wi-Fi and Bluetooth addresses, read from this phone's own EFS at every start, never written), `s8-audio`. It is not a
 `cheip-device` package yet, so these files do not come with system updates.
 

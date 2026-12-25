@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); MODULES=$1 OUT=$2
 CHANNEL=${CHANNEL:-stable}
 C=$WORK/cache K=$WORK/keys
 PK="alpine-base openrc eudev udev-init-scripts openssh-server bash i2c-tools bluez-btmgmt py3-gobject3 e2fsprogs-extra
-	xclip zstd cheip-shell postmarketos-ui-cheip mesa-dri-gallium libcamera-gstreamer libcamera-tools"
+	xclip zstd wireless-regdb cheip-shell postmarketos-ui-cheip mesa-dri-gallium libcamera-gstreamer libcamera-tools"
 mkdir -p "$C" "$K"
 PMOS_KEY=build.postmarketos.org.rsa.pub
 [ -s "$K/$PMOS_KEY" ] || wget -q -O "$K/$PMOS_KEY" "https://gitlab.postmarketos.org/postmarketOS/pmbootstrap/-/raw/main/pmb/data/keys/$PMOS_KEY"
@@ -56,10 +56,19 @@ grep -A1 '^P:libcamera$' "$R/usr/lib/apk/db/installed" | grep -q -- '-r101$' || 
 echo "== the S8's own files"
 cp -R "$HERE/overlay"/. "$R/"
 find "$R/etc" "$R/usr" "$R/var" -name '._*' -delete	# macOS leaves these, ALSA chokes on one
-apk add -q gcc musl-dev linux-headers
+apk add -q gcc binutils musl-dev linux-headers
 gcc -O2 -w -o "$R/usr/libexec/s8/s8-sensorhubd" "$HERE/src/s8-sensorhubd.c"
 tar -xzf "$MODULES" -C "$R"
-mkdir -p "$R/usr/lib/firmware"; cp -R "$LOCAL"/firmware/. "$R/usr/lib/firmware/"
+# Firmware: the phone copies it from its own SYSTEM partition at the first start
+# (s8-firmware). Two files are not there but inside Samsung's kernel: taken from
+# its published source, checked by hash
+SAMSUNG=https://raw.githubusercontent.com/exynos8895/android_kernel_samsung_universal8895/4512f12e5bcc7b4844b56a30dc41bf99a9c743bb
+F=$WORK/kernel-firmware; mkdir -p "$F" "$R/usr/lib/firmware/s8"
+[ -s "$F/hub.txt" ] || wget -q -O "$F/hub.txt" "$SAMSUNG/drivers/sensorhub/brcm/bbdpl/bbd_patch_file_dream_p.h"
+[ -s "$F/acpm.ihex" ] || wget -q -O "$F/acpm.ihex" "$SAMSUNG/firmware/exynos8895_acpm_dvfs.fw.ihex"
+objcopy -I ihex -O binary "$F/acpm.ihex" "$F/acpm.fw"
+printf '%s  %s\n' 946fec42c0aa5eb9a774e26d42e40e98fc8ae43dc1fa5ad1be4ab5cdc87fa593 "$F/hub.txt" a272830513378dc2fc5bfa23a3d08dbff38fffdf47b5b6c3de572cd4d0eea7e2 "$F/acpm.fw" | sha256sum -c - >/dev/null || { echo "Samsung's kernel source: unexpected files" >&2; exit 1; }
+cp "$F/hub.txt" "$R/usr/lib/firmware/s8/bcm4774_dream_patch.txt"; cp "$F/acpm.fw" "$R/usr/lib/firmware/exynos8895_acpm_dvfs.fw"
 [ ! -f "$LOCAL/authorized_keys" ] || { mkdir -p "$R/root/.ssh"; chmod 700 "$R/root/.ssh"; install -m600 "$LOCAL/authorized_keys" "$R/root/.ssh/"; }
 mkdir -p "$R/etc/NetworkManager/system-connections"
 for f in "$LOCAL"/*.nmconnection; do [ ! -f "$f" ] || install -m600 "$f" "$R/etc/NetworkManager/system-connections/"; done
@@ -78,6 +87,7 @@ chroot "$R" sed -i 's/^\(root\|cheip\):[^:]*:/\1:*:/' /etc/shadow
 touch "$R/var/lib/cheip/grown"
 rc() { chroot "$R" rc-update "$@" >/dev/null; }
 for s in s8-power s8-sensorhubd s8-sensor-proxy s8-mac s8-audio sshd; do rc add $s default; done
+rc add s8-firmware sysinit
 rc add machine-id boot 2>/dev/null || true
 rc add seedrng boot 2>/dev/null || true
 # swap: cheip-shell sets up zram itself; no swap file inside an image file

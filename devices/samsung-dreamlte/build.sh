@@ -14,8 +14,8 @@
 #   docker run --rm --platform linux/arm64 -v "$PWD:/src" -v s8-work:/work -v <dir>:/local \
 #       -e LOCAL=/local -e WORK=/work alpine:latest sh /src/devices/samsung-dreamlte/build.sh /src/out
 #
-# LOCAL holds files of your own phone, which are not ours to share (README, "Firmware"):
-#   firmware/          Wi-Fi, Bluetooth, sound, video, sensor and camera firmware
+# The chip firmware is not in the images: the phone copies it from its own SYSTEM
+# partition at the first start. LOCAL holds files of your own:
 #   stock-boot.img     any Samsung boot image of this phone: S-Boot wants its DTBH table
 #   authorized_keys    your ssh public key (optional, the only way in over ssh)
 #   *.nmconnection     Wi-Fi networks (optional)
@@ -35,7 +35,7 @@ LINUX_REV=v7.4
 S8PLUS=https://github.com/proshiv85-byte/exynos8895-mainline
 S8PLUS_REV=8271a112ef9ea9913688bdcef0a5f76a4f5ab1d1
 
-for f in firmware stock-boot.img; do
+for f in stock-boot.img; do
 	[ -e "$LOCAL/$f" ] || { echo "missing: $LOCAL/$f (see README, Firmware)" >&2; exit 1; }
 done
 [ "$(uname -m)" = aarch64 ] && [ -f /etc/alpine-release ] || { echo "run this on aarch64 Alpine (a container is fine)" >&2; exit 1; }
