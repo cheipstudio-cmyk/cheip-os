@@ -3,49 +3,58 @@
 RM-1027: MSM8926 (Snapdragon 400, four Cortex-A7), 1 GB RAM, Adreno 305,
 480×854. It is the Lumia 630/635/636/638 board ("moneypenny") on the SoC of
 the Lumia 735, so it runs the 735's kernel, BootShim and lk1st unchanged;
-only the device tree is its own. Status: **port**, tested on 0.6.35.
+only the device tree is its own. Status: **port**. Checked on 0.6.35
+(Dec 10–12) and on 0.6.46 with the maintainer's full 636 stack (Dec 15–25).
+A plain official 0.6.46 image with only this folder has not been re-tested
+after Dec 12.
 
-**Looking for a maintainer.** `ozero` made this port but has little time for
-it and cannot promise to test new releases. Anyone with a 636 is welcome to
-take it over.
+**Maintainer:** `ozero` has one RM-1027 and tests new builds on it; it is not
+possible to promise testing every release, other units or other carriers.
+Anyone with a 636 is welcome to help or take it over.
+
+Items marked **(stack)** were checked on the maintainer's full 636 stack;
+they need shared system/kernel changes not in this pull request yet and will
+come in their own pull requests. Shared fixes already in 0.6.46: panel real
+size (#180), Kionix mount matrix (#181), alarm/timer screen wake (#185),
+browser tab sizing (#182), Wi-Fi password as the phone user, and Bluetooth
+media audio routing.
 
 | Works | Checked on (2026) |
 |---|---|
-| Display, 480×854, GPU (real size: needs #180) | 0.6.34 (Dec 10), 0.6.35 (Dec 12) |
-| Touch (Synaptics, I2C5) | 0.6.34 (Dec 10) |
-| Four cores | 0.6.34 (Dec 10) |
-| USB network, SSH | 0.6.34 (Dec 10) |
-| Auto-rotate (KX022; landscape right way up: needs #181) | 0.6.34 (Dec 10), 0.6.35 (Dec 12) |
-| Charging; battery level from the voltage, as on the 735 | 0.6.34 (Dec 10) |
-| Speaker (the 735's sound card) | 0.6.35 (Dec 10) |
-| Vibration (LDO28) | 0.6.35 (Dec 10) |
-| Power and volume keys | 0.6.35 (Dec 10) |
-| Wi-Fi (WPA2) | 0.6.35 (Dec 10), with a fix like the one in 0.6.36 |
-| Bluetooth headphones (A2DP) | 0.6.35 (Dec 10), with sound changes not sent here yet |
-| Automatic sleep; power key and alarms wake it (package below) | 0.6.35 (Dec 12), with a shell built from 0.6.42 |
+| Display, 480×854, GPU | 0.6.34 (Dec 10), 0.6.35 (Dec 12), 0.6.46 stack (Dec 25) |
+| Touch (Synaptics, I2C5), four cores | 0.6.34, 0.6.35, 0.6.46 stack |
+| USB network, SSH | 0.6.34, 0.6.46 stack |
+| Auto-rotate (KX022) | 0.6.34, 0.6.35, 0.6.46 stack |
+| Charging; battery level from the voltage, as on the 735 | 0.6.34, 0.6.46 stack |
+| Speaker; microphone; automatic headphone switching (`cheip-jack`, stack) | 0.6.46 stack |
+| Vibration (LDO28) | 0.6.35, 0.6.46 stack |
+| Power and volume keys | 0.6.35, 0.6.46 stack |
+| Wi-Fi (WPA2), Bluetooth media audio (A2DP) | 0.6.35, 0.6.46 stack |
+| Backlight brightness, screen off | 0.6.46 stack |
+| Automatic sleep (`s2idle`); modem wake and USB-cable wake (kernel modules, stack) | 0.6.35 (Dec 12), 0.6.46 stack |
+| Rear camera: 5 MP SMIA + AF, photos/video; optional VFE 4.0 HW ISP + GPU preview/NR/HDR (stack) | 0.6.46 stack |
+| Mobile data, SMS receive, GPS with XTRA (`cheip-xtra`, stack) | 0.6.46 stack |
+| VoLTE calls over userspace IMS (`cheip-phone`, AMR/AMR-WB, stack) | 0.6.46 stack |
 
-All on one RM-1027, with the maintainer's own builds of the shell on top of
-that version.
+**0.6.42 official image (Dec 12, historical):** it started from the microSD
+and showed the setup. The setup button was outside the screen until #180, so
+nothing after the first page was tested on that image; that and the later
+0.6.46 shared fixes are now in main.
 
-**0.6.42, nothing but the official image and `build.sh` (Dec 12):** it starts
-from the microSD and shows the setup. The log has the four cores, GPU, touch
-controller, accelerometer, vibrator, Wi-Fi and the sound card up. The setup's
-button is outside the screen, so nobody gets past the first page until #180
-is in; nothing after it was tried on 0.6.42.
+Features still on the maintainer's stack only (not in official main yet):
+`cheip-phone` (VoLTE), `cheip-xtra` (GPS), `cheip-jack`, the later sleep
+helpers and the VFE 4.0 camera modules. Their shared parts go in separate
+pull requests; this folder is updated as they land.
 
-Not in the official system yet, but working on this phone with the
-maintainer's own changes to the shared kernel and shell:
+Not yet / limits:
 
-| Needs a shared change | Checked on (2026) |
-|---|---|
-| Brightness slider, backlight off with the screen (WLED driver and a fix to it) | 0.6.35 (Dec 11) |
-| Rear camera (CAMSS and CCS drivers, a camera path in the shell, more in the device tree) | 0.6.35 (Dec 12) |
-| Mobile data, LTE band 3 (modem firmware decrypted at the first starts, SIM activation, a call to `cheip-modem-setup` from `cheip-firmware`, a SIM with PIN2 no longer taken for locked) | 0.6.35 (Dec 12) |
-
-Not yet: calls (a call on an LTE-only network was refused by the modem,
-Dec 12), proximity (the touchscreen's, no Linux driver). Not tested: SMS,
-headphone jack, microphone. Never: automatic brightness, the phone has no
-light sensor.
+- Emergency calls (`110`, `118`, `119`, `112`, `911`) are blocked and unsupported.
+- Proximity sensor: it is the touchscreen's, with no Linux driver.
+- Automatic brightness: the phone has no light sensor.
+- Bluetooth call audio (HFP/SCO), call hold and a second call.
+- VoLTE has been checked only on Rakuten Mobile (`440-11`, Japan); other carriers are untested.
+- The headset microphone is not switched; a plug during a call is not followed.
+- Other moneypenny models (630/635/638) are untested; the 630 is MSM8226 and needs its own tree.
 
 ## Install
 
@@ -111,33 +120,28 @@ default" on the install page.
   install and while the modem is registered. Log: `/var/log/cheip-sleep.txt`;
   `touch /var/lib/cheip/no-sleep` switches it off. And `cheip-modem-setup`:
   copies the APN of the saved mobile connection to the modem and makes it
-  data centric, before its radio goes on. It does nothing until
-  `cheip-firmware` calls it (shared change, above).
+  data centric, before its radio goes on. It does nothing until the shared
+  `cheip-firmware` hook calls it (that shared change is not in this pull
+  request yet). Later stack helpers (`cheip-login1`, `cheip-xtra`,
+  `cheip-phone`, `cheip-jack`) are not part of this pull request yet.
 - [`build.sh`](build.sh): puts that tree in the boot partition of the shared
   image.
 
 ## Known issues
 
-- **The phone cannot be used without the shared screen-size change (#180).**
-  The shell draws 720x1280, the 480x854 screen shows a cropped corner and the
-  first setup page has its button outside it (0.6.42).
-- Auto-rotate needs the shared rotate change (#181). Without it landscape
-  comes out upside down.
-- The backlight stays as bright as the UEFI left it, with the screen off
-  too, and the brightness cannot be set: the tree has its node (PM8226
-  WLED), the shared kernel is built without `BACKLIGHT_QCOM_WLED`. With the
-  driver on and its two-string register bug fixed the slider is smooth
-  (0.6.35, own kernel, Dec 11).
-- An alarm or a timer rings with the screen black until the power key is
-  pressed, asleep or not. Needs a shared change (#185).
-- Asleep, Wi-Fi is off: messages arrive when the phone wakes, at the latest
-  after an hour. It is back about 1.5 s after waking (0.6.35, Dec 12).
-- The power saved by sleeping has not been measured. The cores only reach
-  WFI, not a deeper state.
-- The sound card ("Lumia 735") registers late, about 80 seconds after boot on
-  0.6.42 and two minutes on 0.6.35; sounds before that are silent.
-- Wi-Fi fails to start a few times in the first minute of the first boot,
-  then comes up by itself (0.6.42).
+- On official main without the shared stack changes, mobile data setup
+  (`cheip-modem-setup`), VoLTE calls, GPS XTRA, headphone switching and the
+  later sleep helpers are not active yet. They are checked on the full stack;
+  see the table above.
+- The sound card ("Lumia 735") registers late, about 80 seconds after boot
+  on 0.6.42 and two minutes after boot on 0.6.35; sounds before that are
+  silent.
+- Wi-Fi firmware can fail its first start in the first minute (wlan0 is
+  restarted by `cheip-firmware`); if `wlan0` stays unavailable after a
+  toggle, a Wi-Fi chip recovery is pending in a separate shared pull request.
+- Sleep battery savings have not been measured; `cheip_wake.ko` /
+  `cheip_plug.ko` and kernel patch 0019 are shared-stack pieces not in this
+  pull request.
 - The tree is stored as `qcom-msm8926-microsoft-superman-lte.dtb`, the name
   `extlinux.conf`, `cheip-bootfix` and `cheip-helper` expect. A kernel
   update over the air brings the stock 735 tree back and `cheip-bootfix`
@@ -173,3 +177,10 @@ default" on the install page.
 - Proximity: ACPI `CAP_PRX`, "Nokia capacitive proximity", a user-mode
   driver over the touchscreen. No separate chip, no light sensor, no
   magnetometer.
+- Rear camera: ACPI `CAMS` (`QCOM2436`) / `CAMP` (`QCOM245E`), 5 MP SMIA
+  sensor (Toshiba `0x0c-563a` rev `0302`, sensor `0x00-8658`) on CCI bus 0
+  address `0x10`, with built-in VCM autofocus (`ACTUATOR_CAPABILITY` 0x04,
+  `focus_change` at reg `0x0d80`). Supplies: `vana` L19 (2.85 V), `vcore`
+  and CSI `vdda` L4 (1.2 V), `vio` LVS1 (1.8 V); MCLK0 on GPIO 26 (19.2 MHz);
+  2 data lanes on CSIPHY0 (clock lane 1, data lanes 0 and 2). No front camera
+  or flash LED. SoC ISP is VFE 4.0 (`VFE_0_HW_VERSION` `0x20010014`).
