@@ -21,15 +21,24 @@ permissions:
 jobs:
   build-bootimg:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - name: Install build tools
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
+          sudo apt-get update
+          sudo apt-get install -y \
             git bc bison flex libssl-dev libelf-dev cpio zstd xz-utils lz4 \
             python3 device-tree-compiler gcc-aarch64-linux-gnu mkbootimg \
-            curl ca-certificates
+            curl ca-certificates ccache
+
+      - name: Setup ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ginkgo-ccache-${{ runner.os }}-${{ inputs.repo_ref }}-${{ github.run_id }}
+          restore-keys: |
+            ginkgo-ccache-${{ runner.os }}-${{ inputs.repo_ref }}-
+            ginkgo-ccache-${{ runner.os }}-
 
       - name: Fetch ginkgo-mainline-linux source
         env:
@@ -44,9 +53,21 @@ jobs:
           chmod +x scripts/*.sh
           ./scripts/setup-kernel.sh
 
-      - name: Build kernel
+      - name: Build kernel (Image.gz + ginkgo DTB only, skip full modules)
         working-directory: ginkgo-src
-        run: ./scripts/build-kernel.sh
+        env:
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_MAXSIZE: 2G
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/ccache:$PATH"
+          ccache -z || true
+          # Avoid building all dtbs and all kernel modules (scripts/build-kernel.sh
+          # triggers a full `make modules` when CONFIG_LEDS_QCOM_LPG=m).
+          sed -i 's/Image\.gz "dtbs"/Image.gz "qcom\/$DTB_NAME"/' scripts/build-kernel.sh
+          sed -i 's/^if grep -q .\^CONFIG_LEDS_QCOM_LPG=m./if false \&\& grep -q "^CONFIG_LEDS_QCOM_LPG=m"/' scripts/build-kernel.sh
+          ./scripts/build-kernel.sh
+          ccache -s || true
 
       - name: Build boot.img
         working-directory: ginkgo-src
