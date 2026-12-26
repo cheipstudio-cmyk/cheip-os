@@ -14,6 +14,8 @@ use slint::ComponentHandle;
 /// Wanted rotation from the sensor, degrees (0, 90, 270)
 static WANTED: AtomicU32 = AtomicU32::new(0);
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// The search for a sensor that counts: an older one still asleep ends itself
+static SEARCH: AtomicU32 = AtomicU32::new(0);
 static SCREEN_ON: AtomicBool = AtomicBool::new(true);
 
 thread_local! {
@@ -158,7 +160,11 @@ fn start_sensor() {
         // the driver is a module: at boot it can show up after the shell;
         // a DSP's sensors (iio-sensor-proxy) take longer still
         let mut tries = 0;
+        let search = SEARCH.fetch_add(1, Ordering::SeqCst) + 1;
         let dir = loop {
+            if !RUNNING.load(Ordering::SeqCst) || SEARCH.load(Ordering::SeqCst) != search {
+                return;
+            }
             if let Some(d) = accel_dir() {
                 break d;
             }
@@ -171,13 +177,14 @@ fn start_sensor() {
                 return;
             }
             tries += 1;
-            let limit = if crate::sensorproxy::may_come() { 120 } else { 30 };
-            if tries > limit || !RUNNING.load(Ordering::SeqCst) {
-                eprintln!("rotate: no accelerometer");
-                RUNNING.store(false, Ordering::SeqCst);
-                return;
+            // a sensor service that came later than this found nobody
+            // waiting, and the screen did not turn until the next start:
+            // looked for as long as it is wanted, only less often
+            let often = if crate::sensorproxy::may_come() { 120 } else { 30 };
+            if tries == often {
+                eprintln!("rotate: no accelerometer yet");
             }
-            std::thread::sleep(std::time::Duration::from_secs(1));
+            std::thread::sleep(std::time::Duration::from_secs(if tries < often { 1 } else { 15 }));
         };
         let m = mount_matrix(&dir);
         let mounted = dir.join("in_mount_matrix").exists() && m != [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
