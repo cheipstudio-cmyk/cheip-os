@@ -1,0 +1,92 @@
+# Builds a basic mainline kernel + DTB boot.img for Xiaomi Redmi Note 8 (ginkgo)
+# to temporarily test-boot from RAM with: fastboot boot boot.img
+#
+# Keep this workflow in your fork only (upstream PRs may only touch devices/<codename>/).
+name: Ginkgo boot test (fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: "Linux kernel git repo URL"
+        default: "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
+      kernel_ref:
+        description: "Branch, tag, or commit to build"
+        default: "v6.14"
+      cmdline:
+        description: "Kernel command line"
+        default: "console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused"
+
+permissions:
+  contents: read
+
+jobs:
+  build-bootimg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            git bc bison flex libssl-dev libelf-dev cpio zstd xz-utils lz4 \
+            python3 device-tree-compiler gcc-aarch64-linux-gnu mkbootimg
+
+      - name: Fetch kernel source
+        env:
+          REPO: ${{ inputs.kernel_repo }}
+          REF: ${{ inputs.kernel_ref }}
+        run: |
+          git clone --depth 1 --branch "$REF" "$REPO" linux
+
+      - name: Configure kernel
+        working-directory: linux
+        run: |
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+          ./scripts/config --file .config \
+            -e ARCH_QCOM \
+            -e DRM_SIMPLEDRM \
+            -e DRM_FBDEV_EMULATION \
+            -e FRAMEBUFFER_CONSOLE \
+            -e PRINTK_TIME \
+            -e USB_GADGET \
+            -e USB_CONFIGFS \
+            -e USB_CONFIGFS_RNDIS \
+            -e USB_G_SERIAL \
+            -e U_SERIAL_CONSOLE \
+            -e DEBUG_KERNEL
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+
+      - name: Build Image.gz and ginkgo DTB
+        working-directory: linux
+        run: |
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
+            Image.gz qcom/sm6125-xiaomi-ginkgo.dtb
+
+      - name: Pack test boot.img
+        env:
+          CMDLINE: ${{ inputs.cmdline }}
+        run: |
+          mkdir -p out
+          cat linux/arch/arm64/boot/Image.gz \
+              linux/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dtb \
+              > out/Image.gz-dtb
+          mkbootimg \
+            --kernel out/Image.gz-dtb \
+            --base 0x00000000 \
+            --kernel_offset 0x00008000 \
+            --ramdisk_offset 0x01000000 \
+            --second_offset 0x00f00000 \
+            --tags_offset 0x00000100 \
+            --pagesize 4096 \
+            --cmdline "$CMDLINE" \
+            --output out/boot.img
+          ls -lh out/boot.img
+          sha256sum out/boot.img
+
+      - name: Upload boot.img artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ginkgo-test-boot-img
+          path: out/boot.img
+          retention-days: 7
