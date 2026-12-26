@@ -28,11 +28,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             git bc bison flex libssl-dev libelf-dev cpio zstd xz-utils lz4 \
-            python3 device-tree-compiler gcc-aarch64-linux-gnu mkbootimg \
+            python3 device-tree-compiler gcc-aarch64-linux-gnu \
             curl ca-certificates ccache
 
-      - name: Setup ccache
-        uses: actions/cache@v4
+      - name: Install upstream mkbootimg (fixes Ubuntu 24.04 missing gki module)
+        run: |
+          set -euo pipefail
+          MKBOOT_DIR="$RUNNER_TEMP/mkbootimg-tools"
+          rm -rf "$MKBOOT_DIR"
+          git clone --depth 1 https://android.googlesource.com/platform/system/tools/mkbootimg "$MKBOOT_DIR"
+          sudo tee /usr/local/bin/mkbootimg >/dev/null <<EOF
+          #!/usr/bin/env bash
+          exec env PYTHONPATH="$MKBOOT_DIR" python3 "$MKBOOT_DIR/mkbootimg.py" "\$@"
+          EOF
+          sudo tee /usr/local/bin/unpack_bootimg >/dev/null <<EOF
+          #!/usr/bin/env bash
+          exec env PYTHONPATH="$MKBOOT_DIR" python3 "$MKBOOT_DIR/unpack_bootimg.py" "\$@"
+          EOF
+          sudo chmod +x /usr/local/bin/mkbootimg /usr/local/bin/unpack_bootimg
+          which mkbootimg unpack_bootimg
+          mkbootimg --help | head -n 5
+
+      - name: Restore ccache
+        id: cache-restore
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
           key: ginkgo-ccache-${{ runner.os }}-${{ inputs.repo_ref }}-${{ github.run_id }}
@@ -82,3 +101,10 @@ jobs:
           name: ginkgo-test-boot-img
           path: ginkgo-src/out/boot.img
           retention-days: 7
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ${{ steps.cache-restore.outputs.cache-primary-key }}
