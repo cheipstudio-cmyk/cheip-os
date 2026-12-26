@@ -628,7 +628,7 @@ msgstr "  · Rekord: "
 
 #: shell/ui/games.slint:204
 msgid "Play again"
-msgstr "Újrajátszás"
+msgstr "Új játék"
 
 #: shell/ui/keyboard.slint:216
 msgid "Cut"
@@ -3300,15 +3300,15 @@ msgstr "Összes alkalmazás"
 
 #: shell/src/calendar.rs
 msgid "Erase all data"
-msgstr "Minden adat törlése"
+msgstr "Összes adat törlése"
 
 #: shell/src/calendar.rs
 msgid "Show all notifications"
-msgstr "Összes értesítés megjelenítése"
+msgstr "Az összes értesítés jelenjen meg"
 
 #: shell/src/calendar.rs
 msgid "Don't show notifications"
-msgstr "Értesítések elrejtése"
+msgstr "Semmilyen értesítés ne jelenjen meg"
 
 #: shell/src/calendar.rs
 msgid "None"
@@ -4324,7 +4324,7 @@ msgstr "Kimenő"
 
 #: shell/src/ctl_comm.rs:562
 msgid "Number moved from %1"
-msgstr "Telefonszám áthelyezve ettől: %1"
+msgstr "Telefonszám áthelyezve innen: %1"
 
 #: shell/src/ctl_comm.rs:720
 msgid "Modem not available, message not sent"
@@ -4540,7 +4540,7 @@ msgstr "Még nem nyitottál meg alkalmazást"
 
 #: shell/src/ctl_settings.rs:709 shell/src/ctl_settings.rs:709
 msgid "See all %1 apps"
-msgstr "Összes alkalmazás (%1)"
+msgstr "Mind a(z) %1 alkalmazás megtekintése"
 
 #: shell/src/ctl_settings.rs:710
 msgid "Waydroid layer"
