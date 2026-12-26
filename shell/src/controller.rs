@@ -1848,14 +1848,7 @@ fn push_hw(ui: &AppWindow) {
     // bars from the modem's signal (0..100) and its access technology
     if let Some(m) = hw.modem.as_ref().filter(|m| m.present) {
         s.set_cell_bars(((m.signal.clamp(0, 100) + 12) / 25).min(4));
-        let t = m.tech.to_lowercase();
-        s.set_cell_tech(
-            if t.contains("lte") || t.contains("5g") { "4G" }
-            else if t.contains("hspa") || t.contains("umts") || t.contains("evdo") { "3G" }
-            else if t.contains("edge") || t.contains("gprs") || t.contains("gsm") { "2G" }
-            else { "" }
-            .into(),
-        );
+        s.set_cell_tech(crate::modem::tech_label(&m.tech).into());
     } else {
         s.set_cell_bars(0);
         s.set_cell_tech("".into());
