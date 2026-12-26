@@ -2,7 +2,7 @@ maintainer="Luca Weiss <luca@lucaweiss.eu>"
 _flavor="postmarketos-qcom-msm8974"
 pkgname=linux-$_flavor
 pkgver=6.16.12
-pkgrel=104
+pkgrel=106
 pkgdesc="Mainline Kernel fork for MSM8974 devices"
 arch="armv7"
 _carch="arm"
@@ -112,6 +112,9 @@ source="
 	0075-input-synaptics-rmi4-add-F1A-capacitive-buttons-mondrianwifi.patch
 	0076-ARM-dts-mondrianwifi-clear-the-stored-recovery-flag-on-reboot.patch
 	0077-ARM-dts-mondrianwifi-poll-the-temperature-sensors.patch
+	0078-ARM-dts-mondrianwifi-microphone-headphone-jack-and-light-sensor-supply.patch
+	0079-media-rc-add-the-Samsung-iCE40-IR-transmitter.patch
+	0080-ARM-dts-mondrianwifi-IR-blaster-and-modem-for-GPS.patch
 "
 builddir="$srcdir/linux-${_tag#v}"
 
@@ -146,7 +149,7 @@ package() {
 sha512sums="
 6e67e6c86e36e235bad086ea2984c0885eb2e47264e667aa177df8ed7c29edbb23a866407dc59bdd39cfb95f6677e755a426eff485a93898c01997a6a6fcdd9c  linux-v6.16.12-msm8974.tar.gz
 d23278b82753ee922d66075178ea813df166d25145dcd155ab51cce28afad57a21dc94e8531de976e455126ef8c442e0c9acc8d038337b7269c03fa1a81fef4b  config-postmarketos-qcom-msm8974.armv7
-143ef92d582f027af0e1905311f802686e4e467a4f1329dfaef5318744d41be322832d1ca062f91cf8886d8919c0d05081f02adad5aedad5423c89110652f50b  mondrianwifi.config
+f5b737cf42a893ce6b132b82c62265b9029600e5b25b7ba0b1f8093c7403009323cb80b73d8fcdf8a6ca8f054c0fd1de2e238c5385748af952ad1b6a26b9146d  mondrianwifi.config
 eae9ea7cb5eaab318f772ed5b270b2d3557a9bea3d9dd70402f1679b8c4d3e7943c43bf1d6cb3455f1ce4ec51e2661dc884c0fa6b03d9665f824535a289bb7ea  0001-dt-bindings-arm-qcom-Add-Samsung-Galaxy-Tab-Pro-8.4-.patch
 85b192e6c09db21efa37632c527cbad0083cd053b0191068268360136f1667d1289fa34379a15431933adb924877c472ee2094e9303f808ea44543af09e627b4  0002-ARM-dts-qcom-Add-Samsung-Galaxy-Tab-Pro-8.4-Wi-Fi.patch
 70e255e1c5c634220efc109c291ce087f13de0194af0f6f430a3f4f0a06f50e1e9ed782cc1f858c1c9d0dd2e42a68c6c146e18b88d5087667aa91dd5cd59a0e0  0003-power-smbb-report-battery-voltage-and-capacity.patch
@@ -224,4 +227,7 @@ ff48968775198a263b22d6b33268f3c90cdd27ad1b230ee6a1dbde54bde1f117dc1ae404963f353a
 12baf4f6acc34606953658516cc1b12d57bcbf43080cafdc99ca82b98a3589ca4bb469c8884251bf40b155d35fa9244ef29245d73a00fed709b65ebe61a4d23b  0075-input-synaptics-rmi4-add-F1A-capacitive-buttons-mondrianwifi.patch
 b9fb4501320a7141c3e2d6f83006222a57751ffa6167e76b7cba6c204869625dcffb35f373c606fe67050a06f8f3b833905f5b6eba6550dd047b99e7cb2940da  0076-ARM-dts-mondrianwifi-clear-the-stored-recovery-flag-on-reboot.patch
 e3973c90d408753896ffb16c82c44e56f40a7c9f30b071713b317594a7790b47c30e4160e2d53d7612aa816f70dc59aa7cd776d29c71dc80428f7f893c56fc5c  0077-ARM-dts-mondrianwifi-poll-the-temperature-sensors.patch
+ddd300250b542005a63747df8cfac330d88200c6ec49716710d0d1cef6c609279481cb8cf22bf2e1df5774428323c408ee864ffe5f0bf41ccb072bb56fe9ba2e  0078-ARM-dts-mondrianwifi-microphone-headphone-jack-and-light-sensor-supply.patch
+56b0b787d3b3bd6dc5b80a3f655fca603d0a24b3a475a03c04cdb934be99a314f0f4820416ce25a114020f0927549822e9b80d5aec33f68cac96eafebde2dae4  0079-media-rc-add-the-Samsung-iCE40-IR-transmitter.patch
+1b3bef00d101b38aabdad233c8ab4360c6a04bbfda9f64765a7549740f5013184dc7649abc5345a97d4b4f04f0afa576f8f4f826020b515982b39d928cbd4b48  0080-ARM-dts-mondrianwifi-IR-blaster-and-modem-for-GPS.patch
 "
