@@ -94,12 +94,48 @@ jobs:
           ./scripts/build-bootimg.sh
           ls -lh out/boot.img
           sha256sum out/boot.img
+          echo "=== unpack_bootimg header check ==="
+          rm -rf "$RUNNER_TEMP/boot-inspect"
+          mkdir -p "$RUNNER_TEMP/boot-inspect"
+          unpack_bootimg --boot_img out/boot.img --out "$RUNNER_TEMP/boot-inspect" | tee "$RUNNER_TEMP/boot-inspect/unpack.txt"
+          ls -lh "$RUNNER_TEMP/boot-inspect"
+          echo "=== kernel config diagnostic check ==="
+          KCFG="$(find . -maxdepth 3 -name .config -print -quit || true)"
+          if [ -n "$KCFG" ]; then
+            echo "Config: $KCFG"
+            cp "$KCFG" "$RUNNER_TEMP/boot-inspect/kernel.config"
+            grep -E '^(# )?CONFIG_(CMDLINE|CMDLINE_EXTEND|CMDLINE_FORCE|SERIAL_MSM_GENI|SERIAL_MSM_GENI_CONSOLE|SERIAL_MSM_GENI_EARLY_CONSOLE|DRM_SIMPLEDRM|SYSFB_SIMPLEFB|USB_CONFIGFS|USB_CONFIGFS_RNDIS|PSTORE|PSTORE_RAM|PSTORE_CONSOLE|LEDS_QCOM_LPG)[= ]' "$KCFG" || true
+            echo "Total =m options: $(grep -c '=m$' "$KCFG" || true)"
+          else
+            echo "No .config found under ginkgo-src (maxdepth 3)"
+          fi
+          echo "=== ramoops / pstore node check in DTB ==="
+          DTB="$(find . -name 'sm6125-xiaomi-ginkgo.dtb' -print -quit || true)"
+          if [ -n "$DTB" ]; then
+            echo "DTB: $DTB"
+            ls -lh "$DTB"
+            dtc -I dtb -O dts "$DTB" 2>/dev/null | grep -n -A 10 -E 'ramoops|pstore' || echo "No ramoops/pstore node found"
+          else
+            echo "sm6125-xiaomi-ginkgo.dtb not found"
+          fi
+          echo "=== ramdisk inspection ==="
+          if [ -s "$RUNNER_TEMP/boot-inspect/ramdisk" ]; then
+            (zcat "$RUNNER_TEMP/boot-inspect/ramdisk" 2>/dev/null || lz4 -dc "$RUNNER_TEMP/boot-inspect/ramdisk" 2>/dev/null || xz -dc "$RUNNER_TEMP/boot-inspect/ramdisk" 2>/dev/null || zstd -dc "$RUNNER_TEMP/boot-inspect/ramdisk" 2>/dev/null || cat "$RUNNER_TEMP/boot-inspect/ramdisk") | cpio -t > "$RUNNER_TEMP/boot-inspect/ramdisk.list" 2>/dev/null || true
+            head -n 40 "$RUNNER_TEMP/boot-inspect/ramdisk.list" || true
+            echo "--- /init entry check ---"
+            grep -E '^\.?/init$|^init$' "$RUNNER_TEMP/boot-inspect/ramdisk.list" || echo "No top-level init entry found in ramdisk"
+          else
+            echo "No non-empty ramdisk present in boot.img"
+          fi
 
       - name: Upload boot.img artifact
         uses: actions/upload-artifact@v4
         with:
           name: ginkgo-test-boot-img
-          path: ginkgo-src/out/boot.img
+          path: |
+            ginkgo-src/out/boot.img
+            ${{ runner.temp }}/boot-inspect
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Save ccache
