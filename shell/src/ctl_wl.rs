@@ -398,12 +398,7 @@ pub fn start(ui: &AppWindow) {
         if HOOK_ALIVE.with(|h| h.get()) {
             // every finger comes from the hook: the TouchArea only says that
             // a touch began on the app, and where the app sits on screen
-            if kind == 0 {
-                let (wx, wy) = WIN0.with(|w| w.get());
-                OFFSET.with(|o| o.set((wx - x as f32, wy - y as f32)));
-                let first = FIRST.with(|f| f.get());
-                HOOK_OWNS.with(|h| h.set(true));
-                FINGERS.with(|f| f.set(1 << first));
+            if let (0, Some(first)) = (kind, new_touch(x as f32, y as f32)) {
                 send_shown(|id| ToWl::Touch { id, kind: 0, slot: first, x: x as f64, y: y as f64, time: TOUCH_TIME.with(|t| t.get()) });
             }
             return;
@@ -1906,12 +1901,30 @@ pub fn screen(ui: &AppWindow, on: bool) {
 thread_local! {
     static HOOK_ALIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static HOOK_OWNS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// the finger that just landed is the first: the TouchArea says next if
+    /// it is on the app
+    static LANDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static WIN0: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
     static TOUCH_TIME: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static FIRST: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
     static OFFSET: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new((0.0, 0.0)) };
     // fingers down on the app, one bit per slot
     static FINGERS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The TouchArea was pressed at (x, y) of the app: the finger of a new touch,
+/// which the app owns from here on. None when one of two fingers lifted: Slint
+/// presses the one that stays once more, and that is no new touch
+fn new_touch(x: f32, y: f32) -> Option<i32> {
+    if !LANDED.with(|l| l.take()) {
+        return None;
+    }
+    let (wx, wy) = WIN0.with(|w| w.get());
+    OFFSET.with(|o| o.set((wx - x, wy - y)));
+    let first = FIRST.with(|f| f.get());
+    HOOK_OWNS.with(|h| h.set(true));
+    FINGERS.with(|f| f.set(1 << first));
+    Some(first)
 }
 
 #[cfg_attr(not(feature = "device"), allow(dead_code))]
@@ -1926,6 +1939,7 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
     if !(0..32).contains(&slot) {
         return;
     }
+    LANDED.with(|l| l.set(false));
     let bit = 1u32 << slot;
     if kind == 0 && FINGERS.with(|f| f.get()) == 0 {
         // a new touch: the app owns it only if it lands on the app (the
@@ -1934,6 +1948,7 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
         WIN0.with(|w| w.set((x, y)));
         FIRST.with(|f| f.set(slot));
         TOUCH_TIME.with(|t| t.set(time));
+        LANDED.with(|l| l.set(true));
         return;
     }
     if !HOOK_OWNS.with(|h| h.get()) {
@@ -1961,7 +1976,57 @@ fn touch_hook(kind: i32, slot: i32, x: f32, y: f32, time: u32) {
     }
 }
 
+/// The shell is about to make a tap itself (on the gesture strip): the press
+/// that follows is a new touch, though no finger says so
+pub fn tap_lands() {
+    LANDED.with(|l| l.set(true));
+}
+
+/// That tap is over: no finger leaves the screen for it, and without this the
+/// app saw it held for ever
+pub fn tap_over() {
+    LANDED.with(|l| l.set(false));
+    let fingers = FINGERS.with(|f| f.replace(0));
+    HOOK_OWNS.with(|h| h.set(false));
+    let ((x, y), (ox, oy)) = (WIN0.with(|w| w.get()), OFFSET.with(|o| o.get()));
+    for slot in (0..32).filter(|s| fingers & (1u32 << s) != 0) {
+        send_shown(|id| ToWl::Touch { id, kind: 2, slot, x: (x - ox) as f64, y: (y - oy) as f64, time: crate::wl::now_ms() });
+    }
+    send(ToWl::TouchFrame);
+}
+
 /// The screen is off (standby): background work that only serves the screen waits
 pub fn standby() -> bool {
     SCREEN_OFF.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+mod finger_tests {
+    use super::*;
+
+    #[test]
+    fn a_finger_that_stays_is_not_a_new_touch() {
+        let down = || FINGERS.with(|f| f.get());
+        touch_hook(0, 0, 80.0, 300.0, 1);
+        assert_eq!(new_touch(80.0, 272.0), Some(0));
+        touch_hook(0, 1, 640.0, 200.0, 2);
+        assert_eq!(down(), 0b11);
+        // the first lifts: Slint presses the second, the app must not hear it
+        touch_hook(2, 0, 80.0, 300.0, 3);
+        assert_eq!(new_touch(640.0, 172.0), None);
+        assert_eq!((down(), OFFSET.with(|o| o.get())), (0b10, (0.0, 28.0)));
+        // and its own lift still gets through
+        touch_hook(2, 1, 640.0, 200.0, 4);
+        assert_eq!((down(), HOOK_OWNS.with(|h| h.get())), (0, false));
+        // the shell's own tap has no finger, counts and ends
+        assert_eq!(new_touch(80.0, 272.0), None);
+        tap_lands();
+        assert!(new_touch(50.0, 32.0).is_some());
+        tap_over();
+        assert_eq!((down(), HOOK_OWNS.with(|h| h.get())), (0, false));
+        // the next touch starts afresh
+        touch_hook(0, 0, 50.0, 60.0, 5);
+        assert!(new_touch(50.0, 32.0).is_some());
+        touch_hook(2, 0, 50.0, 60.0, 6);
+    }
 }

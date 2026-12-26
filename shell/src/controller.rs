@@ -3141,9 +3141,13 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 use slint::platform::{PointerEventButton, WindowEvent};
                 let position = slint::LogicalPosition::new(x, y);
                 ui.global::<Shell>().set_gbar_pass(true);
+                #[cfg(feature = "native")]
+                crate::ctl_wl::tap_lands();
                 ui.window().dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
                 ui.window().dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
                 ui.window().dispatch_event(WindowEvent::PointerExited);
+                #[cfg(feature = "native")]
+                crate::ctl_wl::tap_over();
                 ui.global::<Shell>().set_gbar_pass(false);
             });
         });
