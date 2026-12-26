@@ -51,7 +51,7 @@ use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::dmabuf::{get_dmabuf, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 use smithay::wayland::compositor::{
     get_parent, with_states, with_surface_tree_downward, BufferAssignment, CompositorClientState, Damage,
-    CompositorHandler, CompositorState, SubsurfaceCachedState, SurfaceAttributes, TraversalAction, with_surface_tree_upward,
+    CompositorHandler, CompositorState, RegionAttributes, SubsurfaceCachedState, SurfaceAttributes, TraversalAction, with_surface_tree_upward,
 };
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::selection::data_device::{
@@ -765,6 +765,60 @@ fn surface_points(states: &smithay::wayland::compositor::SurfaceData, w: i32, h:
     (w as f32 / sc, h as f32 / sc)
 }
 
+/// A surface and its subsurfaces in drawing order (the farthest first), each
+/// with its place
+fn surfaces(root: &WlSurface, at: Point<i32, Logical>) -> Vec<(WlSurface, Point<i32, Logical>)> {
+    fn place(states: &smithay::wayland::compositor::SurfaceData, loc: &Point<i32, Logical>) -> Point<i32, Logical> {
+        if states.role == Some("subsurface") {
+            *loc + states.cached_state.get::<SubsurfaceCachedState>().current().location
+        } else {
+            *loc
+        }
+    }
+    let mut list = Vec::new();
+    with_surface_tree_upward(
+        root,
+        at,
+        |_, states, loc| TraversalAction::DoChildren(place(states, loc)),
+        |surf, states, loc| list.push((surf.clone(), place(states, loc))),
+        |_, _, _| true,
+    );
+    list
+}
+
+/// The size of what a surface shows, in points. None: nothing on it
+fn shown_size(states: &smithay::wayland::compositor::SurfaceData) -> Option<(f32, f32)> {
+    let dma = states.data_map.get::<Mutex<Option<SurfaceDma>>>().and_then(|m| {
+        let m = m.lock().ok()?;
+        m.as_ref().map(|d| (d.dma.size().w, d.dma.size().h, d.scale))
+    });
+    let (w, h, scale) = dma.or_else(|| {
+        let p = states.data_map.get::<Mutex<SurfacePixels>>()?.lock().ok()?;
+        (p.w != 0).then_some((p.w, p.h, p.scale))
+    })?;
+    Some(surface_points(states, w, h, scale))
+}
+
+/// The point (from the surface's corner) is on the surface and where it
+/// listens: `region` is what the app asked for, all of it when it did not
+fn takes_touch(size: (f32, f32), region: Option<&RegionAttributes>, x: f64, y: f64) -> bool {
+    x >= 0.0 && y >= 0.0 && x < size.0 as f64 && y < size.1 as f64 && region.is_none_or(|r| r.contains((x as i32, y as i32)))
+}
+
+/// The surface of the tree that a finger at (x, y) is on, and its place: the
+/// nearest one that listens there. A game that draws in a subsurface
+/// (Cordial's Roblox) ignores a touch given to the window behind it. The
+/// window itself when no surface asks for the touch
+fn touched_surface(root: &WlSurface, at: Point<i32, Logical>, x: f64, y: f64) -> (WlSurface, Point<f64, Logical>) {
+    let hit = surfaces(root, at).into_iter().rev().find(|(surf, loc)| {
+        with_states(surf, |st| {
+            shown_size(st).is_some_and(|size| takes_touch(size, st.cached_state.get::<SurfaceAttributes>().current().input_region.as_ref(), x - loc.x as f64, y - loc.y as f64))
+        })
+    });
+    let (surf, loc) = hit.unwrap_or_else(|| (root.clone(), at));
+    (surf, loc.to_f64())
+}
+
 /// CHEIP_WL_DEBUG: every surface of a window, where and how big
 fn debug_tree(surface: &WlSurface, off: Point<i32, Logical>) {
     let mut lines = Vec::new();
@@ -970,28 +1024,7 @@ impl State {
             }
         }
         // surfaces in drawing order (bottom first, as in paint_tree) with their place
-        let mut list: Vec<(WlSurface, Point<i32, Logical>)> = Vec::new();
-        for (root, at) in &roots {
-            with_surface_tree_upward(
-                root,
-                *at,
-                |_, states, loc| {
-                    let mut loc = *loc;
-                    if states.role == Some("subsurface") {
-                        loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
-                    }
-                    TraversalAction::DoChildren(loc)
-                },
-                |surf, states, loc| {
-                    let mut loc = *loc;
-                    if states.role == Some("subsurface") {
-                        loc += states.cached_state.get::<SubsurfaceCachedState>().current().location;
-                    }
-                    list.push((surf.clone(), loc));
-                },
-                |_, _, _| true,
-            );
-        }
+        let list: Vec<(WlSurface, Point<i32, Logical>)> = roots.iter().flat_map(|(root, at)| surfaces(root, *at)).collect();
         let mut layers = Vec::new();
         let mut layout = Vec::with_capacity(list.len());
         let mut changed = false;
@@ -1107,10 +1140,10 @@ impl State {
             let g = p.with_pending_state(|s| s.geometry);
             let (px, py) = ((g.loc.x - off.x) as f64, (g.loc.y - off.y) as f64);
             if x >= px && y >= py && x < px + g.size.w as f64 && y < py + g.size.h as f64 {
-                return Some((p.wl_surface().clone(), Point::from((px, py))));
+                return Some(touched_surface(p.wl_surface(), Point::from((g.loc.x - off.x, g.loc.y - off.y)), x, y));
             }
         }
-        Some((w.top.wl_surface().clone(), Point::from((-off.x as f64, -off.y as f64))))
+        Some(touched_surface(w.top.wl_surface(), Point::from((-off.x, -off.y)), x, y))
     }
 
     /// The moves of a pinch go out one step at a time: the next one when the
@@ -1580,6 +1613,7 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
 mod tests {
     use super::*;
     use smithay::utils::Rectangle;
+    use smithay::wayland::compositor::RectangleKind;
 
     #[test]
     fn rows_merge_sorted_and_overlapping() {
@@ -1600,6 +1634,19 @@ mod tests {
         // buffer damage is clipped, the huge "everything" rectangle too
         let d = vec![Damage::Buffer(Rectangle::new((-5, 1200).into(), (i32::MAX, i32::MAX).into()))];
         assert_eq!(buffer_damage(&d, 2, true, false, 720, 1224), Some(vec![Rect { x: 0, y: 1200, w: 720, h: 24 }]));
+    }
+
+    #[test]
+    fn a_touch_goes_to_the_surface_that_listens() {
+        let size = (100.0, 50.0);
+        assert!(takes_touch(size, None, 99.0, 49.0));
+        assert!(!takes_touch(size, None, 100.0, 10.0) && !takes_touch(size, None, -0.5, 10.0));
+        // an app that wants no touches on this surface, or not in a part
+        assert!(!takes_touch(size, Some(&RegionAttributes::default()), 10.0, 10.0));
+        let part = RegionAttributes {
+            rects: vec![(RectangleKind::Add, Rectangle::new((0, 0).into(), (100, 50).into())), (RectangleKind::Subtract, Rectangle::new((0, 20).into(), (100, 30).into()))],
+        };
+        assert!(takes_touch(size, Some(&part), 10.0, 10.0) && !takes_touch(size, Some(&part), 10.0, 30.0));
     }
 
     #[test]
