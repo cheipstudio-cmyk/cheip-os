@@ -1,5 +1,6 @@
-# Builds a basic mainline kernel + DTB boot.img for Xiaomi Redmi Note 8 (ginkgo)
-# to temporarily test-boot from RAM with: fastboot boot boot.img
+# Builds a mainline boot.img for Xiaomi Redmi Note 8 (ginkgo, SM6125, Tianma NT36672A)
+# using Huabin1010/ginkgo-mainline-linux, to temporarily test-boot from RAM with:
+#   fastboot boot boot.img
 #
 # Keep this workflow in your fork only (upstream PRs may only touch devices/<codename>/).
 name: Ginkgo boot test (fork)
@@ -7,15 +8,12 @@ name: Ginkgo boot test (fork)
 on:
   workflow_dispatch:
     inputs:
-      kernel_repo:
-        description: "Linux kernel git repo URL"
-        default: "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
-      kernel_ref:
+      repo_url:
+        description: "ginkgo-mainline-linux git repo URL"
+        default: "https://github.com/Huabin1010/ginkgo-mainline-linux.git"
+      repo_ref:
         description: "Branch, tag, or commit to build"
-        default: "v6.14"
-      cmdline:
-        description: "Kernel command line"
-        default: "console=tty0 loglevel=8 ignore_loglevel clk_ignore_unused pd_ignore_unused"
+        default: "main"
 
 permissions:
   contents: read
@@ -30,57 +28,30 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq \
             git bc bison flex libssl-dev libelf-dev cpio zstd xz-utils lz4 \
-            python3 device-tree-compiler gcc-aarch64-linux-gnu mkbootimg
+            python3 device-tree-compiler gcc-aarch64-linux-gnu mkbootimg \
+            curl ca-certificates
 
-      - name: Fetch kernel source
+      - name: Fetch ginkgo-mainline-linux source
         env:
-          REPO: ${{ inputs.kernel_repo }}
-          REF: ${{ inputs.kernel_ref }}
+          REPO_URL: ${{ inputs.repo_url }}
+          REPO_REF: ${{ inputs.repo_ref }}
         run: |
-          git clone --depth 1 --branch "$REF" "$REPO" linux
+          git clone --depth 1 --branch "$REPO_REF" "$REPO_URL" ginkgo-src
 
-      - name: Configure kernel
-        working-directory: linux
+      - name: Setup kernel
+        working-directory: ginkgo-src
         run: |
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
-          ./scripts/config --file .config \
-            -e ARCH_QCOM \
-            -e DRM_SIMPLEDRM \
-            -e DRM_FBDEV_EMULATION \
-            -e FRAMEBUFFER_CONSOLE \
-            -e PRINTK_TIME \
-            -e USB_GADGET \
-            -e USB_CONFIGFS \
-            -e USB_CONFIGFS_RNDIS \
-            -e USB_G_SERIAL \
-            -e U_SERIAL_CONSOLE \
-            -e DEBUG_KERNEL
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          chmod +x scripts/*.sh
+          ./scripts/setup-kernel.sh
 
-      - name: Build Image.gz and ginkgo DTB
-        working-directory: linux
-        run: |
-          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" \
-            Image.gz qcom/sm6125-xiaomi-ginkgo.dtb
+      - name: Build kernel
+        working-directory: ginkgo-src
+        run: ./scripts/build-kernel.sh
 
-      - name: Pack test boot.img
-        env:
-          CMDLINE: ${{ inputs.cmdline }}
+      - name: Build boot.img
+        working-directory: ginkgo-src
         run: |
-          mkdir -p out
-          cat linux/arch/arm64/boot/Image.gz \
-              linux/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dtb \
-              > out/Image.gz-dtb
-          mkbootimg \
-            --kernel out/Image.gz-dtb \
-            --base 0x00000000 \
-            --kernel_offset 0x00008000 \
-            --ramdisk_offset 0x01000000 \
-            --second_offset 0x00f00000 \
-            --tags_offset 0x00000100 \
-            --pagesize 4096 \
-            --cmdline "$CMDLINE" \
-            --output out/boot.img
+          ./scripts/build-bootimg.sh
           ls -lh out/boot.img
           sha256sum out/boot.img
 
@@ -88,5 +59,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ginkgo-test-boot-img
-          path: out/boot.img
+          path: ginkgo-src/out/boot.img
           retention-days: 7
