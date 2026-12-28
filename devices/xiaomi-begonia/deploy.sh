@@ -47,6 +47,7 @@ install -m755 "$ROOT/devices/xiaomi-begonia/files/cheip-helper-begonia" "$STAGE/
 install -m755 "$ROOT/system/cheip-helper" "$STAGE/usr/libexec/cheip/cheip-helper-core"
 install -m755 "$ROOT/devices/xiaomi-begonia/files/cheip-ir" "$STAGE/usr/libexec/cheip/cheip-ir"
 install -m644 "$ROOT/devices/xiaomi-begonia/files/ir-codes.json" "$STAGE/usr/share/cheip/ir-codes.json"
+install -m755 "$ROOT/devices/xiaomi-begonia/files/cheip-usb-begonia" "$STAGE/usr/libexec/cheip/cheip-usb"
 
 install -m755 "$ROOT/system/portal/cheip-portal" "$STAGE/usr/libexec/cheip/cheip-portal"
 install -m644 "$ROOT/system/portal/cheip.portal" "$STAGE/usr/share/xdg-desktop-portal/portals/cheip.portal"

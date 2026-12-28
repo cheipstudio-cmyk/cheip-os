@@ -29,18 +29,20 @@ export GTK_A11Y=none
 export XDG_CURRENT_DESKTOP=cheip
 export LIBSEAT_BACKEND="${LIBSEAT_BACKEND:-logind}"
 
-# Mali-G76 (Panfrost): prevent TRANSLATION_FAULT_3 / GPU sched timeouts
-export PAN_MESA_DEBUG="${PAN_MESA_DEBUG:-noafbc}"
+# Mali-G76 (Panfrost Mesa 26.3+): AFBC hardware compression verified clean (0 faults) under Skia GLES
 export MESA_NO_ERROR="${MESA_NO_ERROR:-1}"
 
-# MT6785: mainline DRM/KMS + FemtoVG OpenGL (Mali-G76 Panfrost, fixed 60 FPS)
-export SLINT_BACKEND="${SLINT_BACKEND:-linuxkms-femtovg}"
+# MT6785: mainline DRM/KMS + Skia Ganesh GLES (Mali-G76 Panfrost, fixed 60 FPS)
+# Fallback to linuxkms-femtovg via /var/lib/cheip/shell.env if using a non-Skia binary.
+export SLINT_BACKEND="${SLINT_BACKEND:-linuxkms-skia-opengl}"
 export CHEIP_RENDERER="${CHEIP_RENDERER:-gpu}"
+# Fix inverted XY auto-rotate on bmi120 (DT in_mount_matrix is 0,1,0;-1,0,0;0,0,1)
+export CHEIP_ACCEL_MOUNT_MATRIX="${CHEIP_ACCEL_MOUNT_MATRIX:-0, -1, 0; 1, 0, 0; 0, 0, 1}"
 # 1080x2340 @ 3x = 360x780 logical (exact match for cheip-shell 360px layout!)
 export SLINT_SCALE_FACTOR="${SLINT_SCALE_FACTOR:-3}"
 
 if command -v dbus-update-activation-environment >/dev/null && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
-	dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP PULSE_SERVER NO_AT_BRIDGE GTK_A11Y PAN_MESA_DEBUG MESA_NO_ERROR >/dev/null 2>&1 || true
+	dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP PULSE_SERVER NO_AT_BRIDGE GTK_A11Y MESA_NO_ERROR >/dev/null 2>&1 || true
 fi
 
 [ -r /var/lib/cheip/shell.env ] && . /var/lib/cheip/shell.env

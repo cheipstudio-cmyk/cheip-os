@@ -1,0 +1,348 @@
+#!/bin/sh
+# Redmi Note 8 Pro (xiaomi-begonia / MT6785) safe USB MTP manager for Cheip OS.
+#
+# Unlike upstream system/cheip-usb (which wipes all ConfigFS gadgets and creates
+# its own "cheip" gadget), this script PRESERVES postmarketOS's existing ConfigFS
+# gadget (g1) and NEVER removes existing USB networking functions (ncm/rndis/ecm).
+#
+# It only attaches/detaches FunctionFS MTP (ffs.mtp) + umtprd based on
+# /var/lib/cheip/mtp, and always rolls back to the original USB network gadget
+# if anything fails.
+#
+# Invoked by: /usr/libexec/cheip/cheip-helper usb files on|off
+#             -> /usr/libexec/cheip/cheip-usb files
+#
+# Credits & License (GPL-3.0-or-later):
+# - Upstream Cheip OS by Cheip Studio: https://github.com/cheipstudio-cmyk/cheip-os
+set -eu
+
+LOG=/var/log/cheip-usb.txt
+STATE_FILE=/var/lib/cheip/mtp
+FFS_MOUNT=/dev/ffs-mtp
+CONFIGFS_ROOT=/sys/kernel/config/usb_gadget
+
+mkdir -p /var/log /var/lib/cheip 2>/dev/null || true
+exec >>"$LOG" 2>&1
+
+log() {
+	printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date)" "$*"
+}
+
+# Locate the existing postmarketOS USB gadget (prefer g1)
+find_gadget() {
+	if [ -d "$CONFIGFS_ROOT/g1" ]; then
+		printf '%s\n' "$CONFIGFS_ROOT/g1"
+		return 0
+	fi
+	for g in "$CONFIGFS_ROOT"/*; do
+		if [ -d "$g" ] && [ -f "$g/UDC" ]; then
+			printf '%s\n' "$g"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Locate the active configuration directory inside the gadget (prefer c.1)
+find_config() {
+	g=$1
+	if [ -d "$g/configs/c.1" ]; then
+		printf '%s\n' "$g/configs/c.1"
+		return 0
+	fi
+	for c in "$g"/configs/*; do
+		if [ -d "$c" ]; then
+			printf '%s\n' "$c"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Detect existing USB network interface (ncm/rndis/ecm) to restore link/IP after rebind
+find_net_if() {
+	g=$1
+	for f in "$g"/functions/ncm.* "$g"/functions/rndis.* "$g"/functions/ecm.*; do
+		if [ -r "$f/ifname" ]; then
+			ifname=$(cat "$f/ifname" 2>/dev/null || true)
+			if [ -n "$ifname" ]; then
+				printf '%s\n' "$ifname"
+				return 0
+			fi
+		fi
+	done
+	return 1
+}
+
+restore_net_if() {
+	ifname=$1
+	saved_cidr=$2
+	[ -n "$ifname" ] || return 0
+	if [ -n "$saved_cidr" ]; then
+		if ! ip -4 addr show dev "$ifname" 2>/dev/null | grep -q "inet "; then
+			ip addr add "$saved_cidr" dev "$ifname" 2>/dev/null || true
+		fi
+	fi
+	ip link set "$ifname" up 2>/dev/null || true
+}
+
+check_mtp_prereqs() {
+	if ! command -v umtprd >/dev/null 2>&1; then
+		log "mtp: umtprd binary not found in PATH"
+		return 1
+	fi
+
+	modprobe usb_f_fs 2>/dev/null || true
+	if [ ! -d /sys/module/usb_f_fs ] && ! grep -qw functionfs /proc/filesystems 2>/dev/null; then
+		log "mtp: usb_f_fs kernel module / functionfs not available"
+		return 1
+	fi
+
+	return 0
+}
+
+write_umtprd_conf() {
+	g=$1
+	mkdir -p /etc/umtprd
+
+	# Resolve the active non-root desktop user (same precedence as Cheip OS)
+	U=$(sed -n 's/^cheip_user="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/conf.d/cheip-shell 2>/dev/null || true)
+	[ -n "$U" ] || U=$(getent group wheel 2>/dev/null | cut -d: -f4 | tr ',' '\n' | grep -v '^root$' | grep -v '^$' | head -n 1 || true)
+	[ -n "$U" ] || U=$(awk -F: '$3 == 10000 {print $1; exit}' /etc/passwd 2>/dev/null || true)
+	[ -n "$U" ] || U=user
+
+	UID_=$(id -u "$U" 2>/dev/null || echo 10000)
+	GID_=$(id -g "$U" 2>/dev/null || echo 10000)
+	H=$(getent passwd "$U" 2>/dev/null | cut -d: -f6 || true)
+	[ -n "$H" ] || H="/home/$U"
+
+	STORES=""
+	if [ -d "$H" ]; then
+		STORES="storage \"$H\" \"Internal Storage\" \"rw\"
+"
+		for d in Documents Downloads Pictures Music Movies; do
+			if [ ! -d "$H/$d" ]; then
+				mkdir -p "$H/$d" 2>/dev/null && chown "$UID_:$GID_" "$H/$d" 2>/dev/null || true
+			fi
+			if [ -d "$H/$d" ]; then
+				STORES="${STORES}storage \"$H/$d\" \"$d\" \"rw\"
+"
+			fi
+		done
+	else
+		STORES="storage \"/home\" \"Home\" \"rw\"
+"
+	fi
+
+	VID=$(cat "$g/idVendor" 2>/dev/null || echo 0x18d1)
+	PID=$(cat "$g/idProduct" 2>/dev/null || echo 0xd001)
+	MANUF=$(cat "$g/strings/0x409/manufacturer" 2>/dev/null || echo "Xiaomi")
+	PROD=$(cat "$g/strings/0x409/product" 2>/dev/null || echo "Xiaomi Redmi Note 8 Pro")
+	SER=$(cat "$g/strings/0x409/serialnumber" 2>/dev/null || echo "begonia")
+
+	BAT=$(ls -d /sys/class/power_supply/*/capacity 2>/dev/null | head -n 1 || true)
+	BATL=""
+	[ -n "$BAT" ] && BATL="battery_capacity \"$BAT\""
+
+	cat > /etc/umtprd/umtprd.conf <<CONF
+loop_on_disconnect 1
+default_uid ${UID_}
+default_gid ${GID_}
+umask 022
+${STORES}manufacturer "${MANUF}"
+product "${PROD}"
+serial "${SER}"
+firmware_version "Cheip OS"
+interface "MTP"
+${BATL}
+no_inotify 0x1
+sync_when_close 0x1
+usb_max_rd_buffer_size 0x4000
+usb_max_wr_buffer_size 0x4000
+read_buffer_cache_size 0x8000
+usb_vendor_id ${VID}
+usb_product_id ${PID}
+usb_class 0x6
+usb_subclass 0x1
+usb_protocol 0x1
+usb_dev_version 0x3008
+usb_functionfs_mode 0x1
+usb_dev_path "${FFS_MOUNT}/ep0"
+usb_epin_path "${FFS_MOUNT}/ep1"
+usb_epout_path "${FFS_MOUNT}/ep2"
+usb_epint_path "${FFS_MOUNT}/ep3"
+usb_max_packet_size 0x200
+CONF
+}
+
+mtp_stop() {
+	g=$1
+	cfg=$2
+
+	# Only unlink ffs.mtp — NEVER touch ncm/rndis/ecm or other functions
+	rm -f "$cfg/ffs.mtp" 2>/dev/null || true
+	pkill -x umtprd 2>/dev/null || true
+
+	i=0
+	while pgrep -x umtprd >/dev/null 2>&1 && [ "$i" -lt 10 ]; do
+		sleep 0.2
+		i=$((i + 1))
+	done
+	pkill -9 -x umtprd 2>/dev/null || true
+
+	if mountpoint -q "$FFS_MOUNT" 2>/dev/null; then
+		umount "$FFS_MOUNT" 2>/dev/null || true
+	fi
+	rmdir "$g/functions/ffs.mtp" 2>/dev/null || true
+
+	if [ -w "$cfg/strings/0x409/configuration" ]; then
+		echo "USB network" > "$cfg/strings/0x409/configuration" 2>/dev/null || true
+	fi
+}
+
+mtp_start() {
+	g=$1
+	cfg=$2
+
+	if ! mkdir -p "$g/functions/ffs.mtp" 2>/dev/null; then
+		log "mtp: failed to create $g/functions/ffs.mtp (is usb_f_fs loaded?)"
+		return 1
+	fi
+
+	mkdir -p "$FFS_MOUNT"
+	if ! mountpoint -q "$FFS_MOUNT" 2>/dev/null; then
+		if ! mount -t functionfs mtp "$FFS_MOUNT" 2>/dev/null; then
+			log "mtp: failed to mount functionfs on $FFS_MOUNT"
+			return 1
+		fi
+	fi
+
+	write_umtprd_conf "$g"
+
+	pkill -x umtprd 2>/dev/null || true
+	nice -n 10 umtprd >/var/log/cheip-mtp.txt 2>&1 &
+
+	i=0
+	while [ ! -e "$FFS_MOUNT/ep1" ] && [ "$i" -lt 15 ]; do
+		sleep 0.5
+		i=$((i + 1))
+	done
+
+	if [ ! -e "$FFS_MOUNT/ep1" ]; then
+		log "mtp: umtprd did not create $FFS_MOUNT/ep1 within timeout (see /var/log/cheip-mtp.txt)"
+		pkill -x umtprd 2>/dev/null || true
+		return 1
+	fi
+
+	if [ ! -L "$cfg/ffs.mtp" ]; then
+		if ! ln -s "$g/functions/ffs.mtp" "$cfg/ffs.mtp" 2>/dev/null; then
+			log "mtp: failed to symlink ffs.mtp into $cfg"
+			pkill -x umtprd 2>/dev/null || true
+			return 1
+		fi
+	fi
+
+	if [ -w "$cfg/strings/0x409/configuration" ]; then
+		echo "USB network + MTP" > "$cfg/strings/0x409/configuration" 2>/dev/null || true
+	fi
+
+	log "mtp: ffs.mtp attached and umtprd ready"
+	return 0
+}
+
+main() {
+	mode="${1:-files}"
+	want=off
+	[ -e "$STATE_FILE" ] && want=on
+	log "== cheip-usb-begonia ($mode) target=$want =="
+
+	if ! mountpoint -q /sys/kernel/config 2>/dev/null; then
+		mount -t configfs none /sys/kernel/config 2>/dev/null || true
+	fi
+
+	GADGET=$(find_gadget || true)
+	if [ -z "$GADGET" ]; then
+		log "usb: no existing ConfigFS gadget found in $CONFIGFS_ROOT"
+		[ "$want" = on ] && rm -f "$STATE_FILE"
+		exit 1
+	fi
+
+	CFG=$(find_config "$GADGET" || true)
+	if [ -z "$CFG" ]; then
+		log "usb: no config directory found in $GADGET/configs"
+		[ "$want" = on ] && rm -f "$STATE_FILE"
+		exit 1
+	fi
+
+	UDC=$(cat "$GADGET/UDC" 2>/dev/null || true)
+	if [ -z "$UDC" ]; then
+		UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)
+	fi
+	if [ -z "$UDC" ]; then
+		log "usb: no UDC controller found in /sys/class/udc"
+		[ "$want" = on ] && rm -f "$STATE_FILE"
+		exit 1
+	fi
+
+	# Pre-flight before touching UDC: fail cleanly without disrupting USB networking
+	if [ "$want" = on ]; then
+		if ! check_mtp_prereqs; then
+			rm -f "$STATE_FILE"
+			exit 1
+		fi
+	else
+		# Already off and gadget bound: nothing to do, avoid dropping USB network
+		if [ ! -e "$CFG/ffs.mtp" ] && ! pgrep -x umtprd >/dev/null 2>&1 && [ -n "$(cat "$GADGET/UDC" 2>/dev/null || true)" ]; then
+			log "mtp: already off on $(basename "$GADGET") ($UDC); gadget untouched"
+			exit 0
+		fi
+	fi
+
+	NET_IF=$(find_net_if "$GADGET" || true)
+	SAVED_CIDR=""
+	if [ -n "$NET_IF" ]; then
+		SAVED_CIDR=$(ip -4 -o addr show dev "$NET_IF" 2>/dev/null | awk '{print $4; exit}' || true)
+	fi
+
+	log "usb: rebinding $(basename "$GADGET") on UDC=$UDC (net_if=${NET_IF:-none} ip=${SAVED_CIDR:-none})"
+
+	# Unbind UDC cleanly before modifying functions
+	echo "" > "$GADGET/UDC" 2>/dev/null || true
+	mtp_stop "$GADGET" "$CFG"
+
+	rc=0
+	if [ "$want" = on ]; then
+		if ! mtp_start "$GADGET" "$CFG"; then
+			rc=1
+		fi
+	fi
+
+	if [ "$rc" -eq 0 ]; then
+		if ! echo "$UDC" > "$GADGET/UDC" 2>/dev/null; then
+			log "usb: UDC bind failed with MTP; rolling back to USB network only"
+			rc=1
+		fi
+	fi
+
+	if [ "$rc" -ne 0 ]; then
+		mtp_stop "$GADGET" "$CFG"
+		echo "$UDC" > "$GADGET/UDC" 2>/dev/null || log "usb: WARNING failed to rebind $UDC after rollback"
+		restore_net_if "$NET_IF" "$SAVED_CIDR"
+		rm -f "$STATE_FILE"
+		log "usb: MTP failed; rolled back cleanly to USB network"
+		exit 1
+	fi
+
+	restore_net_if "$NET_IF" "$SAVED_CIDR"
+
+	if [ "$want" = on ] && [ ! -L "$CFG/ffs.mtp" ]; then
+		rm -f "$STATE_FILE"
+		log "usb: MTP state mismatch after bind"
+		exit 1
+	fi
+
+	log "usb: $(basename "$GADGET") bound on $UDC (mtp=$want)"
+	exit 0
+}
+
+main "$@"
