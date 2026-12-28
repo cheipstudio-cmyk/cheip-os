@@ -17,7 +17,7 @@ package() {
 	install -Dm644 "$srcdir"/91-cheip-ginkgo.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-ginkgo.rules
 	install -Dm644 "$srcdir"/10-cheip-usb-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/10-cheip-usb-ssh.conf
 	install -Dm755 "$srcdir"/ginkgo-mpss.initd "$pkgdir"/etc/init.d/ginkgo-mpss
-	install -Dm644 "$srcdir"/ginkgo-repair.pub "$pkgdir"/usr/share/cheip/ginkgo-repair.pub"
+	install -Dm644 "$srcdir"/ginkgo-repair.pub "$pkgdir"/usr/share/cheip/ginkgo-repair.pub
 	# Keep sshd reachable over USB during porting/maintenance instead of
 	# replacing port 22 with pubkey-only dropbear via cheip-remote.
 	install -Dm644 /dev/null "$pkgdir"/var/lib/cheip/remote-off
