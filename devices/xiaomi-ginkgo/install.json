@@ -1,0 +1,85 @@
+{
+  "_": "Install steps for the Xiaomi Redmi Note 8 (ginkgo). The stock bootloader starts the boot image directly; Cheip OS goes to userdata. Android is replaced.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)"
+      },
+      "summary": {
+        "en": "Replaces Android. The boot image goes to boot, Android dtbo is erased, and Cheip OS goes to userdata."
+      },
+      "requirements": {
+        "en": [
+          "Xiaomi Redmi Note 8 (ginkgo) with Tianma NT36672A panel",
+          "The bootloader unlocked",
+          "A USB data cable and fastboot on the computer",
+          "Battery charged to at least 50%",
+          "A backup: everything on userdata is erased"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Start fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Down + Power until the FASTBOOT screen appears. Connect the cable."
+          }
+        },
+        {
+          "title": {
+            "en": "Disable vbmeta verification if needed"
+          },
+          "body": {
+            "en": "If boot fails verification, run `fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image"
+          },
+          "body": {
+            "en": "Run `fastboot flash boot xiaomi-ginkgo-boot.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write Cheip OS to userdata"
+          },
+          "body": {
+            "en": "Run `fastboot flash userdata xiaomi-ginkgo.img`. Wait a few minutes and do not write to any other partition."
+          }
+        },
+        {
+          "title": {
+            "en": "Erase Android dtbo"
+          },
+          "body": {
+            "en": "Run `fastboot erase dtbo` so Qualcomm ABL boots the mainline DTB cleanly."
+          }
+        },
+        {
+          "title": {
+            "en": "Restart"
+          },
+          "body": {
+            "en": "Run `fastboot reboot`."
+          }
+        }
+      ],
+      "flash": [
+        {
+          "partition": "boot",
+          "file": "xiaomi-ginkgo-boot.img"
+        },
+        {
+          "partition": "userdata",
+          "file": "xiaomi-ginkgo.img"
+        }
+      ],
+      "revert": {
+        "en": "Start fastboot (Volume Down + Power) and flash the stock MIUI fastboot ROM with Xiaomi MiFlash or fastboot."
+      }
+    }
+  }
+}
