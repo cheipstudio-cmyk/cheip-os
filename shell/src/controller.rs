@@ -179,18 +179,26 @@ pub const OPTIONAL_APPS: [&str; 8] = ["music", "radio", "weather", "2048", "towe
 /// alarms, plus Settings and the Store (without them nothing could be put back)
 pub const FIXED_APPS: [&str; 6] = ["phone", "messages", "clock", "settings", "store", "detox"];
 
+/// The Calendar's data with its secrets and files. `accounts`: the accounts
+/// and their passwords go as well
+pub fn wipe_calendar(d: &mut crate::store::Data, accounts: bool) {
+    d.wipe_calendar(accounts);
+    #[cfg(feature = "native")]
+    {
+        crate::vault::forget("cal_link:");
+        if accounts {
+            crate::vault::forget("account_pass:");
+        }
+    }
+    crate::bg(crate::calcache::remove_all);
+}
+
 /// An uninstalled app leaves nothing behind: its data and settings go with it
 pub fn wipe_app_data(d: &mut crate::store::Data, id: &str) {
     match id {
         "notes" => d.notes.clear(),
-        "calendar" => {
-            d.events.clear();
-            #[cfg(feature = "native")]
-            for l in &d.cal_links {
-                crate::vault::set(&format!("cal_link:{}", l.id), None);
-            }
-            d.cal_links.clear();
-        }
+        // the accounts are Settings' own: they stay
+        "calendar" => wipe_calendar(d, false),
         "browser" => d.bookmarks.clear(),
         "weather" => d.cities.clear(),
         #[cfg(feature = "native")]
@@ -302,7 +310,7 @@ pub fn glyph(ui: &AppWindow, id: &str) -> SharedString {
 }
 
 impl State {
-    fn new(store: Store, now: NaiveDateTime, live: bool) -> Self {
+    pub(crate) fn new(store: Store, now: NaiveDateTime, live: bool) -> Self {
         let today = now.date();
         let wifi = if live { sys::has_wifi() && sys::wifi_on() } else { true };
         State {
@@ -434,6 +442,14 @@ pub fn toast_any(text: &str) {
 
 pub fn ui_handle() -> Option<AppWindow> {
     UI.with(|u| u.borrow().as_ref().and_then(|w| w.upgrade()))
+}
+
+/// Settings opened on one of its pages, from another app. Call it with the
+/// state free
+pub fn open_settings_page(ui: &AppWindow, page: &str) {
+    let w = ui.window().size().to_logical(ui.window().scale_factor());
+    ui.global::<Shell>().invoke_open_app("settings".into(), w.width / 2.0 - 28.0, w.height / 2.0, 56.0);
+    ui.global::<Settings>().invoke_open_page(page.into());
 }
 
 /// Percorso dell'icona di un'app (stesse icone del launcher)
@@ -2382,6 +2398,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
     let first = cal::first_column(y, m);
     let days = cal::days_in_month(y, m);
     let sel = st.cal_sel.min(days);
+    let busy = st.store.days_with_events(&format!("{y:04}-{m:02}-"));
     let cells = (1..=days)
         .map(|d| {
             let slot = first + d - 1;
@@ -2392,7 +2409,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
                 in_month: true,
                 today: NaiveDate::from_ymd_opt(y, m, d) == Some(st.today),
                 selected: d == sel,
-                has_events: st.store.has_events(&cal::iso(y, m, d)),
+                has_events: busy[d as usize],
             }
         })
         .collect();
@@ -2410,8 +2427,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
         let d = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok();
         let start = d.and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t + chrono::Duration::minutes(time_minutes(&e.time)));
         let tm = time_minutes(&e.time);
-        // a linked calendar's event: read only, with its calendar's name
-        let source = if e.cal.is_empty() { String::new() } else { st.store.data.cal_links.iter().find(|l| l.id == e.cal).map(|l| l.name.clone()).unwrap_or_default() };
+        let account = st.store.data.account_cals.iter().find(|c| c.id == e.cal);
         EventItem {
             id: e.id as i32,
             h: (tm / 60) as i32,
@@ -2420,8 +2436,13 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
             end: e.end.clone().into(),
             all_day: e.all_day,
             place: e.place.clone().into(),
-            readonly: !e.cal.is_empty(),
-            source: source.into(),
+            readonly: st.store.event_readonly(&e),
+            cal: e.cal.clone().into(),
+            // a linked or an account's calendar: with its name
+            source: crate::calview::source(&st.store.data, &e.cal).into(),
+            from_account: account.is_some(),
+            color: crate::ctl_cal::color(account.map_or("", |c| &c.color)),
+            repeats: e.repeats,
             title: e.title.into(),
             remind: REMIND_MINUTES.iter().position(|m| *m == e.remind).unwrap_or(0) as i32,
             remind_label: remind_label(e.remind).into(),
@@ -2442,6 +2463,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
     c.set_on_today(y == st.today.year() && m == st.today.month() && sel == st.today.day());
     let def = st.store.data.prefs.get("cal_remind").and_then(|v| v.parse().ok()).unwrap_or(1);
     c.set_default_remind(def);
+    crate::ctl_cal::push_accounts(ui, &st.store.data);
 }
 
 /// Reminder choices, in minutes (0: none)
@@ -2462,11 +2484,15 @@ fn time_minutes(t: &str) -> i64 {
 }
 
 /// The next calendar reminder still to be shown (Unix seconds)
-pub fn next_reminder(events: &[crate::store::Event]) -> Option<i64> {
-    let now = Local::now().naive_local();
-    events
+pub fn next_reminder(d: &crate::store::Data) -> Option<i64> {
+    next_reminder_at(d, Local::now().naive_local())
+}
+
+pub(crate) fn next_reminder_at(d: &crate::store::Data, now: NaiveDateTime) -> Option<i64> {
+    let hidden = crate::calview::hidden(&d.account_cals);
+    d.events
         .iter()
-        .filter(|e| e.remind > 0 && !e.reminded)
+        .filter(|e| e.remind > 0 && !e.reminded && !hidden.contains(e.cal.as_str()))
         .filter_map(|e| {
             let day = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok()?;
             let start = day.and_hms_opt(0, 0, 0)? + chrono::Duration::minutes(time_minutes(&e.time));
@@ -2477,15 +2503,12 @@ pub fn next_reminder(events: &[crate::store::Event]) -> Option<i64> {
         .min()
 }
 
-/// Every minute: events whose reminder time came (and not started yet more
-/// than a minute ago) ring once, like Google Calendar
-fn calendar_reminders(ui: &AppWindow) {
-    let Some(st) = shared() else { return };
-    let Ok(mut s) = st.try_borrow_mut() else { return };
-    let now = Local::now().naive_local();
+/// The reminders whose time came, title and text: each is given once
+pub(crate) fn due_reminders(d: &mut crate::store::Data, now: NaiveDateTime) -> Vec<(String, String)> {
+    let hidden = crate::calview::hidden(&d.account_cals);
     let mut due = Vec::new();
-    for e in s.store.data.events.iter_mut() {
-        if e.remind <= 0 || e.reminded {
+    for e in d.events.iter_mut() {
+        if e.remind <= 0 || e.reminded || hidden.contains(e.cal.as_str()) {
             continue;
         }
         let Some(start) = NaiveDate::parse_from_str(&e.date, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t + chrono::Duration::minutes(time_minutes(&e.time))) else { continue };
@@ -2500,6 +2523,15 @@ fn calendar_reminders(ui: &AppWindow) {
             e.reminded = true;
         }
     }
+    due
+}
+
+/// Every minute: events whose reminder time came (and not started yet more
+/// than a minute ago) ring once, like Google Calendar
+fn calendar_reminders(ui: &AppWindow) {
+    let Some(st) = shared() else { return };
+    let Ok(mut s) = st.try_borrow_mut() else { return };
+    let due = due_reminders(&mut s.store.data, Local::now().naive_local());
     if due.is_empty() {
         return;
     }
@@ -3504,9 +3536,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
             }
             None => ui.global::<Shell>().set_app_has_picture(false),
         }
-        // Files shows what the computer copied over the cable since the last
-        // look (MTP writes straight to disk, nothing told the index)
-        // Calendar: its linked calendars come again when over an hour old
+        // Calendar: its linked calendars come again when over an hour old,
+        // its accounts after five minutes
         if s.live && id.as_str() == "calendar" {
             slint::Timer::single_shot(std::time::Duration::from_millis(900), || {
                 if let Some(st) = shared() {
@@ -3514,6 +3545,8 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                 }
             });
         }
+        // Files shows what the computer copied over the cable since the last
+        // look (MTP writes straight to disk, nothing told the index)
         if s.live && id.as_str() == "files" {
             let w = ui.as_weak();
             slint::Timer::single_shot(std::time::Duration::from_millis(350), move || {
@@ -4099,7 +4132,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         s.cal_sel = s.today.day();
         push_calendar(&ui, &s);
     }));
-    calg.on_save_event(with!(ui, st, |ui, s, id, time, title, remind| {
+    calg.on_save_event(with!(ui, st, |ui, s, id, time, title, remind, cal| {
         let title = title.trim().to_string();
         if title.is_empty() {
             drop(s);
@@ -4110,26 +4143,44 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let time = cal::normalize_time(&time);
         if id < 0 {
             let date = cal::iso(s.cal_year, s.cal_month, s.cal_sel);
-            s.store.add_event_full(&date, &time, &title, r);
             s.store.data.prefs.insert("cal_remind".into(), remind.clamp(0, 3).to_string());
-        } else if s.store.data.events.iter().any(|e| e.id == id as i64 && e.cal.is_empty()) {
-            s.store.update_event(id as i64, &time, &title, r);
-        }
-        s.store.save();
-        push_calendar(&ui, &s);
-    }));
-    calg.on_delete_event(with!(ui, st, |ui, s, id| {
-        // a linked calendar's events go with the calendar only
-        if s.store.data.events.iter().any(|e| e.id == id as i64 && !e.cal.is_empty()) {
-            return;
-        }
-        if s.store.delete_event(id as i64) {
+            let there = crate::ctl_caldav::add_new(&mut s.store, &cal, &date, &time, &title, r);
             s.store.save();
             push_calendar(&ui, &s);
             drop(s);
-            toast(&ui, "Event deleted");
+            let far = crate::ctl_caldav::far_away(&cal, &date, &title);
+            if there && !cal.is_empty() {
+                far.into_iter().for_each(crate::ctl_caldav::tell);
+                if let Some(st) = shared() {
+                    crate::ctl_caldav::changed(&st);
+                }
+            } else if !there {
+                let old = crate::ctl_caldav::too_old(&date);
+                toast(&ui, &if old { crate::i18n::tr("An account's calendar shows only the last 90 days. The event is kept on this phone") } else { crate::i18n::tr("This calendar cannot be changed any more. The event is kept on this phone") });
+            }
+            return;
         }
+        drop(s);
+        crate::ctl_caldav::save_event(id as i64, &time, &title, remind, &cal);
     }));
+    calg.on_open_event(with!(ui, st, |ui, s, e| {
+        // the list may be older than the store: what it says of the calendar
+        // counts only when the event is gone
+        let (cal, remind) = crate::ctl_caldav::open_event(&s.store, e.id as i64, (!e.all_day).then_some(e.time.as_str()), &e.title).unwrap_or((e.cal.to_string(), e.remind));
+        let c = ui.global::<Cal>();
+        c.set_ev_remind(remind);
+        c.set_ev_choice(crate::CalChoice { id: cal.into(), ..Default::default() });
+        crate::ctl_cal::push_accounts(&ui, &s.store.data);
+    }));
+    calg.on_open_new(with!(ui, st, |ui, s| {
+        crate::ctl_caldav::open_new();
+        let id = crate::calview::last_choice(&s.store.data).into();
+        ui.global::<Cal>().set_ev_choice(crate::CalChoice { id, ..Default::default() });
+        crate::ctl_cal::push_accounts(&ui, &s.store.data);
+    }));
+    // an account's calendar: on the server too. A linked calendar's events
+    // go with the calendar only
+    calg.on_delete_event(|id| crate::ctl_caldav::delete_event(id as i64));
     calg.on_add_event(with!(ui, st, |ui, s, time, title| {
         let title = title.trim().to_string();
         if title.is_empty() {
@@ -4480,6 +4531,10 @@ pub fn start_timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
                     if let Some(st) = shared() {
                         crate::ctl_cal::tick(&st);
                     }
+                }
+                crate::ctl_caldav::pump();
+                if let Some(st) = shared() {
+                    crate::ctl_caldav::catch_up(&ui, &st);
                 }
             }
             push_clock(&ui, Local::now().naive_local());

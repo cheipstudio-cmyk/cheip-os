@@ -1707,10 +1707,12 @@ pub fn country_of(table: &str, tz: &str) -> Option<String> {
 }
 
 pub fn timezone() -> String {
-    fs::read_link("/etc/localtime")
-        .ok()
-        .and_then(|p| p.to_str().and_then(|s| s.split("zoneinfo/").nth(1)).map(|s| s.to_string()))
-        .unwrap_or_else(|| "Europe/Rome".into())
+    timezone_set().unwrap_or_else(|| "Europe/Rome".into())
+}
+
+/// The phone's time zone by name, None when there is none
+pub fn timezone_set() -> Option<String> {
+    fs::read_link("/etc/localtime").ok().and_then(|p| p.to_str().and_then(|s| s.split("zoneinfo/").nth(1)).map(|s| s.to_string()))
 }
 
 #[cfg(test)]

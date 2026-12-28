@@ -904,6 +904,10 @@ fn set_removed(ui: &AppWindow, id: &str, gone: bool) {
         }
         s.store.save();
         controller::push_apps(ui, &s);
+        // its events are on the home screen too
+        if id == "calendar" {
+            controller::push_calendar(ui, &s);
+        }
     }
     let name = controller::SYSTEM_APPS.iter().find(|a| a.0 == id).map(|a| a.1).unwrap_or(id);
     controller::toast(ui, &if gone { format!("{name} uninstalled. Get it again from the Store") } else { format!("{name} is back on the home screen") });

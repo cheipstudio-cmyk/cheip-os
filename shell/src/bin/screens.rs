@@ -133,7 +133,858 @@ fn demo_home(home: &std::path::Path) {
     std::fs::write(home.join("Downloads/Speed Launcher.apk"), cheip_shell::apk::demo_apk("org.cheipstudio.speedlauncher", "2.4.0", 24, 26)).unwrap();
 }
 
+/// Checks that failed: the program ends with an error then, after the last
+/// picture
+static WRONG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// One line that says if something did what it should
+fn check(what: &str, ok: bool) {
+    println!("CHECK {} {what}", if ok { "ok    " } else { "FAILED" });
+    if !ok {
+        WRONG.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Settings > Accounts: an account's page, the question before it goes, and
+/// the sheet that adds one, typed in as a user would
+fn account_shots(ctx: &mut Ctx, ui: &AppWindow) {
+    let window = ctx.window.clone();
+    let write = |t: &str| {
+        for c in t.chars() {
+            let text: slint::SharedString = c.into();
+            window.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+            window.dispatch_event(WindowEvent::KeyReleased { text });
+        }
+    };
+    let set = ui.global::<Settings>();
+    let mut snap = |name: &str, ms: u64| {
+        ctx.advance(ms);
+        ctx.shot(name);
+    };
+    set.invoke_row_clicked("nav:account:a2".into());
+    snap("settings-account-failed", 500);
+    set.invoke_back();
+    set.invoke_row_clicked("nav:account:a1".into());
+    snap("settings-account", 500);
+    set.invoke_row_clicked("act:accpass:a1".into());
+    snap("settings-account-password", 600);
+    set.set_acc_error("Wrong username or password".into());
+    snap("settings-account-password-wrong", 400);
+    set.invoke_acc_close();
+    set.invoke_row_clicked("act:accask:a1".into());
+    snap("settings-account-remove", 400);
+    set.invoke_acc_close();
+    set.invoke_back();
+    set.invoke_row_clicked("act:accadd".into());
+    snap("settings-add-account", 600);
+    // enter goes to the next field; nothing typed in the server
+    write("ada");
+    write("\n");
+    snap("settings-add-account-server", 500);
+    // the error of an answer that comes while the server is written in
+    set.set_acc_error("Wrong username or password".into());
+    snap("settings-add-account-server-error", 500);
+    write("c");
+    snap("settings-add-account-server-again", 500);
+    write("\u{8}");
+    set.set_acc_error("".into());
+    write("\n");
+    snap("settings-add-account-password", 500);
+    write("secret");
+    write("\n");
+    snap("settings-add-account-no-server", 500);
+    set.set_acc_error("".into());
+    set.set_acc_checking(true);
+    snap("settings-add-account-checking", 300);
+    set.invoke_acc_close();
+    snap("settings-accounts-again", 300);
+    set.invoke_row_clicked("act:accadd".into());
+    snap("settings-add-account-empty", 300);
+    write("ada@icloud.com\n");
+    snap("settings-add-account-icloud", 600);
+    set.invoke_acc_close();
+    ui.global::<Style>().invoke_set_theme(1);
+    snap("settings-accounts-light", 500);
+    set.invoke_row_clicked("act:accadd".into());
+    snap("settings-add-account-light", 600);
+    set.invoke_acc_close();
+    ui.global::<Style>().invoke_set_theme(0);
+    set.set_query("caldav".into());
+    set.invoke_search("caldav".into());
+    set.invoke_open_page("".into());
+    snap("settings-accounts-search", 800);
+    set.set_query("".into());
+    // an account waiting for its turn to sync
+    cheip_shell::ctl_caldav::hold("a1", &cheip_shell::ctl_caldav::PARTS);
+    controller::open_settings_page(ui, "accounts");
+    set.invoke_row_clicked("nav:account:a1".into());
+    snap("settings-account-syncing", 800);
+}
+
+/// Settings > Accounts with calendars and contacts: what adding one gives,
+/// the switches of its page and the questions before one goes off. Taps as a
+/// finger would; the server's answers are played here
+fn account_part_shots(ctx: &mut Ctx, ui: &AppWindow, st: &controller::Shared) {
+    use cheip_shell::{caldav::{Found, RemoteCal}, ctl_accounts, ctl_caldav::{self, Checked, Part}, ctl_settings, perms, store::{Account, CardChange, Contact, Pending, PhoneNumber, Sent}};
+    let window = ctx.window.clone();
+    let (w, h) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+    let wide = w >= 540.0 && w > h * 1.05;
+    // the page: its middle, and where its rows begin
+    let (cx, top) = if wide { let l = 400.0f32.min(w * 0.46); (l + (w - l) / 2.0, 92.0) } else { (w / 2.0, 132.0) };
+    let set = ui.global::<Settings>();
+    let press = |ctx: &Ctx, x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        window.dispatch_event(WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Left });
+        ctx.advance(200);
+        window.dispatch_event(WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Left });
+        ctx.advance(500);
+    };
+    let scroll = |ctx: &Ctx, by: f32| {
+        window.dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(cx, h - 40.0), delta_x: 0.0, delta_y: by });
+        ctx.advance(300);
+    };
+    // a tap on the row with this key. The rows above it have no text that wraps
+    let tap = |ctx: &Ctx, key: &str| {
+        let mut y = 0.0;
+        for r in set.get_rows().iter() {
+            let tall = match r.kind {
+                0 => 48.0,
+                // a note of one line
+                8 => 41.0,
+                _ if r.subtitle.is_empty() && r.fault.is_empty() => 60.0,
+                _ => 76.0,
+            };
+            if r.key == key {
+                y += tall / 2.0;
+                break;
+            }
+            y += tall + 2.0;
+        }
+        scroll(ctx, 4000.0);
+        let over = (top + y - (h - 60.0)).max(0.0);
+        if over > 0.0 {
+            scroll(ctx, -over);
+        }
+        press(ctx, cx, top + y - over);
+    };
+    let row = |key: &str| set.get_rows().iter().find(|r| r.key == key);
+    // messages come one after another, by the real clock
+    let wait_for = |text: &str| {
+        for _ in 0..6 {
+            if ui.global::<Shell>().get_toast().contains(&cheip_shell::i18n::tr(text)) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(3100));
+            ctl_caldav::pump();
+        }
+    };
+    let list = |names: &[(&str, bool)], at: &str| Found {
+        principal: format!("https://dav.example.org/p/{at}/"),
+        home: format!("https://dav.example.org/{at}/"),
+        calendars: names.iter().map(|(n, w)| RemoteCal { href: format!("https://dav.example.org/{at}/{n}/"), name: n.to_string(), writable: *w, ..Default::default() }).collect(),
+    };
+    let account = |label: &str, user: &str, cals: Option<&Found>, books: Option<&Found>| {
+        let mut s = st.borrow_mut();
+        let now = chrono::Local::now().timestamp();
+        let id = s.store.add_account(Account { kind: "caldav".into(), label: label.into(), user: user.into(), server: "https://dav.example.org/".into(), cal: cals.is_some(), contacts: books.is_some(), last_sync: now, card_sync: now, ..Default::default() });
+        if let Some(f) = cals {
+            let _ = s.store.set_account_cals(&id, &f.calendars);
+        }
+        if let Some(f) = books {
+            s.store.set_books(&id, &f.calendars);
+        }
+        id
+    };
+    let edit = |id: &str, f: &dyn Fn(&mut Account)| f(st.borrow_mut().store.data.accounts.iter_mut().find(|a| a.id == id).unwrap());
+    let is = |id: &str| st.borrow().store.data.accounts.iter().find(|a| a.id == id).map(|a| (a.cal, a.contacts));
+    let key = |part: &str, id: &str| format!("acc:part:{part}:{id}");
+    let long = "Wolfeschlegelsteinhausenbergerdorffwelchevoralternwarengewis";
+    let cals = list(&[("Home", true), ("Team", false)], "cal");
+    let books = list(&[("Personal", true), ("Company directory", false), (long, true)], "card");
+    let one = list(&[("Personal", true)], "card");
+
+    for (theme, tail) in [(0, ""), (1, "-light")] {
+        ui.global::<Style>().invoke_set_theme(theme);
+        controller::open_settings_page(ui, "accounts");
+        ctx.advance(600);
+        let snap = |ctx: &mut Ctx, name: &str| {
+            ctx.advance(3200);
+            ctx.shot(&format!("{name}{tail}"));
+        };
+        let page = |ctx: &mut Ctx, id: &str| {
+            controller::open_settings_page(ui, "accounts");
+            set.invoke_row_clicked(format!("nav:account:{id}").into());
+            ctx.advance(600);
+            scroll(ctx, 4000.0);
+        };
+        // no page of before can be seen behind it
+        set.invoke_row_clicked("act:accadd".into());
+        ctx.advance(600);
+        set.set_acc_error("No calendars or contacts found at this address".into());
+        snap(ctx, "add-neither");
+        set.invoke_acc_close();
+
+        // what adding gives: both, or one with the reason for the other
+        for (name, c, b) in [
+            ("added-both", Ok(cals.clone()), Ok(one.clone())),
+            ("added-calendars", Ok(cals.clone()), Err(ctl_caldav::none_found(Part::Contacts))),
+            ("added-contacts-failed", Ok(cals.clone()), Err("The server did not answer".to_string())),
+            ("added-contacts", Err(ctl_caldav::none_found(Part::Calendar)), Ok(books.clone())),
+        ] {
+            controller::open_settings_page(ui, "accounts");
+            let id = account("dav.example.org", "ada", c.as_ref().ok(), b.as_ref().ok());
+            edit(&id, &|a| (a.last_sync, a.card_sync) = (0, 0));
+            ctl_accounts::show_added(ui, &st.borrow(), &id, &Checked { calendars: c, books: b });
+            ctx.advance(700);
+            if name == "added-both" {
+                wait_for("Account added");
+                ctx.advance(500);
+                ctx.shot(&format!("{name}-toast{tail}"));
+            }
+            snap(ctx, name);
+            let _ = st.borrow_mut().store.remove_account(&id);
+        }
+
+        // contacts off: on with a tap, while it looks, not found, found
+        let id = account("Fastmail", "ada@example.org", Some(&cals), None);
+        let (cal, con) = (key("calendar", &id), key("contacts", &id));
+        page(ctx, &id);
+        snap(ctx, "contacts-off");
+        // no vault here, so no password to look with: it says so
+        tap(ctx, &con);
+        check("on without a password: it stays off and says why", is(&id) == Some((true, false)) && row(&con).is_some_and(|r| !r.on && !r.fault.is_empty()));
+        snap(ctx, "contacts-no-password");
+        let n = ctl_accounts::look_begins(ui, &id, Part::Contacts).unwrap();
+        check("the switch is on while it looks", row(&con).is_some_and(|r| r.on && r.busy) && is(&id) == Some((true, false)));
+        snap(ctx, "contacts-looking");
+        check("one look at a time", ctl_accounts::look_begins(ui, &id, Part::Calendar).is_none());
+        // the note under it makes the row higher: the tap knows
+        tap(ctx, &con);
+        check("a tap while it looks: off again", row(&con).is_some_and(|r| !r.on));
+        ctl_accounts::looked(n, Ok(books.clone()));
+        check("the late answer does nothing", is(&id) == Some((true, false)) && st.borrow().store.data.books.is_empty());
+        let n = ctl_accounts::look_begins(ui, &id, Part::Contacts).unwrap();
+        ctl_accounts::looked(n, Err("The server did not answer".into()));
+        check("nothing found: it stays off", is(&id) == Some((true, false)));
+        snap(ctx, "contacts-look-failed");
+        let n = ctl_accounts::look_begins(ui, &id, Part::Contacts).unwrap();
+        ctl_accounts::looked(n, Ok(books.clone()));
+        check("found: contacts are on", is(&id) == Some((true, true)) && row(&con).is_some_and(|r| r.on));
+        // its first sync had no password either
+        edit(&id, &|a| { a.card_sync = a.last_sync; a.error.clear() });
+        ctl_settings::refresh(ui);
+        scroll(ctx, 4000.0);
+        snap(ctx, "both-on");
+        scroll(ctx, -4000.0);
+        snap(ctx, "books");
+        // sideways they are above that
+        scroll(ctx, 4000.0);
+        scroll(ctx, if wide { -430.0 } else { -200.0 });
+        snap(ctx, "books-list");
+        // the read only one started hidden
+        let hidden = st.borrow().store.data.books.iter().find(|b| !b.shown).map(|b| (b.id.clone(), b.writable));
+        check("the read only address book starts hidden", hidden.as_ref().is_some_and(|b| !b.1));
+        let hidden = format!("acc:book:{}", hidden.unwrap().0);
+        tap(ctx, &hidden);
+        check("a tap shows it", row(&hidden).is_some_and(|r| r.on) && st.borrow().store.data.books.iter().all(|b| b.shown));
+        tap(ctx, &hidden);
+        check("and hides it", row(&hidden).is_some_and(|r| !r.on));
+
+        // errors, one and both
+        edit(&id, &|a| { a.error.clear(); a.card_error = "The server did not answer".into() });
+        page(ctx, &id);
+        snap(ctx, "one-error");
+        edit(&id, &|a| a.error = "Wrong username or password".into());
+        page(ctx, &id);
+        snap(ctx, "both-errors");
+        set.invoke_back();
+        snap(ctx, "list-both-errors");
+        edit(&id, &|a| { a.error.clear(); a.card_error.clear() });
+        // the network permission of Phone
+        perms::set("phone", "net", false);
+        page(ctx, &id);
+        snap(ctx, "no-permission");
+        perms::set("phone", "net", true);
+        ctl_caldav::hold(&id, &ctl_caldav::PARTS);
+        page(ctx, &id);
+        snap(ctx, "syncing");
+        if wide {
+            scroll(ctx, -200.0);
+            snap(ctx, "syncing-wheel");
+        }
+        // a new password that one part did not take
+        set.invoke_row_clicked(format!("act:accpass:{id}").into());
+        ctx.advance(600);
+        check("the sheet for the password is open", set.get_acc_open());
+        ctl_accounts::show_changed(ui, &[(Part::Contacts, "The server did not answer".into())]);
+        check("it is closed after the change", !set.get_acc_open());
+        wait_for("Password changed");
+        ctx.advance(500);
+        check("it says which part did not take it", ui.global::<Shell>().get_toast().contains("Contacts: The server") || std::env::var("CHEIP_LANG").is_ok());
+        ctx.shot(&format!("password-changed{tail}"));
+
+        // the questions: changes of both wait
+        {
+            let mut s = st.borrow_mut();
+            let c = s.store.data.account_cals.iter().find(|c| c.account == id).unwrap().id.clone();
+            let b = s.store.data.books.iter().find(|b| b.account == id).unwrap().id.clone();
+            for n in 1..3 {
+                s.store.queue(Pending { cal: c.clone(), href: format!("https://dav.example.org/cal/Home/{n}.ics"), op: "put".into(), ..Default::default() });
+            }
+            s.store.data.card_changes.push(CardChange { seq: 900, contact: 900, book: b.clone(), op: "delete".into(), ..Default::default() });
+            for (n, name) in ["Ada Lovelace", "Grace Hopper", long, "Alan Turing", "Mary Somerville"].iter().enumerate() {
+                let contact = 901 + n as i64;
+                s.store.data.contacts.push(Contact { id: contact, going: b.clone(), ..Contact::new(name, vec![PhoneNumber::new("+39 333 555 0100", "mobile")]) });
+                s.store.data.card_changes.push(CardChange { seq: contact, contact, book: b.clone(), op: "put".into(), is_new: true, ..Default::default() });
+            }
+        }
+        page(ctx, &id);
+        set.invoke_row_clicked(format!("act:accask:{id}").into());
+        snap(ctx, "ask-remove");
+        set.invoke_acc_close();
+        ctx.advance(300);
+        tap(ctx, &cal);
+        check("calendar off asks first", !set.get_acc_ask_id().is_empty() && is(&id) == Some((true, true)));
+        snap(ctx, "ask-calendar-off");
+        ui.invoke_hw_back();
+        ctx.advance(300);
+        check("back closes the question, not the page", set.get_acc_ask_id().is_empty() && row(&cal).is_some_and(|r| r.on));
+        tap(ctx, &con);
+        check("contacts off asks first", !set.get_acc_ask_id().is_empty() && is(&id) == Some((true, true)));
+        snap(ctx, "ask-contacts-off");
+        set.invoke_turn_off_part(set.get_acc_ask_id());
+        check("turned off, and nothing waits for it", is(&id) == Some((true, false)) && st.borrow().store.data.card_changes.is_empty() && st.borrow().store.data.books.is_empty());
+        check("those the server did not have are the phone's own", st.borrow().store.data.contacts.iter().filter(|c| c.id > 900 && c.going.is_empty()).count() == 5);
+        wait_for("Ada Lovelace");
+        ctx.advance(500);
+        let told = ui.global::<Shell>().get_toast();
+        check("three of their names are told", told.contains("Ada Lovelace") && told.contains(long) && !told.contains("Alan Turing"));
+        ctx.shot(&format!("contacts-back{tail}"));
+        st.borrow_mut().store.data.contacts.retain(|c| c.id < 900);
+        st.borrow_mut().store.data.pending.clear();
+        scroll(ctx, 4000.0);
+        tap(ctx, &cal);
+        check("nothing waits: off at once", set.get_acc_ask_id().is_empty() && is(&id) == Some((false, false)));
+        check("no Sync now for an account that is not used", row(&format!("act:accsync:{id}")).is_none());
+        scroll(ctx, 4000.0);
+        snap(ctx, "not-used");
+        // without the Calendar app its switch does not go on
+        controller::REMOVED.lock().unwrap().push("calendar".into());
+        page(ctx, &id);
+        tap(ctx, &cal);
+        check("no Calendar app: its switch stays off", row(&cal).is_some_and(|r| r.kind == 9 && !r.on && !r.subtitle.is_empty()) && is(&id) == Some((false, false)));
+        set.invoke_row_toggled(cal.as_str().into(), true);
+        check("nor by another way", is(&id) == Some((false, false)) && row(&cal).is_some_and(|r| !r.on && !r.busy));
+        snap(ctx, "no-calendar-app");
+        controller::REMOVED.lock().unwrap().retain(|a| a != "calendar");
+        let _ = st.borrow_mut().store.remove_account(&id);
+        let id = account(long, &format!("{long}@example.org"), Some(&cals), Some(&books));
+        page(ctx, &id);
+        snap(ctx, "long-names");
+        set.invoke_row_clicked(format!("act:accask:{id}").into());
+        snap(ctx, "ask-remove-long");
+        set.invoke_acc_close();
+        // the most it can say at once: sideways it scrolls to its buttons
+        {
+            let mut s = st.borrow_mut();
+            let c = s.store.data.account_cals.iter().find(|c| c.account == id).unwrap().id.clone();
+            let b = s.store.data.books.iter().find(|b| b.account == id).unwrap().id.clone();
+            s.store.queue(Pending { cal: c.clone(), href: "lost".into(), op: "put".into(), ..Default::default() });
+            s.store.data.card_changes.push(CardChange { seq: 900, contact: 900, book: b.clone(), op: "delete".into(), ..Default::default() });
+            for (n, tried) in [(1, false), (2, true)] {
+                let e = s.store.add_event_full("2030-01-01", "09:00", "New", 0);
+                let e = s.store.data.events.iter_mut().find(|x| x.id == e).unwrap();
+                (e.cal, e.href) = (c.clone(), format!("new{n}"));
+                s.store.queue(Pending { cal: c.clone(), href: format!("new{n}"), op: "put".into(), own: true, is_new: true, tried, ..Default::default() });
+                let contact = 900 + n;
+                s.store.data.contacts.push(Contact { id: contact, going: b.clone(), ..Contact::new("New", vec![]) });
+                s.store.data.card_changes.push(CardChange { seq: contact, contact, book: b.clone(), op: "put".into(), is_new: true, sent: if tried { vec![Sent::Delete] } else { vec![] }, ..Default::default() });
+            }
+        }
+        set.invoke_row_clicked(format!("act:accask:{id}").into());
+        check("it names all that waits", set.get_acc_ask_text().split_once("\n\n").is_some_and(|t| t.1.lines().count() == 6));
+        snap(ctx, "ask-remove-most");
+        window.dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(w / 2.0, h / 2.0), delta_x: 0.0, delta_y: -400.0 });
+        snap(ctx, "ask-remove-most-end");
+        set.invoke_remove_account(id.as_str().into());
+        check("removed, and the new ones are the phone's own", is(&id).is_none() && st.borrow().store.data.contacts.iter().filter(|c| c.id > 900 && c.going.is_empty()).count() == 2);
+        st.borrow_mut().store.data.contacts.retain(|c| c.id < 900);
+        st.borrow_mut().store.data.events.retain(|e| e.title != "New");
+        let id = account(long, &format!("{long}@example.org"), Some(&cals), Some(&books));
+        page(ctx, &id);
+        set.invoke_back();
+        snap(ctx, "list-long");
+        let _ = st.borrow_mut().store.remove_account(&id);
+    }
+    ui.global::<Style>().invoke_set_theme(0);
+}
+
+/// Accounts in the Calendar: their events, the event sheet with its
+/// calendars, a series read only, and the switches in Other calendars
+fn calendar_account_shots(ctx: &mut Ctx, ui: &AppWindow, st: &controller::Shared) {
+    use cheip_shell::{caldav::RemoteCal, ics::IcsEvent, store::Account};
+    let window = ctx.window.clone();
+    let tap = |ctx: &Ctx, x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        window.dispatch_event(WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Left });
+        // a list that scrolls waits to see if it is a drag
+        ctx.advance(200);
+        window.dispatch_event(WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Left });
+    };
+    let add = |label: &str, user: &str, cals: &[(&str, bool, &str)]| {
+        let mut s = st.borrow_mut();
+        let id = s.store.add_account(Account { kind: "caldav".into(), label: label.into(), user: user.into(), server: "https://dav.example.org/".into(), cal: true, ..Default::default() });
+        let cals: Vec<RemoteCal> = cals.iter().map(|(n, w, c)| RemoteCal { href: format!("https://dav.example.org/{id}/{n}/"), name: n.to_string(), writable: *w, color: c.to_string(), ..Default::default() }).collect();
+        let _ = s.store.set_account_cals(&id, &cals);
+        let ids: Vec<String> = s.store.data.account_cals.iter().filter(|c| c.account == id).map(|c| c.id.clone()).collect();
+        ids
+    };
+    let ev = |n: &str, date: &str, time: &str, end: &str, title: &str, place: &str, repeats: bool| {
+        (format!("https://dav.example.org/{n}{date}.ics"), IcsEvent { uid: n.into(), date: date.into(), time: time.into(), end: end.into(), title: title.into(), place: place.into(), alarm: (n == "lunch").then_some(30), repeats, ..Default::default() })
+    };
+    // no account and no link yet
+    let links = std::mem::take(&mut st.borrow_mut().store.data.cal_links);
+    ui.global::<Cal>().set_import_open(false);
+    ui.global::<Cal>().invoke_open_links();
+    ctx.advance(800);
+    ctx.shot("other-calendars-empty");
+    st.borrow_mut().store.data.cal_links = links;
+    let cals = add("Fastmail", "ada@example.org", &[("Personal", true, "#3a86ff"), ("Team", false, "#e76f51")]);
+    {
+        let mut s = st.borrow_mut();
+        let mut own = vec![ev("lunch", "2027-03-10", "12:30", "13:30", "Lunch with Grace", "Riverside Cafe", false)];
+        own.extend(["2027-03-10", "2027-03-17", "2027-03-24"].map(|d| ev("yoga", d, "08:00", "09:00", "Yoga", "", true)));
+        s.store.set_account_events(&cals[0], &own);
+        s.store.set_account_events(&cals[1], &[ev("review", "2027-03-10", "15:00", "16:00", "Quarterly review", "Room 2", false)]);
+        controller::push_calendar(ui, &s);
+    }
+    let cal = ui.global::<Cal>();
+    let sz = ui.window().size().to_logical(ui.window().scale_factor());
+    // the card number `n` of the day
+    let card = |ctx: &Ctx, n: f32| {
+        if sz.width > sz.height {
+            tap(ctx, sz.width * 0.55 + 100.0, 76.0 + 50.0 + 36.0 + n * 80.0);
+        } else {
+            let rows = ui.global::<Cal>().get_cells().iter().map(|c| c.row).max().unwrap_or(4) + 1;
+            tap(ctx, 180.0, 124.0 + rows as f32 * 46.0 + 10.0 + 50.0 + 36.0 + n * 80.0);
+        }
+    };
+    cal.set_links_open(false);
+    cal.invoke_today();
+    (0..4).for_each(|_| cal.invoke_next_month());
+    cal.invoke_select(10);
+    for (theme, tail) in [(0, ""), (1, "-light")] {
+        ui.global::<Style>().invoke_set_theme(theme);
+        let snap = |ctx: &mut Ctx, name: &str| {
+            ctx.advance(800);
+            ctx.shot(&format!("{name}{tail}"));
+        };
+        snap(ctx, "calendar-account");
+        card(ctx, 1.0);
+        snap(ctx, "calendar-editor");
+        cal.set_choosing(true);
+        snap(ctx, "calendar-editor-picker");
+        cal.set_choosing(false);
+        ctx.advance(400);
+        // the title written in: the keyboard is open
+        let sheet = 396.0 + if sz.width >= 600.0 { 0.0 } else { 68.0 };
+        tap(ctx, 120.0, sz.height - f32::min(sheet, sz.height - 40.0) + 114.0);
+        snap(ctx, "calendar-editor-keyboard");
+        cal.set_editing(-2);
+        window.dispatch_event(WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+        snap(ctx, "calendar-editor-closed");
+        card(ctx, 0.0);
+        snap(ctx, "calendar-repeating-view");
+        cal.set_viewing(false);
+        cal.invoke_open_links();
+        snap(ctx, "other-calendars-accounts");
+        cal.set_links_open(false);
+    }
+    // more accounts: the same names again, long ones, no colour
+    let more = add("cloud.example.org", "ada", &[("Personal", true, ""), ("School holidays and trips of the whole family", true, "#ffd60a"), ("Birthdays", true, "#101010"), ("Work", true, "#f5f5f5"), ("Garden", true, "#2a9d8f"), ("Music", true, "#8338ec")]);
+    {
+        let mut s = st.borrow_mut();
+        s.store.set_account_events(&more[0], &[ev("call", "2027-03-10", "07:45", "08:00", "Call the dentist", "", false)]);
+        s.store.set_account_events(&more[1], &[ev("trip", "2027-03-10", "07:30", "16:00", "Museum trip", "City museum", false)]);
+        controller::push_calendar(ui, &s);
+    }
+    for (theme, tail) in [(1, "-light"), (0, "")] {
+        ui.global::<Style>().invoke_set_theme(theme);
+        let snap = |ctx: &mut Ctx, name: &str| {
+            ctx.advance(800);
+            ctx.shot(&format!("{name}{tail}"));
+        };
+        snap(ctx, "calendar-two-accounts");
+        card(ctx, 0.0);
+        snap(ctx, "calendar-editor-long-name");
+        cal.set_choosing(true);
+        snap(ctx, "calendar-picker-many");
+        cal.set_choosing(false);
+        cal.set_editing(-2);
+        cal.invoke_open_links();
+        snap(ctx, "other-calendars-many");
+        cal.set_links_open(false);
+    }
+    // two calendars off: their events go
+    cal.invoke_set_shown(cals[0].as_str().into(), false);
+    cal.invoke_set_shown(more[1].as_str().into(), false);
+    ctx.advance(800);
+    ctx.shot("calendar-hidden");
+    cal.invoke_open_links();
+    ctx.advance(800);
+    ctx.shot("other-calendars-hidden");
+    cal.invoke_open_accounts();
+    ctx.advance(1200);
+    ctx.shot("calendar-to-settings");
+}
+
+/// Contacts of an account in the Phone app: the list, the sheets, the form
+/// with "Saved in" and its picker, and what is left when a sync takes the
+/// contact away. Taps as a finger would; each CHECK line says if it did
+/// what it should
+fn phone_account_shots(ctx: &mut Ctx, ui: &AppWindow, st: &controller::Shared) {
+    use cheip_shell::{caldav::{RemoteCal, SyncOut}, ctl_comm, store::{Account, PhoneNumber}, vcard};
+    let window = ctx.window.clone();
+    let press = |ctx: &Ctx, x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        window.dispatch_event(WindowEvent::PointerPressed { position, button: slint::platform::PointerEventButton::Left });
+        // a list that scrolls waits to see if it is a drag
+        ctx.advance(200);
+        window.dispatch_event(WindowEvent::PointerReleased { position, button: slint::platform::PointerEventButton::Left });
+        ctx.advance(700);
+    };
+    let (w, h) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+    let land = w > h;
+    let (cx, top) = if land { (88.0, 72.0) } else { (0.0, 96.0) };
+    let p = ui.global::<Phone>();
+    let account = |label: &str, books: &[(&str, bool)]| -> Vec<String> {
+        let mut s = st.borrow_mut();
+        let id = s.store.add_account(Account { kind: "caldav".into(), label: label.into(), user: "ada@example.org".into(), server: "https://dav.example.org/".into(), contacts: true, ..Default::default() });
+        let list: Vec<RemoteCal> = books.iter().map(|(n, w)| RemoteCal { href: format!("https://dav.example.org/{id}/{n}/"), name: n.to_string(), writable: *w, ..Default::default() }).collect();
+        s.store.set_books(&id, &list);
+        s.store.data.books.iter_mut().for_each(|b| b.shown = true);
+        s.store.data.books.iter().filter(|b| b.account == id).map(|b| b.id.clone()).collect()
+    };
+    let bring = |book: &str, people: &[(&str, &[(&str, &str)])]| {
+        let mut s = st.borrow_mut();
+        let cards = people.iter().map(|(name, numbers)| {
+            let shown = vcard::Shown { name: name.to_string(), numbers: numbers.iter().map(|(n, l)| PhoneNumber::new(n, l)).collect() };
+            let slug: String = name.bytes().map(|b| format!("{b:02x}")).collect();
+            (format!("https://dav.example.org/{book}/{slug}.vcf"), "e".to_string(), vcard::write_card(&format!("{book}-{slug}"), &shown))
+        });
+        s.store.take_cards(book, &SyncOut { fetched: cards.collect(), ..Default::default() });
+        ctl_comm::push(ui, &s);
+    };
+    let id = |name: &str| st.borrow().store.people().find(|c| c.name == name).map_or(0, |c| c.id as i32);
+    let sheet = |name: &str| {
+        p.set_sheet(p.invoke_lookup(id(name), "".into()));
+        p.set_sheet_open(true);
+    };
+    let book_of = |name: &str| st.borrow().store.people().find(|c| c.name == name).map(|c| c.book.to_string());
+
+    // no account: the form as it always was
+    p.invoke_form_start(0, "".into());
+    ctx.advance(800);
+    ctx.shot("form-no-account");
+    check("no account: no place in the form", !p.get_form_place());
+    p.set_adding(false);
+
+    let books = account("Fastmail", &[("Personal", true), ("Company", false)]);
+    let many: Vec<(String, &str)> = (1..=12).map(|i| (format!("+39 02 5550 {i:04}"), ["mobile", "home", "work", "other"][i % 4])).collect();
+    let many: Vec<(&str, &str)> = many.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+    let long = "Wolfeschlegelsteinhausenbergerdorffwelchevoralternwarengewis";
+    bring(&books[0], &[
+        ("Ada Lovelace", &[("+39 333 555 0101", "mobile"), ("02 555 0102", "work")]),
+        ("Grace Hopper", &[("+1 212 555 0103", "mobile")]),
+        (long, &[("+49 30 5550104", "work")]),
+        ("ليلى الحداد", &[("+961 1 555 010", "mobile")]),
+        ("Switchboard", &many),
+    ]);
+    bring(&books[1], &[("Reception", &[("+39 02 555 0100", "work")])]);
+
+    for (theme, tail) in [(0, ""), (1, "-light")] {
+        ui.global::<Style>().invoke_set_theme(theme);
+        let snap = |ctx: &mut Ctx, name: &str| {
+            ctx.advance(800);
+            ctx.shot(&format!("{name}{tail}"));
+        };
+        snap(ctx, "list");
+        for (who, name) in [("Grace Hopper", "sheet-account"), ("Reception", "sheet-read-only"), ("Andrea", "sheet-phone"), ("Ada Lovelace", "sheet-two-numbers"), (long, "sheet-long-name"), ("Switchboard", "sheet-12-numbers")] {
+            sheet(who);
+            snap(ctx, name);
+            p.set_sheet_open(false);
+            ctx.advance(400);
+        }
+        p.invoke_form_start(0, "".into());
+        snap(ctx, "form-new");
+        p.set_book_choosing(true);
+        snap(ctx, "form-picker");
+        p.set_book_choosing(false);
+        p.invoke_form_start(id("Grace Hopper"), "".into());
+        snap(ctx, "form-account");
+        p.invoke_form_start(id("Andrea"), "".into());
+        snap(ctx, "form-phone");
+        // sideways the place is under the edge
+        window.dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(w / 2.0, h - 60.0), delta_x: 0.0, delta_y: -900.0 });
+        snap(ctx, "form-phone-end");
+        p.set_adding(false);
+        ctx.advance(400);
+    }
+    ui.global::<Style>().invoke_set_theme(0);
+
+    // the taps. The first row is Marco, the favourite
+    press(ctx, cx + (w - cx) / 2.0, top + 84.0);
+    check("a tap opens the sheet", p.get_sheet_open() && p.get_sheet().name == "Marco");
+    ui.invoke_hw_back();
+    ctx.advance(500);
+    check("back closes the sheet", !p.get_sheet_open() && ui.global::<Shell>().get_app_open());
+    // an account's contact with one number: its sheet is 404 high
+    let sheet_top = h - 404.0f32.min(h - 40.0);
+    let action = |n: f32| (12.0 + (w - 24.0) * (n * 2.0 + 1.0) / 10.0, sheet_top + 218.0 + 24.0);
+    let star = |name: &str| st.borrow().store.people().any(|c| c.name == name && c.favorite);
+    sheet("Grace Hopper");
+    ctx.advance(800);
+    press(ctx, action(2.0).0, action(2.0).1);
+    check("star: on, in the store and in the sheet", star("Grace Hopper") && p.get_sheet().favorite);
+    check("star: nothing waits to be sent", st.borrow().store.data.card_changes.is_empty());
+    ctx.shot("tap-star");
+    press(ctx, action(3.0).0, action(3.0).1);
+    check("edit opens the form", p.get_adding() && p.get_form_name() == "Grace Hopper" && !p.get_sheet_open());
+    check("in an account the place cannot be chosen", p.get_form_place() && !p.get_form_movable());
+    press(ctx, w - 50.0, 56.0);
+    check("save without a change sends nothing", !p.get_adding() && st.borrow().store.data.card_changes.is_empty());
+
+    // a contact of the phone moves with the picker, and only on Save
+    p.invoke_form_start(id("Andrea"), "".into());
+    ctx.advance(800);
+    if land {
+        p.set_book_choosing(true);
+        ctx.advance(700);
+    } else {
+        press(ctx, w / 2.0, 204.0 + 3.0 * 64.0 + 44.0 + 12.0 + 30.0);
+    }
+    check("the row opens the picker", p.get_book_choosing());
+    ui.invoke_hw_back();
+    ctx.advance(500);
+    check("back closes the picker, not the form", !p.get_book_choosing() && p.get_adding());
+    p.set_book_choosing(true);
+    ctx.advance(700);
+    let n = p.get_form_books().row_count() as f32;
+    press(ctx, w / 2.0, h - (84.0 + n * 64.0).min(h - 40.0) + 68.0 + 64.0 + 32.0);
+    check("a tap picks the address book", !p.get_book_choosing() && p.get_form_book().id == books[0].as_str());
+    check("the choice alone moves nothing", book_of("Andrea").as_deref() == Some(""));
+    ctx.shot("tap-picked");
+    press(ctx, w - 50.0, 56.0);
+    check("save moves it", !p.get_adding() && book_of("Andrea").as_deref() == Some(books[0].as_str()));
+    // back leaves the form
+    p.invoke_form_start(0, "".into());
+    p.set_country_picking(true);
+    ctx.advance(500);
+    ui.invoke_hw_back();
+    check("back closes the countries first", !p.get_country_picking() && p.get_adding());
+    ui.invoke_hw_back();
+    check("back closes the form", !p.get_adding() && ui.global::<Shell>().get_app_open());
+    ctx.advance(500);
+
+    // the book of a new contact goes, and then this phone is chosen by hand:
+    // the next one starts there
+    p.invoke_form_start(0, "+39 333 555 0199".into());
+    p.set_form_book(p.get_form_books().row_data(1).unwrap());
+    st.borrow_mut().store.data.books[0].shown = false;
+    ctl_comm::push(ui, &st.borrow());
+    st.borrow_mut().store.data.books[0].shown = true;
+    ctl_comm::push(ui, &st.borrow());
+    check("without its book the form falls back to this phone", p.get_adding() && p.get_form_book().id.is_empty());
+    p.set_book_choosing(true);
+    ctx.advance(700);
+    let n = p.get_form_books().row_count() as f32;
+    press(ctx, w / 2.0, h - (84.0 + n * 64.0).min(h - 40.0) + 68.0 + 32.0);
+    check("a tap picks this phone", !p.get_book_choosing() && p.get_form_book().id.is_empty());
+    check("that is remembered", p.invoke_save_contact(0, "Fay".into()) && st.borrow().store.data.prefs.get("phone_book").is_some_and(String::is_empty));
+    p.set_adding(false);
+    {
+        let fay = id("Fay");
+        let mut s = st.borrow_mut();
+        s.store.remove_person(fay.into());
+        s.store.data.prefs.remove("phone_book");
+        ctl_comm::push(ui, &s);
+    }
+    ctx.advance(500);
+
+    // delete: asks, then the contact goes
+    sheet("Grace Hopper");
+    ctx.advance(800);
+    if land {
+        window.dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(w / 2.0, h - 60.0), delta_x: 0.0, delta_y: -400.0 });
+        ctx.advance(300);
+    }
+    let y = if land { h - 404.0 + 314.0 + 26.0 } else { sheet_top + 314.0 + 26.0 };
+    press(ctx, w / 2.0, y);
+    ctx.shot("tap-delete-ask");
+    check("delete asks first", id("Grace Hopper") != 0);
+    press(ctx, w * 0.75, y);
+    check("delete", id("Grace Hopper") == 0 && !p.get_sheet_open() && st.borrow().store.data.card_changes.iter().any(|c| c.is_delete()));
+
+    // a sync while a sheet or the form is open
+    sheet("Reception");
+    ctx.advance(500);
+    let (ada, desk) = (id("Ada Lovelace"), id("Reception"));
+    let gone = |book: &str, id: i32| {
+        let mut s = st.borrow_mut();
+        let href = s.store.cards.contacts.iter().find(|c| c.id == i64::from(id)).unwrap().href.clone();
+        s.store.take_cards(book, &SyncOut { removed: vec![href], ..Default::default() });
+        ctl_comm::push(ui, &s);
+    };
+    gone(&books[1], desk);
+    check("the sheet closes when its contact goes", !p.get_sheet_open());
+    p.invoke_form_start(ada, "".into());
+    ctx.advance(600);
+    gone(&books[0], ada);
+    check("the form stays when its contact goes", p.get_adding() && p.get_form_id() == ada);
+    press(ctx, w - 50.0, 56.0);
+    check("save adds nothing by itself", p.get_adding() && p.get_form_id() == 0 && id("Ada Lovelace") == 0);
+    ctx.shot("form-contact-gone");
+    ctx.advance(3200);
+    press(ctx, w - 50.0, 56.0);
+    check("a second save adds it as a new one", !p.get_adding() && id("Ada Lovelace") != 0);
+
+    // more places than fit, with long names
+    account("cloud.example.org", &[(long, true), ("Family", true), ("Football club", true), ("Work", true), ("", true), ("School", true), ("Neighbours", true)]);
+    p.invoke_form_start(0, "".into());
+    ctx.advance(600);
+    let last = p.get_form_books().row_data(2).unwrap();
+    p.set_form_book(last);
+    ctx.advance(300);
+    ctx.shot("form-long-book");
+    p.set_book_choosing(true);
+    ctx.advance(800);
+    ctx.shot("form-picker-many");
+    p.set_book_choosing(false);
+    p.set_adding(false);
+
+    // the longest name in the line that says it is read only
+    st.borrow_mut().store.data.books.iter_mut().filter(|b| b.name == long).for_each(|b| b.writable = false);
+    let long_book = st.borrow().store.data.books.iter().find(|b| b.name == long).unwrap().id.clone();
+    bring(&long_book, &[("Front desk", &[("+39 02 555 0199", "work")])]);
+    sheet("Front desk");
+    ctx.advance(800);
+    ctx.shot("sheet-read-only-long");
+    p.set_sheet_open(false);
+    ctx.advance(500);
+
+    // the app is closed: nothing is drawn for it until it opens again
+    let shell = ui.global::<Shell>();
+    shell.invoke_close_app();
+    ctx.advance(900);
+    let had = p.get_contacts().row_count();
+    bring(&books[0], &[("Closed", &[("+39 347 556 7788", "mobile")])]);
+    check("closed: a sync does not build the list", p.get_contacts().row_count() == had);
+    shell.invoke_open_app("phone".into(), 152.0, 300.0, 56.0);
+    ctx.advance(1200);
+    let same = |ui: &AppWindow| {
+        let s = st.borrow();
+        ui.global::<Phone>().get_recents().iter().all(|r| s.store.contact_name(&r.number).map_or(!r.known, |n| r.known && r.name == n.as_str()))
+    };
+    check("opened: the list is there", p.get_contacts().iter().any(|c| c.name == "Closed"));
+    check("opened: the names in Recents are right", p.get_recents().row_count() > 0 && same(ui));
+    bring(&books[0], &[("Aa closing", &[("+39 340 77", "mobile")])]);
+    check("open: a sync shows at once", p.get_contacts().iter().any(|c| c.name == "Aa closing"));
+    // closed and opened again before the window is gone
+    shell.invoke_close_app();
+    ctx.advance(60);
+    bring(&books[0], &[("Quick", &[("+39 340 78", "mobile")])]);
+    shell.invoke_open_app("phone".into(), 152.0, 300.0, 56.0);
+    ctx.advance(1200);
+    check("opened again while it closes: the list is there", p.get_contacts().iter().any(|c| c.name == "Quick"));
+    // the same with the screen off
+    shell.set_screen_off(true);
+    ctx.advance(300);
+    bring(&books[0], &[("Night", &[("+39 340 79", "mobile")])]);
+    let there = |name: &str| p.get_contacts().iter().any(|c| c.name == name);
+    check("screen off: a sync does not build the list", !there("Night"));
+    shell.set_screen_off(false);
+    ctx.advance(600);
+    check("screen on again: the list is there", there("Night"));
+    p.set_tab(2);
+    ctx.advance(400);
+
+    // thousands
+    let names: Vec<String> = (0..2000).map(|i| format!("{}{} {i:04}", (b'A' + (i % 26) as u8) as char, ["nna", "oris", "mil"][i % 3])).collect();
+    let numbers: Vec<String> = (0..2000).map(|i| format!("+39 340 {i:07}")).collect();
+    let row: Vec<[(&str, &str); 1]> = numbers.iter().map(|n| [(n.as_str(), "mobile")]).collect();
+    let people: Vec<(&str, &[(&str, &str)])> = names.iter().zip(&row).map(|(n, r)| (n.as_str(), &r[..])).collect();
+    p.set_tab(0);
+    ctx.advance(400);
+    bring(&books[0], &people);
+    let t = std::time::Instant::now();
+    ctl_comm::push_phone(ui, &st.borrow());
+    println!("PHONE {} contacts, pushed again in {:.0} ms on this PC", p.get_contacts().row_count(), t.elapsed().as_secs_f64() * 1000.0);
+    let t = std::time::Instant::now();
+    p.set_tab(2);
+    ctx.advance(16);
+    println!("PHONE list opened in {:.0} ms on this PC", t.elapsed().as_secs_f64() * 1000.0);
+    let scroll = |ctx: &Ctx, by: f32| {
+        window.dispatch_event(WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(cx + 100.0, top + 100.0), delta_x: 0.0, delta_y: by });
+        ctx.advance(300);
+    };
+    scroll(ctx, -30000.0);
+    ctx.shot("many-middle");
+    // a sync changes the list: it stays where it was
+    let under = |ctx: &Ctx| {
+        press(ctx, cx + 100.0, top + 200.0);
+        let name = p.get_sheet().name.to_string();
+        let open = p.get_sheet_open();
+        p.set_sheet_open(false);
+        ctx.advance(500);
+        if open { name } else { String::new() }
+    };
+    let before = under(ctx);
+    bring(&books[0], &[("Zz last", &[("+39 340 9", "mobile")])]);
+    ctx.advance(300);
+    check("the list stays when a contact comes at the end", !before.is_empty() && under(ctx) == before);
+    bring(&books[0], &[("Aaron first", &[("+39 340 8", "mobile")])]);
+    ctx.advance(300);
+    check("the list stays when a contact comes at the top", under(ctx) == before);
+    p.invoke_toggle_favorite(id("Zz last"));
+    ctx.advance(300);
+    check("the list stays when a star moves a contact", star("Zz last") && under(ctx) == before);
+    p.invoke_toggle_favorite(id("Zz last"));
+    ctx.advance(300);
+    check("and when the star goes", !star("Zz last") && under(ctx) == before);
+    ctx.shot("many-middle-synced");
+    (0..12).for_each(|_| scroll(ctx, -30000.0));
+    ctx.shot("many-end");
+    (0..12).for_each(|_| scroll(ctx, 30000.0));
+    ctx.shot("many-top");
+
+    // "Erase all data" in Settings, then back here
+    check("before the erase the lists are full", p.get_contacts().row_count() > 2000 && p.get_recents().row_count() > 0 && ui.global::<Msg>().get_threads().row_count() > 0);
+    shell.invoke_close_app();
+    ctx.advance(900);
+    shell.invoke_open_app("settings".into(), 152.0, 300.0, 56.0);
+    ctx.advance(900);
+    (0..2).for_each(|_| ui.global::<Settings>().invoke_row_clicked("act:erase".into()));
+    check("erased: the messages go at once", ui.global::<Msg>().get_threads().row_count() == 0);
+    shell.invoke_close_app();
+    ctx.advance(900);
+    shell.invoke_open_app("phone".into(), 152.0, 300.0, 56.0);
+    ctx.advance(1200);
+    // another app was here: this one is made when it is drawn, at its place
+    ctx.advance(300);
+    check("erased: no contact and no call is listed", p.get_contacts().row_count() == 0 && p.get_recents().row_count() == 0);
+    ctx.shot("list-erased");
+}
+
 fn main() {
+    pictures();
+    let wrong = WRONG.load(std::sync::atomic::Ordering::Relaxed);
+    if wrong > 0 {
+        eprintln!("{wrong} checks failed");
+        std::process::exit(1);
+    }
+}
+
+fn pictures() {
     let out = std::env::args().nth(1).unwrap_or_else(|| "screens".into());
     std::fs::create_dir_all(&out).unwrap();
     for e in std::fs::read_dir(&out).unwrap().flatten() {
@@ -222,6 +1073,22 @@ fn main() {
         if let Ok(l) = std::env::var("CHEIP_LANG") {
             cheip_shell::i18n::set(&l);
         }
+        {
+            // calendar accounts: one that works, one that does not
+            use cheip_shell::{caldav::RemoteCal, store::Account};
+            let mut s = st.borrow_mut();
+            for (label, user, server, error, cals) in [
+                ("Fastmail", "ada@fastmail.com", "https://caldav.fastmail.com/", "", &[("Personal", true), ("Team", false)][..]),
+                ("cloud.example.org", "ada", "https://cloud.example.org/", "Wrong username or password", &[("Home", true)][..]),
+            ] {
+                let last_sync = chrono::Local::now().timestamp();
+                let id = s.store.add_account(Account { kind: "caldav".into(), label: label.into(), user: user.into(), server: server.into(), error: error.into(), last_sync, cal: true, ..Default::default() });
+                let cals: Vec<RemoteCal> = cals.iter().map(|(n, w)| RemoteCal { href: format!("{server}{n}/"), name: n.to_string(), writable: *w, ..Default::default() }).collect();
+                let _ = s.store.set_account_cals(&id, &cals);
+            }
+            let cal = s.store.data.account_cals[0].id.clone();
+            s.store.queue(cheip_shell::store::Pending { cal, href: "https://caldav.fastmail.com/Personal/1.ics".into(), op: "put".into(), ..Default::default() });
+        }
         let t0 = std::time::Instant::now();
         open("settings");
         ctx.advance(16);
@@ -233,10 +1100,14 @@ fn main() {
         ctx.advance(120);
         ctx.shot("settings-sliding");
         ctx.advance(600);
-        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "network,wifi,devices,apps,apps_all,notifications,battery,storage,sound,display,nightlight,style,a11y,security,lockscreen,location,android,system,gestures,keyboard,datetime,update,reset,developer,about".into()).split(',') {
+        for p in std::env::var("CHEIP_PAGES").unwrap_or_else(|_| "network,wifi,devices,apps,apps_all,notifications,battery,storage,sound,display,nightlight,style,a11y,security,lockscreen,accounts,location,android,system,gestures,keyboard,datetime,update,reset,developer,about".into()).split(',') {
             set.invoke_open_page(p.into());
             ctx.advance(500);
             ctx.shot(&format!("settings-{p}"));
+            if p == "accounts" {
+                account_shots(&mut ctx, &ui);
+                account_part_shots(&mut ctx, &ui, &st);
+            }
         }
         return;
     }
@@ -264,20 +1135,14 @@ fn main() {
         tap(cx + (w - cx) / 2.0, top + 80.0);
         ctx.advance(800);
         ctx.shot("contacts-sheet");
-        // Edit: the fourth of the sheet's actions
+        // Edit: the fourth of the sheet's five actions
         let sheet_h = (380.0f32 + 2.0 * 64.0 + 8.0).min(h - 40.0);
-        tap(12.0 + (w - 24.0) * 7.0 / 8.0, h - sheet_h + 194.0 + 24.0);
+        tap(12.0 + (w - 24.0) * 7.0 / 10.0, h - sheet_h + 194.0 + 24.0);
         ctx.advance(800);
         ctx.shot("contacts-edit");
         ui.global::<Phone>().invoke_form_add();
         ctx.advance(400);
         ctx.shot("contacts-edit-added");
-        // the new row takes Luca's only number: Luca goes, and a toast says so
-        let ph = ui.global::<Phone>();
-        ph.invoke_form_set(2, "other".into(), "+39 347 556 7788".into());
-        ph.invoke_save_contact("+39 333 123 4567".into(), "Marco".into());
-        ctx.advance(600);
-        ctx.shot("contacts-moved-toast");
         shell.invoke_close_app();
         ctx.advance(800);
         open("messages");
@@ -286,6 +1151,80 @@ fn main() {
         tap(w - 60.0, h - 60.0);
         ctx.advance(800);
         ctx.shot("contacts-message-pick");
+        return;
+    }
+    // CHEIP_ONLY=phone: the contacts of an account in the Phone app
+    if std::env::var("CHEIP_ONLY").map(|v| v == "phone").unwrap_or(false) {
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("phone");
+        ctx.advance(900);
+        ui.global::<Phone>().set_tab(2);
+        ctx.advance(1200);
+        phone_account_shots(&mut ctx, &ui, &st);
+        return;
+    }
+    // CHEIP_ONLY=vcf: Contacts > menu, a .vcf imported (the toast), the
+    // same file opened in Files, and a .vcf attachment in Mail
+    if std::env::var("CHEIP_ONLY").map(|v| v == "vcf").unwrap_or(false) {
+        let tap = |x: f32, y: f32| {
+            let p = slint::LogicalPosition::new(x, y);
+            window.dispatch_event(WindowEvent::PointerPressed { position: p, button: slint::platform::PointerEventButton::Left });
+            window.dispatch_event(WindowEvent::PointerReleased { position: p, button: slint::platform::PointerEventButton::Left });
+        };
+        let (w, h) = (w_px() as f32 / 2.0, h_px() as f32 / 2.0);
+        let land = w > h;
+        let file = "BEGIN:VCARD\r\nVERSION:2.1\r\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Ni=C3=B1o;Jos=C3=A9;;;\r\nTEL;CELL:+34 600 111 222\r\nTEL;HOME:+34 91 234 5678\r\nEND:VCARD\r\n\
+                    BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Giulia Bianchi\r\nTEL;TYPE=CELL:+39 340 555 0101\r\nTEL;TYPE=WORK:+39 02 555 0102\r\nEND:VCARD\r\n\
+                    BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Zoë Laurent\r\nTEL;VALUE=uri;TYPE=cell:tel:+33 6 12 34 56 78\r\nEND:VCARD\r\n";
+        let list = cheip_shell::vcard::parse(file);
+        ctx.advance(1500);
+        shell.invoke_unlock();
+        ctx.advance(800);
+        open("phone");
+        ctx.advance(900);
+        ui.global::<Phone>().set_tab(2);
+        ctx.advance(400);
+        // the menu button, left of the gear
+        tap(w - 108.0 + 22.0, if land { 26.0 } else { 38.0 } + 22.0);
+        ctx.advance(800);
+        ctx.shot("vcf-menu");
+        // what Import from file does once a file is picked
+        tap(w / 2.0, 40.0);
+        ctx.advance(600);
+        cheip_shell::ctl_comm::import_contacts(list.clone());
+        ctx.advance(500);
+        ctx.shot("vcf-imported");
+        // the toast goes before the next screen
+        ctx.advance(3200);
+        shell.invoke_close_app();
+        ctx.advance(800);
+        open("files");
+        ctx.advance(900);
+        let f = ui.global::<Files>();
+        f.set_viewer_title("Contacts.vcf".into());
+        f.set_viewer_pos("".into());
+        f.set_viewer_text(cheip_shell::ctl_comm::vcf_summary(&list).into());
+        f.set_viewer_vcf(true);
+        f.set_viewer("text".into());
+        ctx.advance(600);
+        ctx.shot("vcf-files");
+        f.set_viewer("".into());
+        f.set_viewer_vcf(false);
+        shell.invoke_close_app();
+        ctx.advance(800);
+        open("mail");
+        ctx.advance(900);
+        cheip_shell::ctl_mail::preview(&ui);
+        cheip_shell::ctl_mail::preview_read(&ui);
+        let g = ui.global::<cheip_shell::MailG>();
+        g.set_r_atts(slint::ModelRc::new(slint::VecModel::from(vec![
+            cheip_shell::MailAtt { name: "Giulia Bianchi.vcf".into(), size: "1 KB".into(), vcf: true },
+            cheip_shell::MailAtt { name: "map-pins.png".into(), size: "412 KB".into(), vcf: false },
+        ])));
+        ctx.advance(900);
+        ctx.shot("vcf-mail");
         return;
     }
     // CHEIP_ONLY=detoxpick: the Detox app list dragged to its end
@@ -413,6 +1352,7 @@ fn main() {
         c.set_import_open(true);
         ctx.advance(800);
         ctx.shot("calendar-import");
+        calendar_account_shots(&mut ctx, &ui, &st);
         return;
     }
     // CHEIP_ONLY=camera: the camera with a sample picture, three lenses
@@ -1151,14 +2091,18 @@ fn main() {
     ctx.advance(600);
     if std::env::var("CHEIP_EMPTY").is_ok() {
         use cheip_shell::{Msg, Notes, Phone};
-        ui.global::<Phone>().set_recents(Default::default());
-        ui.global::<Phone>().set_contacts(Default::default());
         ui.global::<Msg>().set_threads(Default::default());
         ui.global::<Notes>().set_notes(Default::default());
         for (app, tab, name) in [("phone", 1, "empty-recents"), ("phone", 2, "empty-contacts"), ("messages", 0, "empty-messages"), ("notes", 0, "empty-notes")] {
             open(app);
             ctx.advance(700);
-            if app == "phone" { ui.global::<Phone>().set_tab(tab); ctx.advance(200); }
+            if app == "phone" {
+                let p = ui.global::<Phone>();
+                p.set_recents(Default::default());
+                p.set_contacts(Default::default());
+                p.set_tab(tab);
+                ctx.advance(200);
+            }
             ctx.shot(name);
             shell.invoke_close_app();
             ctx.advance(600);

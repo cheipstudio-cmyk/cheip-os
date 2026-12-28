@@ -62,7 +62,7 @@ fn due_in(st: &Shared) -> Option<i64> {
     let now = chrono::Utc::now().timestamp();
     let Ok(s) = st.try_borrow() else { return Some(0) };
     let alarm = crate::ctl_clock::next_due(&s.store.data.alarms);
-    let reminder = crate::controller::next_reminder(&s.store.data.events);
+    let reminder = crate::controller::next_reminder(&s.store.data);
     alarm.into_iter().chain(reminder).min().map(|t| t - now)
 }
 
