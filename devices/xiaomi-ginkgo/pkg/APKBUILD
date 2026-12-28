@@ -1,0 +1,24 @@
+# Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
+pkgname=cheip-device-xiaomi-ginkgo
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: screen, GPU, USB SSH, OpenRC setup"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="openrc cheip-shell postmarketos-ui-cheip"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="shell.env cheip-shell.confd 91-cheip-ginkgo.rules 10-cheip-usb-ssh.conf"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
+	install -Dm644 "$srcdir"/91-cheip-ginkgo.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-ginkgo.rules
+	install -Dm644 "$srcdir"/10-cheip-usb-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/10-cheip-usb-ssh.conf
+	# Keep sshd reachable over USB during porting/maintenance instead of
+	# replacing port 22 with pubkey-only dropbear via cheip-remote.
+	install -Dm644 /dev/null "$pkgdir"/var/lib/cheip/remote-off
+}
+
+sha512sums="SKIP"

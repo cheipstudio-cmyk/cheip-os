@@ -1,0 +1,2 @@
+# Xiaomi Redmi Note 8: run the shell as the phone user, not root.
+cheip_user="cheip"

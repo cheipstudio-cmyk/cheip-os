@@ -1,0 +1,7 @@
+#!/bin/sh
+for s in dbus polkit networkmanager cheip-bootcheck cheip-usb cheip-shell; do
+	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1 || true
+done
+rc-update del cheip-firmware default >/dev/null 2>&1 || true
+sed -i 's/^tty1::/#tty1::/' /etc/inittab 2>/dev/null || true
+exit 0

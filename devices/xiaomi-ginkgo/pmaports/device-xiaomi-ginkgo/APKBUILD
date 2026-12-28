@@ -1,0 +1,23 @@
+# Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
+# Reference: <https://postmarketos.org/devicepkg>
+pkgname=device-xiaomi-ginkgo
+pkgdesc="Xiaomi Redmi Note 8"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="postmarketos-base linux-postmarketos-qcom-sm6125 mkbootimg"
+makedepends="devicepkg-dev"
+source="deviceinfo"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="SKIP"
