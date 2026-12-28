@@ -11,7 +11,7 @@ on:
     inputs:
       devices:
         description: "Devices, separated by spaces"
-        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen xiaomi-ginkgo"
       skip_shell:
         description: "Skip building shell-aarch64 and reuse latest port-shell-aarch64 artifact"
         type: boolean
