@@ -97,8 +97,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RUN_ID=$(gh run list -w port-images.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
-          test -n "$RUN_ID" || { echo "::error::No previous successful port-images.yml run found"; exit 1; }
+          RUN_ID=""
+          for id in $(gh run list -w port-images.yml -s success -L 30 --json databaseId -q '.[].databaseId'); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name == "port-shell-aarch64" and .expired == false) | .id' | grep -q '[0-9]'; then
+              RUN_ID="$id"
+              break
+            fi
+          done
+          test -n "$RUN_ID" || { echo "::error::No previous successful port-images.yml run with an unexpired port-shell-aarch64 artifact found"; exit 1; }
           gh run download "$RUN_ID" -n port-shell-aarch64 -D prebuilt/
       - name: Version and the shell in the source
         env:
