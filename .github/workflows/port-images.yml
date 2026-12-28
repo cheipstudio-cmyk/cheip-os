@@ -12,6 +12,10 @@ on:
       devices:
         description: "Devices, separated by spaces"
         default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
+      skip_shell:
+        description: "Skip building shell-aarch64 and reuse latest port-shell-aarch64 artifact"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -36,6 +40,7 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
   shell-aarch64:
+    if: ${{ !inputs.skip_shell }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -71,6 +76,7 @@ jobs:
 
   image:
     needs: [matrix, shell-aarch64]
+    if: ${{ !cancelled() && needs.matrix.result == 'success' && (needs.shell-aarch64.result == 'success' || needs.shell-aarch64.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -82,9 +88,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.skip_shell }}
         with:
           name: port-shell-aarch64
           path: prebuilt/
+      - name: Download cached shell binary
+        if: ${{ inputs.skip_shell }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID=$(gh run list -w port-images.yml -s success -L 1 --json databaseId -q '.[0].databaseId')
+          test -n "$RUN_ID" || { echo "::error::No previous successful port-images.yml run found"; exit 1; }
+          gh run download "$RUN_ID" -n port-shell-aarch64 -D prebuilt/
       - name: Version and the shell in the source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
