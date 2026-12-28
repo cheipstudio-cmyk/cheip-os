@@ -1,5 +1,5 @@
 #!/bin/sh
-for s in dbus polkit networkmanager cheip-bootcheck cheip-usb cheip-shell; do
+for s in dbus polkit rmtfs tqftpserv pd-mapper ginkgo-mpss networkmanager bluetooth cheip-bootcheck cheip-usb cheip-shell; do
 	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1 || true
 done
 rc-update del cheip-firmware default >/dev/null 2>&1 || true

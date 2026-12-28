@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+# Start the SM6125 MPSS (modem) remoteproc so WCN3990 Wi-Fi (ath10k_snoc)
+# receives WLFW over QRTR once rmtfs, tqftpserv, and pd-mapper are running.
+
+name="ginkgo-mpss"
+description="Start Qualcomm SM6125 MPSS remoteproc for WCN3990 Wi-Fi"
+
+depend() {
+	need localmount
+	after rmtfs tqftpserv pd-mapper
+	before networkmanager
+}
+
+start() {
+	ebegin "Starting SM6125 MPSS remoteproc"
+	for rp in /sys/class/remoteproc/remoteproc*; do
+		[ -r "$rp/name" ] || continue
+		case "$(cat "$rp/name")" in
+			*6080000.remoteproc*|*modem*)
+				if [ "$(cat "$rp/state" 2>/dev/null)" != "running" ]; then
+					echo start > "$rp/state" 2>/dev/null || true
+				fi
+				;;
+		esac
+	done
+	eend 0
+}
