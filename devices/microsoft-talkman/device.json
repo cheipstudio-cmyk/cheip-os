@@ -1,0 +1,21 @@
+{
+  "name": "Lumia 950",
+  "codename": "microsoft-talkman",
+  "arch": "aarch64",
+  "pmos_device": "qcom-msm8992",
+  "status": "port",
+  "maintainer": "fansongxd",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "wifi",
+    "bluetooth",
+    "gpu",
+    "audio",
+    "modem",
+    "camera",
+    "suspend"
+  ],
+  "install": "sd"
+}
