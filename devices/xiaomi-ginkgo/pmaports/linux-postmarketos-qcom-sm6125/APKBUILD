@@ -10,22 +10,22 @@ _carch="arm64"
 url="https://kernel.org"
 license="GPL-2.0-only"
 options="!strip !check !tracedeps pmb:cross-native"
-makedepends="bash bc bison devicepkg-dev findutils flex gcc-aarch64-linux-gnu gmp-dev mpc1-dev mpfr-dev openssl-dev perl postmarketos-installkernel python3 dtc elfutils-dev linux-headers xz zstd"
+makedepends="bash bc bison clang devicepkg-dev findutils flex gmp-dev lld llvm mpc1-dev mpfr-dev openssl-dev perl postmarketos-installkernel python3 dtc pahole elfutils-dev linux-headers xz zstd"
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
 	ginkgo.fragment"
 builddir="$srcdir/linux-$pkgver"
 
 prepare() {
 	default_prepare
-	make ARCH="$_carch" defconfig
+	make ARCH="$_carch" LLVM=1 defconfig
 	"$builddir"/scripts/kconfig/merge_config.sh -m -O "$builddir" \
 		"$builddir/.config" "$srcdir/ginkgo.fragment"
-	make ARCH="$_carch" olddefconfig
+	make ARCH="$_carch" LLVM=1 olddefconfig
 }
 
 build() {
 	unset LDFLAGS
-	make ARCH="$_carch" KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" \
+	make ARCH="$_carch" LLVM=1 KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" \
 		Image.gz dtbs
 }
 
@@ -34,7 +34,7 @@ package() {
 	install -Dm644 "$builddir"/arch/arm64/boot/Image.gz \
 		"$pkgdir"/boot/vmlinuz-$_flavor
 	make dtbs_install \
-		ARCH="$_carch" \
+		ARCH="$_carch" LLVM=1 \
 		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
 	install -D "$builddir"/include/config/kernel.release \
 		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
