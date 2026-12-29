@@ -1,0 +1,70 @@
+﻿Subject: [PATCH] arm64: dts: qcom: sm6125-xiaomi-ginkgo: Fix boot blockers
+
+Four issues stop vanilla 6.18/7.0 from booting on the Xiaomi Redmi
+Note 8 (ginkgo):
+
+ 1. qcom,board-id in upstream is <22 0> (0x16), while this unit's
+    stock DTBO reports 0x22. Qualcomm ABL selects the DTB by msm-id
+    and board-id and drops straight back to fastboot on mismatch.
+ 2. gpio-reserved-ranges = <22 2>, <28 6> makes the TLMM driver read
+    QUP0-dedicated pin control registers, which raises an SError
+    panic at ~5.76s. Reserve QUP0 (GPIO0-3) and QUP6 (GPIO30-33)
+    instead, matching the upstream mailing-list fix for ginkgo.
+ 3. sdhc_2 does not correspond to the eMMC/SD hardware on ginkgo;
+    leaving it enabled stalls mmc0 ("Card stuck being busy") after
+    rootfs mount. Disable it.
+ 4. Enable qupv3_id_0 and uart4 and set aliases/chosen stdout-path
+    so console=ttyMSM0 gives a usable early boot log; align ramoops
+    with the downstream address 0x61600000 so pstore survives crashes.
+
+No vendor blobs or downstream source files are included; all values
+come from the device's published hardware documentation and logs.
+
+---
+--- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
++++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
+@@ -22,1 +22,5 @@
+-	qcom,board-id = <22 0>;
++	qcom,board-id = <0x22 0>;
++
++	aliases {
++		serial0 = &uart4;
++	};
+@@ -25,0 +30,1 @@
++		stdout-path = "serial0:115200n8";
+@@ -50,7 +60,7 @@
+ 
+ 		pstore_mem: ramoops@ffc00000 {
+ 			compatible = "ramoops";
+-			reg = <0x0 0xffc40000 0x0 0xc0000>;
++			reg = <0x0 0x61600000 0x0 0x400000>;
+ 			record-size = <0x1000>;
+ 			console-size = <0x40000>;
+ 			pmsg-size = <0x20000>;
+@@ -274,16 +284,19 @@
+ };
+ 
+ &sdhc_2 {
+-	cd-gpios = <&tlmm 98 GPIO_ACTIVE_HIGH>;
+-	vmmc-supply = <&vreg_l22a>;
+-	vqmmc-supply = <&vreg_l5a>;
+-	no-sdio;
+-	no-mmc;
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &tlmm {
+-	gpio-reserved-ranges = <22 2>, <28 6>;
++	gpio-reserved-ranges = <0 4>, <30 4>;
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&uart4 {
++	status = "okay";
+ };
+ 
+ &usb3 {

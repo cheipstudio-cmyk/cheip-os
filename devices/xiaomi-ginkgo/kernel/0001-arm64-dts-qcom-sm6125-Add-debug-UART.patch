@@ -1,0 +1,54 @@
+﻿Subject: [PATCH] arm64: dts: qcom: sm6125: Add debug UART node
+
+SM6125's Geni UART4 sits at 0x4a90000 on QUPv3 wrap 0, sharing QUP04
+pins (GPIO16/GPIO17) with i2c4. Upstream sm6125.dtsi has no UART
+nodes at all, so the ginkgo bootloader console (ttyMSM0 / earlycon
+qcom_geni,0x4a90000) has no device node and no serial console.
+
+Add the disabled-by-default uart4 node and its default/sleep pinctrl
+states; the board DTS enables it. Hardware addresses and QUP clock
+come from the SM6125 downstream device tree and GCC driver.
+
+---
+--- a/arch/arm64/boot/dts/qcom/sm6125.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6125.dtsi
+@@ -508,6 +508,20 @@
+ 				bias-pull-up;
+ 			};
+ 
++			qup_uart4_default: qup-uart4-default-state {
++				pins = "gpio16", "gpio17";
++				function = "qup04";
++				drive-strength = <2>;
++				bias-disable;
++			};
++
++			qup_uart4_sleep: qup-uart4-sleep-state {
++				pins = "gpio16", "gpio17";
++				function = "gpio";
++				drive-strength = <2>;
++				bias-pull-up;
++			};
++
+ 			qup_i2c5_default: qup-i2c5-default-state {
+ 				pins = "gpio22", "gpio23";
+ 				function = "qup10";
+@@ -962,6 +976,18 @@
+ 				status = "disabled";
+ 			};
+ 
++			uart4: serial@4a90000 {
++				compatible = "qcom,geni-debug-uart";
++				reg = <0x04a90000 0x4000>;
++				clocks = <&gcc GCC_QUPV3_WRAP0_S4_CLK>;
++				clock-names = "se";
++				interrupts = <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH>;
++				pinctrl-0 = <&qup_uart4_default>;
++				pinctrl-1 = <&qup_uart4_sleep>;
++				pinctrl-names = "default", "sleep";
++				status = "disabled";
++			};
++
+ 			i2c4: i2c@4a90000 {
+ 				compatible = "qcom,geni-i2c";
+ 				reg = <0x04a90000 0x4000>;
