@@ -12,6 +12,7 @@ license="GPL-2.0-only"
 options="!strip !check !tracedeps pmb:cross-native"
 makedepends="bash bc bison clang coreutils devicepkg-dev findutils flex gmp-dev lld llvm mpc1-dev mpfr-dev openssl-dev perl postmarketos-installkernel python3 dtc pahole elfutils-dev linux-headers xz zstd"
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
+	0001-qcom-pd-mapper-sm6125.patch
 	ginkgo.fragment"
 builddir="$srcdir/linux-$pkgver"
 
