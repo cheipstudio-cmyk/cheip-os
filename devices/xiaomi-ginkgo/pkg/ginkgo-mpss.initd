@@ -1,17 +1,17 @@
 #!/sbin/openrc-run
-# Start the SM6125 MPSS (modem) remoteproc so WCN3990 Wi-Fi (ath10k_snoc)
-# receives WLFW over QRTR once rmtfs and tqftpserv are running. The kernel's
-# in-kernel PD mapper is enabled by ginkgo.fragment.
+# Stage the stock modem and ADSP firmware and start their remoteprocs. The
+# modem firmware brings up WCN3990 Wi-Fi; the ADSP firmware backs the ALSA
+# SoundWire/WCD937x/TAS2562 audio card.
 
 name="ginkgo-mpss"
-description="Start Qualcomm SM6125 MPSS remoteproc for WCN3990 Wi-Fi"
+description="Stage Qualcomm modem and ADSP firmware, start Wi-Fi and audio remoteprocs"
 
 depend() {
 	need localmount rmtfs tqftpserv
 	before networkmanager
 }
 
-stage_modem_firmware() {
+stage_coprocessor_firmware() {
 	modem_dev=
 	for candidate in /dev/block/by-name/modem /dev/block/bootdevice/by-name/modem /dev/mmcblk0p80; do
 		if [ -b "$candidate" ]; then
@@ -49,6 +49,10 @@ stage_modem_firmware() {
 		[ -f "$segment" ] || continue
 		cp "$segment" "$modem_fw_dir/" || copy_status=1
 	done
+	for firmware in "$modem_dir"/adsp.mdt "$modem_dir"/adsp.b* "$modem_dir"/adsp*.jsn; do
+		[ -f "$firmware" ] || continue
+		cp "$firmware" "$modem_fw_dir/" || copy_status=1
+	done
 	if [ -f "$modem_dir/wlanmdsp.mbn" ]; then
 		cp "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/" || copy_status=1
 	fi
@@ -56,20 +60,20 @@ stage_modem_firmware() {
 		umount "$modem_mount" || copy_status=1
 	fi
 	rmdir "$modem_mount" 2>/dev/null || true
-	[ "$copy_status" -eq 0 ] || eerror "failed to stage modem firmware"
+	[ "$copy_status" -eq 0 ] || eerror "failed to stage modem/ADSP firmware"
 	return "$copy_status"
 }
 
 start() {
-	ebegin "Starting SM6125 MPSS remoteproc"
-	stage_modem_firmware || {
+	ebegin "Staging SM6125 modem and ADSP firmware"
+	stage_coprocessor_firmware || {
 		eend 1
 		return 1
 	}
 	for rp in /sys/class/remoteproc/remoteproc*; do
 		[ -r "$rp/name" ] || continue
 		case "$(cat "$rp/name")" in
-			*6080000.remoteproc*|*modem*)
+			*6080000.remoteproc*|*modem*|*ab00000.remoteproc*|*adsp*)
 				if [ "$(cat "$rp/state" 2>/dev/null)" != "running" ]; then
 					echo start > "$rp/state" 2>/dev/null || true
 				fi

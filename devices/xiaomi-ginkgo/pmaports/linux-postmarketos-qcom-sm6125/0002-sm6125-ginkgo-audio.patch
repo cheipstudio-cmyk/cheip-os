@@ -1,0 +1,547 @@
+From dd77d8704003fb6419804ead6cae3072ff5b1d13 Mon Sep 17 00:00:00 2001
+From: syazkhondoker <shezankhondoker1@gmail.com>
+Date: Tue, 29 Dec 2026 23:37:06 +0600
+Subject: [PATCH] ASoC: qcom: add ginkgo SM6125 audio support
+
+Describe the SM6125 ADSP GLINK/ APR audio services and the ginkgo LPASS SoundWire topology using the in-tree QDSP6, WCD937x, and TAS2562 drivers. Add a ginkgo sound-card compatible and reserve the board's required 34 MiB ADSP memory region.
+---
+ .../bindings/remoteproc/qcom,sm6115-pas.yaml  |   4 +-
+ .../bindings/sound/qcom,sm8250.yaml           |   7 +
+ .../boot/dts/qcom/sm6125-xiaomi-ginkgo.dts    | 194 +++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm6125.dtsi          | 204 ++++++++++++++++++
+ drivers/remoteproc/qcom_q6v5_pas.c            |   1 +
+ sound/soc/qcom/sm8250.c                       |   1 +
+ 6 files changed, 410 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/remoteproc/qcom,sm6115-pas.yaml b/Documentation/devicetree/bindings/remoteproc/qcom,sm6115-pas.yaml
+index eeb6a8aaf..ab0565d46 100644
+--- a/Documentation/devicetree/bindings/remoteproc/qcom,sm6115-pas.yaml
++++ b/Documentation/devicetree/bindings/remoteproc/qcom,sm6115-pas.yaml
+@@ -11,7 +11,7 @@ maintainers:
+   - Konrad Dybcio <konradybcio@kernel.org>
+ 
+ description:
+-  Qualcomm SM6115 SoC Peripheral Authentication Service loads and boots
++  Qualcomm SM6115/SM6125 SoC Peripheral Authentication Service loads and boots
+   firmware on the Qualcomm DSP Hexagon cores.
+ 
+ properties:
+@@ -21,6 +21,7 @@ properties:
+           - qcom,sm6115-adsp-pas
+           - qcom,sm6115-cdsp-pas
+           - qcom,sm6115-mpss-pas
++          - qcom,sm6125-adsp-pas
+ 
+       - items:
+           - const: qcom,qcm2290-adsp-pas
+@@ -64,6 +65,7 @@ allOf:
+           contains:
+             enum:
+               - qcom,sm6115-adsp-pas
++              - qcom,sm6125-adsp-pas
+               - qcom,sm6115-cdsp-pas
+     then:
+       properties:
+diff --git a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
+index 15f38622b..b105d863e 100644
+--- a/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
++++ b/Documentation/devicetree/bindings/sound/qcom,sm8250.yaml
+@@ -47,6 +47,7 @@ properties:
+           - qcom,sdm845-sndcard
+           - qcom,sm8250-sndcard
+           - qcom,sm8450-sndcard
++          - qcom,sm6125-ginkgo-sndcard
+           - qcom,x1e80100-sndcard
+ 
+   audio-routing:
+@@ -67,6 +68,12 @@ properties:
+     $ref: /schemas/types.yaml#/definitions/string
+     description: User visible long sound card name
+ 
++  pinctrl-names:
++    items:
++      - const: default
++
++  pinctrl-0: true
++
+ patternProperties:
+   ".*-dai-link$":
+     description:
+diff --git a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
+index 6b68e391c..af28fcd81 100644
+--- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
++++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
+@@ -10,9 +10,16 @@
+ #include <dt-bindings/input/input.h>
+ #include <dt-bindings/input/gpio-keys.h>
+ #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
++#include <dt-bindings/sound/qcom,q6afe.h>
++#include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
+ #include "sm6125.dtsi"
+ #include "pm6125.dtsi"
+ 
++/delete-node/ &adsp_pil_mem;
++/delete-node/ &ipa_fw_mem;
++/delete-node/ &ipa_gsi_mem;
++/delete-node/ &gpu_mem;
++
+ / {
+ 	model = "Xiaomi Redmi Note 8";
+ 	compatible = "xiaomi,ginkgo", "qcom,sm6125";
+@@ -38,6 +45,26 @@ framebuffer0: framebuffer@5c000000 {
+ 	};
+ 
+ 	reserved-memory {
++		adsp_pil_mem: adsp_pil_mem@55300000 {
++			reg = <0x0 0x55300000 0x0 0x2200000>;
++			no-map;
++		};
++
++		ipa_fw_mem: ipa_fw_mem@57500000 {
++			reg = <0x0 0x57500000 0x0 0x10000>;
++			no-map;
++		};
++
++		ipa_gsi_mem: ipa_gsi_mem@57510000 {
++			reg = <0x0 0x57510000 0x0 0x5000>;
++			no-map;
++		};
++
++		gpu_mem: gpu_mem@57515000 {
++			reg = <0x0 0x57515000 0x0 0x2000>;
++			no-map;
++		};
++
+ 		debug_mem: debug@ffb00000 {
+ 			reg = <0x0 0xffb00000 0x0 0xc0000>;
+ 			no-map;
+@@ -84,6 +111,173 @@ key-volume-up {
+ 	};
+ };
+ 
++&remoteproc_adsp {
++	firmware-name = "qcom/sm6125/xiaomi/ginkgo/adsp.mdt";
++	status = "okay";
++};
++
++&lpass_va_macro {
++	status = "okay";
++};
++
++&lpass_rx_macro {
++	pinctrl-names = "default";
++	pinctrl-0 = <&ginkgo_rx_swr_active>;
++	status = "okay";
++};
++
++&lpass_tx_macro {
++	pinctrl-names = "default";
++	pinctrl-0 = <&ginkgo_tx_swr_active>;
++	status = "okay";
++};
++
++&swr1 {
++	status = "okay";
++
++	wcd937x_rx: codec@0,4 {
++		compatible = "sdw20217010a00";
++		reg = <0 4>;
++		qcom,rx-port-mapping = <1 2 3 4 5>;
++		qcom,rx-channel-mapping = /bits/ 8 <1 2 1 1 2 1 1 2>;
++	};
++};
++
++&swr2 {
++	status = "okay";
++
++	wcd937x_tx: codec@0,3 {
++		compatible = "sdw20217010a00";
++		reg = <0 3>;
++		qcom,tx-port-mapping = <1 1 2 3>;
++		qcom,tx-channel-mapping = /bits/ 8 <1 2 1 1 2 3 3 4 1 2 3 4>;
++	};
++};
++
++/ {
++	wcd9370: audio-codec-0 {
++		compatible = "qcom,wcd9375-codec", "qcom,wcd9370-codec";
++		reset-gpios = <&tlmm 120 GPIO_ACTIVE_LOW>;
++		vdd-buck-supply = <&vreg_l14a>;
++		vdd-rxtx-supply = <&vreg_l9a>;
++		vdd-px-supply = <&vreg_l9a>;
++		vdd-mic-bias-supply = <&vreg_l5a>;
++		qcom,micbias1-microvolt = <2700000>;
++		qcom,micbias2-microvolt = <2700000>;
++		qcom,micbias3-microvolt = <2700000>;
++		qcom,rx-device = <&wcd937x_rx>;
++		qcom,tx-device = <&wcd937x_tx>;
++		#sound-dai-cells = <1>;
++	};
++
++	sound {
++		compatible = "qcom,sm6125-ginkgo-sndcard";
++		model = "Xiaomi Redmi Note 8";
++		pinctrl-names = "default";
++		pinctrl-0 = <&ginkgo_primary_mi2s_active
++			     &ginkgo_primary_mi2s_ws_active
++			     &ginkgo_primary_mi2s_data_active>;
++		audio-routing = "IN1_HPHL", "HPHL_OUT",
++				"IN2_HPHR", "HPHR_OUT",
++				"Speaker", "OUT",
++				"AMIC1", "MIC BIAS1",
++				"AMIC2", "MIC BIAS2",
++				"AMIC3", "MIC BIAS3";
++
++		mm1-dai-link {
++			link-name = "MultiMedia1";
++			cpu { sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>; };
++		};
++
++		mm2-dai-link {
++			link-name = "MultiMedia2";
++			cpu { sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>; };
++		};
++
++		wcd-playback-dai-link {
++			link-name = "WCD Playback";
++			cpu { sound-dai = <&q6afedai RX_CODEC_DMA_RX_0>; };
++			codec { sound-dai = <&wcd9370 0>, <&swr1 0>, <&lpass_rx_macro 0>; };
++			platform { sound-dai = <&q6routing>; };
++		};
++
++		wcd-capture-dai-link {
++			link-name = "WCD Capture";
++			cpu { sound-dai = <&q6afedai TX_CODEC_DMA_TX_3>; };
++			codec { sound-dai = <&wcd9370 1>, <&swr2 0>, <&lpass_tx_macro 0>; };
++			platform { sound-dai = <&q6routing>; };
++		};
++
++		speaker-dai-link {
++			link-name = "Primary MI2S Speaker";
++			cpu { sound-dai = <&q6afedai PRIMARY_MI2S_RX>; };
++			codec { sound-dai = <&tas2562>; };
++			platform { sound-dai = <&q6routing>; };
++		};
++	};
++};
++
++&lpass_va_macro {
++	vdd-micb-supply = <&vreg_l5a>;
++};
++
++&q6afedai {
++	dai@16 {
++		reg = <PRIMARY_MI2S_RX>;
++			qcom,sd-lines = <1>;
++	};
++};
++
++&i2c1 {
++	status = "okay";
++
++	tas2562: amplifier@4c {
++		compatible = "ti,tas2562";
++		reg = <0x4c>;
++		#sound-dai-cells = <0>;
++		shutdown-gpios = <&tlmm 27 GPIO_ACTIVE_HIGH>;
++		ti,imon-slot-no = <0>;
++		ti,vmon-slot-no = <2>;
++	};
++};
++
++&tlmm {
++	ginkgo_primary_mi2s_active: ginkgo-primary-mi2s-active-state {
++		pins = "gpio113";
++		function = "pri_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	ginkgo_primary_mi2s_ws_active: ginkgo-primary-mi2s-ws-active-state {
++		pins = "gpio114";
++		function = "pri_mi2s_ws";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	ginkgo_primary_mi2s_data_active: ginkgo-primary-mi2s-data-active-state {
++		pins = "gpio116";
++		function = "pri_mi2s";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	ginkgo_rx_swr_active: ginkgo-rx-swr-active-state {
++		pins = "gpio110", "gpio111", "gpio112";
++		function = "swr_rx";
++		bias-disable;
++		drive-strength = <2>;
++	};
++
++	ginkgo_tx_swr_active: ginkgo-tx-swr-active-state {
++		pins = "gpio106", "gpio107", "gpio108";
++		function = "swr_tx";
++		bias-disable;
++		drive-strength = <2>;
++	};
++};
++
+ &pm6125_gpios {
+ 	vol_up_n: vol-up-n-state {
+ 		pins = "gpio6";
+diff --git a/arch/arm64/boot/dts/qcom/sm6125.dtsi b/arch/arm64/boot/dts/qcom/sm6125.dtsi
+index 80c42dff5..b1a6f20a4 100644
+--- a/arch/arm64/boot/dts/qcom/sm6125.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6125.dtsi
+@@ -11,6 +11,9 @@
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/power/qcom-rpmpd.h>
++#include <dt-bindings/soc/qcom,apr.h>
++#include <dt-bindings/sound/qcom,q6asm.h>
++#include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
+ 
+ / {
+ 	interrupt-parent = <&intc>;
+@@ -373,6 +376,26 @@ smem: smem {
+ 		hwlocks = <&tcsr_mutex 3>;
+ 	};
+ 
++	adsp_smp2p: smp2p-adsp {
++		compatible = "qcom,smp2p";
++		qcom,smem = <443>, <429>;
++		interrupts = <GIC_SPI 393 IRQ_TYPE_EDGE_RISING>;
++		mboxes = <&apcs_glb 10>;
++		qcom,local-pid = <0>;
++		qcom,remote-pid = <2>;
++
++		adsp_smp2p_out: master-kernel {
++			qcom,entry-name = "master-kernel";
++			#qcom,smem-state-cells = <1>;
++		};
++
++		adsp_smp2p_in: slave-kernel {
++			qcom,entry-name = "slave-kernel";
++			interrupt-controller;
++			#interrupt-cells = <2>;
++		};
++	};
++
+ 	soc@0 {
+ 		#address-cells = <1>;
+ 		#size-cells = <1>;
+@@ -1521,6 +1544,187 @@ apcs_glb: mailbox@f111000 {
+ 			#mbox-cells = <1>;
+ 		};
+ 
++		remoteproc_adsp: remoteproc@ab00000 {
++			compatible = "qcom,sm6125-adsp-pas";
++			reg = <0x0ab00000 0x100>;
++			interrupts-extended = <&intc GIC_SPI 396 IRQ_TYPE_EDGE_RISING>,
++					      <&adsp_smp2p_in 0 IRQ_TYPE_EDGE_RISING>,
++					      <&adsp_smp2p_in 1 IRQ_TYPE_EDGE_RISING>,
++					      <&adsp_smp2p_in 2 IRQ_TYPE_EDGE_RISING>,
++					      <&adsp_smp2p_in 3 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "wdog", "fatal", "ready", "handover", "stop-ack";
++			clocks = <&rpmcc RPM_SMD_XO_CLK_SRC>;
++			clock-names = "xo";
++			memory-region = <&adsp_pil_mem>;
++			qcom,smem-states = <&adsp_smp2p_out 0>;
++			qcom,smem-state-names = "stop";
++			status = "disabled";
++
++			glink-edge {
++				interrupts = <GIC_SPI 391 IRQ_TYPE_EDGE_RISING>;
++				label = "lpass";
++				qcom,remote-pid = <2>;
++				mboxes = <&apcs_glb 8>;
++
++				apr {
++					compatible = "qcom,apr-v2";
++					qcom,glink-channels = "apr_audio_svc";
++					qcom,domain = <APR_DOMAIN_ADSP>;
++					#address-cells = <1>;
++					#size-cells = <0>;
++
++					service@3 {
++						reg = <APR_SVC_ADSP_CORE>;
++						compatible = "qcom,q6core";
++						qcom,protection-domain = "avs/audio",
++									 "msm/adsp/audio_pd";
++					};
++
++					q6afe: service@4 {
++						compatible = "qcom,q6afe";
++						reg = <APR_SVC_AFE>;
++						qcom,protection-domain = "avs/audio",
++									 "msm/adsp/audio_pd";
++						q6afedai: dais {
++							compatible = "qcom,q6afe-dais";
++							#address-cells = <1>;
++							#size-cells = <0>;
++							#sound-dai-cells = <1>;
++						};
++
++						q6afecc: clock-controller {
++							compatible = "qcom,q6afe-clocks";
++							#clock-cells = <2>;
++						};
++					};
++
++					q6asm: service@7 {
++						compatible = "qcom,q6asm";
++						reg = <APR_SVC_ASM>;
++						qcom,protection-domain = "avs/audio",
++									 "msm/adsp/audio_pd";
++						q6asmdai: dais {
++							compatible = "qcom,q6asm-dais";
++							#address-cells = <1>;
++							#size-cells = <0>;
++							#sound-dai-cells = <1>;
++							iommus = <&apps_smmu 0x41 0x0>;
++
++							dai@0 {
++								reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
++							};
++							dai@1 {
++								reg = <MSM_FRONTEND_DAI_MULTIMEDIA2>;
++							};
++							dai@2 {
++								reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
++							};
++						};
++					};
++
++					q6adm: service@8 {
++						compatible = "qcom,q6adm";
++						reg = <APR_SVC_ADM>;
++						qcom,protection-domain = "avs/audio",
++									 "msm/adsp/audio_pd";
++						q6routing: routing {
++							compatible = "qcom,q6adm-routing";
++							#sound-dai-cells = <0>;
++						};
++					};
++				};
++			};
++		};
++
++		lpass_va_macro: codec@a4a0000 {
++			compatible = "qcom,sm6115-lpass-va-macro";
++			reg = <0x0a4a0000 0x1000>;
++			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_CLK_ID_RX_CORE_MCLK2_2X_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++			clock-names = "mclk", "dcodec", "npl";
++			#clock-cells = <0>;
++			clock-output-names = "fsgen";
++			#sound-dai-cells = <1>;
++			status = "disabled";
++		};
++
++		lpass_rx_macro: codec@a440000 {
++			compatible = "qcom,sm6115-lpass-rx-macro";
++			reg = <0x0a440000 0x1000>;
++			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&lpass_va_macro>;
++			clock-names = "mclk", "npl", "dcodec", "fsgen";
++			#clock-cells = <0>;
++			clock-output-names = "mclk";
++			#sound-dai-cells = <1>;
++			status = "disabled";
++		};
++
++		swr1: soundwire@a450000 {
++			compatible = "qcom,soundwire-v1.6.0";
++			reg = <0x0a450000 0x2000>;
++			interrupts = <GIC_SPI 188 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&lpass_rx_macro>;
++			clock-names = "iface";
++			label = "RX";
++			qcom,din-ports = <0>;
++			qcom,dout-ports = <5>;
++			qcom,ports-sinterval-low = /bits/ 8 <0x03 0x1f 0x1f 0x07 0x00>;
++			qcom,ports-offset1 = /bits/ 8 <0x00 0x00 0x0b 0x01 0x00>;
++			qcom,ports-offset2 = /bits/ 8 <0x00 0x00 0x0b 0x00 0x00>;
++			qcom,ports-hstart = /bits/ 8 <0xff 0x03 0xff 0xff 0xff>;
++			qcom,ports-hstop = /bits/ 8 <0xff 0x06 0xff 0xff 0xff>;
++			qcom,ports-word-length = /bits/ 8 <0x01 0x07 0x04 0xff 0xff>;
++			qcom,ports-block-pack-mode = /bits/ 8 <0xff 0x00 0x01 0xff 0xff>;
++			qcom,ports-lane-control = /bits/ 8 <0x01 0x00 0x00 0x00 0x00>;
++			qcom,ports-block-group-count = /bits/ 8 <0xff 0xff 0xff 0xff 0x00>;
++			#sound-dai-cells = <1>;
++			#address-cells = <2>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
++		lpass_tx_macro: codec@a460000 {
++			compatible = "qcom,sm6115-lpass-tx-macro";
++			reg = <0x0a460000 0x1000>;
++			clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
++				 <&lpass_va_macro>;
++			clock-names = "mclk", "npl", "dcodec", "fsgen";
++			#clock-cells = <0>;
++			clock-output-names = "mclk";
++			#sound-dai-cells = <1>;
++			status = "disabled";
++		};
++
++		swr2: soundwire@a470000 {
++			compatible = "qcom,soundwire-v1.6.0";
++			reg = <0x0a470000 0x2000>;
++			interrupts = <GIC_SPI 184 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&lpass_tx_macro>;
++			clock-names = "iface";
++			label = "TX";
++			qcom,din-ports = <5>;
++			qcom,dout-ports = <0>;
++			qcom,ports-sinterval-low = /bits/ 8 <0xff 0x01 0x01 0x03 0x03>;
++			qcom,ports-offset1 = /bits/ 8 <0xff 0x01 0x00 0x02 0x00>;
++			qcom,ports-offset2 = /bits/ 8 <0xff 0x00 0x00 0x00 0x00>;
++			qcom,ports-block-pack-mode = /bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-hstart = /bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-hstop = /bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-word-length = /bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-block-group-count = /bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
++			qcom,ports-lane-control = /bits/ 8 <0xff 0x00 0x01 0x00 0x01>;
++			#sound-dai-cells = <1>;
++			#address-cells = <2>;
++			#size-cells = <0>;
++			status = "disabled";
++		};
++
+ 		timer@f120000 {
+ 			compatible = "arm,armv7-timer-mem";
+ 			#address-cells = <1>;
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+index 46204da04..7b3b0acdf 100644
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -1571,6 +1571,7 @@ static const struct of_device_id qcom_pas_of_match[] = {
+ 	{ .compatible = "qcom,sdx55-mpss-pas", .data = &sdx55_mpss_resource},
+ 	{ .compatible = "qcom,sdx75-mpss-pas", .data = &sm8650_mpss_resource},
+ 	{ .compatible = "qcom,sm6115-adsp-pas", .data = &adsp_resource_init},
++	{ .compatible = "qcom,sm6125-adsp-pas", .data = &adsp_resource_init},
+ 	{ .compatible = "qcom,sm6115-cdsp-pas", .data = &cdsp_resource_init},
+ 	{ .compatible = "qcom,sm6115-mpss-pas", .data = &sc8180x_mpss_resource},
+ 	{ .compatible = "qcom,sm6350-adsp-pas", .data = &sm6350_adsp_resource},
+diff --git a/sound/soc/qcom/sm8250.c b/sound/soc/qcom/sm8250.c
+index f193d0ba6..2f7ff1148 100644
+--- a/sound/soc/qcom/sm8250.c
++++ b/sound/soc/qcom/sm8250.c
+@@ -194,6 +194,7 @@ static const struct of_device_id snd_sm8250_dt_match[] = {
+ 	{ .compatible = "qcom,qrb2210-sndcard", .data = "qcm2290" },
+ 	{ .compatible = "qcom,qrb4210-rb2-sndcard", .data = "sm4250" },
+ 	{ .compatible = "qcom,qrb5165-rb5-sndcard", .data = "sm8250" },
++	{ .compatible = "qcom,sm6125-ginkgo-sndcard", .data = "sm6125" },
+ 	{ .compatible = "qcom,sm8250-sndcard", .data = "sm8250" },
+ 	{}
+ };
+-- 
+2.43.0
+

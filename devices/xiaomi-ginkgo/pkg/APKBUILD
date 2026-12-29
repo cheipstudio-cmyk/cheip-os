@@ -1,8 +1,8 @@
 # Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-ginkgo
 pkgver=0.1.0
-pkgrel=1
-pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: screen, GPU, USB SSH, OpenRC setup"
+pkgrel=2
+pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: screen, GPU, audio, USB SSH, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="aarch64"
 license="GPL-3.0-or-later"
