@@ -40,12 +40,18 @@ Working **Cheip OS (`aarch64`)** port for the **Xiaomi Redmi Note 8 Pro** (`MT67
    sudo systemctl stop greetd.service && sudo systemctl start cheip-shell.service
    ```
 
-## License & Credits
+## License, Credits & Provenance Breakdown
 
 Licensed under **GPL-3.0-or-later**.
 
-- Upstream **Cheip OS** by **Cheip Studio**: [cheipstudio-cmyk/cheip-os](https://github.com/cheipstudio-cmyk/cheip-os)
-- **Artur ([`@darkonline`](https://github.com/darkonline), Telegram `@x0cooper` / Kreata Media):** original `xiaomi-begonia` device request ([Issue #220](https://github.com/cheipstudio-cmyk/cheip-os/issues/220)) and author/maintainer of the **[`darkonline/nura-xiaomi-begonia`](https://github.com/darkonline/nura-xiaomi-begonia)** Linux port (kernel patches `0001–0136`, out-of-tree modules, services, and packages)
-- **[`@vicentolabs`](https://github.com/vicentolabs):** co-maintainer and author of [PR #478](https://github.com/cheipstudio-cmyk/cheip-os/pull/478) (Cheip OS `xiaomi-begonia` integration on top of `darkonline/nura-xiaomi-begonia`, including `cheip-device-xiaomi-begonia`, session/service & `pre-begonia`, systemd and `/run/user/10000` fixes, kernel config optimisation, Tianma touch patches `0137–0138`, power-off patches `0139–0140`, camera fixes, documentation, and on-device testing)
-- Device port template and systemd/Waydroid conventions adapted from **`devices/xiaomi-beryllium/`** by **[`sabbirbbs`](https://github.com/sabbirbbs)**
-- **[`@PedrinSEP`](https://github.com/PedrinSEP)** ([`PedrinSEP/begonia-pmos-wifi`](https://github.com/PedrinSEP/begonia-pmos-wifi)): independent zero-blob 4/4 audio drivers (`mt6785_afe_begonia`, `tfa9874_begonia`, `mt6359_begonia`), `bt_mtk_wmt`, `0020` IR blaster, safe FunctionFS MTP (`cheip-usb-begonia`), Skia Ganesh GLES + AFBC `cortex-a55` shell work, Waydroid Android 13 integration, and live hardware validation
+### Authorship & Code Provenance (Zero Code Taken from PR #478)
+
+- **100% Original Work by [`@PedrinSEP`](https://github.com/PedrinSEP)** (built on top of [`PedrinSEP/begonia-pmos-wifi`](https://github.com/PedrinSEP/begonia-pmos-wifi)):
+  - **PR #481 (`devices/xiaomi-begonia/`):** `build.sh`, `deploy.sh`, `files/cheip-helper-begonia` (LXC 7.0 `mnt_extra` fix, MT6785 no-hotplug governor tuning avoiding `ncpus=7` RCU stalls, Waydroid setup), `files/cheip-ir` (`38 kHz` LIRC transmitter), `files/cheip-usb-begonia` (safe FunctionFS MTP preserving postmarketOS USB networking with automatic rollback), `files/cheip-session-begonia` (`linuxkms-skia-opengl` + AFBC + `CHEIP_ACCEL_MOUNT_MATRIX`), `files/52_waydroid.nft`, `files/50-cheip-network.rules`, `files/90-cheip-begonia.rules`, and `shell/` Skia Ganesh GLES (`cortex-a55`) + Waydroid/touch fixes.
+  - **Independent Kernel/Hardware Drivers (`PedrinSEP/begonia-pmos-wifi`):** zero-blob 4/4 audio stack (`mt6785_afe_begonia`, `mt6785_afe_begonia_mic`, `tfa9874_begonia`, `mt6359_begonia`), `bt_mtk_wmt`, `0020` IR blaster DTB, `91-begonia-als.rules` (`tsl2591`/`stk3310` routing), and Waydroid + Magisk v31.1 overlay integration.
+- **Template Conventions Adapted From:**
+  - Upstream **Cheip OS** by **Cheip Studio**: [cheipstudio-cmyk/cheip-os](https://github.com/cheipstudio-cmyk/cheip-os)
+  - **`devices/xiaomi-beryllium/`** port layout (`cheip-session-<device>`, `cheip-pre-<device>`, `cheip-helper-<device>`, systemd/Waydroid structure) by **[`sabbirbbs`](https://github.com/sabbirbbs)**
+- **Related Community Work & Cross-References (Explicit Attribution):**
+  - **Artur ([`@darkonline`](https://github.com/darkonline), Telegram `@x0cooper` / Kreata Media):** opened the original `xiaomi-begonia` device request ([Issue #220](https://github.com/cheipstudio-cmyk/cheip-os/issues/220)) and authored/maintains **[`darkonline/nura-xiaomi-begonia`](https://github.com/darkonline/nura-xiaomi-begonia)** (kernel patches `0001–0136`, OOT modules, services, and packages). *Note: zero files in this `devices/xiaomi-begonia/` Cheip OS PR come from `nura-xiaomi-begonia`; in our separate hardware repository (`PedrinSEP/begonia-pmos-wifi/nura-port/`), selected kernel/camera/fingerprint/SPM/fuel-gauge patches from `darkonline/nura-xiaomi-begonia` were later integrated with full attribution and strict `GPL-2.0-only` / `MIT` / `LGPL-2.1-or-later` license headers from the initial commit (`83df9b6`).*
+  - **[`@vicentolabs`](https://github.com/vicentolabs):** author of the separate, parallel Cheip OS `xiaomi-begonia` port in [PR #478](https://github.com/cheipstudio-cmyk/cheip-os/pull/478) (built directly on top of `darkonline/nura-xiaomi-begonia` with Alpine `APKBUILD`, firmware scripts, and `kernel/0001–0140.patch`). *Note: PR #481 was developed independently on top of `PedrinSEP/begonia-pmos-wifi` and the `xiaomi-beryllium` template and shares zero code (`0` lines) with PR #478; referenced here for full transparency and credit to parallel community work.*
