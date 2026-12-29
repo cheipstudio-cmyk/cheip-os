@@ -194,6 +194,15 @@ dmesg | grep -iE "ci_hdrc|msm_hsusb|usb-hs-phy|ulpi|gadget|udc|extcon|smbb" | ta
 IF=$(cat "$G/cheip/functions/ncm.cheip/ifname")
 ip addr add 172.16.42.1/24 dev "$IF" 2>/dev/null
 ip link set "$IF" up
+# OpenSSH is restricted to the USB address. It may have started before this
+# background USB helper assigned the address, so bring it up again now.
+if tr '\0' '\n' < /proc/device-tree/compatible 2>/dev/null | grep -q 'xiaomi,ginkgo' && [ -x /etc/init.d/sshd ]; then
+	if rc-service sshd status >/dev/null 2>&1; then
+		rc-service sshd restart >> /var/log/cheip-usb.txt 2>&1 || true
+	else
+		rc-service sshd start >> /var/log/cheip-usb.txt 2>&1 || true
+	fi
+fi
 # leases in RAM: the clock starts again in 1970 at each boot, so leases
 # kept on disk never ran out and filled the pool after a few boots
 cat > /run/cheip-udhcpd.conf <<CONF
