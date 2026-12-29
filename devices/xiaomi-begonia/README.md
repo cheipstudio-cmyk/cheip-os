@@ -45,5 +45,7 @@ Working **Cheip OS (`aarch64`)** port for the **Xiaomi Redmi Note 8 Pro** (`MT67
 Licensed under **GPL-3.0-or-later**.
 
 - Upstream **Cheip OS** by **Cheip Studio**: [cheipstudio-cmyk/cheip-os](https://github.com/cheipstudio-cmyk/cheip-os)
-- Device port scripts and systemd/Waydroid integration adapted from **`devices/xiaomi-beryllium/`** by **[`sabbirbbs`](https://github.com/sabbirbbs)**
-- `xiaomi-begonia` hardware bring-up and port by **`PedrinSEP`**
+- **Artur ([`@darkonline`](https://github.com/darkonline), Telegram `@x0cooper` / Kreata Media):** original `xiaomi-begonia` device request ([Issue #220](https://github.com/cheipstudio-cmyk/cheip-os/issues/220)) and author/maintainer of the **[`darkonline/nura-xiaomi-begonia`](https://github.com/darkonline/nura-xiaomi-begonia)** Linux port (kernel patches `0001–0136`, out-of-tree modules, services, and packages)
+- **[`@vicentolabs`](https://github.com/vicentolabs):** co-maintainer and author of [PR #478](https://github.com/cheipstudio-cmyk/cheip-os/pull/478) (Cheip OS `xiaomi-begonia` integration on top of `darkonline/nura-xiaomi-begonia`, including `cheip-device-xiaomi-begonia`, session/service & `pre-begonia`, systemd and `/run/user/10000` fixes, kernel config optimisation, Tianma touch patches `0137–0138`, power-off patches `0139–0140`, camera fixes, documentation, and on-device testing)
+- Device port template and systemd/Waydroid conventions adapted from **`devices/xiaomi-beryllium/`** by **[`sabbirbbs`](https://github.com/sabbirbbs)**
+- **[`@PedrinSEP`](https://github.com/PedrinSEP)** ([`PedrinSEP/begonia-pmos-wifi`](https://github.com/PedrinSEP/begonia-pmos-wifi)): independent zero-blob 4/4 audio drivers (`mt6785_afe_begonia`, `tfa9874_begonia`, `mt6359_begonia`), `bt_mtk_wmt`, `0020` IR blaster, safe FunctionFS MTP (`cheip-usb-begonia`), Skia Ganesh GLES + AFBC `cortex-a55` shell work, Waydroid Android 13 integration, and live hardware validation
