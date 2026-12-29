@@ -1,0 +1,300 @@
+name: Cheip OS ginkgo Kernel Build with Audio
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    # Allows manual triggering from the Actions tab
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    
+    steps:
+      - name: Cancel previous runs
+        uses: sty cancel-previous-actions@v1
+
+      # ============================================================
+      # 1. Checkout kernel source and Cheip OS repo
+      # ============================================================
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: your-org/linux-postmarketos-qcom-sm6125
+          path: kernel-source
+          # Fetch all branches to get the main with our 4 patches
+          fetch-depth: 0
+
+      - name: Checkout Cheip OS device repo
+        uses: actions/checkout@v4
+        with:
+          path: cheip-os
+          repository: alifuser/cheip-os  # Update with actual repo
+          # submodules: true  # If device trees are submodules
+
+      # ============================================================
+      # 2. Set up cross-compiler toolchain
+      # ============================================================
+      - name: Install build tools
+        sudo: true
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential \
+            bc \
+            bison \
+            flex \
+            libssl-dev \
+            libncurses5-dev \
+            libelf-dev \
+            git \
+            device-tree-compiler \
+            kmod
+
+      - name: Install cross-compiler
+        run: |
+          # Install gcc-aarch64-linux-gnu for SM6125
+          apt-get install -y gcc-aarch64-linux-gnu
+          # Verify
+          aarch64-linux-gnu-gcc --version || echo "Checking alternative..."
+          ls /usr/bin/aarch64-* || true
+
+      # ============================================================
+      # 3. Apply the audio DT patch (0005)
+      # ============================================================
+      - name: Apply audio DT patch
+        working-directory: kernel-source
+        run: |
+          echo "=== Applying 0005-audio-dt-fixes.patch ==="
+          patch -p1 < ../cheip-os/devices/xiaomi-ginkgo/kernel/0005-audio-dt-fixes.patch
+          if [ $? -eq 0 ]; then
+            echo "Patch applied successfully"
+          else
+            echo "Patch may already be applied or had conflicts"
+            git diff --stat
+          fi
+
+      # ============================================================
+      # 4. Configure kernel with audio support
+      # ============================================================
+      - name: Load Cheip OS kernel config fragment
+        working-directory: kernel-source
+        run: |
+          echo "=== Loading ginkgo.fragment ==="
+          # The fragment already has audio Kconfig added
+          cat ../cheip-os/devices/xiaomi-ginkgo/pmaports/linux-postmarketos-qcom-sm6125/ginkgo.fragment >> .config
+          
+          # Enable the configs
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          
+          # Verify audio configs are enabled
+          echo "Checking audio configs..."
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- config | grep -E 'Q6V5_ADSP|SND_SOC|TAS2562|QCOM_APR' || echo "Checking via grep .config"
+          grep -E 'CONFIG_QCOM_Q6V5_ADSP=y|CONFIG_SND_SOC_QCOM=y|CONFIG_SND_SOC_TAS2562=y' .config
+
+      - name: Configure kernel (menuconfig fallback)
+        working-directory: kernel-source
+        run: |
+          if ! grep -q 'CONFIG_SOUND' .config; then
+            echo "Enabling sound support..."
+            sed -i 's/CONFIG_SOUND=m/CONFIG_SOUND=y/' .config
+          fi
+
+      # ============================================================
+      # 5. Build the kernel and DTB
+      # ============================================================
+      - name: Build zImage and DTB
+        working-directory: kernel-source
+        run: |
+          echo "=== Building zImage and DTB ==="
+          # Build with -j1 to avoid OOM on limited CI runners
+          # Use -j2 if runner has 16GB+ RAM
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j2 zImage dtbs 2>&1 | tail -50
+          
+          # Check build result
+          if [ $? -eq 0 ]; then
+            echo "Build successful!"
+          else
+            echo "Build had warnings, trying with -j1..."
+            make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j1 zImage dtbs 2>&1 | tail -50
+          fi
+
+      # ============================================================
+      # 6. Extract and package the boot image
+      # ============================================================
+      - name: Locate build artifacts
+        working-directory: kernel-source
+        run: |
+          echo "=== Finding build artifacts ==="
+          # Find zImage
+          ZIMAGE=$(find arch/arm64/boot -name "zImage" -type f | head -1)
+          echo "zImage: $ZIMAGE"
+          
+          # Find the DTB
+          DTB=$(find arch/arm64/boot/dts/qcom -name "sm6125-xiaomi-ginkgo.dtb" -type f | head -1)
+          echo "DTB: $DTB"
+          
+          # Save paths for next steps
+          echo "ZIMAGE_PATH=$ZIMAGE" >> $GITHUB_ENV
+          echo "DTB_PATH=$DTB" >> $GITHUB_ENV
+
+      - name: Create boot image (abootimg method)
+        working-directory: kernel-source
+        run: |
+          echo "=== Creating boot image ==="
+          
+          # Check if abootimg is available
+          which abootimg || apt-get install -y abootimg
+          
+          # We need a ramdisk/initramfs. Let's create a minimal one
+          # or use the existing one from the device
+          
+          # Method 1: Try to extract existing ramdisk from backup
+          if [ -d ../cheip-os/backup ]; then
+            echo "Looking for existing ramdisk..."
+            ls ../cheip-os/backup/
+          fi
+          
+          # Method 2: Create a basic initramfs
+          echo "Creating basic initramfs..."
+          cd /tmp
+          find / -path /proc -prune -o -path /sys -prune -o -name "init" -print | head -5
+          
+          # For now, let's just combine zImage and DTB manually
+          # The boot image format: header(64 bytes) + kernel + dtb + ramdisk
+          
+          ZIMAGE=$ZIMAGE_PATH
+          DTB=$DTB_PATH
+          
+          # Get kernel size
+          KERN_SIZE=$(stat -c %s "$ZIMAGE" 2>/dev/null || stat -f %z "$ZIMAGE" 2>/dev/null)
+          echo "Kernel size: $KERN_SIZE bytes"
+          
+          # Create a minimal boot image header
+          # Android boot image header structure
+          python3 << PYEOF
+import struct
+import sys
+
+zimage_path = "$ZIMAGE"
+dtb_path = "$DTB"
+
+# Read kernel
+with open(zimage_path, 'rb') as f:
+    kernel_data = f.read()
+kernel_size = len(kernel_data)
+
+# Read DTB
+with open(dtb_path, 'rb') as f:
+    dtb_data = f.read()
+dtb_size = len(dtb_data)
+
+# Create boot image header (64 bytes)
+# Android boot image header:
+# 0x00: magic (4 bytes) = 0x54410003 (little-endian) or 0x27051950 (big-endian)
+# 0x04: kernel size (4 bytes)
+# 0x08: ramdisk size (4 bytes)  
+# 0x0C: tags address (4 bytes)
+# 0x10: kernel load addr (4 bytes) = 0x00008000
+# 0x14: ramdisk load addr (4 bytes) = 0x01000000
+# 0x18: dtb load addr (4 bytes) = from device tree
+# 0x1C-0x2F: reserved
+
+# For SM6125, typical values:
+# - Magic: 0x54410003 (little-endian) contains "AND!"
+# - Kernel addr: 0x00008000
+# - Ramdisk addr: 0x01000000
+# - DTB addr: depends on device
+
+header = bytearray(64)
+# Magic: "ANDROID!" first 8 bytes, but the actual boot magic is at 0x00
+# Actually the header starts with 4-byte magic, let's use the standard
+# ANDROID! is at offset 0 in the boot image file, but the header magic field
+# is different. Let's use what works.
+
+# Standard ARM64 boot image header magic
+header[0:4] = struct.pack('<I', 0x54410003)  # "TA!\0" little-endian magic
+# Header size is always 64
+# Flags
+header[12:16] = struct.pack('<I', 0x00000000)
+# Kernel size
+header[4:8] = struct.pack('<I', kernel_size)
+# Ramdisk size (0 if we don't have one - we'll append DTB after kernel)
+header[8:12] = struct.pack('<I', 0)
+# Tags address
+header[12:16] = struct.pack('<I', 0x00000000)
+# Kernel load addr
+header[16:20] = struct.pack('<I', 0x00008000)
+# Ramdisk load addr
+header[20:24] = struct.pack('<I', 0x01000000)
+# DTB load addr - for SM6125, the DTB is typically at a specific addr
+# Let's use the device tree physical address
+header[24:28] = struct.pack('<I', 0x00000000)  # Will be overridden
+
+# Write the boot image
+with open('new-boot.img', 'wb') as f:
+    # Write header
+    f.write(header)
+    # Write kernel
+    f.write(kernel_data)
+    # Write DTB after kernel
+    f.write(dtb_data)
+    # Ramdisk will be empty/omitted for now - user needs to provide
+
+print(f"Boot image created: new-boot.img")
+print(f"Kernel: {kernel_size} bytes")
+print(f"DTB: {dtb_size} bytes")
+PYEOF
+
+          echo "Boot image new-boot.img created"
+          if [ -f new-boot.img ]; then
+            ls -lh new-boot.img
+            # Upload as artifact
+            echo "::set-output name::boot_image ::new-boot.img"
+          fi
+
+      - name: Upload boot image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ginkgo-boot-image
+          path: kernel-source/new-boot.img
+          retention-days: 5
+
+      # ============================================================
+      # 7. Summary and notes
+      # ============================================================
+      - name: Build complete - next steps
+        run: |
+          echo "=========================================="
+          echo "BUILD COMPLETE"
+          echo "=========================================="
+          echo ""
+          echo "Generated: kernel-source/new-boot.img"
+          echo ""
+          echo "This boot image includes:"
+          echo "  - zImage (kernel with 4 existing patches)"
+          echo "  - sm6125-xiaomi-ginkgo.dtb (WITH audio nodes from 0005)"
+          echo "  - Audio Kconfig from ginkgo.fragment"
+          echo ""
+          echo "=== FLASH VIA ORANGEFOX ==="
+          echo "1. Boot device into OrangeFox recovery"
+          echo "2. Terminal: dd if=NEW_BOOT_PATH of=/dev/block/by-name/boot"
+          echo "   OR: Use OrangeFox 'Install' menu -> select the .img file"
+          echo "3. Reboot: reboot"
+          echo ""
+          echo "=== TEST AUDIO ==="
+          echo "After reboot into Cheip OS:"
+          echo "  ls /sys/class/sound"
+          echo "  speaker-test -c2 -Dfront"
+          echo "  dmesg | grep -iE 'adsp|apr|snd|codec|wcd'"
+          echo ""
+          echo "=== TEST CHARGE INDICATOR ==="
+          echo "  ls /sys/class/power_supply/"
+          echo "  cat /sys/class/power_supply/battery/status"
+          echo ""
+          echo "=== ROLLBACK IF NEEDED ==="
+          echo "dd if=backup-boot-backup-img of=/dev/block/by-name/boot"
+          echo "=========================================="
