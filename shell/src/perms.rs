@@ -13,9 +13,6 @@
 //! stay where they were ("notif_off"): the same switch as in Notifications.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
-
-static CACHE: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
 
 fn parse(t: &str) -> HashMap<String, bool> {
     t.split(',').filter_map(|e| e.split_once('=')).map(|(k, v)| (k.to_string(), v == "1")).collect()
@@ -27,41 +24,36 @@ fn dump(m: &HashMap<String, bool>) -> String {
     v.join(",")
 }
 
+fn load() -> HashMap<String, bool> {
+    if let Some(st) = crate::controller::shared() {
+        if let Ok(s) = st.try_borrow() {
+            return parse(s.store.data.prefs.get("perms").map(|x| x.as_str()).unwrap_or(""));
+        }
+    }
+    HashMap::new()
+}
+
 /// The choice when nothing was chosen
 pub fn default(app: &str, what: &str) -> bool {
+    // The native Sound Recorder exists to record from the microphone
+    if app == "linux.gnome-sound-recorder" && what == "mic" {
+        return true;
+    }
     !(app.starts_with("linux.") && matches!(what, "cam" | "mic"))
 }
 
-/// Read once from the preferences (asked again until that worked: the
-/// preferences can be busy at the very start)
-fn with<R>(f: impl FnOnce(&mut HashMap<String, bool>) -> R) -> R {
-    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-    if c.is_none() {
-        if let Some(st) = crate::controller::shared() {
-            if let Ok(s) = st.try_borrow() {
-                *c = Some(parse(s.store.data.prefs.get("perms").map(|x| x.as_str()).unwrap_or("")));
-            }
-        }
-    }
-    match c.as_mut() {
-        Some(m) => f(m),
-        None => f(&mut HashMap::new()),
-    }
-}
-
 pub fn allowed(app: &str, what: &str) -> bool {
-    with(|m| m.get(&format!("{app}:{what}")).copied()).unwrap_or_else(|| default(app, what))
+    load().get(&format!("{app}:{what}")).copied().unwrap_or_else(|| default(app, what))
 }
 
 pub fn set(app: &str, what: &str, on: bool) {
-    let text = with(|m| {
-        if on == default(app, what) {
-            m.remove(&format!("{app}:{what}"));
-        } else {
-            m.insert(format!("{app}:{what}"), on);
-        }
-        dump(m)
-    });
+    let mut m = load();
+    if on == default(app, what) {
+        m.remove(&format!("{app}:{what}"));
+    } else {
+        m.insert(format!("{app}:{what}"), on);
+    }
+    let text = dump(&m);
     if let Some(st) = crate::controller::shared() {
         if let Ok(mut s) = st.try_borrow_mut() {
             s.store.data.prefs.insert("perms".into(), text);
@@ -107,6 +99,8 @@ mod tests {
         assert_eq!(m.len(), 2);
         assert_eq!(dump(&m), "camera:cam=0,linux.foo:mic=1");
         assert_eq!(of("linux.foo").len(), 3);
+        assert!(default("linux.gnome-sound-recorder", "mic"));
+        assert!(!default("linux.foo", "mic"));
         assert!(of("camera").iter().any(|p| p.0 == "mic"));
         assert!(of("calculator").is_empty());
         assert!(of("calendar").iter().any(|p| p.0 == "net"));

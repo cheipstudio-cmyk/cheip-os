@@ -28,6 +28,39 @@ fn shared_pixel_data<Pixel: Clone + bytemuck::Pod + Send + Sync>(
     skia_safe::Data::new_with_owner(PixelBytes(pixels.clone()))
 }
 
+/// Upload a raster image to a GPU texture so Skia's GPU canvas reuses it
+/// instead of copying the pixels through Mesa on every frame. The result is
+/// cached per render item by the caller; the CPU image stays in the global
+/// core cache for snapshots and pixel access.
+///
+/// On a raster canvas the image is kept (or copied back) as a raster image,
+/// and an image owned by another GPU context is never returned as-is.
+pub(crate) fn gpu_texture_image(
+    canvas: &skia_safe::Canvas,
+    image: skia_safe::Image,
+) -> skia_safe::Image {
+    let Some(mut ctx) = canvas.direct_context() else {
+        if image.is_texture_backed() {
+            return image
+                .make_raster_image(None, skia_safe::image::CachingHint::Allow)
+                .unwrap_or(image);
+        }
+        return image;
+    };
+    match image.new_texture_image(&mut ctx, skia_safe::gpu::Mipmapped::No) {
+        Some(gpu) => gpu,
+        None => {
+            if image.is_texture_backed() {
+                image
+                    .make_raster_image(Some(&mut ctx), skia_safe::image::CachingHint::Allow)
+                    .unwrap_or(image)
+            } else {
+                image
+            }
+        }
+    }
+}
+
 i_slint_core::OpaqueImageVTable_static! {
     static SKIA_CACHED_IMAGE_VT for SkiaCachedImage
 }

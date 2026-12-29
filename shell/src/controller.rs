@@ -3562,6 +3562,12 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         // Outside app (the browser: Cheip Web)
         #[cfg(feature = "native")]
         if s.live {
+            if android {
+                // Android's AudioFlinger needs hw:0,0 exclusively: a paused
+                // shell player keeps the PCM open and freezes the app
+                ui.global::<crate::Audio>().invoke_stop();
+                crate::ctl_files::stop_audio(&ui, &mut s);
+            }
             crate::ctl_wl::open(&ui, id.as_str(), android);
         } else {
             g.set_wl_app(false);

@@ -496,6 +496,15 @@ fn stop_player(ui: &AppWindow, st: &mut State) {
     f.set_audio_full(false);
 }
 
+/// Stop the Files player and release the video viewer before handing the
+/// sound card to an Android app: a paused GStreamer player keeps the PCM open
+pub fn stop_audio(ui: &AppWindow, st: &mut State) {
+    stop_player(ui, st);
+    if ui.global::<Files>().get_viewer() == "video" {
+        leave_video(ui, st);
+    }
+}
+
 /// Open and start playback of a specific video file in the Files viewer
 pub fn open_video(ui: &AppWindow, st: &mut State, path: &Path) {
     if !ensure_player(ui, st) {

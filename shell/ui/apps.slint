@@ -719,6 +719,9 @@ export component CameraApp inherits Rectangle {
             width: parent.width; height: parent.height;
             source: Cam.frame; image-fit: cover;
         }
+        if Cam.live && !Cam.recording: TouchArea {
+            clicked => { Cam.focus(); }
+        }
         // rule of thirds
         if Cam.grid: Rectangle {
             Rectangle { x: parent.width / 3; width: 1px; background: #ffffff60; }

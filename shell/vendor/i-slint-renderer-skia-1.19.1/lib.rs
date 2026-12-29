@@ -142,11 +142,6 @@ pub(crate) fn solid_paint(color: &i_slint_core::Color) -> skia_safe::Paint {
     paint
 }
 
-/// Builds a shader of a single Slint color, see [`solid_paint`] for the color space.
-pub(crate) fn color_shader(color: &i_slint_core::Color) -> skia_safe::Shader {
-    skia_safe::shaders::color(itemrenderer::to_skia_color(color))
-}
-
 /// Builds the stops of a gradient, tagged as sRGB.
 pub(crate) fn gradient_colors<'a>(
     colors: &'a [skia_safe::Color4f],

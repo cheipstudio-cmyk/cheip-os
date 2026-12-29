@@ -161,7 +161,9 @@ impl<'a> SkiaItemRenderer<'a> {
                 layout.brush_size.height_length(),
                 shadow_options.scale_factor,
             )?;
-            paint.set_shader(shader);
+            if let Some(shader) = shader {
+                paint.set_shader(shader);
+            }
             paint.set_anti_alias(true);
             Some(paint)
         };
@@ -288,7 +290,9 @@ impl<'a> SkiaItemRenderer<'a> {
             height,
             self.scale_factor,
         )?;
-        paint.set_shader(Some(shader));
+        if let Some(shader) = shader {
+            paint.set_shader(Some(shader));
+        }
 
         Some(paint)
     }
@@ -299,7 +303,7 @@ impl<'a> SkiaItemRenderer<'a> {
         width: PhysicalLength,
         height: PhysicalLength,
         scale_factor: ScaleFactor,
-    ) -> Option<(skia_safe::Paint, skia_safe::Shader)> {
+    ) -> Option<(skia_safe::Paint, Option<skia_safe::Shader>)> {
         let resolved = i_slint_core::graphics::resolve_brush(
             &brush,
             euclid::Size2D::from_lengths(width, height),
@@ -321,7 +325,18 @@ impl<'a> SkiaItemRenderer<'a> {
         }
 
         match resolved {
-            ResolvedBrush::SolidColor(color) => Some(crate::color_shader(&color)),
+            ResolvedBrush::SolidColor(color) => {
+                // Solid colours use Skia's colour fast path: a colour shader
+                // would allocate an extra SkShader for every rectangle, path
+                // and text run drawn each frame.
+                let mut color = color;
+                let base_alpha = paint.alpha_f();
+                if !base_alpha.approx_eq(&1.0) {
+                    color = color.with_alpha(color.alpha() as f32 / 255.0 * base_alpha);
+                }
+                paint.set_color(to_skia_color(&color));
+                return Some((paint, None));
+            }
 
             ResolvedBrush::LinearGradient(g) => {
                 let (colors, pos) = to_skia_stops(&g.stops);
@@ -367,7 +382,7 @@ impl<'a> SkiaItemRenderer<'a> {
                 )
             }
         }
-        .map(|shader| (paint, shader))
+        .map(|shader| (paint, Some(shader)))
     }
 
     fn colorize_image(
@@ -389,6 +404,8 @@ impl<'a> SkiaItemRenderer<'a> {
             self.scale_factor,
         )
         .map(|(mut paint, colorize_shader)| {
+            let colorize_shader = colorize_shader
+                .unwrap_or_else(|| skia_safe::shaders::color(paint.color()));
             let mut surface = self.canvas.new_surface(&image_info, None)?;
             let canvas = surface.canvas();
             canvas.clear(skia_safe::Color::TRANSPARENT);
@@ -430,6 +447,9 @@ impl<'a> SkiaItemRenderer<'a> {
                     self.canvas,
                     self.surface,
                 )
+                .map(|skia_image| {
+                    super::cached_image::gpu_texture_image(self.canvas, skia_image)
+                })
                 .and_then(|skia_image| {
                     let brush = item.colorize();
                     if !brush.is_transparent() {
@@ -846,9 +866,12 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
                 PhysicalLength::new(viewbox_height),
                 ScaleFactor::new(1.0),
             ) {
-                // Apply the viewbox transformation to the shader
-                let transform = skia_safe::Matrix::scale((scale_x, scale_y));
-                paint.set_shader(shader.with_local_matrix(&transform));
+                // Apply the viewbox transformation to the shader; a solid
+                // colour needs none.
+                if let Some(shader) = shader {
+                    let transform = skia_safe::Matrix::scale((scale_x, scale_y));
+                    paint.set_shader(shader.with_local_matrix(&transform));
+                }
                 Some(paint)
             } else {
                 None
@@ -877,14 +900,16 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
                 i_slint_core::items::LineJoin::Miter | _ => skia_safe::PaintJoin::Miter,
             });
             border_paint.set_stroke_miter(path.stroke_miter_limit());
-            border_paint.set_path_effect(skia_safe::PathEffect::dash(
-                &path
-                    .stroke_dash_array()
-                    .iter()
-                    .map(|x| x * self.scale_factor.get())
-                    .collect::<Vec<_>>(),
-                path.stroke_dash_offset().get() * self.scale_factor.get(),
-            ));
+            let dash_array = path.stroke_dash_array();
+            if !dash_array.is_empty() {
+                border_paint.set_path_effect(skia_safe::PathEffect::dash(
+                    &dash_array
+                        .iter()
+                        .map(|x| x * self.scale_factor.get())
+                        .collect::<Vec<_>>(),
+                    path.stroke_dash_offset().get() * self.scale_factor.get(),
+                ));
+            }
 
             border_paint.set_stroke(true);
             self.canvas.draw_path(&skpath, &border_paint);
@@ -1022,6 +1047,7 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         item_rc: &i_slint_core::items::ItemRc,
         update_fn: &dyn Fn(&mut dyn FnMut(u32, u32, &[u8])),
     ) {
+        let canvas = self.canvas;
         let skia_image = self.image_cache.get_or_update_cache_entry(item_rc, || {
             let mut cached_image = None;
             update_fn(&mut |width: u32, height: u32, data: &[u8]| {
@@ -1034,7 +1060,8 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
                     &image_info,
                     skia_safe::Data::new_copy(data),
                     width as usize * 4,
-                );
+                )
+                .map(|img| super::cached_image::gpu_texture_image(canvas, img));
             });
             cached_image
         });
@@ -1065,7 +1092,8 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
             1.,
             self.canvas,
             self.surface,
-        );
+        )
+        .map(|img| super::cached_image::gpu_texture_image(self.canvas, img));
 
         let skia_image = match skia_image {
             Some(img) => img,
@@ -1219,7 +1247,11 @@ impl GlyphRenderer for SkiaItemRenderer<'_> {
             None
         } else {
             let mut paint = self.default_paint().unwrap_or_default();
-            paint.set_shader(crate::color_shader(color));
+            let mut color = *color;
+            if !self.current_state.alpha.approx_eq(&1.0) {
+                color = color.with_alpha(color.alpha() as f32 / 255.0 * self.current_state.alpha);
+            }
+            paint.set_color(to_skia_color(&color));
             Some(paint)
         }
     }

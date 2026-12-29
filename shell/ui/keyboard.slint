@@ -190,6 +190,9 @@ component Row inherits HorizontalLayout {
 export component Keyboard inherits Rectangle {
     // The check key: confirm and close the keyboard
     callback done();
+    // The keys exist only while the keyboard is open or sliding out: the
+    // root (height included) stays so the shell can lay out around it
+    in property <bool> live: true;
     // a turned phone (360 px tall): shorter keys so the field and the page
     // above stay in view
     in property <bool> compact: false;
@@ -201,7 +204,7 @@ export component Keyboard inherits Rectangle {
     changed width => { Kbd.kw = root.width; }
     height: root.bar-h + 4 * root.key-h + 4 * root.gap + (root.compact ? 14px : 26px);
 
-    VerticalLayout {
+    if root.live: VerticalLayout {
         padding: root.compact ? 4px : 6px;
         padding-bottom: root.compact ? 10px : 20px;
         spacing: root.gap;

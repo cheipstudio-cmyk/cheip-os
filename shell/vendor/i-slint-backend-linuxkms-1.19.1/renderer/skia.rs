@@ -185,6 +185,7 @@ impl SkiaRendererAdapter {
         })));
 
         eprintln!("Using Skia OpenGL renderer");
+        let _ = std::fs::write(cheip_run("cheip-renderer.txt"), "skia\n");
 
         Ok(renderer)
     }
@@ -266,20 +267,83 @@ impl crate::fullscreenwindowadapter::FullscreenRenderer for SkiaRendererAdapter 
         &self,
         rotation: RenderingRotation,
     ) -> Result<DrawOutcome, PlatformError> {
+        let t0 = std::time::Instant::now();
+        let c0 = thread_cpu_ms();
         let outcome = self.renderer.render_transformed(
             rotation.degrees(),
             rotation.translation_after_rotation(self.size),
             self.size,
         )?;
+        let t1 = std::time::Instant::now();
+        let c1 = thread_cpu_ms();
         if matches!(outcome, DrawOutcome::Success) {
             self.presenter.present()?;
         }
+        // Same stats line as skia_mdp/femtovg_mdp, in /run/cheip-frames.txt
+        #[derive(Clone, Copy, Default)]
+        struct Acc {
+            n: u32,
+            r: f64,
+            c: f64,
+            p: f64,
+            worst: f64,
+            gap: f64,
+            last: Option<std::time::Instant>,
+        }
+        thread_local! { static ACC: std::cell::Cell<Acc> = std::cell::Cell::new(Acc::default()); }
+        let r = (t1 - t0).as_secs_f64() * 1000.0;
+        let p = t1.elapsed().as_secs_f64() * 1000.0;
+        ACC.with(|a| {
+            let mut v = a.get();
+            if let Some(last) = v.last {
+                let g = (t0 - last).as_secs_f64() * 1000.0;
+                if g < 250.0 {
+                    v.gap += g;
+                }
+            }
+            v.last = Some(t0);
+            v.n += 1;
+            v.r += r;
+            v.c += c1 - c0;
+            v.p += p;
+            v.worst = v.worst.max(r + p);
+            if v.n >= 120 {
+                let n = v.n as f64;
+                let line = format!(
+                    "skia frames: render {:.1} ms, present {:.1} ms, worst {:.1} ms; cpu {:.1} ms, blocked {:.1} ms, gpu wait 0.0 ms, interval {:.1} ms\n",
+                    v.r / n,
+                    v.p / n,
+                    v.worst,
+                    v.c / n,
+                    (v.r - v.c).max(0.0) / n,
+                    v.gap / (n - 1.0)
+                );
+                let _ = std::fs::write(cheip_run("cheip-frames.txt"), &line);
+                v = Acc { last: v.last, ..Acc::default() };
+            }
+            a.set(v);
+        });
         Ok(outcome)
     }
     fn size(&self) -> i_slint_core::api::PhysicalSize {
         self.size
     }
 }
+fn thread_cpu_ms() -> f64 {
+    let mut ts: nix::libc::timespec = unsafe { std::mem::zeroed() };
+    unsafe { nix::libc::clock_gettime(nix::libc::CLOCK_THREAD_CPUTIME_ID, &mut ts) };
+    ts.tv_sec as f64 * 1000.0 + ts.tv_nsec as f64 / 1_000_000.0
+}
+
+/// Where the frame stats go: the session's runtime folder, /tmp when none.
+fn cheip_run(name: &str) -> std::path::PathBuf {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
+        .join(name)
+}
+
 struct DrmDumbBufferAccess {
     display: Arc<dyn crate::display::swdisplay::SoftwareBufferDisplay>,
     /// True when the display's buffer is in write-combined memory and
