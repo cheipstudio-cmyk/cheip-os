@@ -56,6 +56,15 @@ stage_coprocessor_firmware() {
 	if [ -f "$modem_dir/wlanmdsp.mbn" ]; then
 		cp "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/" || copy_status=1
 	fi
+	# ginkgo needs its c3j board calibration as ath10k's raw board.bin.
+	# The modem partition carries the device-specific BDF; board-2.bin from
+	# linux-firmware is a different container format and is not a substitute.
+	if [ -f "$modem_dir/bdf_c3j.bin" ]; then
+		cp "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/board.bin" || copy_status=1
+	else
+		eerror "bdf_c3j.bin missing from modem firmware partition"
+		copy_status=1
+	fi
 	if [ "$modem_mounted" -eq 1 ]; then
 		umount "$modem_mount" || copy_status=1
 	fi
