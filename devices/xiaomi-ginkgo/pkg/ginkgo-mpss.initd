@@ -67,11 +67,15 @@ stage_coprocessor_firmware() {
 	fi
 	# Some boot kernels do not enable firmware-loader zstd support. Provide
 	# ath10k's tiny API descriptor uncompressed in either kernel configuration.
-	if [ -r "$wlan_fw_dir/firmware-5.bin.zst" ]; then
+	if [ -r "$wlan_fw_dir/firmware-5.bin.zst" ] && command -v zstd >/dev/null 2>&1; then
 		zstd -q -d -f "$wlan_fw_dir/firmware-5.bin.zst" \
 			-o "$wlan_fw_dir/firmware-5.bin" || copy_status=1
+	elif [ -r "$wlan_fw_dir/firmware-5.bin" ]; then
+		# Keep a pre-staged uncompressed descriptor when the rootfs does not
+		# have zstd or the kernel cannot load compressed firmware.
+		:
 	else
-		eerror "WCN3990 firmware-5.bin.zst descriptor missing"
+		eerror "WCN3990 firmware-5.bin descriptor missing"
 		copy_status=1
 	fi
 	# This ginkgo uses its raw, device-specific BDF. Do not let a generic
