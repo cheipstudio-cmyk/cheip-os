@@ -1878,6 +1878,9 @@ fn push_hw(ui: &AppWindow) {
             s.set_has_battery(true);
             s.set_battery(b);
             s.set_charging(ch);
+            if s.get_has_charge_limit() {
+                sys::sync_charge_limit(s.get_charge_limit(), Some(b));
+            }
         }
         // Charger known, level unknown (no voltage reading yet)
         Some((_, ch)) => {
@@ -3811,6 +3814,25 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         _s.store.save();
         play_system(crate::feedback::Sound::Ring(t), sys.get_volume().max(0.3));
     }));
+    sysg2.on_set_charge_limit(with!(ui, st, |ui, s, on| {
+        let sysg = ui.global::<Sys>();
+        sysg.set_charge_limit(on);
+        s.store.data.prefs.insert("charge_limit".into(), if on { "1" } else { "0" }.into());
+        s.store.save();
+        let cap = if s.live && sysg.get_has_battery() { Some(sysg.get_battery()) } else { None };
+        let live = s.live;
+        drop(s);
+        if live {
+            sys::write_charge_limit_pref(on);
+            sys::sync_charge_limit(on, cap);
+        }
+        let msg = if on {
+            crate::i18n::tr("Smart charging on (80% limit)")
+        } else {
+            crate::i18n::tr("Smart charging off (100%)")
+        };
+        toast(&ui, &msg);
+    }));
     // The big widget
     {
         let sysg = ui.global::<Sys>();
@@ -4517,6 +4539,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let ab = pf("autobright").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_bright(ab);
         sysg.set_has_light(crate::system::has_light_sensor());
+        let has_cl = s.live && sys::has_charge_limit();
+        sysg.set_has_charge_limit(has_cl);
+        let cl = pf("charge_limit").map(|v| v > 0.5).unwrap_or(false);
+        sysg.set_charge_limit(cl);
+        if has_cl {
+            sys::write_charge_limit_pref(cl);
+            sys::sync_charge_limit(cl, sys::battery().map(|(b, _)| b).filter(|&b| b >= 0));
+        }
         if ab && s.live {
             crate::ctl_bright::apply(ui, true);
         }

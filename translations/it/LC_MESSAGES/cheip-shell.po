@@ -5422,3 +5422,19 @@ msgstr "cuffie e un numero di telefono"
 msgid "This phone has a 32-bit processor"
 msgstr "Questo telefono ha un processore a 32 bit"
 
+
+#: shell/ui/settings.slint:869
+msgid "Smart charging (80% limit)"
+msgstr "Ricarica intelligente (limite 80%)"
+
+#: shell/ui/settings.slint:870
+msgid "Stops charging at 80% to preserve battery health"
+msgstr "Ferma la ricarica all'80% per preservare la batteria"
+
+#: shell/src/controller.rs:3821
+msgid "Smart charging on (80% limit)"
+msgstr "Ricarica intelligente attiva (limite 80%)"
+
+#: shell/src/controller.rs:3823
+msgid "Smart charging off (100%)"
+msgstr "Ricarica intelligente disattivata (100%)"

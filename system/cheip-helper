@@ -1307,6 +1307,13 @@ PY
 			$how -f
 		" >/dev/null 2>&1 &
 		;;
+	charge-behaviour)
+		# Smart charging: stop at 80% and resume around 75% via sysfs
+		case "${2:-}" in auto|inhibit-charge) ;; *) echo "uso: charge-behaviour auto|inhibit-charge" >&2; exit 2 ;; esac
+		for f in /sys/class/power_supply/*/charge_behaviour; do
+			[ -w "$f" ] && echo "$2" > "$f" 2>/dev/null || true
+		done
+		;;
 	*)
 		echo "uso: cheip-helper update | governor <nome> | android start|stop" >&2
 		exit 2

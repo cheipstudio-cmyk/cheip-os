@@ -1444,6 +1444,74 @@ pub fn wifi_connect(ssid: &str, password: &str) -> Result<(), String> {
     }
 }
 
+// ---------- Smart charging ----------
+
+pub const CHARGE_LIMIT_STOP: i32 = 80;
+pub const CHARGE_LIMIT_RESUME: i32 = 75;
+/// 0 = unknown, 1 = auto, 2 = inhibit-charge
+static LAST_CHARGE_BEHAVIOUR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// True if the charger driver supports Smart Charging (`charge_behaviour`)
+pub fn has_charge_limit() -> bool {
+    class_dirs("power_supply").iter().any(|d| d.join("charge_behaviour").exists())
+}
+
+/// Desired `charge_behaviour` value with hysteresis (stop >= 80%, resume <= 75%).
+pub fn desired_charge_behaviour(limit_on: bool, cap: Option<i32>, currently_inhibited: bool) -> &'static str {
+    if !limit_on {
+        return "auto";
+    }
+    match cap {
+        Some(c) if c >= CHARGE_LIMIT_STOP => "inhibit-charge",
+        Some(c) if c <= CHARGE_LIMIT_RESUME => "auto",
+        _ => if currently_inhibited { "inhibit-charge" } else { "auto" },
+    }
+}
+
+fn current_charge_inhibited() -> bool {
+    class_dirs("power_supply").iter().any(|d| {
+        fs::read_to_string(d.join("charge_behaviour"))
+            .is_ok_and(|s| s.contains("[inhibit-charge]"))
+    })
+}
+
+/// Persist the target limit percentage (`80` or `100`) for device daemons that read it.
+pub fn write_charge_limit_pref(limit_on: bool) {
+    let limit = if limit_on { CHARGE_LIMIT_STOP } else { 100 };
+    let limit_file = crate::files::home().join(".local/share/cheip/charge-limit");
+    if let Some(p) = limit_file.parent() {
+        let _ = fs::create_dir_all(p);
+    }
+    let _ = fs::write(&limit_file, format!("{limit}\n"));
+}
+
+/// Apply `auto` or `inhibit-charge` through `cheip-helper` only when the state changes.
+pub fn sync_charge_limit(limit_on: bool, cap: Option<i32>) {
+    use std::sync::atomic::Ordering;
+    let prev = LAST_CHARGE_BEHAVIOUR.load(Ordering::Relaxed);
+    let currently_inhibited = match prev {
+        2 => true,
+        1 => false,
+        _ => current_charge_inhibited(),
+    };
+    let want = desired_charge_behaviour(limit_on, cap, currently_inhibited);
+    let code = if want == "inhibit-charge" { 2 } else { 1 };
+    if prev == code {
+        return;
+    }
+    LAST_CHARGE_BEHAVIOUR.store(code, Ordering::Relaxed);
+    crate::bg(move || {
+        if !helper(&["charge-behaviour", want]) {
+            for d in class_dirs("power_supply") {
+                let cb = d.join("charge_behaviour");
+                if cb.exists() {
+                    let _ = fs::write(cb, format!("{want}\n"));
+                }
+            }
+        }
+    });
+}
+
 // ---------- Audio ----------
 
 /// Policy directory with the highest `cpuinfo_max_freq` under `base`
@@ -1996,6 +2064,18 @@ mod tests {
         assert!(!is_speaker_digital_pair(&max98937, "Master"));
         assert!(!is_speaker_digital_pair(&plain_speaker, "Speaker"));
         assert!(!is_speaker_digital_pair(&other_digital, "Speaker"));
+    }
+
+    #[test]
+    fn charge_limit_hysteresis() {
+        assert_eq!(desired_charge_behaviour(false, Some(90), true), "auto");
+        assert_eq!(desired_charge_behaviour(true, Some(79), false), "auto");
+        assert_eq!(desired_charge_behaviour(true, Some(80), false), "inhibit-charge");
+        assert_eq!(desired_charge_behaviour(true, Some(79), true), "inhibit-charge");
+        assert_eq!(desired_charge_behaviour(true, Some(76), true), "inhibit-charge");
+        assert_eq!(desired_charge_behaviour(true, Some(75), true), "auto");
+        assert_eq!(desired_charge_behaviour(true, None, true), "inhibit-charge");
+        assert_eq!(desired_charge_behaviour(true, None, false), "auto");
     }
 }
 

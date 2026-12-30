@@ -5422,3 +5422,19 @@ msgstr ""
 msgid "This phone has a 32-bit processor"
 msgstr ""
 
+
+#: shell/ui/settings.slint:869
+msgid "Smart charging (80% limit)"
+msgstr ""
+
+#: shell/ui/settings.slint:870
+msgid "Stops charging at 80% to preserve battery health"
+msgstr ""
+
+#: shell/src/controller.rs:3821
+msgid "Smart charging on (80% limit)"
+msgstr ""
+
+#: shell/src/controller.rs:3823
+msgid "Smart charging off (100%)"
+msgstr ""
