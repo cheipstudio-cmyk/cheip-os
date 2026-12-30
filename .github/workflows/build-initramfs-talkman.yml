@@ -13,42 +13,42 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cpio gzip file tar zstd
+          sudo apt-get install -y -q gcc-aarch64-linux-gnu cpio gzip file
 
-      - name: Build minimal aarch64 initramfs
+      - name: Build static aarch64 initramfs
         run: |
           set -e
-          mkdir -p initramfs_root/bin initramfs_root/sbin initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
+          mkdir -p initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
 
-          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.3-aarch64.tar.gz" -o alpine.tar.gz
-          mkdir -p alpine_extract
-          tar -xzf alpine.tar.gz -C alpine_extract
-          BB_PATH=$(find alpine_extract -name busybox -type f | head -n 1)
-          test -n "$BB_PATH"
-          cp "$BB_PATH" initramfs_root/bin/busybox
-          chmod +x initramfs_root/bin/busybox
+          cat <<'EOF' > init.c
+          #include <sys/mount.h>
+          #include <sys/stat.h>
+          #include <unistd.h>
+          #include <stdio.h>
 
-          for cmd in sh ash mount umount mkdir ls cat dmesg echo sleep reboot poweroff; do
-            ln -sf /bin/busybox "initramfs_root/bin/$cmd"
-          done
+          int main(void) {
+              mkdir("/proc", 0755);
+              mkdir("/sys", 0755);
+              mkdir("/dev", 0755);
+              mkdir("/mnt/pstore", 0755);
+              mount("proc", "/proc", "proc", 0, NULL);
+              mount("sysfs", "/sys", "sysfs", 0, NULL);
+              mount("devtmpfs", "/dev", "devtmpfs", 0, NULL);
+              mount("pstore", "/mnt/pstore", "pstore", 0, NULL);
 
-          cat <<'EOF' > initramfs_root/init
-          #!/bin/sh
-          mount -t proc proc /proc
-          mount -t sysfs sysfs /sys
-          mount -t devtmpfs devtmpfs /dev
-          mkdir -p /dev/pts
-          mount -t devpts devpts /dev/pts
-          mount -t pstore pstore /mnt/pstore 2>/dev/null || true
-          echo "=== Talkman debug initramfs ==="
-          ls -la /mnt/pstore 2>/dev/null || true
-          dmesg | tail -n 30
-          while true; do
-            sh </dev/tty0 >/dev/tty0 2>&1 || exec /bin/sh
-            sleep 2
-          done
+              printf("=== Talkman static initramfs boot ===\n");
+              fflush(stdout);
+
+              for (;;) {
+                  sleep(60);
+              }
+              return 0;
+          }
           EOF
+
+          aarch64-linux-gnu-gcc -O2 -static init.c -o initramfs_root/init
           chmod +x initramfs_root/init
+          file initramfs_root/init
 
           (cd initramfs_root && find . -print0 | cpio --null -ov --format=newc | gzip -9 > ../initramfs)
           file initramfs
