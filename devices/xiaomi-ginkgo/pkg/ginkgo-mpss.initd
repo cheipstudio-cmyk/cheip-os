@@ -43,24 +43,36 @@ stage_coprocessor_firmware() {
 		return 1
 	}
 
+	copy_atomic() {
+		src="$1"
+		dst="$2"
+		if [ -f "$dst" ] && cmp -s "$src" "$dst" 2>/dev/null; then
+			return 0
+		fi
+		tmp="$dst.tmp"
+		cp "$src" "$tmp" || { rm -f "$tmp"; return 1; }
+		chmod 644 "$tmp" 2>/dev/null || true
+		mv -f "$tmp" "$dst" || { rm -f "$tmp"; return 1; }
+	}
+
 	copy_status=0
-	cp "$modem_dir"/modem.mdt "$modem_fw_dir/" || copy_status=1
+	copy_atomic "$modem_dir/modem.mdt" "$modem_fw_dir/modem.mdt" || copy_status=1
 	for segment in "$modem_dir"/modem.b*; do
 		[ -f "$segment" ] || continue
-		cp "$segment" "$modem_fw_dir/" || copy_status=1
+		copy_atomic "$segment" "$modem_fw_dir/$(basename "$segment")" || copy_status=1
 	done
 	for firmware in "$modem_dir"/adsp.mdt "$modem_dir"/adsp.b* "$modem_dir"/adsp*.jsn; do
 		[ -f "$firmware" ] || continue
-		cp "$firmware" "$modem_fw_dir/" || copy_status=1
+		copy_atomic "$firmware" "$modem_fw_dir/$(basename "$firmware")" || copy_status=1
 	done
 	if [ -f "$modem_dir/wlanmdsp.mbn" ]; then
-		cp "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/" || copy_status=1
+		copy_atomic "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/wlanmdsp.mbn" || copy_status=1
 	fi
 	# ginkgo needs its c3j board calibration as ath10k's raw board.bin.
 	# The modem partition carries the device-specific BDF; board-2.bin from
 	# linux-firmware is a different container format and is not a substitute.
 	if [ -f "$modem_dir/bdf_c3j.bin" ]; then
-		cp "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/board.bin" || copy_status=1
+		copy_atomic "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/board.bin" || copy_status=1
 	else
 		eerror "bdf_c3j.bin missing from modem firmware partition"
 		copy_status=1
@@ -68,8 +80,14 @@ stage_coprocessor_firmware() {
 	# Some boot kernels do not enable firmware-loader zstd support. Provide
 	# ath10k's tiny API descriptor uncompressed in either kernel configuration.
 	if [ -r "$wlan_fw_dir/firmware-5.bin.zst" ] && command -v zstd >/dev/null 2>&1; then
-		zstd -q -d -f "$wlan_fw_dir/firmware-5.bin.zst" \
-			-o "$wlan_fw_dir/firmware-5.bin" || copy_status=1
+		tmp_fw="$wlan_fw_dir/.firmware-5.bin.tmp"
+		if zstd -q -d -f "$wlan_fw_dir/firmware-5.bin.zst" -o "$tmp_fw"; then
+			chmod 644 "$tmp_fw" 2>/dev/null || true
+			mv -f "$tmp_fw" "$wlan_fw_dir/firmware-5.bin" || { rm -f "$tmp_fw"; copy_status=1; }
+		else
+			rm -f "$tmp_fw"
+			[ -r "$wlan_fw_dir/firmware-5.bin" ] || copy_status=1
+		fi
 	elif [ -r "$wlan_fw_dir/firmware-5.bin" ]; then
 		# Keep a pre-staged uncompressed descriptor when the rootfs does not
 		# have zstd or the kernel cannot load compressed firmware.
