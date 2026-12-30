@@ -14,6 +14,10 @@ makedepends="bash bc bison clang coreutils devicepkg-dev findutils flex gmp-dev 
 source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
 	0001-qcom-pd-mapper-sm6125.patch
 	0002-sm6125-ginkgo-audio.patch
+	0001-arm64-dts-qcom-sm6125-Add-debug-UART.patch
+	0002-arm64-dts-qcom-sm6125-xiaomi-ginkgo-Fix-boot.patch
+	0003-drm-panel-novatek-nt36672a-Add-ginkgo-Tianma.patch
+	0004-drm-msm-dpu-sm6125-INTF1-prog-fetch.patch
 	ginkgo.fragment"
 builddir="$srcdir/linux-$pkgver"
 
