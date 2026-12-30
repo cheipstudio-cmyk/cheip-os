@@ -20,8 +20,11 @@ jobs:
           set -e
           mkdir -p initramfs_root/bin initramfs_root/sbin initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
 
-          curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/pool/universe/b/busybox/busybox-static_1.36.1-6ubuntu3.1_arm64.deb" -o busybox.deb
-          dpkg-deb -x busybox.deb bb_extract
+          sudo dpkg --add-architecture arm64
+          sudo sed -i 's/^deb /deb [arch=amd64] /' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+          sudo apt-get update -q
+          apt-get download busybox-static:arm64
+          dpkg-deb -x busybox-static_*_arm64.deb bb_extract
           cp bb_extract/bin/busybox initramfs_root/bin/busybox
           chmod +x initramfs_root/bin/busybox
 
