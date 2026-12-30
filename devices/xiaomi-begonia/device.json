@@ -4,7 +4,7 @@
   "arch": "aarch64",
   "pmos_device": "xiaomi-begonia",
   "status": "port",
-  "maintainer": "PedrinSEP",
+  "maintainer": "darkonline",
   "works": [
     "display",
     "touch",
