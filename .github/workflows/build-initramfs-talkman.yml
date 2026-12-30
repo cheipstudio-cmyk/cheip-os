@@ -13,19 +13,18 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cpio gzip file binutils-aarch64-linux-gnu
+          sudo apt-get install -y -q cpio gzip file tar zstd
 
       - name: Build minimal aarch64 initramfs
         run: |
           set -e
           mkdir -p initramfs_root/bin initramfs_root/sbin initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
 
-          sudo dpkg --add-architecture arm64
-          sudo sed -i 's/^deb /deb [arch=amd64] /' /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
-          sudo apt-get update -q
-          apt-get download busybox-static:arm64
-          dpkg-deb -x busybox-static_*_arm64.deb bb_extract
-          cp bb_extract/bin/busybox initramfs_root/bin/busybox
+          # Fetch Alpine minirootfs (aarch64) and extract busybox static binary
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.3-aarch64.tar.gz" -o alpine.tar.gz
+          mkdir -p alpine_extract
+          tar -xzf alpine.tar.gz -C alpine_extract bin/busybox
+          cp alpine_extract/bin/busybox initramfs_root/bin/busybox
           chmod +x initramfs_root/bin/busybox
 
           for cmd in sh ash mount umount mkdir ls cat dmesg echo sleep reboot poweroff; do
