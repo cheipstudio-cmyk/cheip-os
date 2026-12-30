@@ -29,6 +29,18 @@ pub trait FullscreenRenderer {
         Ok(())
     }
     fn size(&self) -> PhysicalWindowSize;
+    fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        None
+    }
+    fn is_flip_pending(&self) -> bool {
+        false
+    }
+    fn page_flip_timeout(&self) -> Option<std::time::Duration> {
+        None
+    }
+    fn on_drm_readable(&self) -> bool {
+        false
+    }
 }
 
 pub struct FullscreenWindowAdapter {
@@ -43,6 +55,8 @@ pub struct FullscreenWindowAdapter {
     pacer: crate::display::FramePacer,
     /// a redraw is waiting for the frame rate cap
     deferred: Cell<bool>,
+    /// a timeout timer is armed for a pending DRM page-flip
+    flip_timer_armed: Cell<bool>,
 }
 
 impl WindowAdapter for FullscreenWindowAdapter {
@@ -117,6 +131,7 @@ impl FullscreenWindowAdapter {
             mouse_cursor_image: OnceCell::new(),
             pacer: Default::default(),
             deferred: Cell::new(false),
+            flip_timer_armed: Cell::new(false),
         }))
     }
 
@@ -129,7 +144,38 @@ impl FullscreenWindowAdapter {
         *self.loop_signal.borrow_mut() = Some(signal);
     }
 
+    pub fn drm_event_fd(&self) -> Option<std::os::fd::RawFd> {
+        self.renderer.drm_event_fd()
+    }
+
+    pub fn on_drm_readable(&self) {
+        if self.renderer.on_drm_readable()
+            && (self.deferred.get() || self.redraw_requested.get() || self.window.has_active_animations())
+        {
+            self.request_redraw();
+        }
+    }
+
     pub fn render_if_needed(self: Rc<Self>) -> Result<(), PlatformError> {
+        if self.redraw_requested.get() && self.renderer.is_flip_pending() {
+            self.deferred.set(true);
+            if !self.flip_timer_armed.replace(true) {
+                let wait = self
+                    .renderer
+                    .page_flip_timeout()
+                    .unwrap_or(std::time::Duration::from_millis(100))
+                    .max(std::time::Duration::from_millis(1));
+                let self_weak = Rc::downgrade(&self);
+                i_slint_core::timers::Timer::single_shot(wait, move || {
+                    let Some(this) = self_weak.upgrade() else {
+                        return;
+                    };
+                    this.flip_timer_armed.set(false);
+                    this.request_redraw();
+                });
+            }
+            return Ok(());
+        }
         // Cheip OS: frame rate cap. The redraw stays requested and a timer
         // wakes the loop when the frame may be drawn
         if self.redraw_requested.get() {

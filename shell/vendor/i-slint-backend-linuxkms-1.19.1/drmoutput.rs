@@ -38,6 +38,9 @@ impl Drop for OwnedFramebufferHandle {
 
 impl drm::control::Device for SharedFd {}
 
+/// Maximum time to wait for a pending DRM page-flip event before clearing stale state.
+pub const PAGE_FLIP_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(100);
+
 #[derive(Default)]
 enum PageFlipState {
     #[default]
@@ -47,6 +50,7 @@ enum PageFlipState {
         /// `None` when the caller owns the buffers for the lifetime of the
         /// output, as [`DrmOutput::present_framebuffer`]'s callers do.
         _buffer_to_keep_alive_until_flip: Option<Box<dyn Buffer>>,
+        since: std::time::Instant,
     },
     ReadyForNextBuffer,
 }
@@ -58,6 +62,7 @@ pub struct DrmOutput {
     crtc: drm::control::crtc::Handle,
     last_buffer: Cell<Option<Box<dyn Buffer>>>,
     page_flip_state: Rc<RefCell<PageFlipState>>,
+    pending_present: RefCell<Option<(Box<dyn Buffer>, drm::control::framebuffer::Handle)>>,
     /// See [`Self::present_framebuffer_after`].
     #[cfg(skia_wgpu_30)]
     fenced_flips: Cell<FencedFlips>,
@@ -245,6 +250,7 @@ impl DrmOutput {
             crtc,
             last_buffer: Cell::default(),
             page_flip_state: Default::default(),
+            pending_present: Default::default(),
             #[cfg(skia_wgpu_30)]
             fenced_flips: Default::default(),
         })
@@ -325,8 +331,10 @@ impl DrmOutput {
             return false;
         }
         self.fenced_flips.set(FencedFlips::Supported { flip, failures_in_a_row: 0 });
-        *self.page_flip_state.borrow_mut() =
-            PageFlipState::WaitingForPageFlip { _buffer_to_keep_alive_until_flip: None };
+        *self.page_flip_state.borrow_mut() = PageFlipState::WaitingForPageFlip {
+            _buffer_to_keep_alive_until_flip: None,
+            since: std::time::Instant::now(),
+        };
         true
     }
 
@@ -394,6 +402,7 @@ impl DrmOutput {
 
             *self.page_flip_state.borrow_mut() = PageFlipState::WaitingForPageFlip {
                 _buffer_to_keep_alive_until_flip: buffer_to_keep_alive,
+                since: std::time::Instant::now(),
             };
         } else {
             self.drm_device
@@ -409,6 +418,110 @@ impl DrmOutput {
         }
 
         Ok(())
+    }
+
+    pub fn is_waiting_for_page_flip(&self) -> bool {
+        matches!(*self.page_flip_state.borrow(), PageFlipState::WaitingForPageFlip { .. })
+    }
+
+    pub fn has_pending_present(&self) -> bool {
+        self.pending_present.borrow().is_some()
+    }
+
+    /// Remaining time before a pending page-flip with a queued frame is considered stale.
+    pub fn page_flip_timeout_remaining(&self) -> Option<std::time::Duration> {
+        if !self.has_pending_present() {
+            return None;
+        }
+        match *self.page_flip_state.borrow() {
+            PageFlipState::WaitingForPageFlip { since, .. } => {
+                Some(PAGE_FLIP_TIMEOUT.saturating_sub(since.elapsed()))
+            }
+            _ => None,
+        }
+    }
+
+    fn drain_drm_flip_events(&self) -> bool {
+        let fd = self.drm_device.as_fd();
+        let Ok(flags) = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_GETFL) else {
+            return false;
+        };
+        let orig = nix::fcntl::OFlag::from_bits_retain(flags);
+        let _ = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_SETFL(orig | nix::fcntl::OFlag::O_NONBLOCK));
+        let mut completed = false;
+        while let Ok(event_it) = self.drm_device.receive_events() {
+            let mut any = false;
+            for event in event_it {
+                any = true;
+                if matches!(event, drm::control::Event::PageFlip(..))
+                    && matches!(*self.page_flip_state.borrow(), PageFlipState::WaitingForPageFlip { .. })
+                {
+                    *self.page_flip_state.borrow_mut() = PageFlipState::ReadyForNextBuffer;
+                    completed = true;
+                }
+            }
+            if !any {
+                break;
+            }
+        }
+        let _ = nix::fcntl::fcntl(fd, nix::fcntl::FcntlArg::F_SETFL(orig));
+        completed
+    }
+
+    /// Recover if a page-flip event never arrived (e.g. CRTC blanked / screen turned off).
+    pub fn clear_stale_page_flip(&self) -> bool {
+        let elapsed = match *self.page_flip_state.borrow() {
+            PageFlipState::WaitingForPageFlip { since, .. } => since.elapsed(),
+            _ => return false,
+        };
+        if elapsed < PAGE_FLIP_TIMEOUT {
+            return false;
+        }
+        // Drain any flip event that landed while idle or asleep before resetting.
+        self.drain_drm_flip_events();
+        if self.is_waiting_for_page_flip() {
+            *self.page_flip_state.borrow_mut() = PageFlipState::ReadyForNextBuffer;
+            let _ = self.pending_present.borrow_mut().take();
+            return true;
+        }
+        false
+    }
+
+    pub fn present_or_queue(
+        &self,
+        front_buffer: impl Buffer + 'static,
+        framebuffer_handle: drm::control::framebuffer::Handle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.clear_stale_page_flip();
+        if self.is_waiting_for_page_flip() {
+            *self.pending_present.borrow_mut() = Some((Box::new(front_buffer), framebuffer_handle));
+            return Ok(());
+        }
+        self.present(front_buffer, framebuffer_handle)
+    }
+
+    pub fn drm_raw_fd(&self) -> std::os::fd::RawFd {
+        use std::os::fd::AsRawFd;
+        self.drm_device.as_fd().as_raw_fd()
+    }
+
+    pub fn handle_drm_events(&self) -> bool {
+        let completed = self.drain_drm_flip_events();
+        if completed && !self.is_waiting_for_page_flip() {
+            let next = self.pending_present.borrow_mut().take();
+            if let Some((buf, fb)) = next {
+                let last_buffer = self.last_buffer.replace(Some(buf));
+                // If CRTC is off (screen blanked), post() fails without entering WaitingForPageFlip.
+                let _ = self.post(fb, last_buffer);
+            }
+        }
+        completed
+    }
+
+    /// Drain completed flips or clear a stale pending flip when going idle or turning off the screen.
+    pub fn flush_pending_page_flip(&self) {
+        self.handle_drm_events();
+        self.clear_stale_page_flip();
     }
 
     pub fn wait_for_page_flip(&self) {
