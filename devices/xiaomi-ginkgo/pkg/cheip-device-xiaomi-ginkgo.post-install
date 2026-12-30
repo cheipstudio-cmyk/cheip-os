@@ -11,7 +11,9 @@ if ! id dev >/dev/null 2>&1; then
 fi
 passwd -l dev >/dev/null 2>&1
 mkdir -p /home/dev/.ssh
+chmod 755 /home/dev 2>/dev/null || true
 cp /usr/share/cheip/ginkgo-repair.pub /home/dev/.ssh/authorized_keys
+chown dev:dev /home/dev 2>/dev/null || true
 chown -R dev:dev /home/dev/.ssh
 chmod 700 /home/dev/.ssh
 chmod 600 /home/dev/.ssh/authorized_keys

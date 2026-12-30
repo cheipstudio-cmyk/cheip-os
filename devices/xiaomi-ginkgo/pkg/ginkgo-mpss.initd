@@ -61,7 +61,7 @@ stage_coprocessor_firmware() {
 		[ -f "$segment" ] || continue
 		copy_atomic "$segment" "$modem_fw_dir/$(basename "$segment")" || copy_status=1
 	done
-	for firmware in "$modem_dir"/adsp.mdt "$modem_dir"/adsp.b* "$modem_dir"/adsp*.jsn; do
+	for firmware in "$modem_dir"/adsp.mdt "$modem_dir"/adsp.b* "$modem_dir"/adsp*.jsn "$modem_dir"/modem*.jsn; do
 		[ -f "$firmware" ] || continue
 		copy_atomic "$firmware" "$modem_fw_dir/$(basename "$firmware")" || copy_status=1
 	done
