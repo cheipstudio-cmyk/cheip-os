@@ -1,14 +1,14 @@
 # Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-ginkgo
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: screen, GPU, audio, USB SSH, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="aarch64"
 license="GPL-3.0-or-later"
 depends="openrc openssh-server cheip-shell postmarketos-ui-cheip rmtfs tqftpserv iw bluez linux-firmware-qca linux-firmware-qcom mesa-dri-gallium mesa-egl mesa-gles"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="shell.env cheip-shell.confd 91-cheip-ginkgo.rules 10-cheip-usb-ssh.conf ginkgo-mpss.initd ginkgo-repair.pub a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02"
+source="shell.env cheip-shell.confd 91-cheip-ginkgo.rules 10-cheip-usb-ssh.conf ginkgo-mpss.initd ginkgo-repair.pub ginkgo-usb-ssh.start a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02"
 options="!check !strip"
 
 package() {
@@ -16,6 +16,7 @@ package() {
 	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
 	install -Dm644 "$srcdir"/91-cheip-ginkgo.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-ginkgo.rules
 	install -Dm644 "$srcdir"/10-cheip-usb-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/10-cheip-usb-ssh.conf
+	install -Dm755 "$srcdir"/ginkgo-usb-ssh.start "$pkgdir"/etc/local.d/ginkgo-usb-ssh.start
 	install -Dm755 "$srcdir"/ginkgo-mpss.initd "$pkgdir"/etc/init.d/ginkgo-mpss
 	install -Dm644 "$srcdir"/ginkgo-repair.pub "$pkgdir"/usr/share/cheip/ginkgo-repair.pub
 	for f in a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02; do
