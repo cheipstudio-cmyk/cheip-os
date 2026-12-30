@@ -20,11 +20,12 @@ jobs:
           set -e
           mkdir -p initramfs_root/bin initramfs_root/sbin initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
 
-          # Fetch Alpine minirootfs (aarch64) and extract busybox static binary
           curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.3-aarch64.tar.gz" -o alpine.tar.gz
           mkdir -p alpine_extract
-          tar -xzf alpine.tar.gz -C alpine_extract bin/busybox
-          cp alpine_extract/bin/busybox initramfs_root/bin/busybox
+          tar -xzf alpine.tar.gz -C alpine_extract
+          BB_PATH=$(find alpine_extract -name busybox -type f | head -n 1)
+          test -n "$BB_PATH"
+          cp "$BB_PATH" initramfs_root/bin/busybox
           chmod +x initramfs_root/bin/busybox
 
           for cmd in sh ash mount umount mkdir ls cat dmesg echo sleep reboot poweroff; do
