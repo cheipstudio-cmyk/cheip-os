@@ -3,7 +3,7 @@ for s in dbus polkit rmtfs tqftpserv ginkgo-mpss networkmanager bluetooth sshd c
 	[ -x "/etc/init.d/$s" ] && rc-update add "$s" default >/dev/null 2>&1 || true
 done
 rc-update del cheip-firmware default >/dev/null 2>&1 || true
-enable local >/dev/null 2>&1 || rc-update add local default >/dev/null 2>&1 || true
+rc-update add local default >/dev/null 2>&1 || true
 sed -i 's/^tty1::/#tty1::/' /etc/inittab 2>/dev/null || true
 
 if ! id dev >/dev/null 2>&1; then

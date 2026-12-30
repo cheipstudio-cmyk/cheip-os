@@ -2,14 +2,68 @@
 # Ensure sshd (restricted to 172.16.42.1 via 10-cheip-usb-ssh.conf) starts once
 # cheip-usb finishes configuring the USB gadget interface. sshd can start
 # before that address exists and then fail to bind ListenAddress.
+#
+# Also ensure the repair key and doas rule are in place in case cheip-remote
+# removes /home/dev/.ssh/authorized_keys at boot (because /var/lib/cheip/remote-off
+# is installed to keep sshd instead of dropbear).
+ensure_repair_access() {
+	key=/usr/share/cheip/ginkgo-repair.pub
+	[ -s "$key" ] || return 0
+	if ! id dev >/dev/null 2>&1; then
+		adduser -D -s /bin/sh dev >/dev/null 2>&1 || true
+	fi
+	passwd -l dev >/dev/null 2>&1 || true
+	mkdir -p /home/dev/.ssh
+	if [ ! -s /home/dev/.ssh/authorized_keys ] || ! grep -qxF "$(cat "$key")" /home/dev/.ssh/authorized_keys 2>/dev/null; then
+		cat "$key" >> /home/dev/.ssh/authorized_keys
+	fi
+	chown -R dev:dev /home/dev/.ssh 2>/dev/null || true
+	chmod 700 /home/dev/.ssh 2>/dev/null || true
+	chmod 600 /home/dev/.ssh/authorized_keys 2>/dev/null || true
+	if [ ! -s /etc/doas.d/cheip-ginkgo-repair.conf ]; then
+		mkdir -p /etc/doas.d
+		echo "permit nopass dev" > /etc/doas.d/cheip-ginkgo-repair.conf
+		chmod 600 /etc/doas.d/cheip-ginkgo-repair.conf
+	fi
+	mkdir -p /root/.ssh
+	if [ ! -s /root/.ssh/authorized_keys ] || ! grep -qxF "$(cat "$key")" /root/.ssh/authorized_keys 2>/dev/null; then
+		cat "$key" >> /root/.ssh/authorized_keys
+	fi
+	chown -R root:root /root/.ssh 2>/dev/null || true
+	chmod 700 /root/.ssh 2>/dev/null || true
+	chmod 600 /root/.ssh/authorized_keys 2>/dev/null || true
+}
+
+usb_ssh_listening() {
+	if command -v netstat >/dev/null 2>&1; then
+		netstat -tln 2>/dev/null | grep -q '172\.16\.42\.1:22 ' && return 0
+	fi
+	if command -v ss >/dev/null 2>&1; then
+		ss -tln 2>/dev/null | grep -q '172\.16\.42\.1:22' && return 0
+	fi
+	# Fallback: 172.16.42.1:22 in /proc/net/tcp (little-endian hex: 012A10AC:0016)
+	grep -q ' 012A10AC:0016 ' /proc/net/tcp 2>/dev/null
+}
+
+ensure_repair_access
+
 (
 	i=0
 	while [ "$i" -lt 60 ]; do
 		if ip -4 addr show 2>/dev/null | grep -q '172\.16\.42\.1/'; then
-			if ! rc-service sshd status >/dev/null 2>&1 ||
-			   { command -v netstat >/dev/null 2>&1 && ! netstat -tln 2>/dev/null | grep -q '172\.16\.42\.1:22 '; }; then
-				rc-service sshd zap start >/dev/null 2>&1 || true
-			fi
+			command -v ssh-keygen >/dev/null 2>&1 && ssh-keygen -A >/dev/null 2>&1 || true
+			j=0
+			while [ "$j" -lt 5 ]; do
+				ensure_repair_access
+				if ! rc-service sshd status >/dev/null 2>&1 || ! usb_ssh_listening; then
+					rc-service sshd zap start >/dev/null 2>&1 || true
+				fi
+				if usb_ssh_listening; then
+					exit 0
+				fi
+				sleep 2
+				j=$((j + 1))
+			done
 			exit 0
 		fi
 		sleep 1
