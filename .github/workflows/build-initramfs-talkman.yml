@@ -1,7 +1,7 @@
 name: Build initramfs (Lumia 950 talkman)
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,9 +20,7 @@ jobs:
           set -e
           mkdir -p initramfs_root/bin initramfs_root/sbin initramfs_root/proc initramfs_root/sys initramfs_root/dev initramfs_root/mnt/pstore initramfs_root/tmp
 
-          # Fetch static busybox for arm64 from Ubuntu ports pool (fallback to apt/manual if needed)
-          curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/pool/universe/b/busybox/busybox-static_1.36.1-6ubuntu3.1_arm64.deb" -o busybox.deb || \
-            curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/pool/universe/b/busybox/busybox-static_1.36.1-6ubuntu3_arm64.deb" -o busybox.deb
+          curl -fsSL "http://ports.ubuntu.com/ubuntu-ports/pool/universe/b/busybox/busybox-static_1.36.1-6ubuntu3.1_arm64.deb" -o busybox.deb
           dpkg-deb -x busybox.deb bb_extract
           cp bb_extract/bin/busybox initramfs_root/bin/busybox
           chmod +x initramfs_root/bin/busybox
@@ -32,23 +30,21 @@ jobs:
           done
 
           cat <<'EOF' > initramfs_root/init
-#!/bin/sh
-mount -t proc proc /proc
-mount -t sysfs sysfs /sys
-mount -t devtmpfs devtmpfs /dev
-mkdir -p /dev/pts
-mount -t devpts devpts /dev/pts
-mount -t pstore pstore /mnt/pstore 2>/dev/null || true
-
-echo "=== Talkman debug initramfs ==="
-ls -la /mnt/pstore 2>/dev/null || true
-dmesg | tail -n 30
-
-while true; do
-  setsid sh -c 'exec sh </dev/tty0 >/dev/tty0 2>&1' || exec /bin/sh
-  sleep 2
-done
-EOF
+          #!/bin/sh
+          mount -t proc proc /proc
+          mount -t sysfs sysfs /sys
+          mount -t devtmpfs devtmpfs /dev
+          mkdir -p /dev/pts
+          mount -t devpts devpts /dev/pts
+          mount -t pstore pstore /mnt/pstore 2>/dev/null || true
+          echo "=== Talkman debug initramfs ==="
+          ls -la /mnt/pstore 2>/dev/null || true
+          dmesg | tail -n 30
+          while true; do
+            sh </dev/tty0 >/dev/tty0 2>&1 || exec /bin/sh
+            sleep 2
+          done
+          EOF
           chmod +x initramfs_root/init
 
           (cd initramfs_root && find . -print0 | cpio --null -ov --format=newc | gzip -9 > ../initramfs)
