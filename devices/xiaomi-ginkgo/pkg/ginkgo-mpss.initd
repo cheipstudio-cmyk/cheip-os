@@ -65,6 +65,18 @@ stage_coprocessor_firmware() {
 		eerror "bdf_c3j.bin missing from modem firmware partition"
 		copy_status=1
 	fi
+	# Some boot kernels do not enable firmware-loader zstd support. Provide
+	# ath10k's tiny API descriptor uncompressed in either kernel configuration.
+	if [ -r "$wlan_fw_dir/firmware-5.bin.zst" ]; then
+		zstd -q -d -f "$wlan_fw_dir/firmware-5.bin.zst" \
+			-o "$wlan_fw_dir/firmware-5.bin" || copy_status=1
+	else
+		eerror "WCN3990 firmware-5.bin.zst descriptor missing"
+		copy_status=1
+	fi
+	# This ginkgo uses its raw, device-specific BDF. Do not let a generic
+	# compressed board-2.bin take precedence over it.
+	rm -f "$wlan_fw_dir/board-2.bin" "$wlan_fw_dir/board-2.bin.zst"
 	if [ "$modem_mounted" -eq 1 ]; then
 		umount "$modem_mount" || copy_status=1
 	fi

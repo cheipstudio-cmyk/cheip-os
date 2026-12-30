@@ -1,12 +1,12 @@
 # Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
 pkgname=cheip-device-xiaomi-ginkgo
 pkgver=0.1.0
-pkgrel=5
+pkgrel=6
 pkgdesc="Cheip OS on the Xiaomi Redmi Note 8: screen, GPU, audio, USB SSH, OpenRC setup"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="aarch64"
 license="GPL-3.0-or-later"
-depends="openrc openssh-server cheip-shell postmarketos-ui-cheip rmtfs tqftpserv iw bluez linux-firmware-qca linux-firmware-qcom mesa-dri-gallium mesa-egl mesa-gles"
+depends="openrc openssh-server cheip-shell postmarketos-ui-cheip rmtfs tqftpserv zstd iw bluez linux-firmware-qca linux-firmware-qcom mesa-dri-gallium mesa-egl mesa-gles"
 install="$pkgname.post-install $pkgname.post-upgrade"
 source="shell.env cheip-shell.confd 91-cheip-ginkgo.rules 10-cheip-usb-ssh.conf ginkgo-mpss.initd ginkgo-repair.pub ginkgo-usb-ssh.start a610_zap.mdt a610_zap.b00 a610_zap.b01 a610_zap.b02"
 options="!check !strip"
