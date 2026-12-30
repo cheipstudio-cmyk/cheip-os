@@ -18,7 +18,3 @@ kernel/*/Module.symvers
 kernel/*/.tmp_versions/
 kernel/*/.*.d
 __pycache__/
-work/
-scripts/local-ginkgo-build.sh
-scripts/local-ginkgo-rootfs.sh
-scripts/probe-uefi-handoff.sh

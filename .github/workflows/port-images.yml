@@ -11,11 +11,7 @@ on:
     inputs:
       devices:
         description: "Devices, separated by spaces"
-        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen xiaomi-ginkgo"
-      skip_shell:
-        description: "Skip building shell-aarch64 and reuse latest port-shell-aarch64 artifact"
-        type: boolean
-        default: false
+        default: "oneplus-fajita lg-mh2lm xiaomi-nitrogen"
 
 permissions:
   contents: write
@@ -40,7 +36,6 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
 
   shell-aarch64:
-    if: ${{ !inputs.skip_shell }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -76,7 +71,6 @@ jobs:
 
   image:
     needs: [matrix, shell-aarch64]
-    if: ${{ !cancelled() && needs.matrix.result == 'success' && (needs.shell-aarch64.result == 'success' || needs.shell-aarch64.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
@@ -88,24 +82,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        if: ${{ !inputs.skip_shell }}
         with:
           name: port-shell-aarch64
           path: prebuilt/
-      - name: Download cached shell binary
-        if: ${{ inputs.skip_shell }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          RUN_ID=""
-          for id in $(gh run list -w port-images.yml -s success -L 30 --json databaseId -q '.[].databaseId'); do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name == "port-shell-aarch64" and .expired == false) | .id' | grep -q '[0-9]'; then
-              RUN_ID="$id"
-              break
-            fi
-          done
-          test -n "$RUN_ID" || { echo "::error::No previous successful port-images.yml run with an unexpired port-shell-aarch64 artifact found"; exit 1; }
-          gh run download "$RUN_ID" -n port-shell-aarch64 -D prebuilt/
       - name: Version and the shell in the source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

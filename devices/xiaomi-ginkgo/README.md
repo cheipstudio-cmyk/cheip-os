@@ -40,3 +40,4 @@ Back to Android: boot into fastboot (`Volume Down + Power`) and flash the stock 
 - [`pmaports/linux-postmarketos-qcom-sm6125/`](pmaports/linux-postmarketos-qcom-sm6125): mainline Linux `7.0` kernel package + `ginkgo.fragment` config.
 - [`pkg/`](pkg): `cheip-device-xiaomi-ginkgo` package (`shell.env` for Adreno 610 / `SLINT_SCALE_FACTOR=3`, backlight udev rule, USB SSH bring-up).
 - [`build/prepare-aports.sh`](build/prepare-aports.sh): injects the local `pmaports` packages during Cheip OS image builds.
+- [`tools/`](tools): bring-up and boot-image analysis scripts used while porting ginkgo.
