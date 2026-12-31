@@ -17,7 +17,7 @@ deviceinfo_getty="ttyMSM0;115200"
 
 # Bootloader related (matches stock ginkgo boot header v2)
 deviceinfo_flash_method="fastboot"
-deviceinfo_kernel_cmdline="console=ttyMSM0,115200n8 console=tty0 earlycon=qcom_geni,0x4a90000 keep_bootcon ignore_loglevel loglevel=8 clk_ignore_unused fw_devlink.sync_state=disabled"
+deviceinfo_kernel_cmdline="console=ttyMSM0,115200n8 console=tty0 earlycon=qcom_geni,0x4a90000 keep_bootcon ignore_loglevel loglevel=8 clk_ignore_unused fw_devlink.sync_state=disabled pmos_boot_uuid=3d833557-aa2a-4e73-9191-6aa08b2b263c pmos_root_uuid=9f7530d9-809c-470b-b368-61fbfbb9ff4f pmos_rootfsopts=defaults"
 deviceinfo_generate_bootimg="true"
 deviceinfo_header_version="2"
 deviceinfo_flash_pagesize="4096"
