@@ -1,0 +1,226 @@
+From: Cheip OS maintainers
+Subject: [PATCH] arm64: dts: qcom: enable Ginkgo Tianma DSI and WCN3990
+
+Enable the Ginkgo display path and expose the WCN3990 SNOC device to ath10k.
+Start MPSS because it hosts the WLAN firmware. The PM6125 panel bias rails
+are modeled as ABL-handoff always-on fixed supplies until Linux has an LCDB
+regulator driver.
+
+---
+--- a/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
++++ b/arch/arm64/boot/dts/qcom/sm6125-xiaomi-ginkgo.dts
+@@ -43,6 +43,14 @@
+ 	};
+ 
+ 	reserved-memory {
++		rmtfs_mem: rmtfs@89b01000 {
++			compatible = "qcom,rmtfs-mem";
++			reg = <0x0 0x89b01000 0x0 0x200000>;
++			no-map;
++			qcom,client-id = <1>;
++			qcom,vmid = <0x0f 0x2b>;
++		};
++
+ 		debug_mem: debug@ffb00000 {
+ 			reg = <0x0 0xffb00000 0x0 0xc0000>;
+ 			no-map;
+@@ -87,6 +95,54 @@
+ 			wakeup-source;
+ 		};
+ 	};
++
++	/* The PM6125 LCDB bias outputs are already on during ABL handoff.
++	 * Model them as always-on rails until Linux has an LCDB regulator driver.
++	 */
++	ginkgo_panel_vddpos: regulator-panel-vddpos {
++		compatible = "regulator-fixed";
++		regulator-name = "ginkgo-panel-vddpos";
++		regulator-min-microvolt = <5400000>;
++		regulator-max-microvolt = <5400000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
++	ginkgo_panel_vddneg: regulator-panel-vddneg {
++		compatible = "regulator-fixed";
++		regulator-name = "ginkgo-panel-vddneg";
++		regulator-min-microvolt = <5400000>;
++		regulator-max-microvolt = <5400000>;
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
++	ginkgo_dsi_refgen: regulator-dsi-refgen {
++		compatible = "regulator-fixed";
++		regulator-name = "ginkgo-dsi-refgen";
++		regulator-boot-on;
++		regulator-always-on;
++	};
++
++	smp2p_mpss: smp2p-mpss {
++		compatible = "qcom,smp2p";
++		qcom,smem = <435 428>;
++		interrupts = <GIC_SPI 70 IRQ_TYPE_EDGE_RISING>;
++		mboxes = <&apcs_glb 14>;
++		qcom,local-pid = <0>;
++		qcom,remote-pid = <1>;
++
++		mpss_smp2p_out: master-kernel {
++			qcom,entry-name = "master-kernel";
++			#qcom,smem-state-cells = <1>;
++		};
++
++		mpss_smp2p_in: slave-kernel {
++			qcom,entry-name = "slave-kernel";
++			interrupt-controller;
++			#interrupt-cells = <2>;
++		};
++	};
+ };
+ 
+ &pm6125_gpios {
+@@ -99,6 +155,7 @@
+ 	};
+ };
+ 
++
+ &hsusb_phy1 {
+ 	vdd-supply = <&vreg_l7a>;
+ 	vdda-pll-supply = <&vreg_l10a>;
+@@ -294,6 +351,125 @@
+ 	status = "okay";
+ };
+ 
++
++/* Ginkgo Tianma NT36672A: enable the MDSS route and panel. */
++&mdss {
++	status = "okay";
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&vreg_l18a>;
++	refgen-supply = <&ginkgo_dsi_refgen>;
++	status = "okay";
++
++	panel@0 {
++		compatible = "tianma,fhd-video-ginkgo";
++		reg = <0>;
++		reset-gpios = <&tlmm 90 GPIO_ACTIVE_LOW>;
++		vddio-supply = <&vreg_l9a>;
++		vddpos-supply = <&ginkgo_panel_vddpos>;
++		vddneg-supply = <&ginkgo_panel_vddneg>;
++		backlight = <&ginkgo_bl>;
++
++		port {
++			ginkgo_panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	data-lanes = <0 1 2 3>;
++	qcom,te-source = "mdp_intf1";
++	remote-endpoint = <&ginkgo_panel_in>;
++};
++
++&mdss_dsi0_phy {
++	status = "okay";
++};
++
++/* The panel backlight is a KTD3136 on QUP1/I2C at address 0x36. */
++&qupv3_id_0 {
++	i2c@4a84000 {
++		status = "okay";
++
++		ginkgo_bl: led-controller@36 {
++			compatible = "kinetic,ktd3136";
++			reg = <0x36>;
++			enable-gpios = <&pm6125_gpios 6 GPIO_ACTIVE_HIGH>;
++			default-brightness = <1024>;
++		};
++	};
++};
++
++/* Start the modem that hosts the WCN3990 WLAN firmware. */
++
++&soc {
++	remoteproc_mpss: remoteproc@6080000 {
++		compatible = "qcom,sm6115-mpss-pas";
++		reg = <0x06080000 0x10000>;
++		interrupts-extended = <&intc GIC_SPI 307 IRQ_TYPE_EDGE_RISING>,
++				      <&mpss_smp2p_in 0 IRQ_TYPE_EDGE_RISING>,
++				      <&mpss_smp2p_in 1 IRQ_TYPE_EDGE_RISING>,
++				      <&mpss_smp2p_in 2 IRQ_TYPE_EDGE_RISING>,
++				      <&mpss_smp2p_in 3 IRQ_TYPE_EDGE_RISING>,
++				      <&mpss_smp2p_in 7 IRQ_TYPE_EDGE_RISING>;
++		interrupt-names = "wdog", "fatal", "ready", "handover",
++				  "stop-ack", "shutdown-ack";
++		clocks = <&rpmcc RPM_SMD_XO_CLK_SRC>;
++		clock-names = "xo";
++		power-domains = <&rpmpd RPMPD_VDDCX>;
++		power-domain-names = "cx";
++		memory-region = <&modem_mem>;
++		qcom,smem-states = <&mpss_smp2p_out 0>;
++		qcom,smem-state-names = "stop";
++		firmware-name = "qcom/sm6125/xiaomi/ginkgo/modem.mdt";
++		status = "okay";
++
++		glink-edge {
++			interrupts = <GIC_SPI 68 IRQ_TYPE_EDGE_RISING>;
++			label = "mpss";
++			qcom,remote-pid = <1>;
++			mboxes = <&apcs_glb 12>;
++		};
++	};
++};
++
++/* WCN3990 SNOC/ath10k device. The MSA reservation is in sm6125.dtsi. */
++&soc {
++	wifi: wifi@c800000 {
++		compatible = "qcom,wcn3990-wifi";
++		reg = <0x0c800000 0x800000>;
++		reg-names = "membase";
++		memory-region = <&wlan_msa_mem>;
++		interrupts = <GIC_SPI 358 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 359 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 360 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 361 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 362 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 363 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 364 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 365 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 366 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 367 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 368 IRQ_TYPE_LEVEL_HIGH>,
++			     <GIC_SPI 369 IRQ_TYPE_LEVEL_HIGH>;
++		iommus = <&apps_smmu 0x80 0x1>;
++		qcom,msa-fixed-perm;
++		status = "disabled";
++	};
++};
++
++&wifi {
++	vdd-0.8-cx-mx-supply = <&vreg_l8a>;
++	vdd-1.8-xo-supply = <&vreg_l16a>;
++	vdd-1.3-rfa-supply = <&vreg_l17a>;
++	vdd-3.3-ch0-supply = <&vreg_l23a>;
++	qcom,ath10k-calibration-variant = "Xiaomi_ginkgo";
++	status = "okay";
++};
++
+ &usb3 {
+ 	status = "okay";
+ };
+--- a/arch/arm64/boot/dts/qcom/sm6125.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6125.dtsi
+@@ -373,7 +373,7 @@
+ 		hwlocks = <&tcsr_mutex 3>;
+ 	};
+ 
+-	soc@0 {
++	soc: soc@0 {
+ 		#address-cells = <1>;
+ 		#size-cells = <1>;
+ 		ranges = <0x00 0x00 0x00 0xffffffff>;

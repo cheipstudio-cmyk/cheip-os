@@ -18,6 +18,7 @@ source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.t
 	0002-arm64-dts-qcom-sm6125-xiaomi-ginkgo-Fix-boot.patch
 	0003-drm-panel-novatek-nt36672a-Add-ginkgo-Tianma.patch
 	0004-drm-msm-dpu-sm6125-INTF1-prog-fetch.patch
+	0005-arm64-dts-qcom-sm6125-ginkgo-display-wifi.patch
 	ginkgo.fragment"
 builddir="$srcdir/linux-$pkgver"
 

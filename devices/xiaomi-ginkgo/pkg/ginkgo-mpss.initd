@@ -29,6 +29,7 @@ stage_coprocessor_firmware() {
 	modem_mounted=0
 	modem_fw_dir=/lib/firmware/qcom/sm6125/xiaomi/ginkgo
 	wlan_fw_dir=/lib/firmware/ath10k/WCN3990/hw1.0
+	wlan_stub=/usr/share/cheip/ath10k/WCN3990/hw1.0/firmware-5.bin
 	mkdir -p "$modem_mount" "$modem_fw_dir" "$wlan_fw_dir" || return 1
 	if [ ! -r "$modem_dir/modem.mdt" ]; then
 		mount -t vfat -o ro "$modem_dev" "$modem_mount" || {
@@ -68,37 +69,28 @@ stage_coprocessor_firmware() {
 	if [ -f "$modem_dir/wlanmdsp.mbn" ]; then
 		copy_atomic "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/wlanmdsp.mbn" || copy_status=1
 	fi
-	# ginkgo needs its c3j board calibration as ath10k's raw board.bin.
-	# The modem partition carries the device-specific BDF; board-2.bin from
-	# linux-firmware is a different container format and is not a substitute.
+	# ginkgo needs the c3j board calibration wrapped in ath10k's board-2.bin
+	# container. The BDF remains on this phone's modem partition; do not ship it.
 	if [ -f "$modem_dir/bdf_c3j.bin" ]; then
-		copy_atomic "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/board.bin" || copy_status=1
+		copy_atomic "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/bdf_c3j.bin" || copy_status=1
+		/usr/libexec/cheip/ginkgo-board2.py "$wlan_fw_dir/bdf_c3j.bin" "$wlan_fw_dir/board-2.bin.tmp" || copy_status=1
+		if [ -f "$wlan_fw_dir/board-2.bin.tmp" ]; then
+			chmod 644 "$wlan_fw_dir/board-2.bin.tmp" 2>/dev/null || true
+			mv -f "$wlan_fw_dir/board-2.bin.tmp" "$wlan_fw_dir/board-2.bin" || copy_status=1
+		fi
 	else
 		eerror "bdf_c3j.bin missing from modem firmware partition"
 		copy_status=1
 	fi
-	# Some boot kernels do not enable firmware-loader zstd support. Provide
-	# ath10k's tiny API descriptor uncompressed in either kernel configuration.
-	if [ -r "$wlan_fw_dir/firmware-5.bin.zst" ] && command -v zstd >/dev/null 2>&1; then
-		tmp_fw="$wlan_fw_dir/.firmware-5.bin.tmp"
-		if zstd -q -d -f "$wlan_fw_dir/firmware-5.bin.zst" -o "$tmp_fw"; then
-			chmod 644 "$tmp_fw" 2>/dev/null || true
-			mv -f "$tmp_fw" "$wlan_fw_dir/firmware-5.bin" || { rm -f "$tmp_fw"; copy_status=1; }
-		else
-			rm -f "$tmp_fw"
-			[ -r "$wlan_fw_dir/firmware-5.bin" ] || copy_status=1
-		fi
-	elif [ -r "$wlan_fw_dir/firmware-5.bin" ]; then
-		# Keep a pre-staged uncompressed descriptor when the rootfs does not
-		# have zstd or the kernel cannot load compressed firmware.
-		:
+	# On WCN3990 the modem loads the actual WLAN image from wlanmdsp.mbn.
+	# ath10k needs only this 60-byte non-BMI API descriptor; the generic
+	# firmware package's full image is the wrong interface for this device.
+	if [ -r "$wlan_stub" ]; then
+		copy_atomic "$wlan_stub" "$wlan_fw_dir/firmware-5.bin" || copy_status=1
 	else
 		eerror "WCN3990 firmware-5.bin descriptor missing"
 		copy_status=1
 	fi
-	# This ginkgo uses its raw, device-specific BDF. Do not let a generic
-	# compressed board-2.bin take precedence over it.
-	rm -f "$wlan_fw_dir/board-2.bin" "$wlan_fw_dir/board-2.bin.zst"
 	if [ "$modem_mounted" -eq 1 ]; then
 		umount "$modem_mount" || copy_status=1
 	fi
