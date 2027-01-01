@@ -823,3 +823,62 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   priority 100, compressor `lzo-rle`; cpu0 to cpu7 on `performance`;
   `cheip-shell` on the software renderer; Wi-Fi and Bluetooth work. See
   `../PROGRESS.md` section v37 and `../logs/README.md`.
+
+## v38 Cheip OS image (2026-12-31)
+
+- Kernel unchanged since v37 (`linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  `7.4.0-rc7-mt6765 #1-postmarketOS`); `vmlinuz`, initramfs and DTB are the
+  same files.
+- GPU userspace: `mesa-pvr-ge8320` 27.0.0_git135-r0 (7 138 174 B, sha256
+  `adcd40e0fb5967d5b4d250ffd30339baa62fbfc51b5358739229bdca503c64c5`),
+  full Mesa fork Linux-Mainline-on-MT6765/mesa-pvr-ge8320 (commit aec1576)
+  with the heap patch for `pco_data shader_data`, Gallium Zink and Vulkan
+  PowerVR ICD; replaces and provides `mesa*` with `provider_priority=999`.
+  Additional runtime packages: `libdisplay-info` 0.4.0, `llvm23-libs`,
+  `spirv-tools`, `libx11`, `libxcb`, `libxext`, `libxxf86vm`,
+  `libxshmfence`.
+- `cheip-device-xiaomi-angelican` 0.1-r4: `depends` adds
+  `mesa-pvr-ge8320`; `shell.env` sets `SLINT_BACKEND=linuxkms-femtovg`,
+  `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `GALLIUM_DRIVER=zink`, without
+  `MESA_LOADER_DRIVER_OVERRIDE` (it selects the kopper screen type and
+  `gbm_surface_lock_front_buffer` returns NULL).
+- Exported images flashed on 2026-12-31: `boot-cheip.img` 67 108 864 B,
+  sha256 `ae35cd165108f0a9759a8a63cbf7b0ec740231562fc4c59619f61b5d662f1e89`;
+  `xiaomi-angelican.img` 1 993 342 976 B, sha256
+  `8f11b8cda134b184e781a3b20215d82073d32e47f55c7ee41071f6c8cc618851`.
+  Flash times: boot 4.17 s, userdata 94.14 s; `fastboot reboot` at
+  16:39:04 UTC. Ping answered 20 s after reboot, SSH within 30 s.
+  `rc-status --all` has no failed service; `/var/log/cheip-shell.log`
+  shows "Using FemtoVG OpenGL renderer", "backend linuxkms-femtovg,
+  renderer GPU", "fps: fixed 60 (panel 60 Hz)"; dmesg has no powervr page
+  fault or guilty lockup. `/usr/bin/cheip-shell` uses 0 % CPU at idle,
+  RSS 111 776 kB. See `../PROGRESS.md` section v38.
+
+## v39 Cheip OS image (2027-01-01)
+
+- Kernel unchanged since v37 (`linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  `7.4.0-rc7-mt6765 #1-postmarketOS`); `vmlinuz`, initramfs and DTB are the
+  same files.
+- `cheip-device-xiaomi-angelican` 0.1-r6: `shell.env` sets
+  `SLINT_BACKEND=linuxkms-femtovg-wgpu` and `CHEIP_FRAME_STATS=1`.
+  `angelican-cpu-governor` also sets `/sys/class/devfreq/13000000.gpu/governor`
+  to `performance` (680 MHz). `cheip-shell` 0.6.46-r3 (75 414 384 B)
+  renders with FemtoVG on wgpu over the Mesa PowerVR Vulkan driver and
+  presents dma-bufs on a DRM plane; the OpenGL/Zink path can be selected
+  with `SLINT_BACKEND=linuxkms-femtovg`. The shell is built with the shared
+  `device-wgpu` cargo feature, selected for this port by `shell-features`;
+  the renderer lives in the shared shell, not in this device folder.
+- Exported images flashed on 2027-01-01: `boot-cheip.img` 67 108 864 B,
+  sha256 `97c0b7078e220359757ab1b2d7fe75d108d343e6db936f2e539369530b61cb90`;
+  `xiaomi-angelican.img` 2 040 528 896 B, sha256
+  `7ff3ab05cc3f67c6ba8604d914668f5a15d80ba361ff7607444b42d33a27abe3`.
+  Flash times: boot 4.553 s, userdata 112.589 s; `fastboot reboot` at
+  01:21:18 UTC. At uptime 47 s SSH worked and `/sys/class/devfreq/13000000.gpu/cur_freq`
+  read 680000000. `/var/log/cheip-shell.log` shows "Using FemtoVG wgpu
+  renderer, presenting dma-bufs on a DRM plane", "Rendering at 720x1600",
+  "backend linuxkms-femtovg-wgpu, renderer GPU" and "fps: fixed 60 (panel
+  60 Hz)", with no panic. Smoothness was not checked at v39; a later v40
+  frame-stage measurement with a debug shell (no new image) gave about
+  2.7 fps (first frame about 189 s, steady render 17-51 ms, release/wait
+  mostly about 345 ms). See `../PROGRESS.md` sections v39 and v40.

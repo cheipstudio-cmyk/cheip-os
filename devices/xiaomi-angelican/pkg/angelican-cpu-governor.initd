@@ -16,10 +16,16 @@ set_gov() {
 		[ -w "$f" ] || continue
 		echo "performance" > "$f" 2>/dev/null || true
 	done
+	# PowerVR GE8320: simple_ondemand drops to 400 MHz under load because the
+	# driver reports no load; keep the GPU at the top OPP (680 MHz).
+	for g in /sys/class/devfreq/13000000.gpu/governor /sys/class/devfreq/*.gpu/governor; do
+		[ -w "$g" ] || continue
+		echo "performance" > "$g" 2>/dev/null || true
+	done
 }
 
 start() {
-	ebegin "Setting CPU governor to performance"
+	ebegin "Setting CPU and GPU governors to performance"
 	set_gov
 	( i=0; while [ $i -lt 24 ]; do sleep 5; set_gov; i=$((i+1)); done ) >/dev/null 2>&1 &
 	eend 0
