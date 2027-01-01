@@ -1,7 +1,7 @@
 # Device fixes for Cheip OS on the Google Nexus 5 (LG D820/D821, hammerhead)
 pkgname=cheip-device-lg-hammerhead
 pkgver=0.3
-pkgrel=3
+pkgrel=4
 pkgdesc="Cheip OS: Nexus 5 (lg-hammerhead) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -20,6 +20,7 @@ source="
 	Nexus5-HiFi.conf
 	hammerhead-audio.start
 	ota-packages
+	keep-msm-vram
 "
 
 package() {
@@ -39,6 +40,8 @@ package() {
 	install -Dm755 "$srcdir"/hammerhead-audio.start "$pkgdir"/etc/local.d/hammerhead-audio.start
 	# System update: update this device package and not the locally patched kernel package
 	install -Dm644 "$srcdir"/ota-packages "$pkgdir"/usr/share/cheip/ota-packages
+	# Cheip's cheip-cmdline otherwise drops msm.vram=192m from extlinux.conf
+	install -Dm644 "$srcdir"/keep-msm-vram "$pkgdir"/usr/share/cheip/keep-msm-vram
 }
 
 sha512sums="
@@ -52,4 +55,5 @@ fc6d84f89818a8f7cc8a4dd70d346f88d349612b627cbd5ade1da4cf3c2d2861d3ffdc7878e98ff9
 2ba6ede351b50b5a5a2c591a84a07921f860cc53ea42d4f867540bba6b959182b295fff1cfc94386a3361f40fa355911e8df5c7a80076e15c50a5ed4ea2a23d8  Nexus5-HiFi.conf
 d16fc8081edac7b7fb0d03125c9dddebaa3fc6266172e2416c847d2b862987b76d845e257bcfa9c2fce8a4d9549cf83286c74021784e5c4a8e5477ddce398b14  hammerhead-audio.start
 032a8a09bd9584ff3d6b9e91cb8174162a8c09bdbf91b287157373170c06b7ecd6ac56656556f32dfbc8fc31d0547762c4c6f7811493f41168e77bb0bc87848d  ota-packages
+cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e  keep-msm-vram
 "

@@ -64,6 +64,10 @@ USB came up, with the very same files that sometimes booted fine.
     and handset microphone (`AMIC1` → `ADC1` → `DEC6` → SLIM `TX7`). The
     UCM file also defines `Headphones`, `Earpiece` and `HeadsetMic`
     devices, but automatic jack switching is not wired yet.
+  - `keep-msm-vram`: keeps `msm.vram=192m` in the kernel command line.
+    Cheip's `cheip-cmdline` otherwise drops it, the Adreno 330 then gets a
+    16 MB carveout, and the 0.6.51 shell loops on `get_pages: -28` / Skia
+    `swap failed (out of memory)`.
   - `cheip-device-lg-hammerhead.post-install`: sets the Cheip boot logo at
     install time and skips the first-boot reboot of `cheip-bootfix`.
 - [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` audio support:
