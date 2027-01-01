@@ -2,7 +2,7 @@
 maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
 pkgname=cheip-device-xiaomi-angelican
 pkgver=0.1
-pkgrel=8
+pkgrel=9
 pkgdesc="Cheip OS: Xiaomi Redmi 9C NFC (xiaomi-angelican) device fixes and OpenRC helpers"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -22,7 +22,7 @@ package() {
 }
 
 sha512sums="
-9bca2a161ef8a191ef178f6675d2ac70355afbd69ca62762b7f7962acb89aa440a203b6cf61f7dfca36145b4036aa6a94e648776a5b9469178d2e5f96e68561e  shell.env
+156a149c084cdbc1e353c213879fbd4b4bf836f1eef5d20b81d17645f99606430e276b77439c467d9b4c83b3abc6b9a80392ec2fce7a9f1caf98ca358b5d0638  shell.env
 20ff8bd7f9999194a5591f33d08c10b3f3e2556556979c5ab23072acdcdb7957acafcf5f982391f2fb99a7c15732d6e7d6523b1848185aa895d7d06ca1b8859c  angelican-cpu-governor.initd
 d910af46e65b5e944987f0653b8bdaef30b3e2ee11c03d7c6a65568f4a1d1561376102560bdc8fdb290aa56df25c73bad0709755c8abab8bc3fca3e68a7ddda1  cheip-device-xiaomi-angelican.post-upgrade
 "

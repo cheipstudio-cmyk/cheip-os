@@ -919,3 +919,19 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   17.5 ms) and 106 frames in 2006 ms (52.8 fps, render 17.7 ms); `0.5`,
   `0.65` and `0.75` were also measured (see `../PROGRESS.md` section
   v42). The shared backend change is in PR #598.
+
+## On-grid low-resolution FemtoVG (post-v42, no new image) (2027-01-01)
+
+- Shared PR #598 commit `0ce3299a` vendors a patched
+  `i-slint-renderer-femtovg` 1.19.1 with `set_lowres_scale(factor)` so the
+  linuxkms FemtoVG backend lays out and rasterizes the screen on the
+  smaller pixel grid and upscales to 720x1600 in `swap_buffers`.
+  `CHEIP_FEMTOVG_FILTER` selects the GLES2 upscale filter: `bilinear`
+  (default), `bicubic` or `sharpen`.
+- On the phone with `mesa-pvr-ge8320` 27.0.0_git135-r1, `0.6` (432x960)
+  bilinear measured a 31.7 fps startup burst and 48.3-54.5 fps home-screen
+  swipes (render 17.5-19.3 ms), `0.5` gave 39.5 fps startup and 45.9-54.6
+  fps swipes, and bicubic/sharpen cost 7-14 ms per frame (27.7-38.9 fps
+  swipes). The device package source is 0.1-r9 with
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`; no new
+  image has been built or flashed.

@@ -23,8 +23,11 @@ shell uses FemtoVG on OpenGL through the native Gallium `powervr` driver
 `mesa-pvr-ge8320` 27.0.0_git135-r1 from the public `ge8320-performance`
 branch; the startup burst measured 12.9 fps with average render 94 ms.
 With low-resolution FemtoVG rendering on the phone test shell
-(`CHEIP_FEMTOVG_SCALE=0.6`, 432x960 upscaled to 720x1600) the startup
-burst measured 31.2 fps and home-screen swipes 52.8-53.0 fps.
+(`CHEIP_FEMTOVG_SCALE=0.6`, 432x960 pixel grid upscaled to 720x1600 with
+the default `bilinear` filter) the startup burst measured 31.7 fps and
+home-screen swipes 48.3-54.5 fps across runs; `0.5` gave 39.5 fps startup
+and 45.9-54.6 fps swipes, and the `bicubic` and `sharpen` filters cost 7-14
+ms per frame (swipes 27.7-38.9 fps).
 The port selects the `device` cargo feature through `shell-features`.
 `device.json` lists `display`, `touch`, `usb`, `wifi`, `bluetooth` and
 `gpu` in `works`; 15 subsystems remain in `missing` and there is no `tested`
@@ -32,6 +35,33 @@ release yet (`status` is `port`).
 
 ## Where the port stands
 
+- **On-grid low-resolution FemtoVG and upscale filter (2027-01-01, test on the phone, no new image)**:
+  The shared backend (PR #598, commit `0ce3299a`) now lays out and
+  rasterizes the screen on the smaller pixel grid: a vendored, patched
+  `i-slint-renderer-femtovg` 1.19.1 accepts `set_lowres_scale(factor)`
+  and the linuxkms FemtoVG backend passes `CHEIP_FEMTOVG_SCALE` to it;
+  offscreen snapshots keep full resolution. `femtovg_lowres.rs` upscales
+  the grid to 720x1600 in `swap_buffers` with a selectable GLES2 filter:
+  `CHEIP_FEMTOVG_FILTER=bilinear` (default), `bicubic` (Catmull-Rom) or
+  `sharpen` (bilinear plus a contrast-adaptive sharpen,
+  `CHEIP_FEMTOVG_SHARP`, default 0.35). Test shell on the phone (sha256
+  `9f4548fa0ecc2071ade105da1cc3e0735486201b76d2c8f4346ff71ca4d21492`,
+  69 199 440 B): with `0.6` (432x960) bilinear the startup burst was
+  64 frames in 2018 ms (31.7 fps, render 36.2 ms, max 353.9 ms) and
+  home-screen swipes 97 frames in 2006 ms (48.3 fps, render 19.3 ms),
+  with other runs at 53.0-54.5 fps; bicubic gave 35.2-38.9 fps swipes
+  (render 23.8-26.7 ms) and sharpen 0.35 gave 27.7 fps (render 34.0 ms).
+  With `0.5` (360x800) bilinear the startup burst was 39.5 fps and
+  swipes were 45.9-54.6 fps (render 17.1-17.4 ms); `0.55` gave 36.0 fps
+  startup and 51.9 fps swipes. A swipe profile with `0.6` bilinear shows
+  the GPU busy about 98 % of the time (fragment 4816.5 ms, geometry
+  1621.4 ms in 6.58 s; main thread CPU 920 ms), and the CPU governor
+  `performance` against `schedutil` made no difference. Bilinear is the
+  default because the extra filter taps cost more than the sharpness
+  they add on this panel. The device package source is 0.1-r9 with
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`. No new
+  image has been built or flashed; the v39 image is still the last
+  flashed image and the test shell is installed by hand.
 - **Low-resolution FemtoVG rendering (2027-01-01, test on the phone, no new image)**:
   The test shell on the phone adds an optional path in the shared linuxkms
   FemtoVG backend (`CHEIP_FEMTOVG_SCALE`, default disabled): FemtoVG
@@ -228,16 +258,18 @@ release yet (`status` is `port`).
 - **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-femtovg`,
   `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
   `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1`, `GALLIUM_DRIVER=powervr`,
-  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FRAME_STATS=1`. Slint's FemtoVG
-  renderer uses OpenGL through the native Gallium `powervr` driver in
-  `mesa-pvr-ge8320` (the v39 image used 27.0.0_git135-r0 with Zink/wgpu;
-  the performance update and the shared recipe use public branch
-  `ge8320-performance`, commit `4461946b`, as 27.0.0_git135-r1).
-  `CHEIP_FEMTOVG_SCALE=0.6` draws the FemtoVG scene into a 432x960
-  offscreen framebuffer and upscales it to 720x1600 in `swap_buffers`;
-  window size, logical 360x800 layout and touch input are unchanged
-  (shared backend change in PR #598; unset or `1.0` keeps full
-  resolution). The process loads `libgallium-27.0.0-devel.so` and
+  `CHEIP_FEMTOVG_SCALE=0.6`, `CHEIP_FEMTOVG_FILTER=bilinear` and
+  `CHEIP_FRAME_STATS=1`. Slint's FemtoVG renderer uses OpenGL through the
+  native Gallium `powervr` driver in `mesa-pvr-ge8320` (the v39 image
+  used 27.0.0_git135-r0 with Zink/wgpu; the performance update and the
+  shared recipe use public branch `ge8320-performance`, commit
+  `4461946b`, as 27.0.0_git135-r1). `CHEIP_FEMTOVG_SCALE=0.6` makes
+  FemtoVG lay out and rasterize the scene on a 432x960 pixel grid and
+  `swap_buffers` upscales it to 720x1600, with a bilinear filter by
+  default (bicubic and sharpen are optional and slower); window size,
+  logical 360x800 layout and touch input are unchanged (shared backend
+  change in PR #598; unset or `1.0` keeps full resolution). The process
+  loads `libgallium-27.0.0-devel.so` and
   logs "Using FemtoVG OpenGL renderer", "backend linuxkms-femtovg,
   renderer GPU", "Rendering at 720x1600" and "fps: fixed 60 (panel 60
   Hz)". The kernel `powervr` driver loads `rogue_22.87.104.18_v1.fw` and
@@ -318,9 +350,9 @@ release yet (`status` is `port`).
   first frame about 19 s), and the old OpenGL/Zink path 1.1-1.7 fps with
   render 875-1463 ms.
 - **Pending**: build and flash a new image with `mesa-pvr-ge8320`
-  27.0.0_git135-r1, the shared low-resolution FemtoVG backend change and
-  the 0.1-r8 `shell.env` (the v39 image is still the last flashed image),
-  boot time and performance
+  27.0.0_git135-r1, the shared on-grid low-resolution FemtoVG backend
+  change and the 0.1-r9 `shell.env` (the v39 image is still the last
+  flashed image), boot time and performance
   tuning, and the subsystems still in
   `missing`: storage, modem, calls, sms, mobile-data, camera, microphone,
   audio, sensors, rotation, suspend, charging, battery, fingerprint and

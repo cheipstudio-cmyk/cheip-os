@@ -1521,3 +1521,66 @@ version) to check what binds and what it reports.
   the updated sha512. The shared backend change is in PR #598. No new
   image was built or flashed; v39 remains the last flashed image and the
   phone runs the test shell with `CHEIP_FEMTOVG_SCALE=0.6`.
+
+## v43: Low-resolution FemtoVG on its own pixel grid and upscale filter (test on phone, no new image) (2027-01-01)
+
+- Shared shell (PR #598, commit `0ce3299a`): the low-resolution path now
+  lays out and rasterizes the screen on the smaller pixel grid instead of
+  minifying a full-resolution layout. A vendored, patched
+  `i-slint-renderer-femtovg` 1.19.1 adds `set_lowres_scale(factor)`;
+  `lib.rs` uses the scaled grid for the screen canvas, scale factor and
+  text layout caches, `itemrenderer.rs` scales `draw_string` and the
+  renderer scale factor for the screen target, and offscreen snapshots
+  stay at full resolution. `femtovg.rs` calls `set_lowres_scale` after
+  the offscreen framebuffer is ready. `femtovg_lowres.rs` upscales with a
+  selectable GLES2 filter: `CHEIP_FEMTOVG_FILTER=bilinear` (default),
+  `bicubic` (Catmull-Rom) or `sharpen` (bilinear plus a contrast-adaptive
+  sharpen, `CHEIP_FEMTOVG_SHARP`, default 0.35). `CHEIP_FEMTOVG_DUMP`
+  writes the scanout buffer as a BMP when `/tmp/cheip-shot.req` exists,
+  for upscale checks on the device.
+- Test shell on the phone (GE8320, `mesa-pvr-ge8320` 27.0.0_git135-r1,
+  native Gallium `powervr`, 720x1600): sha256
+  `9f4548fa0ecc2071ade105da1cc3e0735486201b76d2c8f4346ff71ca4d21492`
+  (69 199 440 B) installed as `/usr/bin/cheip-shell`, with `/var/lib/cheip/shell.env`
+  setting `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`.
+  The package database still reports `cheip-shell-0.6.46-r4` and
+  `cheip-device-xiaomi-angelican-0.1-r6` from the image.
+- Filter measurements with the screen awake; home-screen swipes use
+  injected touch:
+  - `0.6` (432x960) bilinear: startup burst 64 frames in 2018 ms
+    (31.7 fps, render 36.2 ms, max 353.9 ms, present 0.2 ms); swipes
+    97 frames in 2006 ms (48.3 fps, render 19.3 ms, max 33.8 ms). Other
+    runs of the same setting reached 53.0 and 54.5 fps swipes (render
+    17.5-17.7 ms).
+  - `0.6` bicubic: swipes 71 frames in 2016 ms (35.2 fps, render
+    26.7 ms) and 78 frames in 2003 ms (38.9 fps, render 23.8 ms).
+  - `0.6` bilinear + sharpen 0.35: startup burst 46 frames in 2035 ms
+    (22.6 fps, render 51.8 ms); swipes 56 frames in 2019 ms (27.7 fps,
+    render 34.0 ms).
+  - `0.5` (360x800) bilinear: startup burst 79 frames in 2001 ms
+    (39.5 fps, render 29.1 ms); swipes 110 frames in 2015 ms (54.6 fps,
+    render 17.1 ms) in one run and 92 frames in 2003 ms (45.9 fps,
+    render 17.4 ms) in another.
+  - `0.5` bilinear + sharpen 0.35: startup burst 55 frames in 2018 ms
+    (27.2 fps); swipes 60 frames in 2024 ms (29.6 fps, render 31.7 ms).
+  - `0.55` (396x880) bilinear: startup burst 72 frames in 2001 ms
+    (36.0 fps, render 31.9 ms); swipes 104 frames in 2004 ms (51.9 fps,
+    render 18.0 ms).
+  The extra filter taps cost more than the sharpness they add on this
+  panel: bicubic and sharpen each add about 7 ms of GPU fragment time per
+  frame at 720x1600. Bilinear is therefore the default.
+- Swipe profile with `0.6` bilinear (6.58 s, 299 samples): main thread
+  CPU 920 ms (utime 710 ms, stime 270 ms), DRM engines fragment 4816.5 ms
+  and geometry 1621.4 ms, so   the GPU is busy about 98 % of the time and
+  the frame is GPU bound.
+- CPU governor check: with `performance` on the CPU cores (big cluster
+  2.301 GHz, little 1.8 GHz) the swipes measured 97 frames in 2011 ms
+  (48.2 fps, render 19.4 ms), the same as with `schedutil`; the CPU
+  governor was set back to `schedutil` and the GPU stays at 680 MHz.
+- Device package source bumped to `cheip-device-xiaomi-angelican` 0.1-r9:
+  `pkg/shell.env` sets `CHEIP_FEMTOVG_SCALE=0.6` and
+  `CHEIP_FEMTOVG_FILTER=bilinear` (sha512
+  `156a149c084cdbc1e353c213879fbd4b4bf836f1eef5d20b81d17645f99606430e276b77439c467d9b4c83b3abc6b9a80392ec2fce7a9f1caf98ca358b5d0638`), and
+  `pkg/APKBUILD` has the new sha512. No new image was built or flashed;
+  the v39 image is still the last flashed image and the test shell is
+  installed by hand.
