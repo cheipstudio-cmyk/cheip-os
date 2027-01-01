@@ -1,0 +1,40 @@
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Subject: [PATCH 21/22] ASoC: codecs: wcd9335: reject too many slots in
+ set_channel_map
+
+wcd9335_set_channel_map() copies tx_num and rx_num channel numbers into
+the fixed rx_chs[WCD9335_RX_MAX] and tx_chs[WCD9335_TX_MAX] arrays
+without checking the counts. A machine driver that passes more (the
+msm8998 driver passed 14 RX and 17 TX) silently writes past tx_chs[]
+into the jack and MBHC fields of struct wcd9335_codec.
+
+Return -EINVAL for counts larger than the codec has ports, as
+wcd934x_set_channel_map() already does, so such a bug fails loudly at
+card probe instead of corrupting memory.
+
+This must go after "ASoC: qcom: msm8998: use the WCD9335 SLIMbus port
+counts", or the msm8998 sound card stops probing.
+---
+ sound/soc/codecs/wcd9335.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/sound/soc/codecs/wcd9335.c b/sound/soc/codecs/wcd9335.c
+index 43a11182e..a6efd3d65 100644
+--- a/sound/soc/codecs/wcd9335.c
++++ b/sound/soc/codecs/wcd9335.c
+@@ -2015,6 +2015,12 @@ static int wcd9335_set_channel_map(struct snd_soc_dai *dai,
+ 
+ 	wcd = snd_soc_component_get_drvdata(dai->component);
+ 
++	if (tx_num > WCD9335_TX_MAX || rx_num > WCD9335_RX_MAX) {
++		dev_err(wcd->dev, "Invalid tx %d or rx %d channel count\n",
++			tx_num, rx_num);
++		return -EINVAL;
++	}
++
+ 	if (!tx_slot || !rx_slot) {
+ 		dev_err(wcd->dev, "Invalid tx_slot=%p, rx_slot=%p\n",
+ 			tx_slot, rx_slot);
+-- 
+2.53.0
+

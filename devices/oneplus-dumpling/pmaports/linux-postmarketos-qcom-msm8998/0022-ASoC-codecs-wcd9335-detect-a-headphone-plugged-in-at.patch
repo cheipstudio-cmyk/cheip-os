@@ -1,0 +1,159 @@
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Subject: [PATCH 22/22] ASoC: codecs: wcd9335: detect a headphone plugged in at
+ boot
+
+A headphone that is already in the jack when the phone boots is never
+reported: the "Headset Jack" control stays off until the plug is pulled
+out and put back. Two things lose it.
+
+wcd9335_mbhc_initialise() writes WCD9335_ANA_MBHC_MECH with
+MECH_DETECT_TYPE (bit 5) cleared. wcd9335_mbhc_sw_irq() reads that bit
+as "armed for insertion" and flips it on every interrupt, so 0 means
+the FSM waits for a removal. With a plug present the hardware has
+nothing to report, no interrupt comes, and the driver only learns about
+the plug after a removal has re-armed it for insertion. With no plug
+present the same setting gives one spurious "removal" at boot, which is
+what re-arms it today. Start armed for insertion instead; the common
+wcd-mbhc-v2 code never clears this bit at init either.
+
+Even when the insertion interrupt does fire, the MBHC is started from
+the component probe, before the machine driver creates the jack and
+calls set_jack(). snd_soc_jack_report() with a NULL jack does nothing,
+and the FSM is then armed for removal, so the plug is lost the same
+way. Remember the last plug state in the codec and report it from
+wcd9335_codec_set_jack(), with a mutex so the interrupt thread and
+set_jack() do not race.
+---
+ sound/soc/codecs/wcd9335.c | 41 ++++++++++++++++++++++++++++++--------
+ sound/soc/codecs/wcd9335.h |  1 +
+ 2 files changed, 34 insertions(+), 8 deletions(-)
+
+diff --git a/sound/soc/codecs/wcd9335.c b/sound/soc/codecs/wcd9335.c
+index a6efd3d65..53b602fc2 100644
+--- a/sound/soc/codecs/wcd9335.c
++++ b/sound/soc/codecs/wcd9335.c
+@@ -11,6 +11,7 @@
+ #include <linux/regulator/consumer.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
++#include <linux/mutex.h>
+ #include <sound/jack.h>
+ #include <linux/kernel.h>
+ #include <linux/slimbus.h>
+@@ -318,6 +319,10 @@ struct wcd9335_codec {
+ 	u32 num_tx_port;
+ 
+ 	struct snd_soc_jack *jack;
++	/* protects jack and hs_status */
++	struct mutex jack_lock;
++	/* last plug state seen by the MBHC, reported again by set_jack */
++	int hs_status;
+ 	bool hphl_jack_type_normally_open;
+ 	bool gnd_jack_type_normally_open;
+ 	bool	mbhc_btn_enabled;
+@@ -3990,6 +3995,8 @@ static irqreturn_t wcd9335_mbhc_sw_irq(int irq, void *data)
+ 	struct snd_soc_component *component = wcd->component;
+ 	bool ins = false;
+ 
++	mutex_lock(&wcd->jack_lock);
++
+ 	if (snd_soc_component_read(component, WCD9335_ANA_MBHC_MECH) &
+ 			WCD9335_MBHC_MECH_DETECT_TYPE_MASK)
+ 		ins = true;
+@@ -4023,24 +4030,25 @@ static irqreturn_t wcd9335_mbhc_sw_irq(int irq, void *data)
+ 		 * both press and release event received then its
+ 		 * a headset.
+ 		 */
+-		if (wcd->mbhc_btn0_released) {
+-			snd_soc_jack_report(wcd->jack,
+-					    SND_JACK_HEADSET, hs_jack_mask);
++		if (wcd->mbhc_btn0_released)
+ 			wcd->accessory_type = SND_JACK_HEADSET;
+-		} else {
+-			snd_soc_jack_report(wcd->jack,
+-					    SND_JACK_HEADPHONE, hs_jack_mask);
++		else
+ 			wcd->accessory_type = SND_JACK_HEADPHONE;
+-		}
+ 
++		wcd->hs_status = wcd->accessory_type;
+ 		wcd->detect_accessory_type = false;
+ 
+ 	} else { /* removal */
+-		snd_soc_jack_report(wcd->jack, 0, hs_jack_mask);
++		wcd->hs_status = 0;
+ 		wcd->detect_accessory_type = true;
+ 		wcd->mbhc_btn0_released = false;
+ 	}
+ 
++	/* wcd->jack is still NULL if this runs before the card set it */
++	snd_soc_jack_report(wcd->jack, wcd->hs_status, hs_jack_mask);
++
++	mutex_unlock(&wcd->jack_lock);
++
+ 	return IRQ_HANDLED;
+ }
+ 
+@@ -4210,8 +4218,15 @@ static void wcd9335_mbhc_initialise(struct wcd9335_codec *wcd)
+ 	if (wcd->gnd_jack_type_normally_open)
+ 		plug_type |= WCD9335_MBHC_GND_PLUG_TYPE_NO;
+ 
++	/*
++	 * Arm the mechanical detection for an insertion. With DETECT_TYPE
++	 * left at 0 the FSM waits for a removal, so a plug that is already
++	 * in the jack at boot never raises an interrupt and is only seen
++	 * after it is pulled out and put back.
++	 */
+ 	snd_soc_component_write(wcd->component, WCD9335_ANA_MBHC_MECH,
+ 			plug_type |
++			WCD9335_MBHC_MECH_DETECT_TYPE_INS |
+ 			WCD9335_MBHC_L_DET_EN |
+ 			WCD9335_MBHC_HSL_PULLUP_COMP_EN |
+ 			WCD9335_MBHC_HPHL_100K_TO_GND_EN);
+@@ -4253,6 +4268,7 @@ static void wcd9335_mbhc_initialise(struct wcd9335_codec *wcd)
+ 
+ 	wcd->mbhc_btn0_released = false;
+ 	wcd->detect_accessory_type = true;
++	wcd->hs_status = 0;
+ }
+ 
+ static struct wcd9335_irq wcd9335_irqs[] = {
+@@ -5098,6 +5114,7 @@ static int wcd9335_codec_probe(struct snd_soc_component *component)
+ 	/* Default HPH Mode to Class-H HiFi */
+ 	wcd->hph_mode = CLS_H_HIFI;
+ 	wcd->component = component;
++	mutex_init(&wcd->jack_lock);
+ 
+ 	wcd9335_codec_init(component);
+ 
+@@ -5150,7 +5167,15 @@ static int wcd9335_codec_set_jack(struct snd_soc_component *comp,
+ {
+ 	struct wcd9335_codec *wcd = dev_get_drvdata(comp->dev);
+ 
++	mutex_lock(&wcd->jack_lock);
+ 	wcd->jack = jack;
++	/*
++	 * The MBHC starts at component probe, before the card creates the
++	 * jack. Report a plug it already found so it is not lost.
++	 */
++	if (jack && wcd->hs_status)
++		snd_soc_jack_report(jack, wcd->hs_status, hs_jack_mask);
++	mutex_unlock(&wcd->jack_lock);
+ 
+ 	return 0;
+ }
+diff --git a/sound/soc/codecs/wcd9335.h b/sound/soc/codecs/wcd9335.h
+index d54d6b1ae..afb439d8d 100644
+--- a/sound/soc/codecs/wcd9335.h
++++ b/sound/soc/codecs/wcd9335.h
+@@ -247,6 +247,7 @@
+ #define WCD9335_MBHC_GND_DET_EN_MASK		BIT(6)
+ #define WCD9335_MBHC_MECH_DETECT_TYPE_MASK	BIT(5)
+ #define WCD9335_MBHC_MECH_DETECT_TYPE_SHIFT	5
++#define WCD9335_MBHC_MECH_DETECT_TYPE_INS	BIT(5)
+ #define WCD9335_MBHC_HPHL_PLUG_TYPE_MASK	BIT(4)
+ #define WCD9335_MBHC_HPHL_PLUG_TYPE_NO		BIT(4)
+ #define WCD9335_MBHC_GND_PLUG_TYPE_MASK		BIT(3)
+-- 
+2.53.0
+

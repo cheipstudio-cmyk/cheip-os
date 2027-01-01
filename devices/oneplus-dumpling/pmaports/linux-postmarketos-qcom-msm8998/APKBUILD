@@ -3,7 +3,7 @@
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.1.0
-pkgrel=13
+pkgrel=14
 _commit="b9550ca03daff5fd7664d10a045bd4ab073f81d4"
 pkgdesc="Mainline 6.1 kernel fork for MSM8998 devices"
 arch="aarch64"
@@ -48,6 +48,10 @@ source="
 	0017-net-ipa-gsi-wrr-weight-non-command-channels.patch
 	0018-net-ipa-v3.1-system-header-table.patch
 	0019-clk-qcom-gcc-msm8998-use-retention-for-usb-gdsc.patch
+	0020-ASoC-qcom-msm8998-use-the-WCD9335-SLIMbus-port-count.patch
+	0021-ASoC-codecs-wcd9335-reject-too-many-slots-in-set_cha.patch
+	0022-ASoC-codecs-wcd9335-detect-a-headphone-plugged-in-at.patch
+	0023-drm-panel-s6e3fc1-switch-the-panel-off-while-the-DSI.patch
 "
 builddir="$srcdir/linux-$_commit"
 

@@ -1,0 +1,104 @@
+From 8808dad01b89ee3ddddc280ff048d6c89a5aeab5 Mon Sep 17 00:00:00 2001
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:20:44 +0800
+Subject: [PATCH] drm/panel: s6e3fc1: switch the panel off while the DSI link
+ is up
+
+The DRM core switches the display off on every system suspend
+(drm_mode_config_helper_suspend() from msm's .prepare). On kernel 6.1
+the bridge chain's post_disable runs from the encoder outwards, so the
+msm DSI bridge powers the DSI host off before the panel bridge calls
+drm_panel_unprepare(). s6e3fc1_unprepare() then sends "display off"
+and "enter sleep mode" to a host that is off: msm_dsi_host_transfer()
+returns -EINVAL, "Failed to un-initialize panel" is logged, and the
+AMOLED panel loses VDDIO and gets its reset asserted while still out
+of sleep mode.
+
+Mainline solved the ordering in 6.3 with prepare_prev_first
+(5ea6b1702781 "drm/panel: Add prepare_prev_first flag to drm_panel",
+4fb912e5e190 "drm/bridge: Introduce pre_enable_prev_first to alter
+bridge init order"), which this kernel does not have. Send the two
+commands from .disable instead: it runs before the encoder and the DSI
+host are switched off, the same time the backlight DCS write already
+goes out. .unprepare keeps sending them only if .disable did not.
+
+Before this only shutdown went through this path on the OnePlus 5T:
+the shell turns the screen off through bl_power and keeps the CRTC on.
+
+Signed-off-by: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+---
+ drivers/gpu/drm/panel/panel-samsung-s6e3fc1.c | 37 +++++++++++++++++--
+ 1 file changed, 34 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-samsung-s6e3fc1.c b/drivers/gpu/drm/panel/panel-samsung-s6e3fc1.c
+index a1bd2c3e0..3e823bef2 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-s6e3fc1.c
++++ b/drivers/gpu/drm/panel/panel-samsung-s6e3fc1.c
+@@ -24,6 +24,7 @@ struct s6e3fc1 {
+ 	struct regulator *supply;
+ 	struct gpio_desc *reset_gpio;
+ 	bool prepared;
++	bool off;
+ };
+ 
+ static inline struct s6e3fc1 *to_s6e3fc1_panel(struct drm_panel *panel)
+@@ -140,6 +141,32 @@ static int s6e3fc1_prepare(struct drm_panel *panel)
+ 	}
+ 
+ 	ctx->prepared = true;
++	ctx->off = false;
++	return 0;
++}
++
++/*
++ * Display off and sleep in go here, not in .unprepare: in this kernel the
++ * msm DSI bridge's post_disable runs before the panel's and powers the DSI
++ * host off, so commands sent from .unprepare fail with -EINVAL and the
++ * panel lost its supply while still out of sleep (on every system suspend,
++ * where the DRM core switches the display off).
++ */
++static int s6e3fc1_disable(struct drm_panel *panel)
++{
++	struct s6e3fc1 *ctx = to_s6e3fc1_panel(panel);
++	int ret;
++
++	if (!ctx->prepared || ctx->off)
++		return 0;
++
++	ret = s6e3fc1_off(ctx);
++	if (ret < 0) {
++		dev_err(&ctx->dsi->dev, "Failed to switch the panel off: %d\n", ret);
++		return 0;
++	}
++
++	ctx->off = true;
+ 	return 0;
+ }
+ 
+@@ -152,9 +179,12 @@ static int s6e3fc1_unprepare(struct drm_panel *panel)
+ 	if (!ctx->prepared)
+ 		return 0;
+ 
+-	ret = s6e3fc1_off(ctx);
+-	if (ret < 0)
+-		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++	/* Normally done in .disable already, while the DSI link was up */
++	if (!ctx->off) {
++		ret = s6e3fc1_off(ctx);
++		if (ret < 0)
++			dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++	}
+ 
+ 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+ 	regulator_disable(ctx->supply);
+@@ -198,6 +228,7 @@ static int s6e3fc1_get_modes(struct drm_panel *panel,
+ 
+ static const struct drm_panel_funcs s6e3fc1_panel_funcs = {
+ 	.prepare = s6e3fc1_prepare,
++	.disable = s6e3fc1_disable,
+ 	.unprepare = s6e3fc1_unprepare,
+ 	.get_modes = s6e3fc1_get_modes,
+ };
+-- 
+2.53.0
+
