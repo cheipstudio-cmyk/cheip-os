@@ -1,9 +1,9 @@
 # Google Nexus 5 (`lg-hammerhead`)
 
 > **Work in progress.** Cheip OS boots to the home and the shell is drawn
-> on the GPU, but the CPU stays slow (no cpufreq). Audio (speaker playback
-> and handset microphone capture) works with the kernel patches in
-> `kernel/`.
+> on the GPU. CPU frequency scaling (300–2265.6 MHz), audio (speaker playback
+> and handset microphone capture) and the 0.6.51 update work with the kernel
+> patches in `kernel/`.
 
 <p align="center">
   <img src="photos/welcome.jpg" width="24%" alt="First start on the Nexus 5">
@@ -14,8 +14,8 @@
 
 LG D820/D821: MSM8974 (Snapdragon 800, four Krait cores up to 2.26 GHz),
 2 GB RAM, Adreno 330, 1080×1920 IPS, BCM4339 Wi-Fi. Kernel: pmaports
-`linux-postmarketos-qcom-msm8974` (6.16) with the audio patches in
-`kernel/`.
+`linux-postmarketos-qcom-msm8974` (6.16) with the audio and cpufreq patches
+in `kernel/`.
 
 ## Install
 
@@ -70,32 +70,35 @@ USB came up, with the very same files that sometimes booted fine.
     `swap failed (out of memory)`.
   - `cheip-device-lg-hammerhead.post-install`: sets the Cheip boot logo at
     install time and skips the first-boot reboot of `cheip-bootfix`.
-- [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` audio support:
-  `0001-ASoC-add-WCD9320-codec-and-MSM8974-sound-card.patch` adds the
-  WCD9320 (Taiko) codec, the MSM8974 QDSP6 machine driver, the hammerhead
-  audio device tree nodes, SLIMbus/APR/remoteproc fixes and the capture
-  fixes; `config-additions` enables the audio, APR, SLIMbus and PMIC
-  clock-divider options.
+- [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` support:
+  - `0001-ASoC-add-WCD9320-codec-and-MSM8974-sound-card.patch` adds the
+    WCD9320 (Taiko) codec, the MSM8974 QDSP6 machine driver, the hammerhead
+    audio device tree nodes, SLIMbus/APR/remoteproc fixes and the capture
+    fixes.
+  - `0002-n5-cpufreq.patch` adds the hammerhead Krait cpufreq driver
+    (`n5-cpufreq`, from the `lmsql/nexus5-msm8974-mainline-kernel` work):
+    it reads the qfprom speed/PVS fuses, drives the HFPLLs, the L2/APCS SAW
+    gang rail (VDD_APC) and VDDCX/VDD_MEM corners, and exposes
+    300–2265.6 MHz to schedutil. Starts enabled on speed-bin-1/PVS-1 units
+    (this phone), disabled otherwise (`n5_cpufreq.enable=0` keeps it off).
+  - `config-additions` enables the audio, APR, SLIMbus, PMIC clock-divider
+    and `ARM_N5_CPUFREQ` options.
 - [`build.sh`](build.sh) and [`build/prepare-aports.sh`](build/prepare-aports.sh):
   apply `kernel/` to pmaports' kernel package and build it with
   `pkg/` (`sh devices/lg-hammerhead/build.sh`).
 
 ## Status
 
-Tested on a D821 (12/2026), Cheip OS 0.6.34.
+Tested on a D821 (12/2026), Cheip OS 0.6.51.
 
-Works: display (72 Hz), touch, GPU (freedreno, Skia GL), Wi-Fi,
-Bluetooth, audio (speaker playback and handset microphone capture),
-battery and charging, USB networking and SSH, power and volume keys,
-sensors (light, proximity, accelerometer, gyroscope, compass, barometer).
+Works: display (72 Hz), touch, GPU (freedreno, Skia GL), CPU frequency
+scaling (300–2265.6 MHz, schedutil), Wi-Fi, Bluetooth, audio (speaker
+playback and handset microphone capture), battery and charging, USB
+networking and SSH, power and volume keys, sensors (light, proximity,
+accelerometer, gyroscope, compass, barometer).
 
 Missing:
 
-- **cpufreq.** The kernel has no Krait frequency scaling for MSM8974:
-  `KRAITCC` and `ARM_QCOM_CPUFREQ_NVMEM` are off, the device tree has no
-  CPU OPP table and mainline has no driver for the Krait core voltage
-  regulators. The cores stay at the bootloader clock and animations are
-  slow. The msm8974-mainline work stopped at 4.18.
 - **Headset jack auto-switching**: the UCM profile has `Headphones`,
   `Earpiece` and `HeadsetMic` devices, but nothing switches to them on
   jack insertion yet (the boot default is `Speaker` + `Mic`).
@@ -110,6 +113,12 @@ at once. `alsaucm -c "Nexus 5" list _verbs` shows `HiFi`. The boot script
 waits for the card (the ADSP takes a few seconds) before applying the UCM
 profile and creating the softvol `Master`; the shell's Media volume
 slider then controls playback level.
+
+CPU frequency: `n5-cpufreq` starts during boot on this unit (fuses: speed
+bin 1, PVS bin 1) and exposes 300–2265.6 MHz; schedutil is set by the Cheip
+shell. A 4-core stress test reached 2265.6 MHz at 68 °C with no errors.
+The L2 cache stays at 729.6 MHz unless `n5_cpufreq.l2=1` is set (the
+driver's opt-in); VDD_MEM is scaled with the CPU corners.
 
 Shell notes for the owner (outside this folder):
 
