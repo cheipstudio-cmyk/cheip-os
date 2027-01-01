@@ -28,6 +28,11 @@ the default `bilinear` filter) the startup burst measured 31.7 fps and
 home-screen swipes 48.3-54.5 fps across runs; `0.5` gave 39.5 fps startup
 and 45.9-54.6 fps swipes, and the `bicubic` and `sharpen` filters cost 7-14
 ms per frame (swipes 27.7-38.9 fps).
+The v43 image (flashed 2027-01-01) now contains this setup:
+`cheip-shell` 0.6.49-r1, `cheip-device-xiaomi-angelican` 0.1-r9 and
+`mesa-pvr-ge8320` 27.0.0_git135-r1; after boot the shell logs the 432x960
+grid upscaled to 720x1600 with bilinear, the FemtoVG OpenGL renderer on
+the GPU, and the GPU governor at 680 MHz.
 The port selects the `device` cargo feature through `shell-features`.
 `device.json` lists `display`, `touch`, `usb`, `wifi`, `bluetooth` and
 `gpu` in `works`; 15 subsystems remain in `missing` and there is no `tested`
@@ -35,7 +40,7 @@ release yet (`status` is `port`).
 
 ## Where the port stands
 
-- **On-grid low-resolution FemtoVG and upscale filter (2027-01-01, test on the phone, no new image)**:
+- **On-grid low-resolution FemtoVG and upscale filter (2027-01-01, test on the phone, then v43 image)**:
   The shared backend (PR #598, commit `0ce3299a`) now lays out and
   rasterizes the screen on the smaller pixel grid: a vendored, patched
   `i-slint-renderer-femtovg` 1.19.1 accepts `set_lowres_scale(factor)`
@@ -59,9 +64,19 @@ release yet (`status` is `port`).
   `performance` against `schedutil` made no difference. Bilinear is the
   default because the extra filter taps cost more than the sharpness
   they add on this panel. The device package source is 0.1-r9 with
-  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`. No new
-  image has been built or flashed; the v39 image is still the last
-  flashed image and the test shell is installed by hand.
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`.
+  v43 image built and flashed on 2027-01-01 with `cheip-shell` 0.6.49-r1
+  (sha256
+  `3c98483d004b7f6f729cc3cac3661c1c8a1c60bf379521512d90317a5a915800`),
+  `cheip-device-xiaomi-angelican` 0.1-r9 and `mesa-pvr-ge8320`
+  27.0.0_git135-r1: `boot-cheip.img` 67 108 864 B, sha256
+  `870ea07d823b1294f431f94fbfcfaf1e23a7747fe3379508f906937123893cf6`;
+  `xiaomi-angelican.img` 2 022 703 104 B, sha256
+  `675fda0092d56a73c6051a305498055a723b8d1ae70fa06217b44f10e5ee448e`.
+  After boot the shell logs "femtovg lowres: rendering 432x960, upscaling
+  to 720x1600 (bilinear)", "Using FemtoVG OpenGL renderer" and "backend
+  linuxkms-femtovg, renderer GPU"; GPU governor is `performance` at
+  680 MHz. v39 is no longer the last flashed image.
 - **Low-resolution FemtoVG rendering (2027-01-01, test on the phone, no new image)**:
   The test shell on the phone adds an optional path in the shared linuxkms
   FemtoVG backend (`CHEIP_FEMTOVG_SCALE`, default disabled): FemtoVG
@@ -349,11 +364,8 @@ release yet (`status` is `port`).
   Mesa the wgpu path still measured about 2.4 fps (release wait 360-515 ms,
   first frame about 19 s), and the old OpenGL/Zink path 1.1-1.7 fps with
   render 875-1463 ms.
-- **Pending**: build and flash a new image with `mesa-pvr-ge8320`
-  27.0.0_git135-r1, the shared on-grid low-resolution FemtoVG backend
-  change and the 0.1-r9 `shell.env` (the v39 image is still the last
-  flashed image), boot time and performance
-  tuning, and the subsystems still in
+- **Pending**: boot time and performance tuning, and the subsystems
+  still in
   `missing`: storage, modem, calls, sms, mobile-data, camera, microphone,
   audio, sensors, rotation, suspend, charging, battery, fingerprint and
   waydroid.

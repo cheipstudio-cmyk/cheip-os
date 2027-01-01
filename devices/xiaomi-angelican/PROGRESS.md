@@ -1522,7 +1522,7 @@ version) to check what binds and what it reports.
   image was built or flashed; v39 remains the last flashed image and the
   phone runs the test shell with `CHEIP_FEMTOVG_SCALE=0.6`.
 
-## v43: Low-resolution FemtoVG on its own pixel grid and upscale filter (test on phone, no new image) (2027-01-01)
+## v43: Low-resolution FemtoVG on its own pixel grid, upscale filter and v43 image (2027-01-01)
 
 - Shared shell (PR #598, commit `0ce3299a`): the low-resolution path now
   lays out and rasterizes the screen on the smaller pixel grid instead of
@@ -1581,6 +1581,27 @@ version) to check what binds and what it reports.
   `pkg/shell.env` sets `CHEIP_FEMTOVG_SCALE=0.6` and
   `CHEIP_FEMTOVG_FILTER=bilinear` (sha512
   `156a149c084cdbc1e353c213879fbd4b4bf836f1eef5d20b81d17645f99606430e276b77439c467d9b4c83b3abc6b9a80392ec2fce7a9f1caf98ca358b5d0638`), and
-  `pkg/APKBUILD` has the new sha512. No new image was built or flashed;
-  the v39 image is still the last flashed image and the test shell is
-  installed by hand.
+  `pkg/APKBUILD` has the new sha512.
+- v43 image built and flashed (2027-01-01): the image contains
+  `cheip-device-xiaomi-angelican` 0.1-r9, `cheip-shell` 0.6.49-r1
+  (71 960 112 B, sha256
+  `3c98483d004b7f6f729cc3cac3661c1c8a1c60bf379521512d90317a5a915800`,
+  built from the PR #598 branch source with the on-grid low-resolution
+  FemtoVG backend) and `mesa-pvr-ge8320` 27.0.0_git135-r1, with
+  `/var/lib/cheip/shell.env` setting `CHEIP_FEMTOVG_SCALE=0.6` and
+  `CHEIP_FEMTOVG_FILTER=bilinear`. Exported `boot-cheip.img` 67 108 864 B,
+  sha256 `870ea07d823b1294f431f94fbfcfaf1e23a7747fe3379508f906937123893cf6`,
+  flash to boot 0.892 s; `xiaomi-angelican.img` 2 022 703 104 B, sha256
+  `675fda0092d56a73c6051a305498055a723b8d1ae70fa06217b44f10e5ee448e`,
+  flash to userdata 100.368 s; `fastboot reboot` at 17:51:38 UTC. After
+  boot SSH answered with kernel `7.4.0-rc7-mt6765`, `cheip-shell`
+  running as PID 1786, GPU governor `performance` at 680000000 Hz, and
+  `/var/log/cheip-shell.log` shows "femtovg lowres: rendering 432x960,
+  upscaling to 720x1600 (bilinear)", "Using FemtoVG OpenGL renderer",
+  "Rendering at 720x1600" and "backend linuxkms-femtovg, renderer GPU",
+  with no error line. Local build note: the 0.6.49
+  `packaging/postmarketos-ui-cheip` APKBUILD lists only
+  `pmb:support-systemd`, so current pmbootstrap selects the
+  `systemd-edge` channel against the openrc `edge` chroot; the image
+  build added `pmb:support-openrc pmb:default-openrc` to the copied
+  APKBUILD for that build only. The fork packaging is unchanged.

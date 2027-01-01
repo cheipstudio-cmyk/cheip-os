@@ -935,3 +935,31 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   swipes). The device package source is 0.1-r9 with
   `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`; no new
   image has been built or flashed.
+
+## v43 image with on-grid low-resolution FemtoVG (2027-01-01)
+
+- Built and flashed an image with `cheip-shell` 0.6.49-r1 (71 960 112 B,
+  sha256
+  `3c98483d004b7f6f729cc3cac3661c1c8a1c60bf379521512d90317a5a915800`,
+  built from the PR #598 branch source), `cheip-device-xiaomi-angelican`
+  0.1-r9 and `mesa-pvr-ge8320` 27.0.0_git135-r1. The exported images are
+  `boot-cheip.img` 67 108 864 B, sha256
+  `870ea07d823b1294f431f94fbfcfaf1e23a7747fe3379508f906937123893cf6`
+  (flash to boot 0.892 s) and `xiaomi-angelican.img` 2 022 703 104 B,
+  sha256
+  `675fda0092d56a73c6051a305498055a723b8d1ae70fa06217b44f10e5ee448e`
+  (flash to userdata 100.368 s); `fastboot reboot` at 17:51:38 UTC.
+  The kernel stays `7.4.0-rc7-mt6765`.
+- After boot SSH answered, `cheip-shell` ran, the GPU governor reported
+  `performance` at 680000000 Hz, and `/var/log/cheip-shell.log` shows
+  "femtovg lowres: rendering 432x960, upscaling to 720x1600 (bilinear)",
+  "Using FemtoVG OpenGL renderer", "Rendering at 720x1600" and
+  "backend linuxkms-femtovg, renderer GPU" with no error line. The image
+  shell comes from the PR #598 branch source, so it does not print the
+  2 s `CHEIP_FRAME_STATS` line of the test shell build; the frame
+  measurements in `../PROGRESS.md` section v43 use that test shell.
+- Local build note: the 0.6.49 `packaging/postmarketos-ui-cheip` APKBUILD
+  lists only `pmb:support-systemd`. Current pmbootstrap then picks the
+  `systemd-edge` channel and refuses the openrc `edge` chroot. The local
+  image build added `pmb:support-openrc pmb:default-openrc` to the copied
+  APKBUILD for that build only; the fork packaging is unchanged.
