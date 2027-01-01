@@ -9,6 +9,7 @@ REPO="$2"
 SRC="$REPO/devices/oneplus-dumpling/pmaports"
 
 for pkg in \
+	pd-mapper \
 	linux-postmarketos-qcom-msm8998 \
 	soc-qcom-msm8998 \
 	firmware-oneplus-msm8998 \

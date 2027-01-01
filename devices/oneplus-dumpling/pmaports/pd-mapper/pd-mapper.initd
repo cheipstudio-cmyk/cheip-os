@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+supervisor=supervise-daemon
+name="pd-mapper"
+description="Qualcomm protection domain mapper"
+command="/usr/bin/pd-mapper"
+respawn_delay=2
+
+depend() {
+	# It reads the remoteproc firmware paths once at start, so the
+	# remoteprocs must be there; the modem is started by rmtfs.
+	after udev-settle
+	before rmtfs
+}

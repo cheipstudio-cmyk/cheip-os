@@ -1,20 +1,31 @@
 # Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
 pkgname=cheip-device-oneplus-dumpling
 pkgver=0.1.0
-pkgrel=0
+pkgrel=3
 pkgdesc="Cheip OS on the OnePlus 5T: screen backend, permissions, service tweaks"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="GPL-3.0-or-later"
-depends="cheip-shell postmarketos-ui-cheip"
+# openrc first: otherwise rc-update is not there yet when post-install runs
+depends="cheip-shell postmarketos-ui-cheip openrc networkmanager-openrc bluez-openrc bluez-alsa-openrc alsa-utils alsa-ucm-conf"
 install="$pkgname.post-install $pkgname.post-upgrade"
-source="shell.env cheip-shell.confd 91-cheip-dumpling.rules"
+source="shell.env cheip-shell.confd 91-cheip-dumpling.rules
+	90-bootmac-bluetooth.rules dumpling-bootmac-bt
+	50-dumpling.conf ucm2-dumpling.conf ucm2-HiFi.conf dumpling-audio.start"
 options="!check"
 
 package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
 	install -Dm644 "$srcdir"/cheip-shell.confd "$pkgdir"/etc/conf.d/cheip-shell
 	install -Dm644 "$srcdir"/91-cheip-dumpling.rules "$pkgdir"/usr/lib/udev/rules.d/91-cheip-dumpling.rules
+	# /etc wins over the file of the same name that bootmac installs in /usr/lib
+	install -Dm644 "$srcdir"/90-bootmac-bluetooth.rules "$pkgdir"/etc/udev/rules.d/90-bootmac-bluetooth.rules
+	install -Dm755 "$srcdir"/dumpling-bootmac-bt "$pkgdir"/usr/libexec/cheip/dumpling-bootmac-bt
+	# headphones: ALSA default, UCM profile, routing once per boot
+	install -Dm644 "$srcdir"/50-dumpling.conf "$pkgdir"/etc/alsa/conf.d/50-dumpling.conf
+	install -Dm644 "$srcdir"/ucm2-dumpling.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/msm8998/"OnePlus 5T.conf"
+	install -Dm644 "$srcdir"/ucm2-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/OnePlus/dumpling/HiFi.conf
+	install -Dm755 "$srcdir"/dumpling-audio.start "$pkgdir"/etc/local.d/dumpling-audio.start
 }
 
 sha512sums="SKIP"

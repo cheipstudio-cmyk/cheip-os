@@ -3,4 +3,9 @@
 # Wi-Fi core is up. On Qualcomm Android phones that freezes the device.
 rc-update del cheip-firmware default >/dev/null 2>&1
 rc-update add cheip-shell default >/dev/null 2>&1 || true
+rc-update add networkmanager default >/dev/null 2>&1 || true
+rc-update add bluetooth default >/dev/null 2>&1 || true
+rc-update add bluealsa default >/dev/null 2>&1 || true
+# runs /etc/local.d/dumpling-audio.start
+rc-update add local default >/dev/null 2>&1 || true
 exit 0

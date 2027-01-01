@@ -1,0 +1,33 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+# Alpine dropped this package in favour of the in-kernel QCOM_PD_MAPPER, which
+# the 6.1 kernel does not have. Without it the modem never starts wlan_pd and
+# ath10k waits forever for the WLFW service.
+pkgname=pd-mapper
+pkgver=1.2
+pkgrel=0
+pkgdesc="Qualcomm protection domain mapper"
+url="https://github.com/linux-msm/pd-mapper"
+arch="aarch64"
+license="BSD-3-Clause"
+makedepends="qrtr-dev xz-dev"
+source="
+	$pkgname-v$pkgver.tar.gz::https://github.com/linux-msm/pd-mapper/archive/v$pkgver/pd-mapper-v$pkgver.tar.gz
+	pd-mapper.initd
+"
+subpackages="$pkgname-openrc"
+options="!check" # no test suite
+
+build() {
+	make prefix="/usr"
+}
+
+package() {
+	install -Dm755 pd-mapper "$pkgdir"/usr/bin/pd-mapper
+	install -Dm644 LICENSE "$pkgdir"/usr/share/licenses/$pkgname/LICENSE
+	install -Dm755 "$srcdir"/pd-mapper.initd "$pkgdir"/etc/init.d/pd-mapper
+}
+
+sha512sums="
+75903d5aa2a9b4689086499f97dfd8fb862def8b1c20e6b4b771c8756c245dd6477bea0cad5ca3f4d4492a20df4a40fdead996927c12d1ab25217aad6cffe4ea  pd-mapper-v1.2.tar.gz
+0770a30c774d9c24471b0d9ad5bf1b958b6f6e0f24b7e9271235ba4e4db65279f527531af43621e4e9dabd80b4cd223e0dd5611069c13bd4740564df12f2c3f7  pd-mapper.initd
+"
