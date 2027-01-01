@@ -1,7 +1,7 @@
 # Device fixes for Cheip OS on the Google Nexus 5 (LG D820/D821, hammerhead)
 pkgname=cheip-device-lg-hammerhead
 pkgver=0.3
-pkgrel=2
+pkgrel=3
 pkgdesc="Cheip OS: Nexus 5 (lg-hammerhead) device fixes"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -19,6 +19,7 @@ source="
 	Nexus5.conf
 	Nexus5-HiFi.conf
 	hammerhead-audio.start
+	ota-packages
 "
 
 package() {
@@ -36,6 +37,8 @@ package() {
 	install -Dm644 "$srcdir"/Nexus5.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/Nexus_5/"Nexus 5.conf"
 	install -Dm644 "$srcdir"/Nexus5-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/Nexus5/HiFi.conf
 	install -Dm755 "$srcdir"/hammerhead-audio.start "$pkgdir"/etc/local.d/hammerhead-audio.start
+	# System update: update this device package and not the locally patched kernel package
+	install -Dm644 "$srcdir"/ota-packages "$pkgdir"/usr/share/cheip/ota-packages
 }
 
 sha512sums="
@@ -48,4 +51,5 @@ fdf6ff6516561f2c67ea4156a9a32df13811ecaf3c8cfaee2d5515db384aad3bcd079b5f906cfec2
 fc6d84f89818a8f7cc8a4dd70d346f88d349612b627cbd5ade1da4cf3c2d2861d3ffdc7878e98ff9128333264c51cec170c17c86b07b55852e60c7ba1563fd0f  Nexus5.conf
 2ba6ede351b50b5a5a2c591a84a07921f860cc53ea42d4f867540bba6b959182b295fff1cfc94386a3361f40fa355911e8df5c7a80076e15c50a5ed4ea2a23d8  Nexus5-HiFi.conf
 d16fc8081edac7b7fb0d03125c9dddebaa3fc6266172e2416c847d2b862987b76d845e257bcfa9c2fce8a4d9549cf83286c74021784e5c4a8e5477ddce398b14  hammerhead-audio.start
+032a8a09bd9584ff3d6b9e91cb8174162a8c09bdbf91b287157373170c06b7ecd6ac56656556f32dfbc8fc31d0547762c4c6f7811493f41168e77bb0bc87848d  ota-packages
 "
