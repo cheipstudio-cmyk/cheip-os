@@ -37,6 +37,7 @@ Patches in this folder, applied in order:
 | `0014-audio-codecs-aw88166-support-older-aw881xx-chip-0x1806.patch` | aw88166 driver and ACF parser: support the older AW881XX chip 0x1806 with its register map (SYSCTRL2 memclk, PWMCTRL mute, I2SCFG1 TXEN, DSP FW 0x8C00, DSP CFG 0x8600, WDT 0x42) and the old REG/DSP_CFG/DSP_FW ACF sections (E121j) |
 | `0015-audio-mediatek-mt6768-support-multiple-speaker-amps.patch` | mt6768-mt6358 machine driver: multiple speaker amps with unique `amp0`..`amp3` codec prefixes and one `Speaker <- ampN DAC Output` DAPM route each (E121j) |
 | `0016-arm64-dts-mediatek-realme-rmp2103-stock-audio-pinctrl.patch` | board DTS: align the MT6358 audio pinctrl states with the stock board DTS (clk and dat pins together, `input-schmitt-enable`, full off states) (E122a) |
+| `0017-drm-mediatek-mtk-dsi-send-writes-in-video-mode-with-vm-cmd.patch` | mtk_dsi: send writes in video mode through the VM command registers at VFP (`VM_CMD_START`, `VM_CMD_DONE`) instead of stopping the video stream on every brightness write (E126) |
 
 The stock tree is Android 11, kernel 4.14.186. Realme's `ro.boot.hardware` says
 `mt8786` and `ro.board.platform` says `mt6768`, so the mainline work follows

@@ -263,7 +263,8 @@ is left.
   the asynchronous page flip on the working E116 kernel and measure the
   libinput lag, get a logged WPA connection and Bluetooth pairing, finish
   USB networking (DHCP, ACM console), then charging, finish suspend, camera
-  capture and the standard install.
+  capture (test data-lanes <4 2 1 3> for gc08a3, apply fsck'd rootfs via
+  BROM) and the standard install.
 
 ## Install
 
@@ -331,7 +332,11 @@ and in the APKBUILD.
   E113 can be retested on the working kernel.
 - Wi-Fi and Bluetooth (MT6631) use ported vendor modules; driver and user-space
   layers come up, and the user reported both OK in E110, but a real WPA
-  connection and Bluetooth pairing are still missing from the logs.
+  connection and Bluetooth pairing are still missing from the logs. E129:
+  networks are detected but WPA connection fails even with correct password.
+  The wlan_drv_gen4m driver has known bugs (invalid MAC, cfg80211 crashes,
+  wpa_supplicant stuck in D state). Rootfs has ext4 errors. Pending
+  investigation with tablet online.
 - The SGM41510 charger and the WT6670F PD controller have no mainline driver.
 - Audio (E121j and E122a): speaker output works with the ALSA tone, and UL1
   microphone capture works at 48 kHz with signal on the internal mics
@@ -349,7 +354,13 @@ and in the APKBUILD.
   E120b made both sensors, the CSI-2 PHYs and seninf probe (patch 0011,
   /dev/media0 and three subdevs); E120c adds the CAMSV driver (patch 0012),
   flashed and probed: /dev/video0/1 and five subdevs. libcamera is still
-  missing, so capture does not work.
+  missing, so capture does not work. E127 investigates the front camera
+  (gc08a3): MCLK corrected to 26 MHz (clk26m direct, was 24 MHz via
+  CLK_TOP_CAMTG1_SEL), all subsystems verified (seninf3, CSI2, PHY csi1,
+  top mux, clock divider, link freq 336 MHz), test pattern enabled, but 0
+  frames. Probable cause: non-standard MIPI lane order on the GC08A3
+  (data3, data1, data0, data2, clock per datasheet). data-lanes in DTS
+  changed from <1 2 3 4> to <4 2 1 3>. Pending test on device.
 - USB networking (E110) works over IPv6 link-local, with no DHCP server on the
   tablet, the ACM console untested (0660 root:dialout on the host) and a
   cosmetic `write error: Invalid argument` when configfs is mounted.

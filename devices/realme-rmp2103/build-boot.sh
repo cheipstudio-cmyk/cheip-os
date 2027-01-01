@@ -63,6 +63,11 @@ export HOME=/
 mount -t proc     proc     /proc 2>/dev/null
 mount -t sysfs    sysfs    /sys 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
+# Limpia la pantalla (framebuffer) a negro para no ver el splash gris del
+# gestor de arranque mientras arranca la animacion de Cheip OS.
+if [ -c /dev/fb0 ]; then
+    dd if=/dev/zero of=/dev/fb0 2>/dev/null
+fi
 
 # Apaga el watchdog que deja lk encendido a 31 s.
 if [ -x /bin/feed-watchdog ]; then
@@ -151,7 +156,7 @@ python3 "$RAIZ_TABLETS/tools/mkbootimg.py" \
 	--base 0x40000000 --kernel_offset 0x00080000 \
 	--ramdisk_offset 0x07c80000 --tags_offset 0x0bc80000 \
 	--dtb_offset 0x0bc80000 \
-	--cmdline "bootopt=64S3,32N2,64N2 console=tty0 console=ttyS0,921600n8 console=ttyGS0,115200n8 earlycon panic=-1 pstore_blk.blkdev=179:8 pstore_blk.kmsg_size=256 pstore_blk.console_size=256 pstore_blk.pmsg_size=64 pstore_blk.best_effort=y" \
+	--cmdline "bootopt=64S3,32N2,64N2 quiet console=ttyS0,921600n8 console=ttyGS0,115200n8 vt.global_cursor_default=0 panic=-1 pstore_blk.blkdev=179:8 pstore_blk.kmsg_size=256 pstore_blk.console_size=256 pstore_blk.pmsg_size=64 pstore_blk.best_effort=y" \
 	--os_version 11.0.0 --os_patch_level 2022-01 \
 	-o "$OUT"
 

@@ -1,0 +1,191 @@
+drm/mediatek: mtk_dsi: send writes in video mode with the VM command
+
+What: when the DSI is running in video mode, send MIPI DSI writes (for
+example the panel DCS brightness 0x51) through the VM command registers
+(DSI_VM_CMD_CON and DSI_VM_CMD_DATA0/10/20/30), triggered at the VFP with
+VM_CMD_START, instead of stopping the video stream and switching the
+controller to command mode for every command. Reads and command mode keep
+the old path. A mutex serializes host transfers.
+
+Why: on the realme Pad RMP2103 every brightness sysfs write took the old
+path: mtk_dsi_host_transfer stopped video mode, waited for VM_DONE, sent
+the DCS command in command mode and restarted the video stream. The
+display froze for a whole frame or more on every step of the brightness
+slider, so dragging it looked heavily lagged even with the write moved to
+a background worker (E125). The vendor driver sends DCS writes during
+video mode with the VM command at VFP and never stops the stream. This is
+the brightness lag fix (E126).
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_dsi.c b/drivers/gpu/drm/mediatek/mtk_dsi.c
+index b2ad31247..0de0b71bf 100644
+--- a/drivers/gpu/drm/mediatek/mtk_dsi.c
++++ b/drivers/gpu/drm/mediatek/mtk_dsi.c
+@@ -33,6 +33,7 @@
+ #include "mtk_drm_drv.h"
+ 
+ #define DSI_START		0x00
++#define VM_CMD_START		BIT(16)
+ 
+ #define DSI_INTEN		0x08
+ 
+@@ -42,6 +43,7 @@
+ #define TE_RDY_INT_FLAG			BIT(2)
+ #define VM_DONE_INT_FLAG		BIT(3)
+ #define EXT_TE_RDY_INT_FLAG		BIT(4)
++#define VM_CMD_DONE_INT_FLAG		BIT(5)
+ #define DSI_BUSY			BIT(31)
+ 
+ #define DSI_CON_CTRL		0x10
+@@ -142,6 +144,7 @@
+ /* DSI_VM_CMD_CON */
+ #define VM_CMD_EN			BIT(0)
+ #define TS_VFP_EN			BIT(5)
++#define VM_LONG_PACKET			BIT(1)
+ 
+ /* DSI_SHADOW_DEBUG */
+ #define FORCE_COMMIT			BIT(0)
+@@ -198,6 +201,7 @@ struct mtk_dsi_driver_data {
+ 	bool has_size_ctl;
+ 	bool cmdq_long_packet_ctl;
+ 	bool support_per_frame_lp;
++	bool vm_cmd_video;
+ };
+ 
+ struct mtk_dsi {
+@@ -228,6 +232,7 @@ struct mtk_dsi {
+ 	u32 irq_data;
+ 	wait_queue_head_t irq_wait_queue;
+ 	const struct mtk_dsi_driver_data *driver_data;
++	struct mutex cmd_lock;
+ };
+ 
+ static inline struct mtk_dsi *bridge_to_dsi(struct drm_bridge *b)
+@@ -1143,6 +1148,86 @@ static ssize_t mtk_dsi_host_send_cmd(struct mtk_dsi *dsi,
+ 		return 0;
+ }
+ 
++
++/*
++ * Queue a write in the DSI VM command registers: with VM_CMD_EN and
++ * TS_VFP_EN set, it is sent at the next vertical front porch, and the
++ * video stream keeps running. Same layout the vendor driver uses.
++ */
++static void mtk_dsi_vm_cmdq(struct mtk_dsi *dsi, const struct mipi_dsi_msg *msg)
++{
++	const char *tx_buf = msg->tx_buf;
++	u8 config, type = msg->type;
++	u32 base = dsi->driver_data->reg_vm_cmd_off;
++	u32 reg_val;
++	unsigned int i, j, k;
++
++	config = (msg->tx_len > 2) ? VM_LONG_PACKET : 0;
++
++	if (msg->tx_len > 2) {
++		for (i = 0; i < msg->tx_len; i += 4) {
++			u32 val = 0, addr;
++
++			k = min_t(unsigned int, i + 4, msg->tx_len);
++			for (j = i; j < k; j++)
++				val |= ((u32)(u8)tx_buf[j]) << ((j - i) * 8);
++
++			switch (i / 16) {
++			case 0:
++				addr = base + 0x04 + (i % 16);
++				break;
++			case 1:
++				addr = base + 0x50 + (i % 16);
++				break;
++			case 2:
++				addr = base + 0x70 + (i % 16);
++				break;
++			default:
++				addr = base + 0x80 + (i % 16);
++				break;
++			}
++			writel(val, dsi->regs + addr);
++		}
++		reg_val = (msg->tx_len << 16) | (type << 8) | config;
++	} else if (msg->tx_len == 2) {
++		reg_val = ((u32)(u8)tx_buf[1] << 24) |
++			  ((u32)(u8)tx_buf[0] << 16) | (type << 8) | config;
++	} else {
++		reg_val = ((u32)(u8)tx_buf[0] << 16) | (type << 8) | config;
++	}
++
++	writel(reg_val | VM_CMD_EN | TS_VFP_EN, dsi->regs + base);
++}
++
++static int mtk_dsi_send_vm_cmd(struct mtk_dsi *dsi, const struct mipi_dsi_msg *msg)
++{
++	unsigned int loop;
++	u32 sta = 0;
++
++	mtk_dsi_vm_cmdq(dsi, msg);
++
++	mtk_dsi_mask(dsi, DSI_INTSTA, VM_CMD_DONE_INT_FLAG, 0);
++	mtk_dsi_mask(dsi, DSI_START, VM_CMD_START, 0);
++	mtk_dsi_mask(dsi, DSI_START, VM_CMD_START, VM_CMD_START);
++
++	for (loop = 0; loop < 10000; loop++) {
++		sta = readl(dsi->regs + DSI_INTSTA);
++		if (sta & VM_CMD_DONE_INT_FLAG)
++			break;
++		udelay(10);
++	}
++
++	mtk_dsi_mask(dsi, DSI_START, VM_CMD_START, 0);
++	mtk_dsi_mask(dsi, DSI_INTSTA, VM_CMD_DONE_INT_FLAG, 0);
++
++	if (!(sta & VM_CMD_DONE_INT_FLAG)) {
++		dev_warn(dsi->host.dev, "VM command timeout\n");
++		return -ETIME;
++	}
++
++	return 0;
++}
++
+ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
+ 				     const struct mipi_dsi_msg *msg)
+ {
+@@ -1155,7 +1240,17 @@ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
+ 	u32 dsi_mode;
+ 	int ret, i;
+ 
++	mutex_lock(&dsi->cmd_lock);
+ 	dsi_mode = readl(dsi->regs + DSI_MODE_CTRL);
++
++	/* In video mode, writes go in the VFP command without stopping the stream */
++	if ((dsi_mode & MODE) && dsi->driver_data->vm_cmd_video &&
++	    !MTK_DSI_HOST_IS_READ(msg->type)) {
++		ret = mtk_dsi_send_vm_cmd(dsi, msg);
++		mutex_unlock(&dsi->cmd_lock);
++		return ret < 0 ? ret : msg->tx_len;
++	}
++
+ 	if (dsi_mode & MODE) {
+ 		mtk_dsi_stop(dsi);
+ 		ret = mtk_dsi_switch_to_cmd_mode(dsi, VM_DONE_INT_FLAG, 500);
+@@ -1211,6 +1306,7 @@ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
+ 		mtk_dsi_start(dsi);
+ 	}
+ 
++	mutex_unlock(&dsi->cmd_lock);
+ 	return ret < 0 ? ret : recv_cnt;
+ }
+ 
+@@ -1262,6 +1358,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
+ 		return irq_num;
+ 
+ 	init_waitqueue_head(&dsi->irq_wait_queue);
++	mutex_init(&dsi->cmd_lock);
+ 
+ 	platform_set_drvdata(pdev, dsi);
+ 
+@@ -1309,6 +1406,7 @@ static const struct mtk_dsi_driver_data mt8183_dsi_driver_data = {
+ 	.reg_shadow_dbg_off = 0x190,
+ 	.has_shadow_ctl = true,
+ 	.has_size_ctl = true,
++	.vm_cmd_video = true,
+ };
+ 
+ static const struct mtk_dsi_driver_data mt8186_dsi_driver_data = {

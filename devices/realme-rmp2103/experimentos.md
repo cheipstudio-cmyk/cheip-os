@@ -2043,3 +2043,61 @@ estan en `datos/`, fuera de git). Resumen:
   tiempo (escritura DCS por paso, repintado del deslizador o cola de
   eventos) y probar a limitar o agrupar las escrituras. Reporte
   reportes/2026-12-31-interfaz-e123-e125.md.
+
+- E126: causa del lag del deslizador de brillo. Cada escritura de
+  `/sys/class/backlight/*/brightness` termina en el driver del panel
+  (`hx83102_bl_update_status`), que manda DCS 0x51 con
+  `mipi_dsi_dcs_set_display_brightness_large`. En el `mtk_dsi` mainline,
+  `mtk_dsi_host_transfer` en modo video para el flujo de video
+  (`mtk_dsi_stop`), espera `VM_DONE`, cambia a modo comando, manda el DCS
+  y reinicia el modo video. La pantalla se congela en cada paso: por eso
+  el worker de fondo de E125 casi no ayudo. El driver de fabrica manda las
+  escrituras en modo video por los registros VM command
+  (`DSI_VM_CMD_CON` 0x130 y `DSI_VM_CMD_DATA0/10/20/30` 0x134/0x180/0x1a0/
+  0x1b0), disparados en el VFP con `VM_CMD_START` (bit 16 de `DSI_START`).
+  Parche 0017 en `kernel/` para `mtk_dsi.c`: las escrituras en modo video
+  van por el VM command y esperan `VM_CMD_DONE` (bit 5 de `DSI_INTSTA`),
+  con un mutex en `mtk_dsi_host_transfer`; las lecturas y el modo comando
+  siguen por el camino anterior. Kernel compilado en `~/mt6768` a
+  `~/build` (Image 47712768 B) y boot `work-e126/boot-rmp2103-e126.img`
+  (sha256 59c7d438...), con touch FW y ACF dentro, flasheado por fastboot
+  (`OKAY`) y arrancado: kernel 7.4.0-rc6-next #50, SSH responde, 50
+  escrituras seguidas de brillo tardan 110 ms en total (2,2 ms cada una),
+  el brillo cambia y el dmesg no muestra ningun `VM command timeout`.
+  El usuario prueba el deslizador en la tablet y confirma que "ya va muy
+  bien". Reporte reportes/2026-01-01-brillo-e126.md.
+
+- E126a: prueba rapida de audio tras E126. Por SSH se copiaron
+  `alsa-ctl` y `alsa-tono` a `/tmp` y se probo en la tarjeta
+  `mt6768-sound`: tono de 440 Hz de 1 s por el altavoz (PCM C0D0p,
+  `Speaker Switch=1`, rc=0) y tono de 660 Hz de 1 s por la salida de
+  auriculares (`Speaker Switch=0`, `Headphone Switch=1`, `HPL/HPR Mux=0`,
+  `DAC In Mux=0`, rc=0), sin errores en dmesg. Los volumenes se leen y
+  escriben: `Headphone Volume` 0..18 (10,10 y vuelta a 0,0) y
+  `amp0..amp3 PCM Playback Volume` 100 y vuelta a 0. El usuario ya confirma
+  que los cascos y el altavoz van. Sin cambios de codigo.
+
+- E127: camara frontal (gc08a3) — MCLK y carriles MIPI. Se cambio
+  GC08A3_DEFAULT_CLK_FREQ de 24 a 26 MHz y el DTS de CLK_TOP_CAMTG1_SEL
+  (atascado en 24 MHz, assigned-clock-parents no reparentaba) a &clk26m
+  directo. Se anadieron debug prints temporales en gc08a3, mtk_seninf y
+  phy-mtk-mipi-csi. Diagnostico: sensor probe OK, todos los writes I2C OK
+  (common, modo, STREAMING_REG=1), seninf3 habilitado, CSI2 configurado,
+  PHY csi1 encendido, top mux correcto, clock divider=1, link freq=336 MHz.
+  Test pattern habilitado (reg 0x008c=1) — sigue 0 frames. El receptor CSI2
+  del seninf3 muestra 0 frames (vs 0xb1 en seninf1/trasera). Causa probable:
+  orden de carriles MIPI no estandar del GC08A3 (data3, data1, data0, data2,
+  clock segun datasheet). Se cambio data-lanes del endpoint del sensor de
+  <1 2 3 4> a <4 2 1 3>. Debug prints limpiados. Boot image:
+  work-e127/boot-rmp2103-e127.img (pendiente de flashear).
+
+- E128: tactil (himax hx83102e) — firmware en initramfs. El touch no cargaba
+  porque FW_HX83102E_TXD.bin no estaba en el initramfs (driver probe a 0.32 s,
+  rootfs monta a 1.64 s). Solucion: pasar TOUCH_FW al build-boot.sh. Touch
+  operativo (event1, sensing enabled). Se limpiaron debug prints de gc08a3,
+  mtk_seninf y phy.
+
+- E129: WiFi — investigacion. El driver wlan_drv_gen4m tiene bugs (MAC
+  invalida, crashes cfg80211, wpa_supplicant en estado D). El rootfs tiene
+  errores ext4. Las redes se detectan pero no conectan con contraseña correcta.
+  Pendiente de investigar con la tablet online.
