@@ -54,7 +54,10 @@ USB came up, with the very same files that sometimes booted fine.
     and the shell's volume slider otherwise picked `ADC1`) into MultiMedia1
     (`hw:0,0`); capture goes to MultiMedia2 (`hw:0,1`), so playback and
     capture do not share one DSP routing session. The shell's
-    `/etc/asound.conf` still switches to Bluetooth headphones.
+    `/etc/asound.conf` still switches to Bluetooth headphones. The plug
+    also forces S16_LE/48 kHz stereo: the DSP back end is fixed to 16-bit
+    at 48 kHz, and letting GStreamer use S24_LE gave quiet, bass-heavy
+    broken audio.
   - `Nexus5.conf`, `Nexus5-HiFi.conf`, `hammerhead-audio.start`: ALSA UCM
     profile for the `Nexus 5` card. At boot it selects `HiFi` with
     `Speaker` and `Mic`: SLIMbus playback/capture routing, speaker path
