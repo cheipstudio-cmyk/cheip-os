@@ -184,28 +184,14 @@ fn serve_open_uri() {
     });
 }
 
-/// Open a web page in the browser: Cheip Web is one instance, a second
-/// start hands the address to the open window
+/// Open a web page in the browser without spawning a duplicate instance:
+/// send the URL over Cheip Web's socket (queued while it starts) and let
+/// `open("browser")` start or raise the single sandboxed browser window
 pub fn open_url(ui: &AppWindow, url: &str) {
-    let Some(prog) = program("browser") else { return };
-    let socket = WL.with(|w| w.borrow().handle.as_ref().map(|h| h.socket.clone()));
-    let Some(socket) = socket else { return };
-    let running = WL.with(|w| w.borrow().windows.contains_key("browser"));
-    let _ = app_command(prog)
-        .args(if running && !prog.ends_with("cheip-web") { vec!["--new-tab", url] } else { vec![url] })
-        .env("XDG_RUNTIME_DIR", std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into()))
-        .env("WAYLAND_DISPLAY", &socket)
-        .env("MOZ_ENABLE_WAYLAND", "1")
-        .env("GDK_BACKEND", "wayland")
-        .env("CHEIP_WL_GPU", if GPU_IMPORT.load(Ordering::Relaxed) { "1" } else { "0" })
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-    if !running {
-        WL.with(|w| w.borrow_mut().pending = Some("browser".into()));
+    if program("browser").is_none() {
+        return;
     }
-    crate::ctl_browser::connect();
+    crate::ctl_browser::new_tab(url);
     let g = ui.global::<Shell>();
     let w = ui.window().size().to_logical(ui.window().scale_factor());
     g.invoke_open_app("browser".into(), w.width / 2.0 - 28.0, 60.0, 56.0);
