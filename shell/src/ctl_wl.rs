@@ -136,6 +136,54 @@ pub fn app_command(prog: &str) -> std::process::Command {
     c
 }
 
+/// Accept only http/https links from outside apps (no file://, javascript:,
+/// or control characters)
+pub fn allowed_external_uri(url: &str) -> bool {
+    if url.is_empty() || url.len() > 8192 || url.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    let lower = url.to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
+/// Listen on $XDG_RUNTIME_DIR/cheip-open-uri.sock so Linux apps (through
+/// cheip-open-uri / xdg-desktop-portal OpenURI) can open http/https links in
+/// the shell's browser window
+fn serve_open_uri() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/0".into());
+    let path = std::path::Path::new(&dir).join("cheip-open-uri.sock");
+    let _ = std::fs::remove_file(&path);
+    let Ok(listener) = std::os::unix::net::UnixListener::bind(&path) else { return };
+    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    std::thread::spawn(move || {
+        for conn in listener.incoming().flatten() {
+            let Ok(reader) = conn.try_clone() else { continue };
+            let mut line = String::new();
+            if BufReader::new(reader.take(16384)).read_line(&mut line).is_err() {
+                continue;
+            }
+            let uri = serde_json::from_str::<serde_json::Value>(&line)
+                .ok()
+                .and_then(|v| v.get("uri").and_then(|x| x.as_str()).map(|s| s.to_string()));
+            let mut conn = conn;
+            let Some(uri) = uri.filter(|u| allowed_external_uri(u)) else {
+                let _ = conn.write_all(b"{\"ok\":false}\n");
+                continue;
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = crate::controller::ui_handle() else {
+                    let _ = conn.write_all(b"{\"ok\":false}\n");
+                    return;
+                };
+                open_url(&ui, &uri);
+                let _ = conn.write_all(b"{\"ok\":true}\n");
+            });
+        }
+    });
+}
+
 /// Open a web page in the browser: Cheip Web is one instance, a second
 /// start hands the address to the open window
 pub fn open_url(ui: &AppWindow, url: &str) {
@@ -199,6 +247,7 @@ pub fn start(ui: &AppWindow) {
         .is_ok();
     PACED.store(installed, Ordering::Relaxed);
     WL.with(|w| w.borrow_mut().handle = h);
+    serve_open_uri();
     // Nothing starts on its own (0.6.34): the browser kept ready in standby
     // held 400 MB with nothing open. An app starts when you open it
     let g = ui.global::<Shell>();
@@ -1776,5 +1825,16 @@ mod finger_tests {
         touch_hook(0, 0, 50.0, 60.0, 5);
         assert!(new_touch(50.0, 32.0).is_some());
         touch_hook(2, 0, 50.0, 60.0, 6);
+    }
+
+    #[test]
+    fn external_uri_allows_only_http_and_https() {
+        assert!(allowed_external_uri("https://example.com/path?a=1"));
+        assert!(allowed_external_uri("HTTP://example.com"));
+        assert!(!allowed_external_uri(""));
+        assert!(!allowed_external_uri("file:///etc/passwd"));
+        assert!(!allowed_external_uri("javascript:alert(1)"));
+        assert!(!allowed_external_uri("https://example.com/\nfoo"));
+        assert!(!allowed_external_uri(&format!("https://example.com/{}", "a".repeat(8192))));
     }
 }
