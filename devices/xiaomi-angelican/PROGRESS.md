@@ -1605,3 +1605,37 @@ version) to check what binds and what it reports.
   `systemd-edge` channel against the openrc `edge` chroot; the image
   build added `pmb:support-openrc pmb:default-openrc` to the copied
   APKBUILD for that build only. The fork packaging is unchanged.
+
+## v44: Network checks with the v43 image (2027-01-01)
+
+- Wi-Fi: the v43 image has one saved profile (`Vic-Net-6`, 2.4 GHz,
+  channel 1) in NetworkManager. After a reboot the phone connects by
+  itself without a manual radio toggle: `wlan0` gets `192.168.10.113/24`,
+  default route via `192.168.10.1`, DNS `192.168.10.4` (search
+  `vicento.lan`), `ping 1.1.1.1` 5.2-8.7 ms and `example.com` resolves.
+  The shell logs no error; the driver does its 0.1 s settle scan on the
+  own channel after connect (`WFWD: settle scan chan=1 ret=0`).
+- Wi-Fi scan and radio toggle: `nmcli radio wifi off` then `on` brings
+  `wlan0` back and connects again; `nmcli dev wifi rescan` returns in
+  0.05 s and lists 18 networks on channels 1, 5, 6, 11 and 13 (all 2.4 GHz;
+  no 5 GHz network was visible here). `iw reg get` shows country 00; the
+  5 GHz channels are `no IR, PASSIVE-SCAN`.
+- Wi-Fi speed: three 20 MiB HTTP downloads from `speed.cloudflare.com`
+  each took 13 s (about 1.5 MiB/s, 12 Mbps) at -54 to -58 dBm and
+  `tx bitrate: 11.0 MBit/s`. `top` during a 50 MiB download shows the
+  phone 97 % idle and `irq/207-wifi-fw` at 1 %, so the limit is the
+  link, not the CPU; `rx_dropped`, `rx_errors` and `tx_errors` stay 0.
+  The channel is shared with four other access points on channel 1.
+  `iw dev wlan0 link` reports the 11 Mbps rate because `wfwdl_get_station`
+  falls back to the legacy 110 value after `wfwdl_conn_finish` clears
+  `conn.ht`; the association itself negotiated HT20
+  (`WFWD: assoc HT yes cap=0x09ad ampdu=0x17 mcs0=0xff`,
+  `WFWD: HT STA state=2 cap=0x002c`).
+- Bluetooth: `hci0` (BlueZ 5.88, controller `00:00:46:76:63:01`) is up and
+  `rc-service bluetooth` is started. BlueZ `AutoEnable` is false by
+  default, so after a reboot the adapter is `Powered: no` until the
+  user turns Bluetooth on; `/usr/libexec/cheip/cheip-helper bt on` (run as
+  root by the shell Settings toggle) sets `Powered: yes` and a scan finds
+  6-8 devices in 8-12 s with no error in dmesg. The kernel `stp-btif`
+  traffic is normal. Scan results, Bluetooth settings page and the
+  `cheip-helper` path are in the shared shell.

@@ -963,3 +963,26 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   `systemd-edge` channel and refuses the openrc `edge` chroot. The local
   image build added `pmb:support-openrc pmb:default-openrc` to the copied
   APKBUILD for that build only; the fork packaging is unchanged.
+
+## Network checks with the v43 image (2027-01-01)
+
+- Wi-Fi: after a reboot the phone joins the saved `Vic-Net-6` profile
+  alone (`192.168.10.113/24`, gateway `192.168.10.1`, DNS
+  `192.168.10.4`, ping `1.1.1.1` 5.2-8.7 ms) and logs
+  `WFWD: settle scan chan=1 ret=0`. A radio off/on cycle reconnects;
+  `nmcli dev wifi rescan` takes 0.05 s and lists 18 networks on
+  2.4 GHz channels 1-13 (no 5 GHz network was visible; `iw reg get`
+  shows country 00 and 5 GHz channels `no IR, PASSIVE-SCAN`).
+  Three 20 MiB downloads each took 13 s (about 1.5 MiB/s, 12 Mbps) at
+  -54 to -58 dBm (`tx bitrate: 11.0 MBit/s`), with the CPU 97 % idle and
+  zero dropped or error packets; channel 1 is shared with four other
+  access points. The association negotiates HT20
+  (`WFWD: assoc HT yes cap=0x09ad ampdu=0x17 mcs0=0xff`,
+  `WFWD: HT STA state=2 cap=0x002c`); the 11 Mbps value in `iw link`
+  comes from the legacy fallback in `wfwdl_get_station` after
+  `wfwdl_conn_finish` clears `conn.ht`.
+- Bluetooth: `hci0` (BlueZ 5.88) is up and `bluetooth` is started, but
+  BlueZ `AutoEnable` is false, so the adapter is `Powered: no` after a
+  reboot. Running `cheip-helper bt on` as root (the shell Settings
+  toggle) sets `Powered: yes`; an 8-12 s scan finds 6-8 devices with no
+  error in dmesg.

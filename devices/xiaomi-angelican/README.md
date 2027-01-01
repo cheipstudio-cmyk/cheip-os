@@ -28,6 +28,11 @@ the default `bilinear` filter) the startup burst measured 31.7 fps and
 home-screen swipes 48.3-54.5 fps across runs; `0.5` gave 39.5 fps startup
 and 45.9-54.6 fps swipes, and the `bicubic` and `sharpen` filters cost 7-14
 ms per frame (swipes 27.7-38.9 fps).
+Wi-Fi and Bluetooth work on the phone: with the v43 image `wlan0`
+joins the saved `Vic-Net-6` network by itself after a reboot (ping
+5-9 ms, about 1.5 MiB/s downloads at 12 Mbps; it is a shared 2.4 GHz
+channel) and `hci0` scans 6-8 Bluetooth devices once Bluetooth is turned
+on (BlueZ `AutoEnable` is false, so the adapter starts powered off).
 The v43 image (flashed 2027-01-01) now contains this setup:
 `cheip-shell` 0.6.49-r1, `cheip-device-xiaomi-angelican` 0.1-r9 and
 `mesa-pvr-ge8320` 27.0.0_git135-r1; after boot the shell logs the 432x960
@@ -364,6 +369,16 @@ release yet (`status` is `port`).
   Mesa the wgpu path still measured about 2.4 fps (release wait 360-515 ms,
   first frame about 19 s), and the old OpenGL/Zink path 1.1-1.7 fps with
   render 875-1463 ms.
+- **Network checks (v43 image, 2027-01-01)**: Wi-Fi connects
+  automatically to the saved `Vic-Net-6` profile after a reboot
+  (`192.168.10.113/24`, ping 5-9 ms, 20 MiB downloads in 13 s, no
+  dropped or error packets, CPU 97 % idle); the association negotiates
+  HT20, and the 11 Mbps rate shown by `iw link` is the driver's legacy
+  fallback in `get_station`. Only 2.4 GHz networks (channels 1-13) were
+  visible. Bluetooth `hci0` is up; BlueZ `AutoEnable` is false, so the
+  adapter is powered off after a reboot until the Settings toggle runs
+  `cheip-helper bt on`; a scan then finds 6-8 devices in 8-12 s. Details
+  in PROGRESS.md section v44.
 - **Pending**: boot time and performance tuning, and the subsystems
   still in
   `missing`: storage, modem, calls, sms, mobile-data, camera, microphone,
