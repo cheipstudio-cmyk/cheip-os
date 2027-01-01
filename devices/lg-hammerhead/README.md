@@ -1,7 +1,9 @@
 # Google Nexus 5 (`lg-hammerhead`)
 
 > **Work in progress.** Cheip OS boots to the home and the shell is drawn
-> on the GPU, but the CPU stays slow (no cpufreq) and there is no sound.
+> on the GPU, but the CPU stays slow (no cpufreq). Audio (speaker playback
+> and handset microphone capture) works with the kernel patches in
+> `kernel/`.
 
 <p align="center">
   <img src="photos/welcome.jpg" width="24%" alt="First start on the Nexus 5">
@@ -11,8 +13,9 @@
 </p>
 
 LG D820/D821: MSM8974 (Snapdragon 800, four Krait cores up to 2.26 GHz),
-2 GB RAM, Adreno 330, 1080×1920 IPS, BCM4339 Wi-Fi. Kernel: the pmaports
-`linux-postmarketos-qcom-msm8974` (6.16), unchanged.
+2 GB RAM, Adreno 330, 1080×1920 IPS, BCM4339 Wi-Fi. Kernel: pmaports
+`linux-postmarketos-qcom-msm8974` (6.16) with the audio patches in
+`kernel/`.
 
 ## Install
 
@@ -32,8 +35,8 @@ USB came up, with the very same files that sometimes booted fine.
 ## What's here
 
 - [`device.json`](device.json): status, what works.
-- [`APKBUILD`](APKBUILD) + `files/`: the `cheip-device-lg-hammerhead`
-  package, installed next to `postmarketos-ui-cheip`:
+- [`pkg/`](pkg): the `cheip-device-lg-hammerhead` package, installed next
+  to `postmarketos-ui-cheip`:
   - `60-cheip-hammerhead.conf` (kernel command line):
     `module_blacklist=simpledrm`. `postmarketos-ui-cheip` puts simpledrm in
     the initramfs for the Lumia's UEFI framebuffer; loaded that early here
@@ -46,17 +49,38 @@ USB came up, with the very same files that sometimes booted fine.
     BCM4335 settings, for the same family of old Broadcom firmware.
   - `hammerhead-backlight.start`: backlight on once after the shell starts
     (its screen-on path is Lumia-specific), as on the S4.
+  - `60-hammerhead-audio.conf`: ALSA's default path for the WCD9320 card:
+    playback goes through a softvol `Master` control (the card has none,
+    and the shell's volume slider otherwise picked `ADC1`) into MultiMedia1
+    (`hw:0,0`); capture goes to MultiMedia2 (`hw:0,1`), so playback and
+    capture do not share one DSP routing session. The shell's
+    `/etc/asound.conf` still switches to Bluetooth headphones.
+  - `Nexus5.conf`, `Nexus5-HiFi.conf`, `hammerhead-audio.start`: ALSA UCM
+    profile for the `Nexus 5` card. At boot it selects `HiFi` with
+    `Speaker` and `Mic`: SLIMbus playback/capture routing, speaker path
+    and handset microphone (`AMIC1` → `ADC1` → `DEC6` → SLIM `TX7`). The
+    UCM file also defines `Headphones`, `Earpiece` and `HeadsetMic`
+    devices, but automatic jack switching is not wired yet.
   - `cheip-device-lg-hammerhead.post-install`: sets the Cheip boot logo at
     install time and skips the first-boot reboot of `cheip-bootfix`.
+- [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` audio support:
+  `0001-ASoC-add-WCD9320-codec-and-MSM8974-sound-card.patch` adds the
+  WCD9320 (Taiko) codec, the MSM8974 QDSP6 machine driver, the hammerhead
+  audio device tree nodes, SLIMbus/APR/remoteproc fixes and the capture
+  fixes; `config-additions` enables the audio, APR, SLIMbus and PMIC
+  clock-divider options.
+- [`build.sh`](build.sh) and [`build/prepare-aports.sh`](build/prepare-aports.sh):
+  apply `kernel/` to pmaports' kernel package and build it with
+  `pkg/` (`sh devices/lg-hammerhead/build.sh`).
 
 ## Status
 
 Tested on a D821 (12/2026), Cheip OS 0.6.34.
 
 Works: display (72 Hz), touch, GPU (freedreno, Skia GL), Wi-Fi,
-Bluetooth, battery and charging, USB networking and SSH, power and volume
-keys, sensors (light, proximity, accelerometer, gyroscope, compass,
-barometer).
+Bluetooth, audio (speaker playback and handset microphone capture),
+battery and charging, USB networking and SSH, power and volume keys,
+sensors (light, proximity, accelerometer, gyroscope, compass, barometer).
 
 Missing:
 
@@ -65,10 +89,20 @@ Missing:
   CPU OPP table and mainline has no driver for the Krait core voltage
   regulators. The cores stay at the bootloader clock and animations are
   slow. The msm8974-mainline work stopped at 4.18.
-- **Audio**: no sound card in the mainline kernel for this phone.
+- **Headset jack auto-switching**: the UCM profile has `Headphones`,
+  `Earpiece` and `HeadsetMic` devices, but nothing switches to them on
+  jack insertion yet (the boot default is `Speaker` + `Mic`).
 - **Android apps**: Waydroid hung while installing Aurora Store. The
   kernel has binder (`binder`, `hwbinder`, `vndbinder`); not investigated.
 - Modem, camera, suspend.
+
+Audio: tested on the phone with the kernel from `kernel/` (6.16.12).
+`aplay -D default` plays 44.1/48 kHz stereo and `arecord -D default`
+records 48 kHz mono / 44.1 kHz stereo from the handset mic; both can run
+at once. `alsaucm -c "Nexus 5" list _verbs` shows `HiFi`. The boot script
+waits for the card (the ADSP takes a few seconds) before applying the UCM
+profile and creating the softvol `Master`; the shell's Media volume
+slider then controls playback level.
 
 Shell notes for the owner (outside this folder):
 

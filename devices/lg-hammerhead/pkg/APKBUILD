@@ -1,0 +1,51 @@
+# Device fixes for Cheip OS on the Google Nexus 5 (LG D820/D821, hammerhead)
+pkgname=cheip-device-lg-hammerhead
+pkgver=0.3
+pkgrel=1
+pkgdesc="Cheip OS: Nexus 5 (lg-hammerhead) device fixes"
+url="https://github.com/cheipstudio-cmyk/cheip-os"
+arch="noarch"
+license="GPL-3.0-or-later"
+depends="cheip-shell"
+options="!check"
+install="$pkgname.post-install"
+source="
+	brcmfmac-hammerhead.conf
+	50-hammerhead-wifi.conf
+	hammerhead-backlight.start
+	shell.env
+	60-cheip-hammerhead.conf
+	60-hammerhead-audio.conf
+	Nexus5.conf
+	Nexus5-HiFi.conf
+	hammerhead-audio.start
+"
+
+package() {
+	# BCM4339 with 2013-era firmware, same handshake trouble as the S4's BCM4335
+	install -Dm644 "$srcdir"/brcmfmac-hammerhead.conf "$pkgdir"/etc/modprobe.d/brcmfmac-hammerhead.conf
+	install -Dm644 "$srcdir"/50-hammerhead-wifi.conf "$pkgdir"/etc/NetworkManager/conf.d/50-hammerhead-wifi.conf
+	install -Dm755 "$srcdir"/hammerhead-backlight.start "$pkgdir"/etc/local.d/hammerhead-backlight.start
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+	# Kernel command line (boot.img via boot-deploy): no simpledrm
+	install -Dm644 "$srcdir"/60-cheip-hammerhead.conf "$pkgdir"/usr/lib/kernel-cmdline.d/60-cheip-hammerhead.conf
+	# WCD9320 audio: default playback/capture PCM split (MultiMedia1 playback
+	# with softvol Master, MultiMedia2 capture), UCM profile and boot-time
+	# routing to the speaker and handset microphone
+	install -Dm644 "$srcdir"/60-hammerhead-audio.conf "$pkgdir"/etc/alsa/conf.d/60-hammerhead-audio.conf
+	install -Dm644 "$srcdir"/Nexus5.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/Nexus_5/"Nexus 5.conf"
+	install -Dm644 "$srcdir"/Nexus5-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/Nexus5/HiFi.conf
+	install -Dm755 "$srcdir"/hammerhead-audio.start "$pkgdir"/etc/local.d/hammerhead-audio.start
+}
+
+sha512sums="
+abb13b9fb5f4131e760198793934421504f32bf761b2ba28fb12be98df231964749ef6d067917a922871354aa7c890f8319e8f650e24fdb3a1f298e048c98ad3  brcmfmac-hammerhead.conf
+b2a4d13d6efb5b52e6419fde6db9ac212377a16f0ce32dab9e5c914f9f0a94372da000ae99a5a3abd885ae83b2294fbfba492ebd8947dd0bf7e9a8a0ea76cffb  50-hammerhead-wifi.conf
+7820ef88c8aa0ff032eebd0c509b806c40536b10177dae34c9f357bba16cc76257889cbe358ca1620b6a5f7a14179e839f6ec5f3b5d633acb0373ddc325d91ee  hammerhead-backlight.start
+5ccb07840440844b43a7b735124b4f122d6e7cc6337d5ae1997a5ca9cb1e450e5ce77d18ee44f6c4573055941ec120036057116ffb6812abf80896deab24a6c8  shell.env
+0ded3699e96465aad9c63952558a2d5378a2c37a48e1b5dfeb545b4ca6024e1236a6e6fa46c1583bdeee1ec19c6c76714c5417e83ebe7c3ae204e62c21eef48d  60-cheip-hammerhead.conf
+c3b9ce0deb06d8149708ad6f4e4947877db6fdbdcfa7b742a92b293c91d6d9d1bc66d26b711d712002d039ebdf3944cc42ce4adeb1b5e2f2643786186e165cd8  60-hammerhead-audio.conf
+fc6d84f89818a8f7cc8a4dd70d346f88d349612b627cbd5ade1da4cf3c2d2861d3ffdc7878e98ff9128333264c51cec170c17c86b07b55852e60c7ba1563fd0f  Nexus5.conf
+2ba6ede351b50b5a5a2c591a84a07921f860cc53ea42d4f867540bba6b959182b295fff1cfc94386a3361f40fa355911e8df5c7a80076e15c50a5ed4ea2a23d8  Nexus5-HiFi.conf
+d16fc8081edac7b7fb0d03125c9dddebaa3fc6266172e2416c847d2b862987b76d845e257bcfa9c2fce8a4d9549cf83286c74021784e5c4a8e5477ddce398b14  hammerhead-audio.start
+"

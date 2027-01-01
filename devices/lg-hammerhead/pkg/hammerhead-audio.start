@@ -1,0 +1,42 @@
+#!/bin/sh
+# Nexus 5: wait for the sound card (ADSP + WCD9320 on SLIMbus take a few
+# seconds), then load the UCM HiFi profile with speaker and handset mic.
+# This is the Nexus 5 counterpart of the Lumia 735 setup in cheip-firmware.
+LOG=/var/log/hammerhead-audio.log
+exec >"$LOG" 2>&1
+for i in $(seq 1 60); do
+	grep -q "Nexus 5" /proc/asound/cards 2>/dev/null && break
+	[ $((i % 5)) = 0 ] && echo sound > /sys/bus/platform/drivers_probe 2>/dev/null
+	sleep 2
+done
+if ! grep -q "Nexus 5" /proc/asound/cards 2>/dev/null; then
+	echo "audio: no Nexus 5 card"
+	exit 1
+fi
+if alsaucm -c "Nexus 5" set _verb HiFi set _enadev Speaker set _enadev Mic; then
+	echo "audio: speaker and mic on (UCM HiFi)"
+else
+	echo "audio: UCM failed, using amixer fallback"
+	amixer -q -c 0 cset name='SLIMBUS_0_RX Audio Mixer MultiMedia1' 1
+	amixer -q -c 0 cset name='MultiMedia2 Mixer SLIMBUS_0_TX' 1
+	amixer -q -c 0 cset name='MultiMedia1 Mixer SLIMBUS_0_TX' 0
+	amixer -q -c 0 cset name='SLIM RX1 MUX' AIF1_PB
+	amixer -q -c 0 cset name='SLIM RX2 MUX' AIF1_PB
+	amixer -q -c 0 cset name='RX1 Digital Volume' 78
+	amixer -q -c 0 cset name='RX2 Digital Volume' 78
+	amixer -q -c 0 cset name='RX7 MIX1 INP1' RX1
+	amixer -q -c 0 cset name='RX7 MIX1 INP2' RX2
+	amixer -q -c 0 cset name='RX7 Digital Volume' 88
+	amixer -q -c 0 cset name='COMP0 Switch' 1
+	amixer -q -c 0 cset name='SPK DRV Volume' 6
+	amixer -q -c 0 cset name='SLIM TX7' 1
+	amixer -q -c 0 cset name='SLIM TX7 MUX' DEC6
+	amixer -q -c 0 cset name='DEC6 MUX' ADC1
+	amixer -q -c 0 cset name='ADC1 Volume' 16
+	amixer -q -c 0 cset name='DEC6 Volume' 86
+fi
+# Open the default playback path once with a moment of silence: this makes
+# the softvol "Master" control appear so the shell's volume slider drives
+# playback level instead of picking the first mixer control it finds.
+head -c 192000 /dev/zero | aplay -q -D default -f S16_LE -r 48000 -c 2 -t raw - >/dev/null 2>&1
+amixer -q -c 0 sset Master 60% 2>/dev/null || true
