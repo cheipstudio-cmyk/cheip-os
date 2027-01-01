@@ -566,6 +566,7 @@ pub fn wake_screen() {
     s.screen_off = false;
     crate::keys::touch_activity();
     ui.global::<Shell>().set_screen_off(false);
+    crate::ctl_rotate::on_wake(&ui);
     if s.live {
         sys::set_screen(true);
         std::thread::spawn(|| {
@@ -959,6 +960,7 @@ pub fn on_key(k: crate::keys::Key) {
             if s.screen_off {
                 s.screen_off = false;
                 ui.global::<Shell>().set_screen_off(false);
+                crate::ctl_rotate::on_wake(&ui);
                 crate::ctl_bright::screen_on();
                 if s.live { sys::set_screen(true); }
             }
@@ -1040,6 +1042,9 @@ pub fn on_key(k: crate::keys::Key) {
                 g.set_screen(ScreenId::Lock);
             }
             g.set_screen_off(s.screen_off);
+            if !s.screen_off {
+                crate::ctl_rotate::on_wake(&ui);
+            }
             g.set_power_menu(false);
             // the lock tick when the screen goes off; the unlock tick plays on
             // the real unlock (swipe or PIN), not when the screen wakes
@@ -3336,7 +3341,10 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     sysg.on_reboot_now(with!(ui, st, |ui, s| {
         ui.global::<Shell>().set_powering("reboot".into());
         if s.live {
-            std::thread::spawn(|| { sys::helper(&["power", "reboot"]); });
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(1600));
+                sys::helper(&["power", "reboot"]);
+            });
         }
     }));
     sysg.set_bridge_on(crate::bridge::on());
@@ -3919,14 +3927,18 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     }));
     shell.on_power_action(|id| {
         match id.as_str() {
-            // the dark screen with the wheel first, the helper off the UI
+            // the Cheip OS shutdown animation first, the helper off the UI
             // thread (it saves the boot files before the power goes)
             "off" | "reboot" => {
                 let how = if id.as_str() == "off" { "off" } else { "reboot" };
                 if let Some(ui) = ui_handle() {
                     ui.global::<Shell>().set_powering(how.into());
                 }
-                std::thread::spawn(move || { sys::helper(&["power", how]); });
+                std::thread::spawn(move || {
+                    // Leave time for the Cheip OS shutdown animation to show
+                    std::thread::sleep(std::time::Duration::from_millis(1600));
+                    sys::helper(&["power", how]);
+                });
             }
             "screenshot" => {
                 // Wait briefly for the dimmed power-menu overlay to clear before snapping.
@@ -4323,6 +4335,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         let rot = pf("autorotate").map(|v| v > 0.5).unwrap_or(false);
         sysg.set_auto_rotate(rot);
         if rot && s.live {
+            crate::ctl_rotate::initial(ui);
             crate::ctl_rotate::apply(ui, true);
         }
         let ab = pf("autobright").map(|v| v > 0.5).unwrap_or(false);
