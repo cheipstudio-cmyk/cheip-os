@@ -111,9 +111,11 @@ impl GlContextWrapper {
             .into()
     })?;
 
-        let _ = lowres::init(width.get(), height.get(), &|name| {
+        if lowres::init(width.get(), height.get(), &|name| {
             context.display().get_proc_address(name)
-        });
+        }) {
+            i_slint_renderer_femtovg::set_lowres_scale(lowres::factor());
+        }
 
         Ok(Self {
             glutin_context: context,
