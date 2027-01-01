@@ -905,7 +905,17 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   render in 5-18 ms. dmesg has no powervr faults; GPU governor is
   `performance` at 680 MHz.
 - No new image was built or flashed; v39 remains the last flashed image.
-  The device package source is 0.1-r7 with the powervr `shell.env` and
-  `shell-features` set to `device`; the shared recipe
-  `packaging/mesa-pvr-ge8320` pins commit `4461946b` as
+  The device package source is 0.1-r8 with the powervr `shell.env`,
+  `CHEIP_FEMTOVG_SCALE=0.6` and `shell-features` set to `device`; the
+  shared recipe `packaging/mesa-pvr-ge8320` pins commit `4461946b` as
   27.0.0_git135-r1 and builds `powervr,zink` with release flags, no LTO.
+- Low-resolution FemtoVG test (no new image): the shared linuxkms FemtoVG
+  backend accepts `CHEIP_FEMTOVG_SCALE` (0.2 to below 1.0, default
+  disabled) and draws into an offscreen framebuffer at that fraction of
+  the display, upscaled to 720x1600 in `swap_buffers`; window size,
+  360x800 logical layout and touch mapping stay unchanged. With `0.6`
+  (432x960) the startup burst was 63 frames in 2018 ms (31.2 fps, render
+  36.8 ms) and home-screen swipes 106 frames in 2001 ms (53.0 fps, render
+  17.5 ms) and 106 frames in 2006 ms (52.8 fps, render 17.7 ms); `0.5`,
+  `0.65` and `0.75` were also measured (see `../PROGRESS.md` section
+  v42). The shared backend change is in PR #598.

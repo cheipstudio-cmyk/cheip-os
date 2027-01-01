@@ -22,6 +22,9 @@ shell uses FemtoVG on OpenGL through the native Gallium `powervr` driver
 (`SLINT_BACKEND=linuxkms-femtovg`, `GALLIUM_DRIVER=powervr`) with
 `mesa-pvr-ge8320` 27.0.0_git135-r1 from the public `ge8320-performance`
 branch; the startup burst measured 12.9 fps with average render 94 ms.
+With low-resolution FemtoVG rendering on the phone test shell
+(`CHEIP_FEMTOVG_SCALE=0.6`, 432x960 upscaled to 720x1600) the startup
+burst measured 31.2 fps and home-screen swipes 52.8-53.0 fps.
 The port selects the `device` cargo feature through `shell-features`.
 `device.json` lists `display`, `touch`, `usb`, `wifi`, `bluetooth` and
 `gpu` in `works`; 15 subsystems remain in `missing` and there is no `tested`
@@ -29,6 +32,28 @@ release yet (`status` is `port`).
 
 ## Where the port stands
 
+- **Low-resolution FemtoVG rendering (2027-01-01, test on the phone, no new image)**:
+  The test shell on the phone adds an optional path in the shared linuxkms
+  FemtoVG backend (`CHEIP_FEMTOVG_SCALE`, default disabled): FemtoVG
+  draws into an offscreen framebuffer at that fraction of the display and
+  `swap_buffers` upscales it to the scanout buffer. Window size, logical
+  360x800 layout and touch mapping are unchanged. With the device setting
+  `0.6` (432x960) the startup burst was 63 frames in 2018 ms (31.2 fps,
+  render 36.8 ms average, max 356.3 ms, present 0.3 ms) and home-screen
+  swipes were 106 frames in 2001 ms (53.0 fps, render 17.5 ms average,
+  max 41.4 ms) and 106 frames in 2006 ms (52.8 fps, render 17.7 ms
+  average). Other scales tested: `0.5` (360x800) gave 39.0 fps startup
+  (render 29.4 ms) and 52.5-54.5 fps swipes (render 16.1-16.3 ms); `0.65`
+  (468x1040) gave 27.5 fps startup and 41.8-49.0 fps home swipes; `0.75`
+  (540x1200) gave 22.1 fps startup and 34.3-38.1 fps home swipes (render
+  24.4-27.5 ms). `0.6` keeps the swipe rate of `0.5` with a sharper image.
+  Lock-screen and home-screen screenshots taken with the Power+Volume
+  Down key combo are correct at 720x1600, swipe-up unlock works, and the
+  log has no powervr errors; screenshots use the full-resolution snapshot
+  path, so they check layout, orientation and touch mapping, not the
+  sharpness of the upscaled scanout. The shared backend change is in PR
+  #598; the device package source is now 0.1-r8 with
+  `CHEIP_FEMTOVG_SCALE=0.6`. No new image has been built or flashed.
 - **GPU performance update (2027-01-01, test on the phone, no new image)**:
   `mesa-pvr-ge8320` 27.0.0_git135-r1 (7 852 554 B, sha256
   `45bc34415a1cb4adee9f0fa82a6af62a7b84450b999f95268a0b6b5badb5261fff4ea34331936a43b455d71569e6eb482d7c24c0bd49c54d0300168cf63c8fe2`)
@@ -202,12 +227,17 @@ release yet (`status` is `port`).
   remove the old service from the default runlevel.
 - **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-femtovg`,
   `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
-  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1`, `GALLIUM_DRIVER=powervr` and
-  `CHEIP_FRAME_STATS=1`. Slint's FemtoVG renderer uses OpenGL through the
-  native Gallium `powervr` driver in `mesa-pvr-ge8320` (the v39 image used
-  27.0.0_git135-r0 with Zink/wgpu; the performance update and the shared
-  recipe use public branch `ge8320-performance`, commit `4461946b`, as
-  27.0.0_git135-r1). The process loads `libgallium-27.0.0-devel.so` and
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1`, `GALLIUM_DRIVER=powervr`,
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FRAME_STATS=1`. Slint's FemtoVG
+  renderer uses OpenGL through the native Gallium `powervr` driver in
+  `mesa-pvr-ge8320` (the v39 image used 27.0.0_git135-r0 with Zink/wgpu;
+  the performance update and the shared recipe use public branch
+  `ge8320-performance`, commit `4461946b`, as 27.0.0_git135-r1).
+  `CHEIP_FEMTOVG_SCALE=0.6` draws the FemtoVG scene into a 432x960
+  offscreen framebuffer and upscales it to 720x1600 in `swap_buffers`;
+  window size, logical 360x800 layout and touch input are unchanged
+  (shared backend change in PR #598; unset or `1.0` keeps full
+  resolution). The process loads `libgallium-27.0.0-devel.so` and
   logs "Using FemtoVG OpenGL renderer", "backend linuxkms-femtovg,
   renderer GPU", "Rendering at 720x1600" and "fps: fixed 60 (panel 60
   Hz)". The kernel `powervr` driver loads `rogue_22.87.104.18_v1.fw` and
@@ -288,8 +318,9 @@ release yet (`status` is `port`).
   first frame about 19 s), and the old OpenGL/Zink path 1.1-1.7 fps with
   render 875-1463 ms.
 - **Pending**: build and flash a new image with `mesa-pvr-ge8320`
-  27.0.0_git135-r1 and the powervr `shell.env` (the v39 image is still the
-  last flashed image), boot time and performance
+  27.0.0_git135-r1, the shared low-resolution FemtoVG backend change and
+  the 0.1-r8 `shell.env` (the v39 image is still the last flashed image),
+  boot time and performance
   tuning, and the subsystems still in
   `missing`: storage, modem, calls, sms, mobile-data, camera, microphone,
   audio, sensors, rotation, suspend, charging, battery, fingerprint and
@@ -418,17 +449,17 @@ release yet (`status` is `port`).
   and Arabic).
 - `shell-features`: cargo feature used to build the shell for port images
   (`device`).
-- `PROGRESS.md`: record of v1 to v41: what was tried, what happened, what
+- `PROGRESS.md`: record of v1 to v42: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
   `build.sh` does not build it.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
-- `pkg/`: package `cheip-device-xiaomi-angelican` source 0.1-r7 (the v39
+- `pkg/`: package `cheip-device-xiaomi-angelican` source 0.1-r8 (the v39
   image shipped 0.1-r6) (`APKBUILD`, `shell.env` with the FemtoVG OpenGL
-  renderer on Gallium powervr, CPU and GPU governor
-  init script, post-install and post-upgrade).
+  renderer on Gallium powervr and `CHEIP_FEMTOVG_SCALE=0.6`, CPU and GPU
+  governor init script, post-install and post-upgrade).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
   `angelican_defconfig` and its alias
   `config-xiaomi-angelican-mainline.aarch64`, seventeen patches (`0000`
@@ -472,10 +503,15 @@ release yet (`status` is `port`).
   0.8 ms, and 5-18 ms for single idle frames; the next window was 2.7 fps
   because redraws are event-driven. The old wgpu path measured about 2.7
   fps with 82-526 ms release wait and the old OpenGL/Zink path 1.1-1.7 fps.
-  The shared recipe and updated `shell.env` still need to be built into a
-  new image; the 0.6.49 port in main keeps the software renderer until
-  that image is tested. `CHEIP_FRAME_STATS=1` prints frame timing every 2 s
-  while frames are drawn.
+  The low-resolution FemtoVG path (`CHEIP_FEMTOVG_SCALE=0.6`, shared
+  backend change in PR #598) measured 31.2 fps in the startup burst
+  (render 36.8 ms) and 52.8-53.0 fps on home-screen swipes (render
+  17.5-17.7 ms); it keeps the full window and touch mapping. The shared
+  recipe, the low-resolution backend and the updated `shell.env` (device
+  package source 0.1-r8) still need to be built into a new image; the
+  0.6.49 port in main keeps the software renderer until that image is
+  tested. `CHEIP_FRAME_STATS=1` prints frame timing every 2 s while
+  frames are drawn.
 - Touch firmware: the stock `chipone-tddi-truly.bin` (embedded in
   `vmlinuz` as `chipone_firmware.bin`) is proprietary and not in this
   repository; `build.sh` needs it in `$CNS_DIR` or

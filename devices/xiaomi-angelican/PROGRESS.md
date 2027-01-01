@@ -1453,3 +1453,71 @@ version) to check what binds and what it reports.
   powervr configuration above. Pending: build/flash the image with the
   updated device package and Mesa r1, continue boot time/performance
   tuning, and the missing subsystems.
+
+## v42: Low-resolution FemtoVG rendering (test on phone, no new image) (2027-01-01)
+
+- After v41, full 720x1600 rendering on the native Gallium `powervr`
+  driver had a startup burst of 26 frames in 2018 ms (12.9 fps, render
+  94.4 ms average, max 452.2 ms). The earlier wgpu, OpenGL/Zink and
+  software paths were slower.
+- Change in the shared shell (PR #598): the vendored
+  `i-slint-backend-linuxkms` FemtoVG backend reads `CHEIP_FEMTOVG_SCALE`
+  (default 1.0, disabled; 0.2 to below 1.0 enables it). `GlContextWrapper::new`
+  creates an offscreen framebuffer with an RGBA8 texture and a
+  `STENCIL_INDEX8` renderbuffer at the rounded scaled size;
+  `get_proc_address` returns wrappers for `glBindFramebuffer`, `glViewport`
+  and `glScissor` that map the default framebuffer 0 to the offscreen one
+  and scale viewport and scissor rectangles while it is the draw target;
+  `swap_buffers` draws the offscreen texture into the scanout buffer with
+  a GLES2 textured quad before `wait_for_page_flip`. The Slint window
+  stays 720x1600 physical and 360x800 logical, layout and touch mapping
+  are untouched, and the screenshot snapshot path renders at full
+  resolution. `i-slint-renderer-femtovg` and `femtovg` are unchanged; the
+  new module is `renderer/femtovg_lowres.rs` next to `renderer/femtovg.rs`.
+- Test shell: built from the shared branch with `CHEIP_ARCH=aarch64`,
+  `CHEIP_FEATURES=device`, release LTO off and 16 codegen units, installed
+  as `/usr/bin/cheip-shell` over the v39 image, and `/var/lib/cheip/shell.env`
+  got `CHEIP_FEMTOVG_SCALE`. The log line is `femtovg lowres: rendering
+  432x960, upscaling to 720x1600` for `0.6`.
+- Scale measurements on the phone (startup burst is the first 2 s frame
+  window including the first frame; swipes are injected touch on the home
+  screen unless noted):
+  - `0.5` (360x800): startup 78 frames in 2001 ms (39.0 fps, render
+    29.4 ms average, max 351.0 ms, present 0.3 ms); swipes 105 frames in
+    2000 ms (52.5 fps, render 16.3 ms) and 109 frames in 2000 ms
+    (54.5 fps, render 16.1 ms); during a 6.57 s profile the main thread
+    used 3020 ms CPU (utime 2160 ms, stime 920 ms) and the DRM engine
+    delta was fragment 15677.9 ms, geometry 5656.1 ms.
+  - `0.6` (432x960): startup 63 frames in 2018 ms (31.2 fps, render
+    36.8 ms average, max 356.3 ms, present 0.3 ms); home-screen swipes
+    106 frames in 2001 ms (53.0 fps, render 17.5 ms average, max 41.4 ms)
+    and 106 frames in 2006 ms (52.8 fps, render 17.7 ms, max 48.5 ms);
+    during a 6.57 s profile the main thread used 2807 ms CPU (utime
+    1970 ms, stime 910 ms) and the DRM engine delta was fragment
+    31201.1 ms, geometry 13102.2 ms.
+  - `0.65` (468x1040): startup 56 frames in 2035 ms (27.5 fps, render
+    42.0 ms average, max 363.5 ms); home-screen swipes 84 frames in
+    2010 ms (41.8 fps, render 22.3 ms) and 98 frames in 2000 ms
+    (49.0 fps, render 18.9 ms).
+  - `0.75` (540x1200): startup 45 frames in 2034 ms (22.1 fps, render
+    52.6 ms average, max 364.1 ms); home-screen swipes 69 frames in
+    2012 ms (34.3 fps, render 27.5 ms) and 77 frames in 2018 ms
+    (38.1 fps, render 24.4 ms).
+  - `0.6` was chosen: it keeps the swipe rate of `0.5` with 432x960
+    pixels (1.44 times the fragment count of 360x800) and is sharper;
+    `0.75` drops to 34-38 fps during home swipes.
+- Visual and input checks: screenshots taken with the physical
+  Power+Volume Down combo while the test shell ran (log line `femtovg
+  lowres: rendering ...`) saved 720x1600 PNGs of the lock screen and
+  home screen with correct orientation and layout; a vertical touch swipe
+  unlocked to the home screen and horizontal swipes changed home pages.
+  The screenshot path (`take_snapshot`) renders through its own
+  full-resolution target and does not exercise the upscaled scanout, so
+  the upscale sharpness was not measured; layout, orientation and touch
+  mapping are checked. No powervr faults appeared in dmesg after the
+  tests.
+- Device package source bumped to `cheip-device-xiaomi-angelican` 0.1-r8:
+  `pkg/shell.env` adds `CHEIP_FEMTOVG_SCALE=0.6` and `pkg/APKBUILD` has
+  the updated sha512. The shared backend change is in PR #598. No new
+  image was built or flashed; v39 remains the last flashed image and the
+  phone runs the test shell with `CHEIP_FEMTOVG_SCALE=0.6`.
