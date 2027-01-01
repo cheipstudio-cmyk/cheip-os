@@ -1,10 +1,11 @@
-# Mesa with the PowerVR GE8320 Vulkan driver and Zink (aarch64)
+# Mesa with the PowerVR GE8320 drivers (aarch64)
 # Source: https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320
+# Branch: ge8320-performance (native Gallium powervr + Imagination Vulkan + Zink)
 pkgname=mesa-pvr-ge8320
-pkgver=27.0.0_git0
-_commit=ed22b38aeaa402cbcb74134b73e5ba93bc84712b
-pkgrel=0
-pkgdesc="Mesa 3D graphics library with PowerVR GE8320 (Imagination Vulkan + Zink, Wayland)"
+pkgver=27.0.0_git135
+_commit=4461946b58a9eb1bad604b4ad364848d5ba7d57f
+pkgrel=1
+pkgdesc="Mesa 3D graphics library with PowerVR GE8320 (PowerVR Gallium + Imagination Vulkan + Zink, Wayland/X11)"
 url="https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320"
 arch="aarch64"
 license="MIT AND SGI-B-2.0 AND BSL-1.0"
@@ -111,7 +112,7 @@ build() {
 		--mandir=/usr/share/man \
 		--localstatedir=/var \
 		-Dvulkan-drivers=imagination \
-		-Dgallium-drivers=zink \
+		-Dgallium-drivers=powervr,zink \
 		-Dplatforms=wayland,x11 \
 		-Degl=enabled \
 		-Dgbm=enabled \
@@ -123,7 +124,11 @@ build() {
 		-Dvalgrind=disabled \
 		-Dlibunwind=disabled \
 		-Dbuild-tests=false \
-		-Dbuildtype=debugoptimized
+		-Dbuildtype=release \
+		-Doptimization=2 \
+		-Db_ndebug=true \
+		-Dc_args=-mcpu=cortex-a53 \
+		-Dcpp_args=-mcpu=cortex-a53
 
 	ninja -C "$srcdir/build"
 }
@@ -135,5 +140,5 @@ package() {
 	fi
 }
 sha512sums="
-58b2b1c858bd6cb328490de2188aa5bea083ad08670a293483ee3b4c8cce9516a5d1094f98f5e41a45094fd8310bc7b985b5ff4f2a96c37fd4995dda85b53a87  mesa-pvr-ge8320-ed22b38aeaa402cbcb74134b73e5ba93bc84712b.tar.gz
+dfa17b47966be3ffb8b4805e7e372f57a7115c5b939164e932b83729886fc805b412dade365a2ed876e1b7aae3076af9312ebbabcdc740e96c6846f3241f604c  mesa-pvr-ge8320-4461946b58a9eb1bad604b4ad364848d5ba7d57f.tar.gz
 "
