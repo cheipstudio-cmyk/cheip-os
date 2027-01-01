@@ -48,30 +48,99 @@ downloads it from a public repository while the image is built.
 
 ## Status
 
-Works: display, touch, GPU (freedreno, FemtoVG), USB network, Wi-Fi, battery
-level, Bluetooth, flashlight, sensors (automatic screen rotation tested).
+As of 2027-01-01, on one phone. [`device.json`](device.json) is the list the
+tools read.
 
-Not working or not confirmed: sound, mobile data and calls, camera, sleep.
+| Part | State | Notes |
+|---|---|---|
+| Display, touch, USB network | Works | |
+| GPU | Works | Fixed at 342 MHz, Single-ring GPU, GPU Always-on Rule |
+| Wi-Fi | Works | Switching it off no longer crashes the modem (patch 0016, 10 of 10 off/on rounds); idle pings lose ~10–20% regardless of `power_save` |
+| Battery | Works | bq27541 layout |
+| Bluetooth | Works | A headset pairs and connects |
+| Flashlight | Works | |
+| Sensors | Works | Automatic rotation tested; the others are only detected |
+| Headphone jack | Works | Left and right heard through a powered speaker. A plug already in at boot is not detected; one earlier session had a silent right channel, cause not found |
+| Speaker | Off on purpose | No working driver for the TFA9891 amplifier, and a wrong setup could damage the speaker |
+| USB-C headphones | Missing | No USB sound driver, no USB host mode |
+| Mobile data | Not usable | `ipa` is blacklisted. With patches 0017 and 0018 it connects and stays up, but about half the pings are lost |
+| Calls, SMS | Untested | Calls also need sound |
+| Camera | Missing | Patches drafted and compiled, never run on the phone |
+| Deep sleep | In testing | s2idle only, nothing starts it yet. With patch 0019 a 60 s sleep woken by the RTC alarm passes (display driver left out) |
+| Fingerprint | Missing | No open driver |
 
-Known issues:
+### Modem Data Path
 
-- The GPU is kept awake and at one fixed speed. Without kernel patches 0014
-  and 0015 it hangs after a suspend; with them it passed two 5 minute tests,
-  before and after a restart, but it has not had longer use yet.
-- Some off-screen GPU work hangs the GPU even when it is never suspended
-  (seen with a small GLES test program, not with the shell). The reset after
-  the hang fails (`gpu hw init failed: -22`): only a restart brings it back.
+`modprobe.blacklist=ipa` on the kernel command line keeps the driver from
+loading. ModemManager then finds no modem. Loaded by hand, the phone
+registers on LTE, and three separate things showed up:
+
+1. **Sending stops after the first packet.** The driver gives normal channels
+   a scheduling weight of 0. With a weight of 1, sending works.
+2. **The modem crashes soon after the first reply.** The hardware reads address
+   `0x38`, most likely because the driver never says where its header table is.
+   With the table set (patch 0018) it no longer crashes; the zeroed test
+   area at address 0 is not needed.
+3. **Pings are lost.** In the run with byte counters, 4 and 12 of 100 were
+   lost, all beyond the modem's own count, with a very weak signal (-118 dBm).
+   An earlier run lost 39% and had no counters. At the window (-105 dBm,
+   patches 0017 and 0018 only) about half were lost, so a weak signal is not
+   the whole cause.
+
+Patches 0017 and 0018 are in the kernel; `ipa` stays blacklisted until the
+loss is understood. GPS found a fix in 50 s at the same window, before `ipa`
+was loaded.
+
+### Camera
+
+- The camera clock driver leaves out a divider setting, so a sensor would get
+  about 300 MHz instead of 24 MHz. Fix and check this before powering a sensor.
+- The 6.1 camera driver (`camss`) does not know this chip. The plan is to port
+  that support to 6.1, front camera (IMX371) first, not to move the whole phone
+  to a newer kernel.
+
+### Deep sleep and GPU
+
+- Turning on `CONFIG_SUSPEND` needs the kernel and all modules from one build.
+- Patches 0014 (reset the GPU when it wakes) and 0015 (always reset it after a
+  hang) are in. GPU sleep passed two 5 minute tests; a one-day trial is running
+  on the phone.
+- Whole-phone sleep (s2idle, tested without the GPU driver): the freezer,
+  `devices` and `platform` steps pass, and so does a real 60 s sleep woken by
+  the PMIC RTC alarm. Without patch 0019 the USB power domain goes off in the
+  noirq step, the gadget fails (`failed to enable ep0out`) and USB networking
+  is gone until a restart. Unbinding `dwc3-qcom` in that state hangs the phone.
+  Sleep with the display driver loaded is not tested yet.
+- Some off-screen GPU work hangs the GPU even when it is never suspended (seen
+  with a small GLES test program, not with the shell). The reset after the hang
+  fails (`gpu hw init failed: -22`): only a restart brings it back.
 - The CPU runs without frequency scaling, so the fast cores are slow.
-- The speaker is off on purpose: its amplifier (TFA9891) has no working
-  driver here, and a wrong setup could damage the speaker.
-- Modem: `ipa` is blacklisted on the kernel command line, so there is no
-  mobile network after a normal start. With `ipa` loaded by hand a few
-  minutes after boot, the SIM is read, the phone registers on LTE and gets an
-  IP address, but no data passes: packets stay stuck in the IPA hardware.
-  Taking `rmnet_ipa0` down after a data attempt then hangs the driver, and
-  the phone no longer restarts by itself (hold Power to force it). Do not
-  load `ipa` in normal use. Calls and SMS are untested.
-- The fingerprint reader has no open driver.
+
+## Gotchas
+
+- **`fastboot boot` hangs.** The bootloader accepts the image and stays on the
+  fastboot screen. Use `fastboot flash boot` instead.
+- **`reboot bootloader` only restarts the phone.** The `reboot` command drops
+  the argument. The `reboot` syscall with the argument `bootloader` does reach
+  fastboot without touching the buttons.
+- **Start `pd-mapper` before `rmtfs`.** The modem boots without `pd-mapper`,
+  but it starts its Wi-Fi part (and audio) only once `pd-mapper` answers.
+  Alpine does not package it, so it is built here.
+- **NetworkManager did not start at boot** because of install order: the device
+  package ran `rc-update` before OpenRC was installed (not a boot race). The
+  package now depends on `openrc`; keep that dependency.
+- **Do not load `ipa` in normal use.** After a stuck send, taking `rmnet_ipa0`
+  down hangs the driver and the phone no longer restarts: hold Power.
+- **A wrong Fuel Gauge name gives believable nonsense**: 0%, 0 V, -273.1 C and
+  "Full" at the same time. Check the register layout before the battery.
+- **The Split Packet Bug (`rx_confused`) was never observed on this phone.**
+  Patches 0007 to 0009 are preventive, because other phones with this Wi-Fi
+  chip hit it (`failed to extract amsdu: -11`).
+- **Patch 0016 stops the Wi-Fi Off Crash.** Tested on r12: 10 rounds of Wi-Fi off
+  and on, reconnect in 5–7 s, no modem crash. `failed to install key ... -110`
+  is still logged at every disconnect and is harmless now.
+- **Changing the kernel can break test modules.** The sensor patch changed
+  shared modem symbols, and an older `ipa.ko` was refused. Rebuild, never force.
 
 ## Building
 

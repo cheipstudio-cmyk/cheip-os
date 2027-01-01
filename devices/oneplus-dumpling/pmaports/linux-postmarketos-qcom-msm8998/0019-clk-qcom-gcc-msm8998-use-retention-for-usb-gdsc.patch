@@ -1,0 +1,45 @@
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Subject: [PATCH] clk: qcom: gcc-msm8998: use retention for the USB GDSC
+
+With s2idle, genpd powers off USB_30_GDSC in the noirq phase of system
+suspend (the dwc3-qcom glue is not a wakeup path, so nothing stops it).
+That wipes the dwc3-qcom QSCRATCH registers, which the glue driver only
+programs once at probe:
+
+ - QSCRATCH_GENERAL_CFG PIPE_UTMI_CLK_SEL / PIPE3_PHYSTATUS_SW
+   (qcom,select-utmi-as-pipe-clk: the OnePlus 5/5T has no USB3 PHY), and
+ - QSCRATCH_HS_PHY_CTRL UTMI_OTG_VBUS_VALID / SW_SESSVLD_SEL and
+   QSCRATCH_SS_PHY_CTRL LANE0_PWR_PRESENT (vbus override, dr_mode
+   "peripheral").
+
+dwc3 itself re-runs dwc3_core_init() on resume, but with the pipe clock
+selection and the vbus override gone, the first endpoint command times
+out ("dwc3 a800000.usb: failed to enable ep0out") and the gadget never
+connects again until reboot.
+
+Do what upstream did for sc7180, sc7280, sc8280xp, sm8250 and others:
+declare retention support, so gdsc_disable() leaves the GDSC on and the
+hardware can drop it to retention together with its parent rail. The
+controller and glue state survive system suspend.
+
+Tested on OnePlus 5T (kernel 6.1, s2idle, display driver left out):
+without this patch USB networking is gone after every pm_test=platform
+cycle; with it three platform cycles and one real 60 s sleep woken by
+the PMIC RTC alarm all come back with USB networking working.
+
+---
+ drivers/clk/qcom/gcc-msm8998.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/qcom/gcc-msm8998.c b/drivers/clk/qcom/gcc-msm8998.c
+--- a/drivers/clk/qcom/gcc-msm8998.c
++++ b/drivers/clk/qcom/gcc-msm8998.c
+@@ -2950,7 +2950,7 @@ static struct gdsc usb_30_gdsc = {
+ 	.pd = {
+ 		.name = "usb_30_gdsc",
+ 	},
+-	.pwrsts = PWRSTS_OFF_ON,
++	.pwrsts = PWRSTS_RET_ON,
+ 	.flags = VOTABLE,
+ };
+ 

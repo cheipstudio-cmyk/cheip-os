@@ -3,7 +3,7 @@
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.1.0
-pkgrel=10
+pkgrel=13
 _commit="b9550ca03daff5fd7664d10a045bd4ab073f81d4"
 pkgdesc="Mainline 6.1 kernel fork for MSM8998 devices"
 arch="aarch64"
@@ -44,6 +44,10 @@ source="
 	0013-iio-qrtr-bus-and-qcom-smgr.patch
 	0014-drm-msm-a5xx-reset-the-GPU-when-resuming-it.patch
 	0015-drm-msm-always-recover-the-gpu.patch
+	0016-wifi-ath10k-no-txbf-write-on-disconnect.patch
+	0017-net-ipa-gsi-wrr-weight-non-command-channels.patch
+	0018-net-ipa-v3.1-system-header-table.patch
+	0019-clk-qcom-gcc-msm8998-use-retention-for-usb-gdsc.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -66,7 +70,8 @@ prepare() {
 		--enable CONFIG_USB_CONFIGFS_NCM \
 		--enable CONFIG_IIO_BUFFER \
 		--enable CONFIG_IIO_KFIFO_BUF \
-		--module CONFIG_IIO_QCOM_SMGR
+		--module CONFIG_IIO_QCOM_SMGR \
+		--enable CONFIG_SUSPEND
 	make ARCH="$_carch" olddefconfig
 }
 
