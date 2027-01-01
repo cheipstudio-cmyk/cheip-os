@@ -938,12 +938,11 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
         if BROWSER_STANDBY.swap(false, Ordering::Relaxed) {
             c.env("CHEIP_WEB_STANDBY", "1");
         }
-    } else if GPU_IMPORT.load(Ordering::Relaxed) {
-        // Linux apps (GTK 4) draw with GL like the browser does: scrolling,
-        // menus and animations on the GPU instead of the 1.2 GHz CPU, the
-        // buffers handed over without a copy. No Vulkan on the Adreno 305
-        c.env("GDK_DISABLE", "vulkan").env("GSK_RENDERER", "gl").env("CHEIP_WL_GPU", "1");
     } else {
+        // wl.rs offers linux-dmabuf v4 feedback only to the browser, so other
+        // GTK 4 apps fall back to Mesa llvmpipe under GSK_RENDERER=gl (extra
+        // RAM and CPU GL overhead). Use cairo until non-browser apps receive
+        // dmabuf v4 feedback.
         c.env("GSK_RENDERER", "cairo").env("GDK_DISABLE", "gl,vulkan");
     }
     if crate::bridge::is(app) {
