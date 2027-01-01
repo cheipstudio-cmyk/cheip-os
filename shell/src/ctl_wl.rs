@@ -606,6 +606,12 @@ pub fn open(ui: &AppWindow, app: &str) {
             send(ToWl::Show(Some(id)));
         }
         None => {
+            // Avoid spawning a duplicate while the same app is still starting
+            let already_starting = WL.with(|w| w.borrow().pending.as_deref() == Some(app))
+                && PIDS.lock().map(|p| p.iter().any(|(a, _)| a == app)).unwrap_or(false);
+            if already_starting {
+                return;
+            }
             // 0.6.24: a browser started in standby and paused before its
             // window came up (screen off a moment later) has no window yet:
             // it has to run again to make one. It stayed stopped on screen,
