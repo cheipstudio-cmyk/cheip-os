@@ -18,6 +18,9 @@ use glutin::{
 use crate::display::{Presenter, RenderingRotation, gbmdisplay::GbmDisplay};
 use crate::drmoutput::DrmOutput;
 
+#[path = "femtovg_lowres.rs"]
+mod lowres;
+
 pub struct FemtoVGRendererAdapter {
     renderer:
         i_slint_renderer_femtovg::FemtoVGRenderer<i_slint_renderer_femtovg::opengl::OpenGLBackend>,
@@ -108,6 +111,10 @@ impl GlContextWrapper {
             .into()
     })?;
 
+        let _ = lowres::init(width.get(), height.get(), &|name| {
+            context.display().get_proc_address(name)
+        });
+
         Ok(Self {
             glutin_context: context,
             glutin_surface: surface,
@@ -129,6 +136,10 @@ unsafe impl i_slint_renderer_femtovg::opengl::OpenGLInterface for GlContextWrapp
     }
 
     fn swap_buffers(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if lowres::enabled() {
+            let (width, height) = self.gbm_display.drm_output.size();
+            lowres::blit(width, height);
+        }
         // Make sure the in-flight font-buffer from the previous swap_buffers call has been
         // posted to the screen.
         self.gbm_display.drm_output.wait_for_page_flip();
@@ -150,7 +161,14 @@ unsafe impl i_slint_renderer_femtovg::opengl::OpenGLInterface for GlContextWrapp
     }
 
     fn get_proc_address(&self, name: &std::ffi::CStr) -> *const std::ffi::c_void {
-        self.glutin_context.display().get_proc_address(name)
+        let ptr = self.glutin_context.display().get_proc_address(name);
+        if lowres::enabled() {
+            if let Some(wrapped) = lowres::intercept(name) {
+                lowres::set_orig(name, ptr as usize);
+                return wrapped as *const std::ffi::c_void;
+            }
+        }
+        ptr
     }
 }
 
