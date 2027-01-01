@@ -3,6 +3,11 @@
 ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/bl_power", RUN+="/bin/chmod g+w /sys/class/backlight/%k/bl_power"
 
 # Adreno 540 runtime suspend triggers a clk_branch_wait warning on SMMU
-# suspend and leaves the GPU locked up on resume. Keep it active until
-# GPU power-domain / SMMU runtime PM is fixed.
+# suspend and leaves the GPU locked up on resume. Kernel patches 0014 and 0015
+# passed short tests; keep it active until they had days of use.
 ACTION!="remove", SUBSYSTEM=="platform", KERNEL=="5000000.gpu", ATTR{power/control}="on"
+
+# The accelerometer behind the SLPI. The driver's own matrix leaves Z the wrong
+# way round: face up reads -g and iio-sensor-proxy says "face-down". Same X and
+# Y as the driver, only Z is turned (as on nokia-martini).
+ACTION!="remove", SUBSYSTEM=="iio", ATTR{name}=="qcom-smgr-accel", ENV{ACCEL_MOUNT_MATRIX}="0, -1, 0; -1, 0, 0; 0, 0, -1"

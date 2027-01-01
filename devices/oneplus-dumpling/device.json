@@ -13,10 +13,10 @@
     "wifi",
     "battery",
     "bluetooth",
-    "flashlight"
+    "flashlight",
+    "sensors"
   ],
   "missing": [
-    "sensors",
     "audio",
     "modem",
     "camera",

@@ -1,0 +1,27 @@
+#!/sbin/openrc-run
+supervisor=supervise-daemon
+name="sns-reg"
+description="Qualcomm sensor registry server"
+command="/usr/sbin/sns-reg"
+command_args="--raw /run/sns-reg/sns.reg"
+respawn_delay=5
+respawn_max=3
+
+depend() {
+	after udev-settle
+	before iio-sensor-proxy
+}
+
+# The registry holds this phone's own calibration: it is read from persist at
+# every start and kept in RAM only. debugfs opens the partition read-only and
+# does not mount it.
+start_pre() {
+	local persist=/dev/disk/by-partlabel/persist
+	checkpath -d -m 0700 /run/sns-reg || return 1
+	rm -f /run/sns-reg/sns.reg
+	debugfs -R "dump /sensors/sns.reg /run/sns-reg/sns.reg" "$persist" 2>/dev/null
+	if [ ! -s /run/sns-reg/sns.reg ]; then
+		eerror "no sensors/sns.reg on $persist"
+		return 1
+	fi
+}

@@ -1,0 +1,33 @@
+# Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+pkgname=sns-reg
+pkgver=0_git20230801
+pkgrel=0
+_commit="4d238e5f0baba3fb77456fe2bffbf8e8f18a71a0"
+pkgdesc="Qualcomm sensor registry server (the SLPI needs it to start its sensors)"
+url="https://gitlab.com/msm8996-mainline/sns-reg"
+arch="aarch64"
+license="GPL-3.0-or-later"
+# debugfs, to read sns.reg without mounting persist
+depends="e2fsprogs-extra"
+makedepends="linux-headers qrtr-dev"
+subpackages="$pkgname-openrc"
+options="!check"
+source="
+	https://gitlab.com/msm8996-mainline/sns-reg/-/archive/$_commit/sns-reg-$_commit.tar.gz
+	0001-raw-registry-and-group-write.patch
+	sns-reg.initd
+"
+builddir="$srcdir/sns-reg-$_commit"
+
+build() {
+	# upstream builds these files with scons
+	${CC:-gcc} $CPPFLAGS $CFLAGS -o sns-reg \
+		main.c raw.c map.c qmi/sns_reg.c $LDFLAGS -lqrtr
+}
+
+package() {
+	install -Dm755 sns-reg "$pkgdir"/usr/sbin/sns-reg
+	install -Dm755 "$srcdir"/sns-reg.initd "$pkgdir"/etc/init.d/sns-reg
+}
+
+sha512sums="SKIP"

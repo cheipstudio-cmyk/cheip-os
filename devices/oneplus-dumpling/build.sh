@@ -10,7 +10,7 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 APORTS=${1:-$(pmbootstrap config aports)}
 REPO=${2:-$(CDPATH= cd -- "$HERE/../.." && pwd)}
-PKGS="pd-mapper linux-postmarketos-qcom-msm8998 soc-qcom-msm8998 firmware-oneplus-msm8998 device-oneplus-dumpling"
+PKGS="pd-mapper sns-reg linux-postmarketos-qcom-msm8998 soc-qcom-msm8998 firmware-oneplus-msm8998 device-oneplus-dumpling"
 
 sh "$HERE/build/prepare-aports.sh" "$APORTS" "$REPO"
 pmbootstrap config device oneplus-dumpling
