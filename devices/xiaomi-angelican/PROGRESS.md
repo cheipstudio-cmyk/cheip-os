@@ -1404,3 +1404,52 @@ version) to check what binds and what it reports.
   `ed22b38` as `27.0.0_git0`; the v38 and v39 images were built from the
   earlier local 27.0.0_git135 package. GPU frame performance optimization
   and restoring the standard shell binary are pending.
+
+## v41: GPU performance with the GE8320 performance Mesa branch (test on phone, no new image) (2027-01-01)
+
+- Root cause of the slow path: the wgpu renderer and the OpenGL/Zink path
+  on the old Mesa spent most of the frame waiting on GPU submission. The
+  public fork branch `ge8320-performance` of
+  Linux-Mainline-on-MT6765/mesa-pvr-ge8320 (commit
+  `4461946b58a9eb1bad604b4ad364848d5ba7d57f`, 385 commits after `aec1576`)
+  adds the native Gallium `powervr` driver plus async DRM submits and
+  pipeline/PCO caching.
+- Build: the local pmbootstrap recipe uses the branch tarball with
+  `-Dvulkan-drivers=imagination -Dgallium-drivers=powervr,zink
+  -Dbuildtype=release -Doptimization=2 -Db_ndebug=true
+  -Dc_args=-mcpu=cortex-a53 -Dcpp_args=-mcpu=cortex-a53`, without LTO.
+  The branch's own recipe enables thin LTO, but under pmbootstrap/qemu
+  the LLVMgold link of `vtn_bindgen2` stalled for more than 5 minutes
+  after an earlier `archive has no index` error, so the final build
+  disables LTO. Built package: `mesa-pvr-ge8320` 27.0.0_git135-r1,
+  7 852 554 B, sha256
+  `45bc34415a1cb4adee9f0fa82a6af62a7b84450b999f95268a0b6b5badb5261fff4ea34331936a43b455d71569e6eb482d7c24c0bd49c54d0300168cf63c8fe2`.
+- Phone test: installed the package over the v39 image, restored the
+  standard `cheip-shell` 0.6.46-r4 binary (sha256
+  `44551881685ab4d3616433d07b208e3d343cd29c64e886fb9d4d30c150c596ef`)
+  and set `/var/lib/cheip/shell.env` to `SLINT_BACKEND=linuxkms-femtovg`,
+  `GALLIUM_DRIVER=powervr`, `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `CHEIP_FRAME_STATS=1`.
+  `/proc/<pid>/maps` shows `libgallium-27.0.0-devel.so` and no
+  `libvulkan_powervr`; `fdinfo` reports DRM engine activity. dmesg has no
+  powervr faults.
+- Frame stats: startup burst 26 frames in 2018 ms (12.9 fps), render
+  94.4 ms average (max 452.2 ms), present 0.8 ms; next idle window 7
+  frames in 2592 ms (2.7 fps) with render 89.1 ms, where the interval is
+  idle/event-driven redraw. Single idle frames render in 5-18 ms. With
+  the new Mesa the wgpu path still measured about 2.4 fps (release wait
+  360-515 ms, first frame about 19 s), and the old OpenGL/Zink path
+  1.1-1.7 fps with render 875-1463 ms. GPU governor stays `performance`
+  at 680 MHz.
+- Device pkg source updated: `cheip-device-xiaomi-angelican` 0.1-r7 with
+  `shell.env` above and `shell-features` set to `device`; `pkg/APKBUILD`
+  sha512 updated. Device `depends` still includes `mesa-pvr-ge8320`. The
+  shared recipe `packaging/mesa-pvr-ge8320` in the shared PR is updated to
+  the same branch commit as 27.0.0_git135-r1 with the release flags above,
+  `-Dgallium-drivers=powervr,zink`, no LTO, and tarball sha512
+  `dfa17b47966be3ffb8b4805e7e372f57a7115c5b939164e932b83729886fc805b412dade365a2ed876e1b7aae3076af9312ebbabcdc740e96c6846f3241f604c`.
+- No new image was built or flashed; the last flashed image is v39. The
+  standard shell binary is restored and `/var/lib/cheip/shell.env` has the
+  powervr configuration above. Pending: build/flash the image with the
+  updated device package and Mesa r1, continue boot time/performance
+  tuning, and the missing subsystems.

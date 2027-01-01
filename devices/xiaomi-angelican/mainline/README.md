@@ -882,3 +882,30 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   frame-stage measurement with a debug shell (no new image) gave about
   2.7 fps (first frame about 189 s, steady render 17-51 ms, release/wait
   mostly about 345 ms). See `../PROGRESS.md` sections v39 and v40.
+
+## GPU performance update (post-v39, no new image) (2027-01-01)
+
+- The pipeline is the same kernel (`7.4.0-rc7-mt6765 #1-postmarketOS`) and
+  v39 rootfs plus a manually installed `mesa-pvr-ge8320`
+  27.0.0_git135-r1 (7 852 554 B, sha256
+  `45bc34415a1cb4adee9f0fa82a6af62a7b84450b999f95268a0b6b5badb5261fff4ea34331936a43b455d71569e6eb482d7c24c0bd49c54d0300168cf63c8fe2`)
+  built from the public `ge8320-performance` branch commit
+  `4461946b58a9eb1bad604b4ad364848d5ba7d57f` (native Gallium `powervr`
+  plus Imagination Vulkan and Zink). `/var/lib/cheip/shell.env` sets
+  `SLINT_BACKEND=linuxkms-femtovg`, `GALLIUM_DRIVER=powervr`,
+  `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `CHEIP_FRAME_STATS=1`.
+- The standard `cheip-shell` 0.6.46-r4 loads `libgallium-27.0.0-devel.so`
+  (no `libvulkan_powervr`) and logs "Using FemtoVG OpenGL renderer",
+  "backend linuxkms-femtovg, renderer GPU", "Rendering at 720x1600" and
+  "fps: fixed 60 (panel 60 Hz)". Frame stats: 26 frames in 2018 ms
+  (12.9 fps), render 94.4 ms average (max 452.2 ms), present 0.8 ms during
+  the startup burst; the next idle window was 7 frames in 2592 ms
+  (2.7 fps) with render 89.1 ms (event-driven redraw); single idle frames
+  render in 5-18 ms. dmesg has no powervr faults; GPU governor is
+  `performance` at 680 MHz.
+- No new image was built or flashed; v39 remains the last flashed image.
+  The device package source is 0.1-r7 with the powervr `shell.env` and
+  `shell-features` set to `device`; the shared recipe
+  `packaging/mesa-pvr-ge8320` pins commit `4461946b` as
+  27.0.0_git135-r1 and builds `powervr,zink` with release flags, no LTO.
