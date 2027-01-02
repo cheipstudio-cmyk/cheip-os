@@ -1,0 +1,29 @@
+{
+  "name": "Lenovo Tab M10 HD (TB-X505F)",
+  "codename": "lenovo-tbx505f",
+  "arch": "aarch64",
+  "chip": "Qualcomm Snapdragon 429 (SDM429), quad Cortex-A53 2.0 GHz, Adreno 505",
+  "ram": "2 GB",
+  "pmos_device": "lenovo-tbx505f",
+  "status": "port",
+  "maintainer": "Maziek123",
+  "tested": "0.6.48",
+  "works": [
+    "display",
+    "touch",
+    "wifi"
+  ],
+  "missing": [
+    "gpu",
+    "battery",
+    "backlight",
+    "bluetooth",
+    "usb",
+    "audio",
+    "charging",
+    "suspend",
+    "camera"
+  ],
+  "install": "fastboot",
+  "notes": "Wi-Fi-only TB-X505F; the LTE sibling TB-X505X shares the board and the mainline device tree qcom/sdm429-lenovo-tbx505x. Base is the generic qcom-msm89x7 postmarketOS port of the Nura pmaports fork: linux-postmarketos-qcom-msm89x7 7.1.3-r1 (msm89x7-mainline/linux), plus its soc- and firmware-qcom-msm89x7 packages, all vendored into this folder under pmaports/ so the build never reaches that fork. Boot chain: lk2nd 23.1 via a dtbo shim (from github.com/barni2000/dtbo-lk2nd), which selects the BOE ICNL9706 panel and provides the bootloader framebuffer; Cheip OS boots on the lk2nd framebuffer (simpledrm, no mainline panel driver or brightness control yet). Verified on real TB-X505F hardware with the December 0.6.48 build: boots to the setup assistant and shell, touch and Wi-Fi (connection to a WLAN network) work. Known issues: reaching the shell sometimes takes up to three boot attempts (first boot shows nothing after the boot logo, second resets, third starts the UI); battery percentage is inaccurate; GPU FemtoVG bring-up is included in the device package but not yet proven on hardware."
+}

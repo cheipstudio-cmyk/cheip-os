@@ -1,0 +1,4 @@
+#!/bin/sh
+# The GPU comes up after the shell, once per boot: /var/log/cheip-gpu.txt
+rc-update add cheip-gpu-tbx505f default >/dev/null 2>&1 || true
+exit 0

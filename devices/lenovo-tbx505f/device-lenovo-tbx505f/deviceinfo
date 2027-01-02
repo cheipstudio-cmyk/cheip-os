@@ -1,0 +1,53 @@
+# Reference: <https://postmarketos.org/deviceinfo>
+# Lenovo Tab M10 HD (TB-X505F, Wi-Fi only). Same SDM429 board as the LTE
+# TB-X505X, so it uses the mainline device tree sdm429-lenovo-tbx505x.
+
+deviceinfo_format_version="0"
+deviceinfo_name="Lenovo Tab M10 HD"
+deviceinfo_manufacturer="Lenovo"
+deviceinfo_codename="lenovo-tbx505f"
+deviceinfo_year="2019"
+deviceinfo_arch="aarch64"
+
+# Device related
+deviceinfo_chassis="tablet"
+deviceinfo_drm="true"
+deviceinfo_external_storage="true"
+deviceinfo_screen_width="800"
+deviceinfo_screen_height="1280"
+deviceinfo_swap_size_recommended="1024"
+# RNDIS reaches the shell log at 172.16.42.1 from any host OS.
+deviceinfo_usb_network_function="rndis.usb0"
+
+# The board DTB ships in linux-postmarketos-qcom-msm89x7 as /boot/dtbs, so the
+# kernel Image itself carries none (no CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE).
+# lk2nd only boots a kernel it can find a DTB for: in the Android boot.img path
+# it reads the appended-DTB pointer at Image+0x2C and otherwise fails with
+# "dtb not found" (platform/msm_shared/include/dev_tree.h, app/aboot/aboot.c).
+# Hence append_dtb, and the extlinux config as the second route: lk2nd looks for
+# /extlinux/extlinux.conf on the boot partition (at a 512k offset) and resolves
+# the DTB from lk2nd,dtb-files="sdm429-lenovo-tbx505x" (Documentation/boot.md).
+deviceinfo_dtb="qcom/sdm429-lenovo-tbx505x"
+deviceinfo_append_dtb="true"
+
+# Bootloader related
+deviceinfo_flash_method="fastboot"
+deviceinfo_partition_type="msdos"
+deviceinfo_generate_bootimg="true"
+deviceinfo_generate_extlinux_config="true"
+deviceinfo_boot_filesystem="ext2"
+deviceinfo_header_version="0"
+deviceinfo_flash_pagesize="2048"
+# Cosmetic: lk2nd overwrites kernel/ramdisk/tags addresses from the header
+# (project/msm8952.mk sets ABOOT_IGNORE_BOOT_HEADER_ADDRS=1) with
+# DDR_START+0x8000 kernel (+text_offset), +0x3400000 tags, +0x3600000 ramdisk.
+# Kept only so boot-deploy and boot.img tooling have plausible values.
+deviceinfo_flash_offset_base="0x00008000"
+deviceinfo_flash_offset_kernel="0x00008000"
+deviceinfo_flash_offset_ramdisk="0x02000000"
+deviceinfo_flash_offset_second="0x01f00000"
+deviceinfo_flash_offset_tags="0x01e00000"
+deviceinfo_flash_fastboot_partition_kernel="boot"
+deviceinfo_flash_fastboot_partition_rootfs="userdata"
+deviceinfo_flash_fastboot_partition_vbmeta="vbmeta"
+deviceinfo_flash_kernel_on_update="true"

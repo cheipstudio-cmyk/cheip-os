@@ -1,0 +1,126 @@
+#!/bin/sh
+# Cheip OS: brings up the Adreno 505 as a render-only GPU (/dev/dri/renderD128)
+# next to the framebuffer lk2nd hands over. MDSS and both DSI controllers stay
+# disabled in the device tree, so msm binds the GPU alone and a GPU failure can
+# never black out the display.
+# Runs once per boot, after the shell is up (cheip-gpu-tbx505f.initd). If a
+# previous attempt never finished (the tablet froze while the driver was
+# loading), the marker is still there and the GPU is skipped: delete it to try
+# again.
+LOG=/var/log/cheip-gpu.txt
+DIR=/var/lib/cheip
+MARK=$DIR/gpu-trying
+RENDERER_MARK='Using FemtoVG OpenGL renderer on the GPU with a CPU copy to the framebuffer'
+restart_ui=0
+mkdir -p "$DIR"
+if [ -e "$MARK" ]; then
+	echo "skipped: the last attempt to start the GPU never finished" > "$LOG"
+	echo "to retry: rm $MARK and reboot" >> "$LOG"
+	chmod 644 "$LOG"; exit 0
+fi
+touch "$MARK"; sync
+{
+	echo "loading msm (Adreno 505, render only, no display)"
+	# separate_gpu_kms: the GPU becomes its own DRM device. Without it the
+	# driver registers itself as a component and waits for an MDSS master this
+	# device tree does not have, so no render node ever appears. The option
+	# only counts while the module is loaded: an initramfs from an older image
+	# may have loaded it without, so unload it first.
+	if lsmod 2>/dev/null | grep -q '^msm '; then
+		modprobe -r msm 2>&1 || echo "could not unload msm"
+	fi
+	# allow_vram_carveout and vram in /etc/modprobe.d/cheip-gpu.conf (the
+	# Lumia's carveout) no longer exist in this kernel: the Adreno has an IOMMU
+	# (adreno_smmu at 1c48000) and every buffer comes from RAM through it
+	modprobe msm separate_gpu_kms=1 2>&1 || echo "modprobe msm failed"
+	for i in 1 2 3 4 5 6; do
+		[ -e /dev/dri/renderD128 ] && break
+		sleep 1
+	done
+	for n in /dev/dri/*; do echo "device $n"; done
+	for c in /sys/class/drm/card*; do
+		[ -e "$c/name" ] && echo "$c: $(cat "$c/name" 2>/dev/null)"
+	done
+	echo "module: $(lsmod 2>/dev/null | grep -E '^msm ' | cut -c1-40)"
+	# Why the GPU device has no driver: DT status, binding, deferred probes
+	g=/sys/bus/platform/devices/1c00000.gpu
+	echo "dt status: $(tr -d '\0' < /proc/device-tree/soc@0/gpu@1c00000/status 2>/dev/null)"
+	echo "device: $([ -e "$g" ] && echo present || echo missing), driver: $(basename "$(readlink "$g/driver" 2>/dev/null)" 2>/dev/null)"
+	echo "waiting for supplier: $(cat "$g/waiting_for_supplier" 2>/dev/null)"
+	ls "$g"/ 2>/dev/null | grep -E "^supplier:" | tr '\n' ' '; echo
+	mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug 2>/dev/null
+	echo "deferred:"; cut -c1-100 /sys/kernel/debug/devices_deferred 2>/dev/null | head -n 8
+	dmesg 2>/dev/null | grep -iE "adreno|a5xx|msm_drm|msm_gpu|\[drm|gdsc|oxili|iommu" | grep -viE "msm_serial|msm_hsusb" | tail -n 20 | cut -c1-110
+	chmod 666 /dev/dri/renderD* 2>/dev/null
+	if [ -e /dev/dri/renderD128 ]; then
+		# First use powers the GPU up: a505 has no zap shader, the driver
+		# switches itself out of secure mode (SECVID_TRUST_CNTL) instead
+		echo "EGL test (surfaceless):"
+		egl=$(EGL_PLATFORM=surfaceless timeout 20 eglinfo -B 2>&1)
+		echo "$egl" | grep -iE "vendor|renderer|version|error|fail|EGL API" | head -n 12 | cut -c1-110
+		dmesg 2>/dev/null | grep -iE "adreno|a5xx|zap|msm_gpu" | tail -n 6 | cut -c1-110
+		# eglinfo -B lists every platform even when EGL_PLATFORM is set. Only
+		# the surfaceless section describes the display femtovg-swpresent uses;
+		# a software GL fallback there is no faster than the CPU renderer.
+		egl_ok=0
+		if printf '%s\n' "$egl" | awk '
+			/platform:/ { surf = tolower($0) ~ /surfaceless/ }
+			surf && /EGL API version|EGL vendor string|EGL version string/ { ok = 1 }
+			surf && /OpenGL ES profile renderer:.*(llvmpipe|softpipe|swrast)/ { sw = 1 }
+			END { exit !(ok && !sw) }
+		'; then
+			egl_ok=1
+		fi
+		if [ "$egl_ok" -eq 1 ]; then
+			echo "EGL: available (freedreno)"
+			# Older builds of this script wrote gpu-ui-off as soon as the
+			# render node appeared, because no GPU renderer could present to a
+			# render-only GPU. Now the shell has femtovg-swpresent (draws with
+			# GLES, copies the frame into the simpledrm framebuffer). Clear that
+			# stale flag once; a gpu-ui-off the user writes afterwards stands.
+			if [ -e "$DIR/gpu-ui-off" ] && [ ! -e "$DIR/gpu-ui-off-upgraded" ]; then
+				rm -f "$DIR/gpu-ui-off"
+				: > "$DIR/gpu-ui-off-upgraded"
+				echo "removed the old gpu-ui-off from the CPU-only bring-up"
+			fi
+			cb=$( { . /etc/conf.d/cheip-shell 2>/dev/null; printf '%s' "$CHEIP_SHELL_BIN"; } )
+			: ${cb:=/usr/bin/cheip-shell}
+			if [ -e "$DIR/gpu-ui-off" ]; then
+				echo "interface: CPU (gpu-ui-off)"
+			elif grep -qa "$RENDERER_MARK" "$cb" 2>/dev/null; then
+				echo "interface: GPU (femtovg-swpresent, CPU copy)"
+				restart_ui=1
+			else
+				echo "interface: CPU (installed shell has no femtovg-swpresent)"
+			fi
+		else
+			echo "EGL: no working surfaceless display; interface: CPU"
+		fi
+	else
+		echo "no render node: the GPU did not start"
+	fi
+} > "$LOG" 2>&1
+chmod 644 "$LOG"
+rm -f "$MARK"; sync
+
+# The shell started 15 s earlier, before the render node existed, so it picked
+# the CPU renderer. Ask for a planned restart (cheip-session does not count it
+# as a crash) now that the GPU works. The marker goes in the shell user's
+# runtime directory, not root's.
+if [ "$restart_ui" -eq 1 ]; then
+	cu=$( { . /etc/conf.d/cheip-shell 2>/dev/null; printf '%s' "$cheip_user"; } )
+	: ${cu:=$(getent group wheel | cut -d: -f4 | tr ',' '\n' | grep -v '^root$' | head -n 1)}
+	: ${cu:=$(getent group wheel | cut -d: -f4 | cut -d, -f1)}
+	if [ -n "$cu" ] && [ "$cu" != root ] && id -u "$cu" >/dev/null 2>&1; then
+		run="/run/user/$(id -u "$cu")"
+		mkdir -p "$run"
+		chown "$cu" "$run" 2>/dev/null
+		chmod 700 "$run" 2>/dev/null
+		echo 1 > "$run/gpu-ui-planned"
+		chown "$cu" "$run/gpu-ui-planned" 2>/dev/null
+		echo "requesting a planned shell restart to switch to femtovg-swpresent" >> "$LOG"
+		rc-service cheip-shell restart >/dev/null 2>&1 || echo "shell restart failed" >> "$LOG"
+	else
+		echo "no shell user found: the interface stays on the CPU until the next start" >> "$LOG"
+	fi
+fi

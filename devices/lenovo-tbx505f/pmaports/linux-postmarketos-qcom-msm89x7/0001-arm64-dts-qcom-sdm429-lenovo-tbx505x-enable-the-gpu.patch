@@ -1,0 +1,24 @@
+Enable the Adreno 505 on the Lenovo Tab M10 HD.
+
+msm8937.dtsi leaves the GPU node disabled and the board file never turns it
+on, so the Adreno never probes, msm has nothing to bind and Cheip OS runs
+the software renderer: no /dev/dri/renderD128.
+
+Nothing else has to change. sdm439.dtsi already redefines adreno_smmu at
+1c48000 for this SoC and sdm429.dtsi already dropped its secure context, so
+the iommus reference resolves to an enabled IOMMU. The GPU takes its clocks
+and its GDSC from the GCC, not from MDSS, and MDSS with both DSI
+controllers stays disabled: the panel keeps running on the framebuffer
+lk2nd hands over.
+
+--- a/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
++++ b/arch/arm64/boot/dts/qcom/sdm429-lenovo-tbx505x.dts
+@@ -481,4 +481,8 @@
+ 
+ &xo_board {
+ 	clock-frequency = <19200000>;
+ };
++
++&gpu {
++	status = "okay";
++};

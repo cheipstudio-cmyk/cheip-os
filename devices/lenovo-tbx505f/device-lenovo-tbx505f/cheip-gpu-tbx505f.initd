@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+# The Adreno 505 comes up as a render-only GPU after the shell has started,
+# never during boot: a GPU problem must not stop the tablet booting. What it
+# found is in /var/log/cheip-gpu.txt (the shell shows it in its diagnostics).
+
+description="Cheip OS GPU (Adreno 505, render only)"
+
+depend() {
+	after cheip-shell
+}
+
+start() {
+	ebegin "Starting the Adreno 505 (render only) in the background"
+	( sleep 15; /usr/libexec/cheip/cheip-gpu-tbx505f ) >/dev/null 2>&1 &
+	eend 0
+}

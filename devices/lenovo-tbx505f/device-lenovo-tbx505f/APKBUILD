@@ -1,0 +1,66 @@
+# Reference: <https://postmarketos.org/devicepkg>
+# Device package of the Lenovo Tab M10 HD TB-X505F for Cheip OS.
+# Base: the generic qcom-msm89x7 port of the Nura pmaports fork, with a
+# board-specific deviceinfo (own DTB, boot image written to the boot slot).
+maintainer="Maziek123 <Maziek123@users.noreply.github.com>"
+pkgname=device-lenovo-tbx505f
+pkgdesc="Lenovo Tab M10 HD (TB-X505F)"
+pkgver=1
+pkgrel=2
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	firmware-qcom-adreno-a300
+	firmware-qcom-adreno-a530
+	firmware-qcom-msm89x7
+	linux-postmarketos-qcom-msm89x7
+	lk2nd-msm8952
+	mkbootimg
+	msm-firmware-loader
+	postmarketos-base
+	qbootctl
+	soc-qcom-msm89x7
+"
+makedepends="devicepkg-dev"
+install="device-lenovo-tbx505f.post-install"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	modules-initfs
+	shell.env
+	cheip-gpu-tbx505f
+	cheip-gpu-tbx505f.initd
+	device-lenovo-tbx505f.post-install
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+
+	# 800x1280 panel: without this the session lays the phone interface out
+	# at 2.2x and the shell calls the tablet a phone
+	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
+
+	# The Adreno 505 as a render-only GPU: msm is loaded after the shell, with
+	# separate_gpu_kms, so it binds the GPU alone instead of waiting for the
+	# MDSS this device tree leaves off
+	install -Dm755 "$srcdir"/cheip-gpu-tbx505f \
+		"$pkgdir"/usr/libexec/cheip/cheip-gpu-tbx505f
+	install -Dm755 "$srcdir"/cheip-gpu-tbx505f.initd \
+		"$pkgdir"/etc/init.d/cheip-gpu-tbx505f
+}
+
+sha512sums="
+7a20b1d54f4f26c260f187dc7f926623b75a79c162961146e35ed3bdeb8d5e4b0ea373debca1998531149976e0022338d761e16774a921c8a93638b953b980c4  deviceinfo
+71fb146776ef2c6bbf1f990a4781c532f477d5bd63555398a70e2d796596a51dd1575faf74bb8bc2c160e7a04652260f205b49f966768ae3dd1d970427889eea  kernel-cmdline.conf
+3aadb7ac889d4af180938d24e65e9f7bee6d9bb807c022ab112e9918fb921311164176b11343d322599a19e39f7f10b8a41e41c96612ec30f8169dbda386c3a5  modules-initfs
+e2b95364ad6c6a01900d64a9faffb46c8f6ba9f4075daafd00201e27b2a4cdfc4b6ddaf2f7d33cd6c580e66ad1e4d50fba98d8b94b2c4d1eaf11a0b63a9ae04c  shell.env
+93b7a0dcaacec23cbbda9d44d569fa784b3b0f09b2d7dca032bcf04045dedbbffb8accdf74bc7a4c93c4edf1631b23c33f2ecda2b6d94695766ae1aa6c07747d  cheip-gpu-tbx505f
+0d06e58e543599b16b5a468a6d7c372d78f3a598a160b7b8783ac0dcac797fcda52e5624459f15be7e95694f76279a9df03aa81f73aa80d4f92251396a7ae89c  cheip-gpu-tbx505f.initd
+d641ed7ca75850994687baa0145260049f025f1715fa75bf1f8a3ade11269ac1cb3aaec779a67514776a0077e959694b088a7d744c3f9b58ccea4568e8179a08  device-lenovo-tbx505f.post-install
+"

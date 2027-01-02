@@ -1,0 +1,28 @@
+{
+  "_": "Install steps for the Lenovo Tab M10 HD (TB-X505F). The tablet runs lk2nd from a dtbo shim, which boots the Android boot image in the boot slot; the system goes to userdata. Re-flashing a stock or Nura boot image and wiping userdata returns to Android.",
+  "methods": {
+    "fastboot": {
+      "name": { "en": "Install to the internal memory (fastboot)" },
+      "summary": { "en": "Replaces the boot slot and userdata. The bootloader is already unlocked; the dtbo shim that brings up lk2nd is flashed once." },
+      "requirements": { "en": [
+        "Bootloader unlocked",
+        "A USB data cable and fastboot on the computer",
+        "`dtbo-lenovo-tbx505x.img` from the dtbo-lk2nd releases, flashed once",
+        "About 4 GB free on userdata, and a charged battery"
+      ] },
+      "steps": [
+        { "title": { "en": "Flash the lk2nd shim once" },
+          "body": { "en": "With the tablet off, hold Volume Down + Power to enter fastboot, then `fastboot flash dtbo dtbo-lenovo-tbx505x.img`. This is what makes the panel come up: lk2nd picks the device tree." } },
+        { "title": { "en": "Let the checks through" },
+          "body": { "en": "`fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img` with the stock vbmeta, so the tablet accepts an unsigned boot image." } },
+        { "title": { "en": "Write the boot image" },
+          "body": { "en": "`fastboot flash boot lenovo-tbx505f-boot.img` — kernel, initramfs and the Cheip OS boot arguments." } },
+        { "title": { "en": "Write the system" },
+          "body": { "en": "Unpack `lenovo-tbx505f.img.xz` and send it to the userdata partition with `fastboot flash userdata lenovo-tbx505f.img`. The tablet accepts about 500 MB per download, so the web installer writes it in pieces; by hand, decompress first and let fastboot chunk it." } },
+        { "title": { "en": "Boot" },
+          "body": { "en": "`fastboot reboot`. The first start takes a while: the system extends itself onto userdata. Cheip OS then answers over USB networking at `172.16.42.1`, and its log at `http://172.16.42.1/log.txt`." } }
+      ],
+      "revert": { "en": "Flash the stock boot.img and dtbo.img from the Lenovo stock package and wipe userdata (`fastboot -w`). The dumps taken for this port are boot.img and dtbo.img of the running Android 10." }
+    }
+  }
+}
