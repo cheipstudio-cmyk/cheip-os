@@ -116,11 +116,14 @@ impl Device {
     }
 
     /// Uploads a rumble effect and plays it once. Returns false if unsupported.
-    pub fn rumble(&mut self, ms: u16) -> bool {
+    /// The kernel ends it on its own clock, up to two ticks late (20 ms at
+    /// 100 Hz). `exact` ends it from here, to the millisecond
+    pub fn rumble(&mut self, ms: u16, exact: bool) -> bool {
         let mut eff = [0u8; FF_EFFECT_SIZE];
         eff[0..2].copy_from_slice(&FF_RUMBLE.to_ne_bytes());
         eff[2..4].copy_from_slice(&(-1i16).to_ne_bytes());
-        eff[10..12].copy_from_slice(&ms.to_ne_bytes()); // replay.length
+        let length = if exact { ms + 60 } else { ms };
+        eff[10..12].copy_from_slice(&length.to_ne_bytes()); // replay.length
         // taps are short and soft (a light tick, like stock phones); longer
         // buzzes (ring, alerts) at full strength
         let mag: u16 = if ms <= 10 { 0xa000 } else { 0xffff };
@@ -137,8 +140,14 @@ impl Device {
         ev[t..t + 2].copy_from_slice(&EV_FF.to_ne_bytes());
         ev[t + 2..t + 4].copy_from_slice(&(id as u16).to_ne_bytes());
         ev[t + 4..t + 8].copy_from_slice(&1i32.to_ne_bytes());
-        let ok = self.file.write_all(&ev).is_ok();
-        std::thread::sleep(std::time::Duration::from_millis(ms as u64 + 50));
+        let mut ok = self.file.write_all(&ev).is_ok();
+        if exact {
+            std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+            ev[t + 4..t + 8].copy_from_slice(&0i32.to_ne_bytes());
+            ok &= self.file.write_all(&ev).is_ok();
+        } else {
+            std::thread::sleep(std::time::Duration::from_millis(ms as u64 + 50));
+        }
         // EVIOCRMFF
         unsafe { libc::ioctl(self.file.as_raw_fd(), ioc(1, 0x81, std::mem::size_of::<libc::c_int>()) as _, id as libc::c_int) };
         ok
