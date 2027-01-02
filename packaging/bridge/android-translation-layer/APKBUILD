@@ -8,7 +8,10 @@ pkgname=android-translation-layer
 pkgver=0_git20261231012134
 # cheip.patch: K-9 Mail (a database by its name alone) and Tasks (a missing call), Tusky,
 # Nextcloud, Element, LocalSend; the DRM sizes on 32 bits
-pkgrel=7
+# bridge-apps.patch: ExoPlayer AudioTrack pacing/pause/resume (non-blocking writes,
+# buffered auto-start, retry while the old PCM closes), app uid / package queries for
+# media sessions, and android.view.CollapsibleActionView (AntennaPod search)
+pkgrel=8
 _commit="230915d116f9fe195f6197cd8306bd5a5299923b"
 pkgdesc="A translation layer for running Android apps on a Linux system (nexumia-de Phosh fork)"
 url="https://github.com/nexumia-de/android_translation_layer"
@@ -52,6 +55,7 @@ checkdepends="gst-plugins-good"
 options="net !check"
 source="android_translation_layer-$_commit.tar.gz::https://github.com/nexumia-de/android_translation_layer/archive/$_commit.tar.gz
 	cheip.patch
+	bridge-apps.patch
 	"
 builddir="$srcdir/android_translation_layer-$_commit"
 
@@ -73,4 +77,5 @@ package() {
 sha512sums="
 ff55b599c2152c5d7c043f0af0b416c6f6e8c819f938fc1973ec081ef51be93f6202fd39b628fbbadcb52082b41a7952c7e42b22970b35052859e4a9647c48a5  android_translation_layer-230915d116f9fe195f6197cd8306bd5a5299923b.tar.gz
 dd0c0533a551d1dcfe271e1adbaaf76bd3287fdbb6cf45879856e91dc03e632671fb4e6e4b2bad8abdc1dcf91d459714a16d7aab456131a6790abc879c71f36a  cheip.patch
+2cced96dbb492625db776b1ab408eae1b4ba742ae0e6019f0fb5aa7690fcbd2aa66c2bed2a5ebb6d60533ea32bcacf2f2d903039dd27bc32b5a25744709b011c  bridge-apps.patch
 "
