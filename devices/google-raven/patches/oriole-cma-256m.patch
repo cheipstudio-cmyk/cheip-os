@@ -1,0 +1,127 @@
+diff --git a/board/google/oriole/oriole.c b/board/google/oriole/oriole.c
+index 197b99e6..08ee3aca 100644
+--- a/board/google/oriole/oriole.c
++++ b/board/google/oriole/oriole.c
+@@ -49,8 +49,8 @@
+ #define RDMA_IMG_SIZE		0x18
+ #define RDMA_BASEADDR_Y8	0x40
+ #define ORIOLE_FB		0xfac00000UL
+-#define FB_WIDTH		1080
+-#define FB_STRIDE		4320
++#define FB_WIDTH		1440
++#define FB_STRIDE		5760
+ 
+ static int oriole_fbs(ulong *fbs)
+ {
+@@ -226,7 +226,7 @@ phys_addr_t board_get_usable_ram_top(phys_size_t total_size)
+ 
+ static void oriole_take_over_display(void)
+ {
+-	u32 size = (2400 << 16) | FB_WIDTH;
++	u32 size = (3120 << 16) | FB_WIDTH;
+ 
+ 	/*
+ 	 * clrsetbits_le32(GS101_DPP0_DMA + RDMA_IN_CTRL_0, IDMA_IMG_FORMAT_MASK,
+@@ -247,7 +247,7 @@ int board_early_init_f(void)
+ 		debug_uart_init();
+ 		printascii("oriole: board_early_init_f\n");
+ 	}
+-	/* oriole_mark(0, 0xffff0000); */
++	oriole_mark(0, 0xffff0000);
+ 	return 0;
+ }
+ 
+@@ -434,7 +434,7 @@ static void oriole_kick_cb(struct cyclic_info *c)
+ 	int i, n = oriole_fbs(fbs);
+ 
+ 	for (i = 0; i < n; i++)
+-		flush_dcache_range(fbs[i], fbs[i] + 2400 * FB_STRIDE);
++		flush_dcache_range(fbs[i], fbs[i] + 3120 * FB_STRIDE);
+ 	oriole_kick();
+ }
+ 
+@@ -583,13 +583,72 @@ int ft_board_setup(void *blob, struct bd_info *bd)
+ 		doff = fdt_add_subnode(blob, 0, "chosen");
+ 	if (doff < 0)
+ 		return doff;
+-	ret = oriole_copy_node(oriole_abl_copy, soff, blob, doff);
+-	if (ret)
+-		printf("oriole: copying bootloader /chosen failed: %s\n",
+-		       fdt_strerror(ret));
++	{
++		/* Preserve booti's initrd and bootargs across ABL /chosen copy */
++		u8 saved_s[16], saved_e[16];
++		int len_s = 0, len_e = 0;
++		const void *ps = fdt_getprop(blob, doff, "linux,initrd-start", &len_s);
++		if (ps && len_s > 0 && len_s <= (int)sizeof(saved_s))
++			memcpy(saved_s, ps, len_s);
++		else
++			len_s = 0;
++		const void *pe = fdt_getprop(blob, doff, "linux,initrd-end", &len_e);
++		if (pe && len_e > 0 && len_e <= (int)sizeof(saved_e))
++			memcpy(saved_e, pe, len_e);
++		else
++			len_e = 0;
++
++		ret = oriole_copy_node(oriole_abl_copy, soff, blob, doff);
++		if (ret)
++			printf("oriole: copying bootloader /chosen failed: %s\n",
++			       fdt_strerror(ret));
++
++		if (len_s)
++			fdt_setprop(blob, doff, "linux,initrd-start", saved_s, len_s);
++		if (len_e)
++			fdt_setprop(blob, doff, "linux,initrd-end", saved_e, len_e);
++		fdt_delprop(blob, doff, "stdout-path");
++		const char *ba = env_get("bootargs");
++		if (ba && *ba)
++			fdt_setprop_string(blob, doff, "bootargs", ba);
++	}
+ 	return 0;
+ }
+ 
++extern ulong raven_load_base;
++#define RAVEN_PAY_OFF 0x100000UL
++#define RAVEN_MAGIC   0x4e564152U /* "RAVN" LE */
++
++struct raven_hdr {
++	u32 magic;
++	u32 k_off, k_len;
++	u32 r_off, r_len;
++	u32 d_off, d_len;
++};
++
++static void raven_setup_ram_payload(void)
++{
++	const struct raven_hdr *h;
++	ulong base = raven_load_base + RAVEN_PAY_OFF;
++
++	if (!raven_load_base)
++		return;
++	h = (const struct raven_hdr *)base;
++	if (h->magic != RAVEN_MAGIC) {
++		printf("raven: no ram payload at 0x%lx (magic=0x%x)\n", base, h->magic);
++		return;
++	}
++	printf("raven: payload OK k=%u r=%u d=%u (base=0x%lx)\n",
++	       h->k_len, h->r_len, h->d_len, base);
++	env_set_hex("ram_kaddr", base + h->k_off);
++	env_set_hex("ram_klen", h->k_len);
++	env_set_hex("ram_raddr", base + h->r_off);
++	env_set_hex("ram_rlen", h->r_len);
++	env_set_hex("ram_daddr", base + h->d_off);
++	env_set_hex("ram_dlen", h->d_len);
++	env_set("bootargs", "clk_ignore_unused regulator_ignore_unused id_aa64mmfr1.vh=0 kvm-arm.mode=nvhe efi=noruntime console=tty0 ignore_loglevel cma=256M rdinit=/init");
++}
++
+ int board_late_init(void)
+ {
+ 	env_set_ulong("oriole_video_ret", (ulong)(long)oriole_video_ret);
+@@ -601,6 +660,7 @@ int board_late_init(void)
+ 	/* oriole_bits(920, readl(GS101_DSIM0 + 0x0c)); */
+ 	/* oriole_bits(1000, readl(GS101_DSIM0 + 0x1c)); */
+ 	oriole_dump_dsim();
++	raven_setup_ram_payload();
+ 	return 0;
+ }
+ 
