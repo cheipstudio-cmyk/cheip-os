@@ -976,9 +976,22 @@ pub fn timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
             let p = ui.global::<Phone>();
             p.set_modem_label((if ok { ms.operator.clone() } else { "Modem not available".to_string() }).into());
             let set = ui.global::<Settings>();
-            set.set_modem_operator(ms.operator.into());
+            set.set_modem_operator(ms.operator.clone().into());
             set.set_modem_signal(if ok { format!("{}%", ms.signal) } else { "--".into() }.into());
-            set.set_modem_state(ms.state.into());
+            set.set_modem_state(ms.state.clone().into());
+            set.set_modem_sim(if !ok {
+                String::new()
+            } else if ms.failed == "sim-missing" {
+                "No SIM card found".to_string()
+            } else if ms.lock == "sim-pin" || ms.lock == "sim-puk" {
+                format!("Locked ({})", ms.lock)
+            } else if !ms.sim.is_empty() {
+                "Ready".to_string()
+            } else {
+                "Detected".to_string()
+            }
+            .into());
+            set.set_modem_number(ms.own_number.clone().into());
             // SIM PIN or PUK: its screen comes first, once per start unless
             // a code was wrong (then it stays until the SIM is open or skipped)
             let g = ui.global::<crate::SimG>();

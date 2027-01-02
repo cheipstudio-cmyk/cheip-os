@@ -37,6 +37,7 @@ pub const CURATED: &[Curated] = &[
     Curated { pkg: "solanum", name: "Solanum", summary: "Focus timer", category: "Tools", desktop: "org.gnome.Solanum", about: "Work in short focused sessions with breaks in between, the Pomodoro way.", hidden: false },
     Curated { pkg: "gnome-mines", name: "Mines", summary: "Clear the field, mind the mines", category: "Games", desktop: "org.gnome.Mines", about: "The puzzle of the hidden mines, in small, medium and large fields.", hidden: true },
     Curated { pkg: "gnome-sound-recorder", name: "Sound Recorder", summary: "Record from the microphone", category: "Music", desktop: "org.gnome.SoundRecorder", about: "Records audio from the phone's microphone to an Ogg Opus file in your Music folder.", hidden: false },
+    Curated { pkg: "firefox", name: "Firefox", summary: "Mozilla Firefox web browser", category: "Internet", desktop: "firefox", about: "The Mozilla Firefox web browser. Heavy on memory and made for a desktop screen, offered as an installed app once added with apk.", hidden: true },
 ];
 
 pub fn shell_id(pkg: &str) -> String {

@@ -18,6 +18,9 @@ pub enum Key {
     Recents,
     /// A mouse button other than Back: wakes the screen, nothing while it is on
     Wake,
+    /// Hardware alert slider position, already converted to Sys.ringer:
+    /// 0 ring, 1 vibrate, 2 silent
+    Ringer(i32),
 }
 
 /// Power held right now (the keys sit on two input devices: the combo for a
@@ -55,6 +58,31 @@ pub fn mono_ms() -> u64 {
 
 pub fn touch_activity() {
     LAST_ACTIVITY.store(mono_secs(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The alert slider reports ABS_SND_PROFILE as 0 silent, 1 vibrate, 2 ring;
+/// the shell's Sys.ringer numbers them the other way round (0 ring, 1 vibrate,
+/// 2 silent).
+#[cfg(feature = "native")]
+fn slider_ringer(pos: i32) -> Option<i32> {
+    match pos {
+        0 => Some(2),
+        1 => Some(1),
+        2 => Some(0),
+        _ => None,
+    }
+}
+
+/// Position of the hardware alert slider at startup, if the phone has one.
+#[cfg(feature = "native")]
+pub fn alert_slider_ringer() -> Option<i32> {
+    crate::evdev_lite::enumerate().into_iter().find_map(|d| {
+        if d.has_abs(crate::evdev_lite::ABS_SND_PROFILE) {
+            d.abs_value(crate::evdev_lite::ABS_SND_PROFILE).and_then(slider_ringer)
+        } else {
+            None
+        }
+    })
 }
 
 /// Tracks multi-touch slots across an evdev stream to detect a 3-finger downward
@@ -147,10 +175,25 @@ fn mouse_button(kind: u16, code: u16, value: i32) -> Option<Key> {
 
 #[cfg(feature = "native")]
 pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
-    use crate::evdev_lite::{enumerate, EV_KEY, KEY_A, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
+    use crate::evdev_lite::{enumerate, ABS_SND_PROFILE, EV_ABS, EV_KEY, KEY_A, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
     touch_activity();
     let (mut home, mut back) = (false, false);
     for mut dev in enumerate() {
+        // Hardware alert slider: report profile changes as key events
+        if dev.has_abs(ABS_SND_PROFILE) {
+            let on_slider = on_key.clone();
+            let _ = std::thread::Builder::new().name("alert-slider".into()).spawn(move || loop {
+                let Ok(events) = dev.read_events() else { return };
+                for ev in events {
+                    if ev.kind == EV_ABS && ev.code == ABS_SND_PROFILE {
+                        if let Some(m) = slider_ringer(ev.value) {
+                            on_slider(Key::Ringer(m));
+                        }
+                    }
+                }
+            });
+            continue;
+        }
         // a keyboard's Home is a text key, not the phone's
         if !dev.has_key(KEY_A) {
             home |= dev.has_key(KEY_HOME) || dev.has_key(KEY_HOMEPAGE);
@@ -255,6 +298,15 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(_on_key: F) {}
 #[cfg(test)]
 mod tests {
     use super::{mouse_button, Key, ThreeFingerSwipe};
+
+    #[cfg(feature = "native")]
+    #[test]
+    fn alert_slider_maps_to_ringer_mode() {
+        assert_eq!(super::slider_ringer(0), Some(2));
+        assert_eq!(super::slider_ringer(1), Some(1));
+        assert_eq!(super::slider_ringer(2), Some(0));
+        assert_eq!(super::slider_ringer(3), None);
+    }
     const EV_SYN: u16 = 0x00;
     const EV_KEY: u16 = 0x01;
     const EV_ABS: u16 = 0x03;

@@ -659,6 +659,8 @@ fn pb(st: &State, k: &str, def: bool) -> bool {
 fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRow> {
     let mut v = vec![h("SIM")];
     let i = ui.global::<Icons>();
+    let sim_status = ui.global::<Settings>().get_modem_sim().to_string();
+    let number = ui.global::<Settings>().get_modem_number().to_string();
     let slots = sys::sim_slots().unwrap_or_default();
     if slots.len() >= 2 {
         // exactly one slot carries the ModemManager-exposed subscription: the
@@ -711,8 +713,26 @@ fn sim_rows(ui: &AppWindow, carrier: &str, signal: &str, state: &str) -> Vec<SRo
             }
         }
     } else {
-        v.push(val("", "Carrier", if carrier.is_empty() { "No SIM card found" } else { carrier }));
-        v.push(val("", "Signal", if signal.is_empty() { "No signal" } else { signal }));
+        let no_sim = sim_status.is_empty() || sim_status == "No SIM card found";
+        let carrier_text = if !carrier.is_empty() {
+            carrier.to_string()
+        } else if no_sim {
+            "No SIM card found".to_string()
+        } else if state == "searching" || state == "enabling" {
+            "Searching for network…".to_string()
+        } else if state == "registered" || state == "connected" {
+            "Registered".to_string()
+        } else if state.is_empty() {
+            "No SIM card found".to_string()
+        } else {
+            "Not registered".to_string()
+        };
+        v.push(val("", "Status", if sim_status.is_empty() { "No SIM card found" } else { &sim_status }));
+        v.push(val("", "Carrier", &carrier_text));
+        v.push(val("", "Signal", if signal.is_empty() || (signal == "0%" && carrier.is_empty()) { "No signal" } else { signal }));
+    }
+    if !number.is_empty() {
+        v.push(val("", "Number", &number));
     }
     v
 }
