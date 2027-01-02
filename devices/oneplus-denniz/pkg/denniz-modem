@@ -1,0 +1,106 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# OnePlus Nord 2 5G (oneplus-denniz): bring up the MT6893 MD1 modem at boot,
+# then serve its SIM1 AT/MUX channel on /dev/ttyp5 for ModemManager.
+set -u
+LOG=/var/log/cheip-denniz-modem.log
+exec >>"$LOG" 2>&1
+stamp() { date '+%Y-%m-%d %H:%M:%S'; }
+echo "[$(stamp)] starting"
+
+# The shell recognises mobile interfaces named rmnet*/wwan*. Give the DPMAIF
+# data netdev the standard wwan0 name so the status bar shows signal bars.
+if [ -d /sys/class/net/ccmnidp0 ] && [ ! -e /sys/class/net/wwan0 ]; then
+	ip link set dev ccmnidp0 down 2>/dev/null || true
+	ip link set dev ccmnidp0 name wwan0 2>/dev/null || true
+fi
+
+SYS=/sys/devices/platform/10209000.modem-platform
+SCP=/sys/devices/platform/10724000.scp-resource-hold
+BRINGUP=/usr/local/sbin/mt6893-modem-bringup
+BRIDGE=/usr/local/lib/mt6893-modem/modem_ttys.py
+READY=/run/denniz-modem-tty
+MUX=/run/denniz-modem-mux
+
+rm -f "$READY"
+
+i=0
+while [ ! -d "$SYS" ] || [ ! -d "$SCP" ]; do
+	i=$((i + 1))
+	if [ $i -gt 120 ]; then
+		echo "sysfs modem nodes did not appear"
+		exit 1
+	fi
+	sleep 0.5
+done
+
+boot_state() { sed -n 's/^state=\([^ ]*\).*/\1/p' "$SYS/md_boot" 2>/dev/null; }
+hs2_seen() { grep -q 'hs2_seen=1' "$SYS/handshake" 2>/dev/null; }
+
+if [ "$(boot_state)" = released ] && hs2_seen; then
+	echo "modem already released and HS2 seen"
+else
+	gen=$(date +%s)
+	if ! "$BRINGUP" up "$gen"; then
+		echo "modem bringup failed at up $gen"
+		"$BRINGUP" down >/dev/null 2>&1 || true
+		exit 1
+	fi
+	if ! "$BRINGUP" release; then
+		echo "modem release failed"
+		"$BRINGUP" down >/dev/null 2>&1 || true
+		exit 1
+	fi
+	i=0
+	while [ $i -lt 240 ]; do
+		hs2_seen && break
+		if [ "$(boot_state)" = failed ]; then
+			echo "modem boot failed"
+			exit 1
+		fi
+		i=$((i + 1))
+		sleep 0.5
+	done
+	if ! hs2_seen; then
+		echo "timeout waiting for HS2"
+		exit 1
+	fi
+	echo "modem HS2 seen (generation $gen)"
+fi
+
+if [ -e "$MUX" ]; then
+	basic=""
+else
+	basic="--enter-basic"
+fi
+trace=""
+[ -e /etc/mt6893-modem/trace ] && trace="--trace"
+python3 "$BRIDGE" $basic $trace --ready-file "$READY" --mux-marker "$MUX" &
+child=$!
+trap 'kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM INT
+
+i=0
+while [ ! -e "$READY" ] && kill -0 "$child" 2>/dev/null; do
+	i=$((i + 1))
+	if [ $i -gt 900 ]; then
+		break
+	fi
+	sleep 0.1
+done
+if [ ! -e "$READY" ]; then
+	echo "modem AT bridge did not become ready"
+	kill "$child" 2>/dev/null
+	wait "$child" 2>/dev/null
+	exit 1
+fi
+
+# udev tags ttyp5 for ModemManager only once the bridge is serving AT.
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --action=change /sys/class/tty/ttyp5 2>/dev/null || true
+echo "AT bridge ready on /dev/ttyp5"
+
+wait "$child"
+rc=$?
+echo "AT bridge exited rc=$rc"
+rm -f "$READY"
+exit "$rc"

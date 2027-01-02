@@ -1,0 +1,64 @@
+From: Cheip OS port <cheip@localhost>
+Subject: [PATCH] arm64: dts: mediatek: denniz: map the PMIC home key to volume up
+
+On the OnePlus Nord 2 5G the MT6359 PMIC HOMEKEY input is wired to the
+physical volume-up button. The stock vendor keypad driver reports its
+RESIN key as KEY_VOLUMEUP (mediatek,kpd-sw-rstkey = 0x73), but the
+mainline mtk-pmic-keys binding inherits KEY_HOME from the generic
+MT6893 dtsi, so volume-up acted as Home in Cheip OS. Override the
+home-key keycode to KEY_VOLUMEUP in the denniz board DTS.
+
+The physical volume-down button is not reported by the keypad matrix (the
+stock DTBO routes it as a GPIO key on PIO 155 / KPCOL1); add a gpio-keys
+button for it with the same active-low wiring.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt6893-oneplus-denniz.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6893-oneplus-denniz.dts
+@@ -13,6 +13,7 @@
+ #include <dt-bindings/power/mediatek,mt6893-power.h>
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
++#include <dt-bindings/input/input.h>
+ #include <dt-bindings/interrupt-controller/irq.h>
+ #include <dt-bindings/leds/common.h>
+ #include <dt-bindings/phy/phy.h>
+@@ -1314,3 +1315,39 @@
+ 		};
+ 	};
+ };
++
++/* The MT6359 PMIC HOMEKEY input is wired to the volume-up button on the
++ * Nord 2 (the stock vendor keypad driver reports its kpd-sw-rstkey as
++ * KEY_VOLUMEUP). Map it to KEY_VOLUMEUP so the shell's volume handling sees
++ * volume-up instead of Home.
++ */
++&{/pwrap@10026000/mt6359-pmic/keys/home-key} {
++	linux,keycodes = <KEY_VOLUMEUP>;
++};
++
++/* Volume down is a GPIO key on PIO 155 (KPCOL1), as in the stock DTBO
++ * (keypad,volume-down / volume_down_gpio_eint). The keypad matrix does not
++ * report it, so wire it as a normal gpio-keys button. */
++/ {
++	volume-keys {
++		compatible = "gpio-keys";
++		pinctrl-names = "default";
++		pinctrl-0 = <&volume_down_pins>;
++
++		key-volume-down {
++			label = "Volume Down";
++			gpios = <&pio 155 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_VOLUMEDOWN>;
++			debounce-interval = <15>;
++		};
++	};
++};
++
++&pio {
++	volume_down_pins: volume-down-pins {
++		pins {
++			pinmux = <0x9b00>; /* GPIO155 func 0 */
++			input-enable;
++		};
++	};
++};

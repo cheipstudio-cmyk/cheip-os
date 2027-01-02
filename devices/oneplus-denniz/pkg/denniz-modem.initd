@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-2.0-only
+# MT6893 MD1 modem bring-up and ModemManager AT bridge for oneplus-denniz.
+
+name="OnePlus Nord 2 modem"
+description="MT6893 modem bring-up and AT bridge for ModemManager"
+
+supervisor=supervise-daemon
+command="/usr/libexec/cheip/denniz-modem"
+respawn_delay=5
+respawn_max=3
+output_log="/var/log/cheip-denniz-modem.log"
+error_log="/var/log/cheip-denniz-modem.log"
+
+depend() {
+	need localmount
+	after udev dbus
+	before modemmanager cheip-shell
+}
+
+stop_post() {
+	rm -f /run/denniz-modem-tty
+	/usr/local/sbin/mt6893-modem-bringup down >/dev/null 2>&1 || true
+}

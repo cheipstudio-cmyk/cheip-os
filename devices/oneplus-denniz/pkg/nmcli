@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# OnePlus Nord 2 5G (oneplus-denniz): the kernel data path is DPMAIF
+# (ccmnidp0), not a ModemManager PPP/AT bearer. Keep the Cheip OS Mobile data
+# toggle working by driving the denniz-data helper, delegating everything
+# else to the real nmcli.
+REAL=/usr/bin/nmcli
+args="$*"
+
+case " $args " in
+	*" radio wwan on "*|*" radio wwan on ")
+		exec doas -n /usr/libexec/cheip/cheip-helper denniz-data start
+		;;
+	*" radio wwan off "*|*" radio wwan off ")
+		exec doas -n /usr/libexec/cheip/cheip-helper denniz-data stop
+		;;
+	*" connection up Mobile data "*|*" connection up id Mobile data "*|\
+	*" con up Mobile data "*|*" con up id Mobile data "*)
+		exec doas -n /usr/libexec/cheip/cheip-helper denniz-data start
+		;;
+esac
+
+exec "$REAL" "$@"

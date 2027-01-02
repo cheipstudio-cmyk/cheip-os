@@ -1,0 +1,4 @@
+# OnePlus Nord 2 5G (oneplus-denniz): the MT6893 SIM1 AT/MUX channel is
+# exposed by the denniz-modem bridge on the legacy pty slave ttyp5. ModemManager
+# ignores virtual ttys unless allowed, and only once the bridge is ready.
+SUBSYSTEM=="tty", KERNEL=="ttyp5", TEST=="/run/denniz-modem-tty", ENV{ID_MM_DEVICE_PROCESS}="1", ENV{ID_MM_CANDIDATE}="1", ENV{ID_MM_PORT_TYPE_AT_PRIMARY}="1"

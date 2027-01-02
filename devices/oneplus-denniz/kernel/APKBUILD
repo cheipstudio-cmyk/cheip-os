@@ -5,7 +5,7 @@
 maintainer="dehnda <dehnda@users.noreply.github.com>"
 pkgname=linux-postmarketos-mediatek-mt6893
 pkgver=7.3.3
-pkgrel=6
+pkgrel=8
 pkgdesc="Mainline Linux 7.3.3 for MT6893 (OnePlus Nord 2 5G)"
 arch="aarch64"
 _carch="arm64"
@@ -54,6 +54,8 @@ source="
 	0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
 	0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 	0022-mediatek-mt6893-add-denniz-modem-voice-and-mic.patch
+	0023-mediatek-mt6893-TFA9874-call-rate-and-modem-speech-mode.patch
+	0024-arm64-dts-mediatek-denniz-map-pmic-home-key-to-volume-up.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -112,4 +114,6 @@ d8f1affe10777bb81257e41dea99903d802cb2042525739df8effaa07dad2aa8fcae6ae4e35a3a45
 ee8e2c2a1323a9fedbabb1ddc0a19598256cf8b06c4738c75dd3b042ada4d541acf5a2722c044e90038e9c99830c69f225a700d88bb761443f4230042dffa53f  0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
 76e80125252d217cbda6eaeb0b32a911f09b710556e5ea5db3da0fb4f755d23de742ade7f264e0fab81f13531ca7d22a728d0e2eee8ac18302d100e92bf3c36b  0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 f7fabc613861cc823d27ca1913aa35fe35ebb8602f7c1f111f5f88b23c1acea40b918538935ae2f2df93608bbe0681f6b76f6cd329c0288aab6f782aa1c12474  0022-mediatek-mt6893-add-denniz-modem-voice-and-mic.patch
+c9107a401253ce9a1d7be6605bbdecbb95fffb9c9d1b144ed5257017735e6560e34df7326b5687de1567de92b5ca47b57b099616a14f70d94fe2586d3b24e1fa  0023-mediatek-mt6893-TFA9874-call-rate-and-modem-speech-mode.patch
+ec9711473b59026f8d9e6c11ee96fc6f80e81003fcddaeb5c1b7fe4a1d428c80bf464e679742e2174f9a22c3653f0d81976bfa9179510dca62682518598236b3  0024-arm64-dts-mediatek-denniz-map-pmic-home-key-to-volume-up.patch
 "

@@ -1,0 +1,255 @@
+From: Cheip OS port <cheip@localhost>
+Subject: [PATCH] mediatek: mt6893: TFA9874 call rate and modem speech mode
+
+Allow the TFA9874 speaker amps to follow the I2S3 playback rate so the
+8 kHz voice call runs with the right AUDFS (and media restores 48 kHz),
+program each amp's TDM slot from its tfa_channel DT property, and re-arm
+manual sound config on every playback (the chip clears MANSCONF when a
+stream tears down, leaving later playbacks silent until reset).
+
+Expose a write-only aud_msg sysfs attribute on the modem platform device
+that sends a 16-byte CCCI speech-control message on the PCM TX port
+(channel 5, queue 0), which the AP uses to send MSG_A2M_SET_SPH_MODE to
+the modem so its voice PCM2 downlink/uplink starts carrying call audio.
+Log the channel 4 ACK frames so the exchange is visible in dmesg.
+
+---
+--- a/sound/soc/codecs/tfa9872.c
++++ b/sound/soc/codecs/tfa9872.c
+@@ -8,6 +8,7 @@
+ #include <linux/bitfield.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
++#include <linux/property.h>
+ #include <linux/regmap.h>
+ #include <sound/soc.h>
+ 
+@@ -93,6 +94,11 @@
+ 	if (stream != SNDRV_PCM_STREAM_PLAYBACK)
+ 		return 0;
+ 
++	if (!mute)
++		snd_soc_component_update_bits(component, TFA987X_SYS_CTRL1,
++					      TFA987X_SYS_CTRL1_MANSCONF_MSK,
++					      TFA987X_SYS_CTRL1_MANSCONF_MSK);
++
+ 	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL0,
+ 						 TFA987X_SYS_CTRL0_AMPE_MSK, val);
+ 
+@@ -119,8 +125,54 @@
+ 	.endianness		= 1,
+ };
+ 
++static int tfa987x_hw_params(struct snd_pcm_substream *substream,
++			     struct snd_pcm_hw_params *params,
++			     struct snd_soc_dai *dai)
++{
++	struct snd_soc_component *component = dai->component;
++	unsigned int rate = params_rate(params);
++	unsigned int fs;
++
++	switch (rate) {
++	case 8000:  fs = 0; break;
++	case 11025: fs = 1; break;
++	case 12000: fs = 2; break;
++	case 16000: fs = 3; break;
++	case 22050: fs = 4; break;
++	case 24000: fs = 5; break;
++	case 32000: fs = 6; break;
++	case 44100: fs = 7; break;
++	case 48000: fs = 8; break;
++	default: return -EINVAL;
++	}
++
++	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL2,
++				      TFA987X_SYS_CTRL2_AUDFS_MSK, fs);
++	/* The chip clears manual sound config when a stream tears down. */
++	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL1,
++				      TFA987X_SYS_CTRL1_MANSCONF_MSK,
++				      TFA987X_SYS_CTRL1_MANSCONF_MSK);
++	return 0;
++}
++
++static int tfa987x_hw_free(struct snd_pcm_substream *substream,
++			   struct snd_soc_dai *dai)
++{
++	struct snd_soc_component *component = dai->component;
++
++	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
++		return 0;
++
++	/* Back to the 48 kHz default once the voice call stream closes. */
++	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL2,
++				      TFA987X_SYS_CTRL2_AUDFS_MSK, 8);
++	return 0;
++}
++
+ static const struct snd_soc_dai_ops tfa987x_dai_ops = {
+ 	.mute_stream = tfa987x_digital_mute,
++	.hw_params = tfa987x_hw_params,
++	.hw_free = tfa987x_hw_free,
+ };
+ 
+ static struct snd_soc_dai_driver tfa987x_dai = {
+@@ -128,8 +180,10 @@
+ 	.playback = {
+ 		.stream_name	= "HiFi Playback",
+ 		.formats	= SNDRV_PCM_FMTBIT_S16_LE,
+-		.rates		= SNDRV_PCM_RATE_48000,
+-		.rate_min	= 48000,
++		.rates		= SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_16000 |
++				  SNDRV_PCM_RATE_32000 | SNDRV_PCM_RATE_44100 |
++				  SNDRV_PCM_RATE_48000,
++		.rate_min	= 8000,
+ 		.rate_max	= 48000,
+ 		.channels_min	= 1,
+ 		.channels_max	= 2,
+@@ -220,6 +274,7 @@
+ 	struct device *dev = &i2c->dev;
+ 	struct regmap *rmap;
+ 	unsigned int rev;
++	u32 channel = 0;
+ 	int ret;
+ 
+ 	rmap = devm_regmap_init_i2c(i2c, &tfa987x_regmap_config);
+@@ -276,9 +331,12 @@
+ 				 TFA987X_TDM_CFG3_CSE_MSK |
+ 				 TFA987X_TDM_CFG3_VSE_MSK,
+ 				 TFA987X_TDM_CFG3_SPKE_MSK);
++	ret = device_property_read_u32(dev, "tfa_channel", &channel);
++	if (ret || channel > 1)
++		channel = 0;
+ 	regmap_update_bits(rmap, TFA987X_TDM_CFG6,
+ 				 TFA987X_TDM_CFG6_SPKS_MSK,
+-				 FIELD_PREP(TFA987X_TDM_CFG6_SPKS_MSK, 0));
++				 FIELD_PREP(TFA987X_TDM_CFG6_SPKS_MSK, channel));
+ 
+ 	if ((rev & 0xff) == 0x72)
+ 		regmap_update_bits(rmap, TFA987X_MODE1_DET1,
+--- a/drivers/misc/mediatek/ccci/ccci-ccif.c
++++ b/drivers/misc/mediatek/ccci/ccci-ccif.c
+@@ -28,7 +28,7 @@
+ 	struct mutex tx_lock;
+ 	bool tx_active;
+ 	u16 tx_sequence;
+-	u16 service_sequence[4];
++	u16 service_sequence[5];
+ 	int tx_error;
+ 	struct ccci_ccif_rx *rx;
+ 	struct ccci_ccif_controller *control;
+@@ -600,6 +600,27 @@
+  * here exactly as the same-board char port does for a raw byte write, so
+  * userspace owns only the 0710 stream and never the CCCI header.
+  */
++/* Speech control message on the same-board CCCI_PCM_TX port (channel 5). */
++int ccci_ccif_aud_send(struct ccci_ccif *ccif, u32 message, bool hs2_seen)
++{
++	u8 *copy;
++	int ret;
++
++	if (!ccif)
++		return -EINVAL;
++	copy = kmalloc(CCCI_CCIF_HEADER, GFP_KERNEL);
++	if (!copy)
++		return -ENOMEM;
++	put_unaligned_le32(0xFFFFFFFF, copy);
++	put_unaligned_le32(message, copy + 4);
++	put_unaligned_le32(0, copy + 8);
++	put_unaligned_le32(0, copy + 12);
++	ret = ccif_transmit(ccif, copy, CCCI_CCIF_HEADER, CCCI_CCIF_AUD_CHANNEL,
++			    CCCI_CCIF_AUD_QUEUE, 4, hs2_seen);
++	kfree_sensitive(copy);
++	return ret;
++}
++
+ int ccci_ccif_at_send(struct ccci_ccif *ccif, const void *payload, u32 size,
+ 		      bool hs2_seen)
+ {
+--- a/drivers/misc/mediatek/ccci/ccci-ccif.h
++++ b/drivers/misc/mediatek/ccci/ccci-ccif.h
+@@ -56,6 +56,13 @@
+ int ccci_ccif_at_send(struct ccci_ccif *ccif, const void *payload, u32 size,
+ 		      bool hs2_seen);
+ /*
++ * MediaTek modem speech control: 16-byte CCCI header on CCCI_PCM_TX
++ * (channel 5, queue 0), data[0]=CCCI magic, data[1]=message.
++ */
++#define CCCI_CCIF_AUD_CHANNEL	5
++#define CCCI_CCIF_AUD_QUEUE	0
++int ccci_ccif_aud_send(struct ccci_ccif *ccif, u32 message, bool hs2_seen);
++/*
+  * CCMNI data payload only; builds the same-board net header for channel 22 on
+  * the queue the MD selected for this port. Same admission rules as the
+  * service sender. Channel 22 is not this board's data transport -- see
+@@ -127,6 +134,12 @@
+ {
+ 	return -EOPNOTSUPP;
+ }
++static inline int ccci_ccif_aud_send(struct ccci_ccif *ccif, u32 message,
++				     bool hs2_seen)
++{
++	return -EOPNOTSUPP;
++}
++
+ static inline int ccci_ccif_net_send(struct ccci_ccif *ccif, u32 index,
+ 				     const void *payload, u32 size)
+ {
+--- a/drivers/misc/mediatek/ccci/ccci-md-platform.c
++++ b/drivers/misc/mediatek/ccci/ccci-md-platform.c
+@@ -909,6 +909,24 @@
+ }
+ static DEVICE_ATTR_RW(md_net);
+ 
++/* Send one 16-byte speech-control message to the modem (CCCI channel 5). */
++static ssize_t aud_msg_store(struct device *dev, struct device_attribute *attr,
++			     const char *buf, size_t count)
++{
++	struct ccci_md_platform *md = dev_get_drvdata(dev);
++	u32 message;
++	int ret;
++
++	ret = kstrtou32(buf, 0, &message);
++	if (ret)
++		return ret;
++	mutex_lock(&md->lock);
++	ret = ccci_ccif_aud_send(md->ccif, message, true);
++	mutex_unlock(&md->lock);
++	return ret ? ret : count;
++}
++static DEVICE_ATTR_WO(aud_msg);
++
+ /*
+  * Printable text of the MD debug region, newest tail first. Binary record
+  * fields are dropped rather than hex-dumped so the log stays readable; the
+@@ -1095,6 +1113,7 @@
+ 	&dev_attr_lk_regions.attr, &dev_attr_smem_users.attr,
+ 	&dev_attr_smem_cache.attr, &dev_attr_smem_clear.attr,
+ 	&dev_attr_runtime_mask.attr, &dev_attr_md_at.attr, &dev_attr_md_net.attr,
++	&dev_attr_aud_msg.attr,
+ 	&dev_attr_md_dbg.attr, &dev_attr_md_dfd_info.attr, NULL,
+ };
+ 
+--- a/drivers/misc/mediatek/ccci/ccci-port-dispatch.c
++++ b/drivers/misc/mediatek/ccci/ccci-port-dispatch.c
+@@ -38,6 +38,8 @@
+ /* Same-board CCMNI1 data channels. */
+ #define CCCI_NET_RX	20
+ #define CCCI_NET_TX	22
++/* Modem voice control/ACK channel (PCM RX, the speech-mode ACK lands here). */
++#define CCCI_PCM_RX	4
+ /* Highest defined MD channel id in the same-board enum (CCCI_MAX_CH_NUM). */
+ #define CCCI_PORT_MAX	258
+ 
+@@ -267,6 +269,12 @@
+ 		/* Data frames go to the netdev; nothing is answered on this path. */
+ 		dispatch_observe(dispatch, event);
+ 		ret = dispatch->net ? ccci_md_net_receive(dispatch->net, event) : 0;
++	} else if (dispatch->state == DISPATCH_HS2 && header.channel == CCCI_PCM_RX) {
++		dev_info_ratelimited(dispatch->dev,
++				     "PCM RX: data0=0x%08x data1=0x%08x seq=%u\n",
++				     header.data[0], header.data[1],
++				     header.sequence);
++		dispatch_observe(dispatch, event);
+ 	} else if (dispatch->state == DISPATCH_HS2 && header.channel < CCCI_PORT_MAX) {
+ 		/*
+ 		 * Any other defined MD port opened after HS2. Observe the channel

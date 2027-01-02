@@ -1,0 +1,8 @@
+#!/bin/sh
+# Enable the MT6893 modem bring-up service at boot.
+if command -v rc-update >/dev/null 2>&1; then
+	rc-update add denniz-modem default >/dev/null 2>&1 || true
+else
+	mkdir -p /etc/runlevels/default
+	ln -sf /etc/init.d/denniz-modem /etc/runlevels/default/denniz-modem
+fi

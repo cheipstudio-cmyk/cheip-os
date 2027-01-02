@@ -19,5 +19,25 @@ LOG=/var/log/cheip-denniz-audio.log
 	amixer -c 0 cset name='I2S3_CH1 PCM_2_CAP_CH1' off
 	amixer -c 0 cset name='I2S3_CH2 PCM_2_CAP_CH1' off
 	amixer -c 0 cset name='I2S3_CH2 PCM_2_CAP_CH2' off
+	# Codec capture defaults for the voice/recording path: the kernel's
+	# late_probe wrote ENUM controls through the integer field, which left
+	# ADC_L_Mux at Idle and PGA_L_Mux at None (silent microphone).
+	amixer -c 0 cset name='ADC_L_Mux' 2
+	amixer -c 0 cset name='PGA_L_Mux' 1
+	amixer -c 0 cset name='MISO0_MUX' 0
+	amixer -c 0 cset name='MISO1_MUX' 0
+	amixer -c 0 cset name='UL_SRC_MUX' 0
+	amixer -c 0 cset name='ADDA_UL_Mux' 0
+	amixer -c 0 cset name='AIF Out Mux' 0
+	amixer -c 0 cset name='UL1_CH1 ADDA_UL_CH1' on
+	amixer -c 0 cset name='UL1_CH2 ADDA_UL_CH2' on
+	amixer -c 0 cset name='PGA1 Volume' 3
+	# The softvol "Master Playback Volume" in 50-denniz.conf only exists after
+	# the PCM is opened once. Create it at boot so the shell's volume keys and
+	# sliders find it immediately.
+	if ! amixer -M -c 0 sget Master >/dev/null 2>&1; then
+		head -c 9600 /dev/zero | aplay -q -t raw -f S16_LE -c 2 -r 48000 2>/dev/null || true
+	fi
+	amixer -q -M -c 0 sset Master 60% 2>/dev/null || true
 } > "$LOG" 2>&1
 exit 0

@@ -1,0 +1,18 @@
+[connection]
+id=Mobile data
+uuid=c805a82b-588b-4d89-a2b7-11589067f8bb
+type=gsm
+autoconnect=false
+
+[gsm]
+apn=web
+auto-config=no
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=default
+method=auto
+
+[proxy]

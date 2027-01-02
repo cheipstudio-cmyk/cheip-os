@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# OnePlus Nord 2 5G (oneplus-denniz): tell the MediaTek modem that a voice
+# call is starting. The modem only feeds its PCM2 voice stream (downlink and
+# uplink) after the AP sends MSG_A2M_SET_SPH_MODE; call routing and the TFA9874
+# amplifiers are handled by cheip-shell's voice module.
+set -u
+
+SYS=/sys/devices/platform/10209000.modem-platform
+
+case "${1:-}" in
+	on)
+		# MSG_A2M_SET_SPH_MODE, speech mode normal (handset).
+		[ -w "$SYS/aud_msg" ] || exit 1
+		printf '0x2f200000\n' > "$SYS/aud_msg"
+		;;
+	off)
+		# The call teardown stops the modem voice path on its own.
+		;;
+	*)
+		echo "usage: denniz-voice on|off" >&2
+		exit 2
+		;;
+esac
