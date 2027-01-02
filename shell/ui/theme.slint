@@ -78,6 +78,19 @@ export global Theme {
     in property <bool> lite: false;
     // Settings > Accessibility > Reduce animations: 0.5, every one in half the time
     in-out property <float> pace: 1;
+    // The language is written right to left (Kurdish): pages are mirrored, the
+    // first thing on the right. A page or a bar is turned with
+    // `transform-scale-x: Theme.mx`; the renderer turns its texts, pictures and
+    // icons back so they can be read. What has a fixed order whatever the
+    // language (a keypad, a clock face) is turned a second time with the same
+    // line, and so is a text field: its cursor goes where the finger is.
+    // Not with the CPU renderer, which cannot turn anything
+    in property <bool> rtl: false;
+    out property <bool> mirror: root.rtl && !root.lite;
+    out property <float> mx: root.mirror ? -1 : 1;
+    // around a number inside a sentence written right to left: without it
+    // "+39 02 1234" is shown with its groups in the opposite order
+    out property <string> ltr: root.rtl ? "\u{200e}" : "";
     // No blurred shadows: femtovg blurs them in extra passes every frame, too slow on the Adreno 305
     in-out property <bool> flat: false;
     // Lite (phone, software drawing): shorter animations, never none

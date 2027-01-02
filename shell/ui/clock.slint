@@ -64,6 +64,8 @@ component AlarmCard inherits Rectangle {
 
 // Selettore orario M3: quadrante con due anelli (24 ore) poi minuti
 export component TimePicker inherits Rectangle {
+    // on a mirrored page: a clock face keeps its order
+    transform-scale-x: Theme.mx;
     in-out property <int> hour: 7;
     in-out property <int> minute: 0;
     in-out property <bool> picking-min: false;
@@ -211,6 +213,7 @@ component ClockTab inherits Rectangle {
     property <length> d: root.land ? min(root.fw - 60px, root.height - 140px, 190px) : min(root.width - 140px, 190px);
     property <length> fy: root.land ? max(8px, (root.height - root.d - 92px) / 2) : 8px;
     face := Rectangle {
+        transform-scale-x: Theme.mx;
         x: root.fx + (root.fw - root.d) / 2; y: root.fy; width: root.d; height: root.d;
         Path {
             width: root.d; height: root.d;
@@ -322,9 +325,11 @@ component TimerTab inherits Rectangle {
     // Inserimento
     if Clock.timer-state == 0: Rectangle {
         HorizontalLayout {
+            // hours first, from the left, in every language
+            transform-scale-x: Theme.mx;
             x: 0; width: root.half;
             y: root.land ? (root.height - 80px) / 2 - (Clock.timer-input != "" ? 40px : 0px) : 24px; height: 80px; alignment: center; spacing: 6px;
-            for part[i] in ["h", "m", "s"]: HorizontalLayout {
+            for part[i] in [@tr("hours" => "h"), @tr("minutes" => "m"), @tr("seconds" => "s")]: HorizontalLayout {
                 spacing: 2px;
                 Text {
                     property <int> v: i == 0 ? floor(Clock.timer-input.to-float() / 10000) : (i == 1 ? mod(floor(Clock.timer-input.to-float() / 100), 100) : mod(Clock.timer-input.to-float(), 100));
@@ -336,6 +341,7 @@ component TimerTab inherits Rectangle {
             }
         }
         GridLayout {
+            transform-scale-x: Theme.mx;
             x: root.land ? root.half + 8px : 32px; y: root.land ? 8px : 124px;
             width: root.land ? root.half - 32px : parent.width - 64px;
             height: root.land ? root.height - 16px : min(parent.height - 260px, 340px);
@@ -393,6 +399,7 @@ component StopwatchTab inherits Rectangle {
     property <length> half: root.land ? root.width / 2 : root.width;
     property <length> ring: root.land ? min(root.height - 24px, root.half - 32px, 290px) : min(root.width - 64px, 290px);
     Rectangle {
+        transform-scale-x: Theme.mx;
         x: (root.half - root.ring) / 2; y: root.land ? (root.height - root.ring) / 2 : 20px; width: root.ring; height: root.ring;
         Rectangle { border-radius: root.ring / 2; background: Theme.container-high; }
         // pallino che segna i secondi

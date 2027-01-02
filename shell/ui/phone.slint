@@ -244,7 +244,7 @@ export component PhoneApp inherits Rectangle {
                 Text { text: Phone.matches[0].name; color: Theme.on-secondary-container; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
                 Text {
                     text: (Phone.matches[0].numbers.length > 1 ? ContactLabel.text(Phone.matches[0].label) + "  " : "")
-                        + Phone.matches[0].number + (Phone.matches.length > 1 ? "  ·  " + (Phone.matches.length - 1) + @tr(" more") : "");
+                        + Theme.ltr + Phone.matches[0].number + Theme.ltr + (Phone.matches.length > 1 ? "  ·  " + (Phone.matches.length - 1) + @tr(" more") : "");
                     color: Theme.on-secondary-container.with-alpha(0.75); font-family: Theme.body; font-size: 12px; overflow: elide;
                 }
             }
@@ -256,7 +256,8 @@ export component PhoneApp inherits Rectangle {
             {d: "7", l: "PQRS"}, {d: "8", l: "TUV"}, {d: "9", l: "WXYZ"},
             {d: "*", l: ""}, {d: "0", l: "+"}, {d: "#", l: ""}
         ]: Key {
-            x: kp.kx0 + mod(i, 3) * (kp.key-w + kp.gap);
+            // 1 2 3 from the left in every language, also on a mirrored page
+            x: kp.kx0 + (Theme.mirror ? 2 - mod(i, 3) : mod(i, 3)) * (kp.key-w + kp.gap);
             y: (root.land ? max(4px, (kp.height - 4 * kp.key-h - 3 * kp.gap) / 2) : kp.disp-h + 12px + kp.match-h) + floor(i / 3) * (kp.key-h + kp.gap);
             width: kp.key-w; height: kp.key-h;
             digit: k.d; letters: k.l;
@@ -393,7 +394,7 @@ export component PhoneApp inherits Rectangle {
             x: 24px; y: 154px; width: sh.width - 48px; horizontal-alignment: center; overflow: elide;
             // with several numbers: the one Call and Message use
             text: !root.sheet-known ? @tr("Not in your contacts")
-                : root.sheet-many ? ContactLabel.text(root.sheet.label) + "  ·  " + root.sheet.number
+                : root.sheet-many ? ContactLabel.text(root.sheet.label) + "  ·  " + Theme.ltr + root.sheet.number + Theme.ltr
                 : root.sheet.number;
             color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px;
         }

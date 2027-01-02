@@ -154,7 +154,7 @@ fn days_label(mask: u8) -> String {
         0x7f => crate::i18n::tr("Every day"),
         0x1f => crate::i18n::tr("Weekdays"),
         0x60 => crate::i18n::tr("Weekends"),
-        m => (0..7).filter(|i| m & (1 << i) != 0).map(|i| crate::i18n::tr(crate::calendar::WEEKDAYS[i]).chars().take(3).collect::<String>()).collect::<Vec<_>>().join(", "),
+        m => (0..7).filter(|i| m & (1 << i) != 0).map(|i| crate::calendar::short_day(i)).collect::<Vec<_>>().join(", "),
     }
 }
 
@@ -197,11 +197,9 @@ pub fn next_due(alarms: &[Alarm]) -> Option<i64> {
 fn until(t: NaiveDateTime, now: NaiveDateTime) -> String {
     let mins = (t - now).num_minutes() + 1;
     let (h, m) = (mins / 60, mins % 60);
-    match (h, m) {
-        (0, m) => format!("{} {m} min", crate::i18n::tr("In")),
-        (h, 0) => format!("{} {h} h", crate::i18n::tr("In")),
-        (h, m) => format!("{} {h} h {m} min", crate::i18n::tr("In")),
-    }
+    let t = crate::i18n::hours(h, m);
+    // a language that has only the word keeps using it
+    if crate::i18n::tr("In %1") == "In %1" { format!("{} {t}", crate::i18n::tr("In")) } else { crate::i18n::trf("In %1", &[&t]) }
 }
 
 pub fn push_alarms(ui: &AppWindow, alarms: &[Alarm]) {
@@ -229,7 +227,7 @@ pub fn push_alarms(ui: &AppWindow, alarms: &[Alarm]) {
             if t.date() == now.date() {
                 format!("{:02}:{:02}", t.hour(), t.minute())
             } else {
-                format!("{} {:02}:{:02}", crate::i18n::tr(crate::calendar::WEEKDAYS[wd]).chars().take(3).collect::<String>(), t.hour(), t.minute())
+                format!("{} {:02}:{:02}", crate::calendar::short_day(wd), t.hour(), t.minute())
             }
         })
         .unwrap_or_default()
@@ -309,10 +307,10 @@ pub fn push_cities(ui: &AppWindow, cities: &[String]) {
             let day = if t.date() > local.naive_local().date() { "Tomorrow" } else if t.date() < local.naive_local().date() { "Yesterday" } else { "Today" };
             let hours = diff as f32 / 60.0;
             let d = if diff == 0 {
-                format!("{day}, same time")
+                crate::i18n::trf("%1, same time", &[&crate::i18n::tr(day)])
             } else {
                 let h = if hours.fract() == 0.0 { format!("{}", hours.abs() as i32) } else { format!("{:.1}", hours.abs()) };
-                format!("{day}, {h} h {}", if diff > 0 { "ahead" } else { "behind" })
+                crate::i18n::trf(if diff > 0 { "%1, %2 h ahead" } else { "%1, %2 h behind" }, &[&crate::i18n::tr(day), &h])
             };
             CityRow { city: (*n).into(), time: format!("{:02}:{:02}", t.hour(), t.minute()).into(), diff: d.into(), night: !(7..19).contains(&t.hour()), home: false }
         })
@@ -321,7 +319,7 @@ pub fn push_cities(ui: &AppWindow, cities: &[String]) {
     // with the time zone), then the cities added, without a copy of it
     let home = ui.global::<Clock>().get_local_city();
     let lt = local.naive_local();
-    let mut all = vec![CityRow { city: home.clone(), time: format!("{:02}:{:02}", lt.hour(), lt.minute()).into(), diff: "Your time zone".into(), night: !(7..19).contains(&lt.hour()), home: true }];
+    let mut all = vec![CityRow { city: home.clone(), time: format!("{:02}:{:02}", lt.hour(), lt.minute()).into(), diff: crate::i18n::tr("Your time zone").into(), night: !(7..19).contains(&lt.hour()), home: true }];
     all.extend(rows.into_iter().filter(|r| r.city != home));
     ui.global::<Clock>().set_cities(model(all));
 }

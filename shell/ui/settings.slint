@@ -512,7 +512,7 @@ export component SettingsApp inherits Rectangle {
                     MainRow { current: root.wide && root.entry == "apps"; first: true; icon: Icons.apps; hue: 1; label: @tr("Apps"); detail: @tr("Recent apps, all apps, Android"); clicked => { root.entry = "apps"; Settings.open-page("apps"); } }
                     MainRow { current: root.wide && root.entry == "notifications"; icon: Icons.bell-f; hue: 1; label: @tr("Notifications"); detail: @tr("Do Not Disturb"); clicked => { root.entry = "notifications"; Settings.open-page("notifications"); } }
                     MainRow { current: root.wide && root.entry == "battery"; icon: Icons.battery-f; hue: 1; label: @tr("Battery"); detail: !Sys.has-battery ? @tr("Level not available") : Sys.battery + "%" + (Sys.charging-now ? @tr(" · Charging") : ""); clicked => { root.entry = "battery"; Settings.open-page("battery"); } }
-                    MainRow { current: root.wide && root.entry == "storage"; last: true; icon: Icons.storage; hue: 1; label: @tr("Storage"); detail: Settings.storage-used + @tr(" used of ") + Settings.storage-total; clicked => { root.entry = "storage"; Settings.open-page("storage"); } }
+                    MainRow { current: root.wide && root.entry == "storage"; last: true; icon: Icons.storage; hue: 1; label: @tr("Storage"); detail: Theme.ltr + Settings.storage-used + Theme.ltr + @tr(" used of ") + Theme.ltr + Settings.storage-total + Theme.ltr; clicked => { root.entry = "storage"; Settings.open-page("storage"); } }
                     Rectangle { height: 14px; }
                     MainRow { current: root.wide && root.entry == "sound"; first: true; icon: Sys.ringer == 0 ? Icons.speaker-f : (Sys.ringer == 1 ? Icons.vibrate-f : Icons.bell-off-f); hue: 2; label: @tr("Sound & vibration"); detail: (Sys.ringer == 0 ? @tr("Ring") : (Sys.ringer == 1 ? @tr("Vibrate") : @tr("Silent"))) + @tr(" · Volume ") + round(Sys.volume * 100) + "%"; clicked => { root.entry = "sound"; Settings.open-page("sound"); } }
                     MainRow { current: root.wide && root.entry == "display"; icon: Icons.brightness; hue: 2; label: @tr("Display & touch"); detail: @tr("Brightness, navigation, screen timeout"); clicked => { root.entry = "display"; Settings.open-page("display"); } }
@@ -822,7 +822,7 @@ export component SettingsApp inherits Rectangle {
             Text { x: 20px; y: 16px; text: @tr("Turn on automatically"); color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
             Text {
                 x: 20px; y: 40px; width: parent.width - 40px;
-                text: Sys.saver-auto == 0 ? @tr("Never") : @tr("At ") + Sys.saver-auto + @tr("%, off again on the charger");
+                text: Sys.saver-auto == 0 ? @tr("Never") : @tr("At ") + Theme.ltr + Sys.saver-auto + @tr("%, off again on the charger");
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
             }
             Slider {
@@ -837,7 +837,7 @@ export component SettingsApp inherits Rectangle {
             Text { x: 20px; y: 16px; text: @tr("Low battery warning"); color: Theme.on-surface; font-family: Theme.body; font-size: 17px; }
             Text {
                 x: 20px; y: 40px; width: parent.width - 40px;
-                text: @tr("A notification at ") + Sys.low-warn + "%";
+                text: @tr("A notification at ") + Theme.ltr + Sys.low-warn + "%" + Theme.ltr;
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; overflow: elide;
             }
             Slider {
@@ -904,7 +904,7 @@ export component SettingsApp inherits Rectangle {
             }
             Text {
                 x: 26px; y: 74px; width: sg.width - 52px; overflow: elide;
-                text: @tr("used of ") + Settings.storage-total + (Settings.storage-free != "" ? "  ·  " + Settings.storage-free : "");
+                text: @tr("used of ") + Theme.ltr + Settings.storage-total + Theme.ltr + (Settings.storage-free != "" ? "  ·  " + Settings.storage-free : "");
                 color: Theme.on-surface-variant; font-family: Theme.body; font-size: 15px;
             }
             if !Settings.storage-busy: RoundButton {
@@ -1021,7 +1021,7 @@ export component SettingsApp inherits Rectangle {
             }
             if Settings.info-glyph != "": Icon { x: (parent.width - 44px) / 2; y: 30px; d: Settings.info-glyph; size: 44px; tint: Theme.on-primary-container; }
             Text { y: 108px; width: parent.width; text: Settings.info-name; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 26px; horizontal-alignment: center; }
-            Text { y: 142px; width: parent.width; text: Settings.info-kind; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; }
+            Text { y: 142px; width: parent.width; text: Settings.info-kind == "Linux app" ? @tr("Linux app") : Settings.info-android ? @tr("Android app") : @tr("System app"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; }
         }
         HorizontalLayout {
             alignment: center; spacing: 10px; height: 64px; padding-bottom: 14px;
@@ -1280,6 +1280,7 @@ export component SettingsApp inherits Rectangle {
     }
     // Lock screen: the current PIN or pattern first, then the new one twice
     LockAuth {
+        transform-scale-x: Theme.mx;
         width: root.width; height: root.height;
         kind: Sys.lock-type; set-mode: false;
         shown <=> Settings.lock-verify;
@@ -1287,6 +1288,8 @@ export component SettingsApp inherits Rectangle {
     }
     LockAuth {
         width: root.width; height: root.height;
+        // the pad and the pattern as on the lock screen, which is not mirrored
+        transform-scale-x: Theme.mx;
         kind: Settings.lock-setup; set-mode: true;
         shown <=> Settings.lock-setup-open;
         done(code) => { Settings.lock-set(self.kind, code); Settings.lock-setup-open = false; }

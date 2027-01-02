@@ -1,0 +1,92 @@
+%1 h
+%1 s
+Copying %1
+Moving %1
+Deleting %1
+The modem on this phone is not active yet. Texts will arrive once it is.
+Missed call notifications
+New messages in the shade and on the lock screen
+Lite mode
+No ads or trackers, pages open faster
+Faster scrolling (GPU)
+Pages drawn by the graphics chip. If pages look wrong, turn it off
+Faster pages
+Pages drawn at half the resolution: much less work for the processor, softer text
+Clear history
+Forget every visited page
+Show hidden files
+System files, to look at only: they can't be deleted or changed
+Update notifications
+Tell me when apps can be updated
+Check for updates
+Android, Linux and System apps
+While charging at night, the screen stays on with a dim clock
+Reset best score
+Reset best height
+Temperature
+Celsius
+Fahrenheit
+Event reminders
+A notification before each event
+Reminder for new events
+Add a calendar by its link, or import an .ics file
+How long an alarm waits before ringing again
+10 minutes
+15 minutes
+Signature
+Adds "Sent from Cheip OS" under what you write
+Check for new mail
+A notification when mail arrives. It uses a little battery and data
+Every 15 minutes
+Every hour
+Messages to load
+More takes longer to open a folder
+Removes the account and its password from this device
+Level
+A line over the picture that turns with the phone and lights up when it is straight
+Grid
+Lines at the thirds of the picture
+For new messages in chats that are not muted
+Removes the account from this device
+Sort notes by
+Pinned notes always stay first
+Last changed
+Look for new songs
+Music, Downloads and Documents
+Voice guidance
+Each turn said out loud while you are guided
+Way of travel
+What Directions uses first
+Car
+On foot
+Bike
+Map colours
+Like the system
+Delete the saved map
+Take photos and videos
+Record sound
+Wi-Fi and mobile data
+Show in the shade and on the lock screen
+Charged
+Full in about %1
+About %1 left
+Estimating, it takes a few minutes
+Dynamic (%1 to %2 fps)
+Display size: %1
+Notifications on the lock screen
+Press power twice to open
+Night Light turns on
+Choose
+No Android apps installed
+No Linux apps installed
+A change counts the next time the app starts
+Drafts
+Spam
+Trash
+Archive
+Outlook and Hotmail: Microsoft turned off sign-in with a password. Not supported yet
+Gmail: use an app password, not your Google password. Make one at myaccount.google.com/apppasswords (2-Step Verification must be on)
+iCloud: use an app-specific password from account.apple.com
+Yahoo: use an app password from Account security
+Proton Mail works only through Proton Bridge, not supported
+%1 access

@@ -126,9 +126,9 @@ fn tick() {
 fn dur(secs: u64) -> String {
     let (h, m) = (secs / 3600, secs % 3600 / 60);
     if h > 0 {
-        format!("{h} h {m} min")
+        crate::i18n::trf("%1 h %2 min", &[&h.to_string(), &m.to_string()])
     } else {
-        format!("{m} min")
+        crate::i18n::trf("%1 min", &[&m.to_string()])
     }
 }
 

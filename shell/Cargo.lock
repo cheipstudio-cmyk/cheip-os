@@ -773,6 +773,7 @@ dependencies = [
  "gstreamer-video",
  "i-slint-backend-linuxkms",
  "i-slint-core",
+ "i-slint-renderer-skia",
  "image",
  "libc",
  "lofty",
