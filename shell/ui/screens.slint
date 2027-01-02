@@ -33,7 +33,7 @@ export component NotifCard inherits Rectangle {
     property <length> dx: 0px;
     property <bool> gone: false;
     property <bool> expanded: false;
-    property <bool> sliding: false;
+    out property <bool> sliding: false;
     // a quick flick counts too: speed of the last move
     property <length> last-x;
     property <duration> last-t;
@@ -953,6 +953,27 @@ export component HomeScreen inherits Rectangle {
             root.pan-dx = (d > 0 && root.page == 0) || (d < 0 && root.page >= root.pages - 1) ? d * 0.25 : d;
         }
     }
+    // a swipe down anywhere on the home pulls the notification shade, like
+    // from the top edge. true: this drag is a pull, nothing else moves
+    property <bool> pulling: false;
+    function pull-follow(dx: length, dy: length) -> bool {
+        if (!root.pulling && dy > 12px && dy > abs(dx) && !root.panning && root.drag-index < 0 && root.menu-index < 0
+            && !Shell.edit-mode && !Shell.searching && !Shell.controls-open && !DetoxG.active) { root.pulling = true; }
+        if (root.pulling) {
+            // Lite: no finger-following, as on the top edge
+            if (Theme.lite) { if (dy > 50px) { Shell.controls-open = true; } }
+            else { Shell.controls-drag = max(0px, dy - 12px); }
+        }
+        return root.pulling;
+    }
+    // the finger left: the shade opens, or goes back up
+    function pull-finish(up: bool) -> bool {
+        if (!root.pulling) { return false; }
+        if (up && Shell.controls-drag > 56px) { Shell.controls-open = true; }
+        Shell.controls-drag = 0px;
+        root.pulling = false;
+        return true;
+    }
     // the finger left: the page it was dragged towards, or back
     function pan-finish() -> bool {
         if (!root.panning) { return false; }
@@ -1016,12 +1037,19 @@ export component HomeScreen inherits Rectangle {
 
     // Long press anywhere empty: edit the home (apps, widgets, dock)
     bg-touch := TouchArea {
-        y: 40px; height: root.dock-y - 40px;
-        clicked => { if (Shell.edit-mode) { Shell.edit-mode = false; } }
+        // from under the strip that pulls the shade from the top edge to
+        // under the dock, for the pull; the rest only above the dock
+        y: 28px; height: root.height - root.inset - 28px;
+        property <bool> above: self.pressed-y < root.dock-y - 28px;
+        moved => { root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) { root.pull-finish(ev.kind == PointerEventKind.up); }
+        }
+        clicked => { if (Shell.edit-mode && self.above) { Shell.edit-mode = false; } }
     }
     Timer {
         interval: 450ms;
-        running: bg-touch.pressed && !Shell.edit-mode
+        running: bg-touch.pressed && bg-touch.above && !Shell.edit-mode
             && abs(bg-touch.mouse-x - bg-touch.pressed-x) < 10px && abs(bg-touch.mouse-y - bg-touch.pressed-y) < 10px;
         triggered => { Shell.haptic(); Shell.edit-mode = true; }
     }
@@ -1076,9 +1104,15 @@ export component HomeScreen inherits Rectangle {
         // in edit mode the pencil customizes and the x removes it
         lht := TouchArea {
             property <bool> long: false;
-            pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { self.long = false; } }
+            // the drag pulled the shade: not a tap
+            property <bool> slid: false;
+            moved => { if (!self.long && root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y)) { self.slid = true; } }
+            pointer-event(ev) => {
+                if (ev.kind == PointerEventKind.down) { self.long = false; self.slid = false; }
+                if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) { root.pull-finish(ev.kind == PointerEventKind.up); }
+            }
             clicked => {
-                if (self.long) { return; }
+                if (self.long || self.slid) { return; }
                 if (Shell.edit-mode) { Sys.hero-sheet = true; }
                 else { lhw.tap(self.pressed-x, self.pressed-y - lhero.y); }
             }
@@ -1171,7 +1205,9 @@ export component HomeScreen inherits Rectangle {
                     root.px = self.mouse-x; root.py = self.mouse-y;
                     if (root.menu-index >= 0) { root.close-menu(); }
                 } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
-                    if (root.drag-index >= 0) {
+                    if (root.pull-finish(ev.kind == PointerEventKind.up)) {
+                        // the shade was pulled: not a page turn, not a tap
+                    } else if (root.drag-index >= 0) {
                         if (root.merge-index >= 0) {
                             Shell.merge-apps(root.drag-index, root.merge-index);
                         } else if (root.target-index >= 0 && root.target-index != root.drag-index) {
@@ -1217,6 +1253,7 @@ export component HomeScreen inherits Rectangle {
             }
             moved => {
                 root.px = self.mouse-x; root.py = self.mouse-y;
+                if (!root.long-fired && root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y)) { root.moved-far = true; return; }
                 if (abs(self.mouse-x - self.pressed-x) > 10px || abs(self.mouse-y - self.pressed-y) > 10px) {
                     if (!root.moved-far && root.drag-index < 0 && !root.long-fired
                         && abs(self.mouse-x - self.pressed-x) > abs(self.mouse-y - self.pressed-y) && root.pages > 1) {
@@ -1322,12 +1359,12 @@ export component HomeScreen inherits Rectangle {
                 property <bool> slid: false;
                 pointer-event(ev) => {
                     if (ev.kind == PointerEventKind.down) { self.long = false; self.slid = false; root.pan-ax0 = self.absolute-position.x + self.mouse-x; }
-                    if ((ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) && root.pan-finish()) { self.slid = true; }
+                    if ((ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) && (root.pull-finish(ev.kind == PointerEventKind.up) || root.pan-finish())) { self.slid = true; }
                     if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) { root.wblock = false; root.wedge = 0; }
                 }
                 moved => {
                     if (abs(self.mouse-x - self.pressed-x) > 12px || abs(self.mouse-y - self.pressed-y) > 12px) { self.slid = true; }
-                    if (!self.long && !root.wblock) { root.pan-follow(self.absolute-position.x + self.mouse-x, self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+                    if (!self.long && !root.wblock && !root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y)) { root.pan-follow(self.absolute-position.x + self.mouse-x, self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
                     // edit mode: held and dragged to a side, the widgets go to that page
                     if (Shell.edit-mode && self.slid) { root.wblock = true; root.widget-edge(self.absolute-position.x + self.mouse-x); }
                 }
@@ -1377,7 +1414,7 @@ export component HomeScreen inherits Rectangle {
                     property <bool> slid: false;
                     pointer-event(ev) => {
                         if (ev.kind == PointerEventKind.down) { self.long = false; self.slid = false; root.pan-ax0 = self.absolute-position.x + self.mouse-x; }
-                        if ((ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) && root.pan-finish()) { self.slid = true; }
+                        if ((ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) && (root.pull-finish(ev.kind == PointerEventKind.up) || root.pan-finish())) { self.slid = true; }
                         if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
                             root.wedge = 0;
                             if (root.wdrag >= 0 && root.wtarget >= 0 && root.wtarget != root.wdrag) { Shell.widget-move(root.wdrag, root.wtarget); }
@@ -1386,7 +1423,7 @@ export component HomeScreen inherits Rectangle {
                     }
                     moved => {
                         if (root.wdrag < 0 && (abs(self.mouse-x - self.pressed-x) > 12px || abs(self.mouse-y - self.pressed-y) > 12px)) { self.slid = true; }
-                        if (root.wdrag < 0 && !self.long) { root.pan-follow(self.absolute-position.x + self.mouse-x, self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+                        if (root.wdrag < 0 && !self.long && !root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y)) { root.pan-follow(self.absolute-position.x + self.mouse-x, self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
                         if (root.wdrag >= 0) {
                             root.widget-edge(self.absolute-position.x + self.mouse-x);
                             // screen coordinates: the widget itself moves under the finger
@@ -1526,9 +1563,12 @@ export component HomeScreen inherits Rectangle {
             }
             dt := TouchArea {
                 property <bool> long: false;
+                // the drag pulled the shade: not a tap
+                property <bool> slid: false;
                 pointer-event(ev) => {
-                    if (ev.kind == PointerEventKind.down) { self.long = false; if (root.menu-index >= 0) { root.close-menu(); } }
+                    if (ev.kind == PointerEventKind.down) { self.long = false; self.slid = false; if (root.menu-index >= 0) { root.close-menu(); } }
                     if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                        root.pull-finish(ev.kind == PointerEventKind.up);
                         if (root.dock-drag == i) {
                             if (ev.kind == PointerEventKind.up && root.dock-target != i) { Shell.dock-move(i, root.dock-target); }
                             root.dock-drag = -1;
@@ -1536,6 +1576,7 @@ export component HomeScreen inherits Rectangle {
                     }
                 }
                 moved => {
+                    if (!self.long && root.pull-follow(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y)) { self.slid = true; }
                     // held, then moved: the menu goes and the icon is dragged
                     if (self.long && (abs(self.mouse-x - self.pressed-x) > 10px || abs(self.mouse-y - self.pressed-y) > 10px)) {
                         if (root.menu-index >= 0) { root.close-menu(); }
@@ -1546,12 +1587,12 @@ export component HomeScreen inherits Rectangle {
                     }
                 }
                 clicked => {
-                    if (!self.long) { Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, root.dicon); }
+                    if (!self.long && !self.slid) { Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, root.dicon); }
                 }
             }
             Timer {
                 interval: 400ms;
-                running: dt.pressed && !dt.long;
+                running: dt.pressed && !dt.long && !dt.slid;
                 triggered => {
                     dt.long = true;
                     root.open-menu(i, true, a, dt.absolute-position.x, dt.absolute-position.y);
@@ -2029,7 +2070,10 @@ component QsTile inherits Rectangle {
     in property <string> label;
     in property <bool> on;
     in property <float> wide: 0;
+    // it has a page in Settings: held, it opens it
+    in property <bool> holds: false;
     callback clicked();
+    callback held();
     border-radius: ta.pressed ? 18px : (root.on && root.wide < 0.5 ? 20px : self.height / 2);
     background: root.on ? Theme.primary : Theme.container-high;
     animate background { duration: 240ms * Theme.pace; }
@@ -2054,7 +2098,16 @@ component QsTile inherits Rectangle {
         Text { text: root.label; color: (root.on ? Theme.on-primary : Theme.on-surface).with-alpha(root.la); font-family: Theme.body; font-size: 14px; font-weight: 600; overflow: elide; }
         Text { text: root.on ? @tr("On") : @tr("Off"); color: root.on ? Theme.on-primary.with-alpha(0.8 * root.la) : Theme.on-surface-variant.with-alpha(root.la); font-family: Theme.body; font-size: 13px; overflow: elide; }
     }
-    ta := TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        property <bool> long: false;
+        pointer-event(ev) => { if (ev.kind == PointerEventKind.down) { self.long = false; } }
+        clicked => { if (!self.long) { root.clicked(); } }
+    }
+    Timer {
+        interval: 450ms;
+        running: root.holds && ta.pressed && !ta.long && abs(ta.mouse-x - ta.pressed-x) < 12px && abs(ta.mouse-y - ta.pressed-y) < 12px;
+        triggered => { ta.long = true; Shell.haptic(); root.held(); }
+    }
 }
 
 component QsEditor inherits Rectangle {
@@ -2184,7 +2237,23 @@ component QsCell inherits Rectangle {
     y: self.cy + (self.fy - self.cy) * root.ee;
     width: root.small-w + (self.fw - root.small-w) * root.ee;
     height: root.th;
-    QsTile { width: parent.width; height: root.th; glyph: root.t.glyph; label: root.t.label; on: root.t.on; wide: root.big ? root.ee : 0; clicked => { Sys.toggle(root.t.id); } }
+    // the page of Settings a held tile opens ("": none, a hold is a tap)
+    property <string> page: root.t.id == "wifi" ? "wifi" : root.t.id == "bt" ? "devices"
+        : root.t.id == "dati" || root.t.id == "airplane" ? "network" : root.t.id == "gps" ? "location"
+        : root.t.id == "dnd" ? "notifications" : root.t.id == "eco" ? "battery" : root.t.id == "dark" ? "style"
+        : root.t.id == "night" ? "nightlight" : root.t.id == "rot" || root.t.id == "abright" ? "display"
+        : root.t.id == "android" ? "android" : "";
+    tile := QsTile {
+        width: parent.width; height: root.th; glyph: root.t.glyph; label: root.t.label; on: root.t.on; wide: root.big ? root.ee : 0;
+        holds: root.page != "";
+        clicked => { Sys.toggle(root.t.id); }
+        held => {
+            Shell.controls-open = false;
+            // the app first: starting, it goes to its main page
+            Shell.open-app("settings", tile.absolute-position.x + (tile.width - 44px) / 2, tile.absolute-position.y + (tile.height - 44px) / 2, 44px);
+            Settings.open-page(root.page);
+        }
+    }
 }
 
 export component ControlsPanel inherits Rectangle {
@@ -2209,7 +2278,7 @@ export component ControlsPanel inherits Rectangle {
     property <length> ty: root.short ? 78px : 90px;
     out property <length> lift: 0px;
     property <bool> open: Shell.controls-open;
-    changed open => { if (!self.open) { Sys.qs-edit = false; root.e = 0; root.e0 = 0; } }
+    changed open => { if (!self.open) { Sys.qs-edit = false; root.e = 0; root.e0 = 0; root.card-held = false; } }
     TouchArea {
         moved => {
             if (Theme.lite) {
@@ -2220,8 +2289,7 @@ export component ControlsPanel inherits Rectangle {
         }
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
-                if (root.lift > 90px) { Shell.controls-open = false; }
-                root.lift = 0px;
+                root.lift-end();
             }
         }
     }
@@ -2254,29 +2322,152 @@ export component ControlsPanel inherits Rectangle {
     property <length> big-bottom: root.sl-y + bright.height + 32px;
     property <length> list-y: root.small-bottom + (root.big-bottom - root.small-bottom) * root.ee;
 
+    // the finger on the panel, dy from where it went down: a pull opens the
+    // tiles, a push up, from anywhere and with the tiles open or not, takes
+    // the whole panel away
+    function qs-follow(dy: length) {
+        root.qs-drag = true;
+        root.lift = max(0px, -dy);
+        if (!root.land && root.e0 == 0) { root.e = max(0, min(1, dy / max(1px, root.big-bottom - root.small-bottom))); }
+    }
+    function qs-settle() {
+        root.qs-drag = false;
+        root.lift-end();
+        // not e0 = e: e eases to its place from here, and read back it is
+        // still where the finger left it (the next pull began from there)
+        let to = root.e0 == 0 && root.e <= 0.25 ? 0 : 1;
+        root.e = to;
+        root.e0 = to;
+    }
+    function qs-cancel() {
+        root.qs-drag = false; root.lift = 0px;
+        root.e = root.e0;
+    }
+    function lift-end() {
+        if (root.lift > 60px) { Shell.controls-open = false; }
+        root.lift = 0px;
+    }
+
+    // The same from the notifications. A list longer than its place scrolls
+    // first: to its top before a pull opens the tiles, to its end before a
+    // push closes the panel (in the next swipe, not in the same one). This
+    // stays where it is while the list under it moves, and lies under the
+    // tiles: they keep their own touches
+    property <bool> card-held: false;
+    property <bool> at-top: list.content-y >= -0.5px;
+    property <bool> at-end: list.content-y <= list.height - list.content-height + 0.5px;
+    SwipeGestureHandler {
+        y: root.land ? 0px : root.small-bottom; width: root.width; height: root.height - self.y;
+        enabled: !root.card-held && (root.at-top || root.at-end || root.e0 > 0.5);
+        handle-swipe-down: !root.land && root.e0 < 0.5 && root.at-top;
+        handle-swipe-up: root.at-end || (!root.land && root.e0 > 0.5);
+        moved => { if (self.swiping) { root.qs-follow(self.current-position.y - self.pressed-position.y); } }
+        swiped => { root.qs-settle(); }
+        cancelled => { root.qs-cancel(); }
+        list := Flickable {
+            x: root.land ? root.cw + 8px : 12px; y: root.land ? 30px : root.list-y - parent.y;
+            width: root.land ? parent.width - root.cw - 20px : parent.width - 24px; height: root.height - parent.y - self.y - 36px;
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                width: parent.width;
+                spacing: 2px;
+                alignment: start;
+                HorizontalLayout {
+                    height: 40px;
+                    padding-left: 8px;
+                    Text { text: Sys.notifications.length == 0 ? @tr("No notifications") : @tr("Notifications"); color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                    Rectangle { }
+                    if Sys.notifications.length > 0: PillButton {
+                        y: 4px; height: 32px; pad: 14px; label: @tr("Clear all"); active: true;
+                        clicked => { Shell.clear-notifications(); }
+                    }
+                }
+                // Clock: running timer, stopwatch and the next alarm, live
+                if Clock.timer-state == 1 || Clock.timer-state == 2: Rectangle {
+                    height: 72px; border-radius: 24px; background: Theme.primary-container;
+                    Icon { x: 18px; d: Icons.hourglass-f; size: 24px; tint: Theme.on-primary-container; }
+                    VerticalLayout {
+                        x: 56px; alignment: center; spacing: 0px;
+                        Text { text: Clock.timer-state == 2 ? @tr("Timer paused") : @tr("Timer"); color: Theme.on-primary-container; font-family: Theme.body; font-size: 13px; font-weight: 600; }
+                        Text { text: Clock.timer-label; color: Theme.on-primary-container; font-family: Theme.display; font-size: 26px; font-weight: 500; }
+                    }
+                    RoundButton {
+                        x: parent.width - 108px; y: 14px; size: 44px; fill: Theme.surface.with-alpha(0.6);
+                        icon: Clock.timer-state == 1 ? Icons.pause-f : Icons.play-f;
+                        clicked => { if (Clock.timer-state == 1) { Clock.timer-pause(); } else { Clock.timer-resume(); } }
+                    }
+                    RoundButton { x: parent.width - 58px; y: 14px; size: 44px; fill: Theme.surface.with-alpha(0.6); icon: Icons.close; clicked => { Clock.timer-reset(); } }
+                }
+                if Clock.sw-running: Rectangle {
+                    height: 64px; border-radius: 24px; background: Theme.container-high;
+                    Icon { x: 18px; d: Icons.timer-f; size: 24px; tint: Theme.primary; }
+                    Text { x: 56px; height: parent.height; vertical-alignment: center; text: @tr("Stopwatch  ") + Clock.sw-label; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; }
+                }
+                if Clock.next-alarm != "": Rectangle {
+                    height: 56px; border-radius: 24px; background: Theme.container-high;
+                    Icon { x: 18px; d: Icons.alarm-f; size: 22px; tint: Theme.primary; }
+                    Text { x: 56px; height: parent.height; vertical-alignment: center; text: @tr("Next alarm  ") + Clock.next-alarm; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; }
+                    TouchArea { clicked => { Shell.controls-open = false; Clock.tab = 0; Shell.open-app("clock", 40px, 300px, 56px); } }
+                }
+                if Audio.active: MediaCard {
+                    tapped => { Shell.controls-open = false; Audio.full = Audio.own; Shell.open-app(Audio.app, self.absolute-position.x, self.absolute-position.y, 56px); }
+                }
+                if Audio.active: Rectangle { height: 8px; }
+                for n[i] in Sys.notifications: NotifCard {
+                    item: n;
+                    first: i == 0; last: i == Sys.notifications.length - 1;
+                    open => { Shell.controls-open = false; Shell.open-notification(n.id); }
+                    dismiss => { Shell.dismiss-notification(n.id); }
+                    changed sliding => { root.card-held = self.sliding; }
+                    ask-reply => { Shell.quick-reply = n; Shell.quick-reply-open = true; }
+                    play => { Shell.notif-play(n.id); }
+                }
+                // the system update card: only when there is something to do
+                if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle { height: 10px; }
+                if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle {
+                    height: 64px; border-radius: 24px; background: Theme.container-high;
+                    Icon { x: 16px; d: Icons.update-f; size: 22px; tint: Sys.update-available ? Theme.primary : Theme.on-surface-variant; }
+                    VerticalLayout {
+                        x: 50px; width: parent.width - 160px;
+                        alignment: center; spacing: 1px;
+                        Text { text: @tr("Cheip OS ") + (Sys.update-available ? Sys.update-version : Sys.version); color: Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
+                        // the notes have one line per change: the card shows the
+                        // first one, Settings > System update shows them all
+                        Rectangle {
+                            height: 16px; clip: true;
+                            Text { x: 0; y: 0; width: parent.width; text: Sys.update-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; wrap: no-wrap; }
+                        }
+                    }
+                    if Sys.update-progress < 0: PillButton {
+                        x: parent.width - self.width - 12px; y: 16px; height: 32px; pad: 14px;
+                        label: Sys.update-ready ? @tr("Restart") : Sys.update-available ? @tr("Install") : @tr("Check");
+                        solid: Sys.update-available || Sys.update-ready; active: !(Sys.update-available || Sys.update-ready);
+                        clicked => {
+                            if (Sys.update-ready) { Sys.reboot-now(); }
+                            else if (Sys.update-available) { Sys.install-update(); } else { Sys.check-update(); }
+                        }
+                    }
+                    // download and install progress
+                    if Sys.update-progress >= 0: Rectangle {
+                        x: 50px; y: parent.height - 12px; width: parent.width - 66px; height: 4px; border-radius: 2px;
+                        background: Theme.primary.with-alpha(0.2);
+                        Rectangle {
+                            x: 0; width: parent.width * max(0.03, Sys.update-progress); border-radius: 2px; background: Theme.primary;
+                            animate width { duration: 250ms * Theme.pace; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     qs := SwipeGestureHandler {
         x: 0; y: 0; width: root.cw; height: root.land ? root.height - 30px : root.list-y;
         handle-swipe-down: !root.land;
         handle-swipe-up: true;
-        moved => {
-            root.qs-drag = true;
-            if (root.land || (root.e0 == 0 && self.current-position.y < self.pressed-position.y)) {
-                root.lift = max(0px, self.pressed-position.y - self.current-position.y);
-            } else {
-                root.e = max(0, min(1, root.e0 + (self.current-position.y - self.pressed-position.y) / max(1px, root.big-bottom - root.small-bottom)));
-            }
-        }
-        swiped => {
-            root.qs-drag = false;
-            if (root.lift > 90px) { Shell.controls-open = false; }
-            root.lift = 0px;
-            root.e = root.e0 == 0 ? (root.e > 0.25 ? 1 : 0) : (root.e < 0.75 ? 0 : 1);
-            root.e0 = root.e;
-        }
-        cancelled => {
-            root.qs-drag = false; root.lift = 0px;
-            root.e = root.e0;
-        }
+        moved => { root.qs-follow(self.current-position.y - self.pressed-position.y); }
+        swiped => { root.qs-settle(); }
+        cancelled => { root.qs-cancel(); }
 
         // The tiles that wait under the first row and the brightness fade in
         // as one group. An opacity on each tile made Skia draw every one of
@@ -2315,7 +2506,7 @@ export component ControlsPanel inherits Rectangle {
         }
         if !root.land: TouchArea {
             x: (root.cw - 120px) / 2; y: root.list-y - 32px; width: 120px; height: 32px;
-            clicked => { root.e = root.e0 > 0.5 ? 0 : 1; root.e0 = root.e; }
+            clicked => { root.e0 = root.e0 > 0.5 ? 0 : 1; root.e = root.e0; }
         }
     }
 
@@ -2335,101 +2526,6 @@ export component ControlsPanel inherits Rectangle {
     }
 
     if root.land: Rectangle { x: root.cw - 1px; y: 32px; width: 1px; height: parent.height - 64px; background: Theme.outline-variant.with-alpha(0.5); }
-    // Notifiche
-    Flickable {
-        x: root.land ? root.cw + 8px : 12px; y: root.land ? 30px : root.list-y;
-        width: root.land ? parent.width - root.cw - 20px : parent.width - 24px; height: parent.height - self.y - 36px;
-        content-height: col.preferred-height;
-        col := VerticalLayout {
-            width: parent.width;
-            spacing: 2px;
-            alignment: start;
-            HorizontalLayout {
-                height: 40px;
-                padding-left: 8px;
-                Text { text: Sys.notifications.length == 0 ? @tr("No notifications") : @tr("Notifications"); color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; vertical-alignment: center; }
-                Rectangle { }
-                if Sys.notifications.length > 0: PillButton {
-                    y: 4px; height: 32px; pad: 14px; label: @tr("Clear all"); active: true;
-                    clicked => { Shell.clear-notifications(); }
-                }
-            }
-            // Clock: running timer, stopwatch and the next alarm, live
-            if Clock.timer-state == 1 || Clock.timer-state == 2: Rectangle {
-                height: 72px; border-radius: 24px; background: Theme.primary-container;
-                Icon { x: 18px; d: Icons.hourglass-f; size: 24px; tint: Theme.on-primary-container; }
-                VerticalLayout {
-                    x: 56px; alignment: center; spacing: 0px;
-                    Text { text: Clock.timer-state == 2 ? @tr("Timer paused") : @tr("Timer"); color: Theme.on-primary-container; font-family: Theme.body; font-size: 13px; font-weight: 600; }
-                    Text { text: Clock.timer-label; color: Theme.on-primary-container; font-family: Theme.display; font-size: 26px; font-weight: 500; }
-                }
-                RoundButton {
-                    x: parent.width - 108px; y: 14px; size: 44px; fill: Theme.surface.with-alpha(0.6);
-                    icon: Clock.timer-state == 1 ? Icons.pause-f : Icons.play-f;
-                    clicked => { if (Clock.timer-state == 1) { Clock.timer-pause(); } else { Clock.timer-resume(); } }
-                }
-                RoundButton { x: parent.width - 58px; y: 14px; size: 44px; fill: Theme.surface.with-alpha(0.6); icon: Icons.close; clicked => { Clock.timer-reset(); } }
-            }
-            if Clock.sw-running: Rectangle {
-                height: 64px; border-radius: 24px; background: Theme.container-high;
-                Icon { x: 18px; d: Icons.timer-f; size: 24px; tint: Theme.primary; }
-                Text { x: 56px; height: parent.height; vertical-alignment: center; text: @tr("Stopwatch  ") + Clock.sw-label; color: Theme.on-surface; font-family: Theme.body; font-size: 16px; font-weight: 500; }
-            }
-            if Clock.next-alarm != "": Rectangle {
-                height: 56px; border-radius: 24px; background: Theme.container-high;
-                Icon { x: 18px; d: Icons.alarm-f; size: 22px; tint: Theme.primary; }
-                Text { x: 56px; height: parent.height; vertical-alignment: center; text: @tr("Next alarm  ") + Clock.next-alarm; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; }
-                TouchArea { clicked => { Shell.controls-open = false; Clock.tab = 0; Shell.open-app("clock", 40px, 300px, 56px); } }
-            }
-            if Audio.active: MediaCard {
-                tapped => { Shell.controls-open = false; Audio.full = Audio.own; Shell.open-app(Audio.app, self.absolute-position.x, self.absolute-position.y, 56px); }
-            }
-            if Audio.active: Rectangle { height: 8px; }
-            for n[i] in Sys.notifications: NotifCard {
-                item: n;
-                first: i == 0; last: i == Sys.notifications.length - 1;
-                open => { Shell.controls-open = false; Shell.open-notification(n.id); }
-                dismiss => { Shell.dismiss-notification(n.id); }
-                ask-reply => { Shell.quick-reply = n; Shell.quick-reply-open = true; }
-                play => { Shell.notif-play(n.id); }
-            }
-            // the system update card: only when there is something to do
-            if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle { height: 10px; }
-            if Sys.update-available || Sys.update-ready || Sys.update-progress >= 0: Rectangle {
-                height: 64px; border-radius: 24px; background: Theme.container-high;
-                Icon { x: 16px; d: Icons.update-f; size: 22px; tint: Sys.update-available ? Theme.primary : Theme.on-surface-variant; }
-                VerticalLayout {
-                    x: 50px; width: parent.width - 160px;
-                    alignment: center; spacing: 1px;
-                    Text { text: @tr("Cheip OS ") + (Sys.update-available ? Sys.update-version : Sys.version); color: Theme.on-surface; font-family: Theme.body; font-size: 14px; font-weight: 600; }
-                    // the notes have one line per change: the card shows the
-                    // first one, Settings > System update shows them all
-                    Rectangle {
-                        height: 16px; clip: true;
-                        Text { x: 0; y: 0; width: parent.width; text: Sys.update-state; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; wrap: no-wrap; }
-                    }
-                }
-                if Sys.update-progress < 0: PillButton {
-                    x: parent.width - self.width - 12px; y: 16px; height: 32px; pad: 14px;
-                    label: Sys.update-ready ? @tr("Restart") : Sys.update-available ? @tr("Install") : @tr("Check");
-                    solid: Sys.update-available || Sys.update-ready; active: !(Sys.update-available || Sys.update-ready);
-                    clicked => {
-                        if (Sys.update-ready) { Sys.reboot-now(); }
-                        else if (Sys.update-available) { Sys.install-update(); } else { Sys.check-update(); }
-                    }
-                }
-                // download and install progress
-                if Sys.update-progress >= 0: Rectangle {
-                    x: 50px; y: parent.height - 12px; width: parent.width - 66px; height: 4px; border-radius: 2px;
-                    background: Theme.primary.with-alpha(0.2);
-                    Rectangle {
-                        x: 0; width: parent.width * max(0.03, Sys.update-progress); border-radius: 2px; background: Theme.primary;
-                        animate width { duration: 250ms * Theme.pace; }
-                    }
-                }
-            }
-        }
-    }
 
     Rectangle {
         y: parent.height - 30px; height: 30px;

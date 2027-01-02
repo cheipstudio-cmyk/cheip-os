@@ -680,6 +680,250 @@ fn main() {
         ctx.shot("playing-own-radio");
         return;
     }
+    // CHEIP_ONLY=gestures: the shade pulled from anywhere on the home, its
+    // tiles opened from the notifications, a tile held for its settings
+    if std::env::var("CHEIP_ONLY").map(|v| v == "gestures").unwrap_or(false) {
+        // every check runs, the failed ones are counted at the end
+        let failed = Cell::new(0);
+        macro_rules! check { ($c:expr, $($m:tt)+) => { if !$c { failed.set(failed.get() + 1); println!("FAILED {}", format!($($m)+)); } }; ($c:expr) => { check!($c, "line {}", line!()) } }
+        macro_rules! check_eq { ($a:expr, $b:expr, $($m:tt)+) => { match ($a, $b) { (a, b) => if a != b { failed.set(failed.get() + 1); println!("FAILED {}: {a:?} is not {b:?}", format!($($m)+)); } } } }
+        shell.invoke_unlock();
+        ui.global::<Sys>().set_w_show(true);
+        ui.global::<Sys>().set_w_hero(true);
+        ctx.advance(1200);
+        let sz = ui.window().size().to_logical(ui.window().scale_factor());
+        let (w, h) = (sz.width, sz.height);
+        let land = w > h;
+        let left = slint::platform::PointerEventButton::Left;
+        let at = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+        let down = |x: f32, y: f32| ui.window().dispatch_event(WindowEvent::PointerPressed { position: at(x, y), button: left });
+        let mv = |x: f32, y: f32| ui.window().dispatch_event(WindowEvent::PointerMoved { position: at(x, y) });
+        let up = |x: f32, y: f32| ui.window().dispatch_event(WindowEvent::PointerReleased { position: at(x, y), button: left });
+        // a drag in small steps, the finger still down at the end
+        let drag = |ctx: &Ctx, x0: f32, y0: f32, x1: f32, y1: f32| {
+            down(x0, y0);
+            for i in 1..=10 {
+                ctx.advance(16);
+                let k = i as f32 / 10.0;
+                mv(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+            }
+            ctx.advance(16);
+        };
+        let swipe = |ctx: &Ctx, x0: f32, y0: f32, x1: f32, y1: f32| {
+            drag(ctx, x0, y0, x1, y1);
+            up(x1, y1);
+            ctx.advance(900);
+        };
+        let closed = |ctx: &Ctx, what: &str| {
+            check!(!shell.get_controls_open() && shell.get_controls_drag() == 0.0, "{what}: the shade is closed");
+            check!(!shell.get_app_open(), "{what}: no app opened ({})", shell.get_app_id());
+            check!(!shell.get_edit_mode(), "{what}: not editing");
+            let _ = ctx;
+        };
+        let close = |ctx: &Ctx| {
+            shell.set_controls_open(false);
+            ctx.advance(900);
+        };
+        ctx.shot("gestures-home");
+        // 1. from every kind of place: under the bar, the big widget, icons, the dock
+        for (name, x, y) in [("top", 60.0, 34.0), ("widget", w * 0.3, h * 0.25), ("icons", w * 0.55, h * 0.62), ("low", w * 0.4, h * 0.75), ("dock", w * 0.6, h - 72.0), ("dock gap", w / 2.0, h - 76.0)] {
+            drag(&ctx, x, y, x + 6.0, y + 45.0);
+            if !land { check!(shell.get_controls_drag() > 20.0, "{name}: the shade follows the finger"); }
+            mv(x + 6.0, y + 72.0);
+            ctx.advance(16);
+            if name == "icons" { ctx.shot("gestures-pull"); }
+            up(x + 6.0, y + 72.0);
+            ctx.advance(900);
+            check!(shell.get_controls_open(), "{name}: a pull opens the shade");
+            check!(!shell.get_app_open() && !shell.get_edit_mode(), "{name}: only the shade");
+            close(&ctx);
+            // let go early, and gone back up: nothing stays behind
+            swipe(&ctx, x, y, x + 3.0, y + 40.0);
+            closed(&ctx, name);
+            drag(&ctx, x, y, x, y + 70.0);
+            mv(x, y + 5.0);
+            ctx.advance(16);
+            up(x, y + 5.0);
+            ctx.advance(900);
+            closed(&ctx, name);
+            println!("GESTURE {name} ok");
+        }
+        // what was there: sideways and upwards never pull, a tap opens, a hold edits
+        swipe(&ctx, w * 0.8, h * 0.62, w * 0.2, h * 0.62 + 40.0);
+        closed(&ctx, "sideways");
+        swipe(&ctx, w * 0.2, h * 0.62, w * 0.8, h * 0.62 + 40.0);
+        closed(&ctx, "sideways back");
+        swipe(&ctx, w * 0.5, h * 0.7, w * 0.5, h * 0.4);
+        closed(&ctx, "up");
+        // (between the icons and the dock)
+        let gap = at(w * 0.7, if land { h - 80.0 } else { h - 112.0 });
+        down(gap.x, gap.y);
+        ctx.advance(700);
+        check!(shell.get_edit_mode(), "a hold on an empty spot edits the home");
+        up(gap.x, gap.y);
+        ctx.advance(300);
+        shell.set_edit_mode(true);
+        ctx.advance(300);
+        swipe(&ctx, w * 0.55, h * 0.5, w * 0.55, h * 0.5 + 90.0);
+        check!(!shell.get_controls_open(), "no pull while editing");
+        shell.set_edit_mode(false);
+        ctx.advance(600);
+        println!("GESTURE others ok");
+        // 2. the tiles opened from the notifications (portrait; sideways they are all there)
+        let tile = |i: usize| { let c = (w - 28.0 - 24.0) / 4.0; at(14.0 + c / 2.0 + (i % 4) as f32 * (c + 8.0), 118.0 + (i / 4) as f32 * 64.0) };
+        // open: two wide ones first, then rows of four
+        let wide = |i: usize| if i < 2 { at(w * (0.25 + 0.5 * i as f32), 118.0) } else { let t = tile(i - 2); at(t.x, t.y + 64.0) };
+        let hold = |ctx: &Ctx, p: slint::LogicalPosition, ms: u64| {
+            down(p.x, p.y);
+            ctx.advance(ms);
+            up(p.x, p.y);
+            ctx.advance(900);
+        };
+        let page = || {
+            // a page made of rows is "gen" for every one of them: its entry or title
+            let g = ui.global::<Settings>();
+            let (p, e) = (g.get_page().to_string(), g.get_entry().to_string());
+            if p != "gen" { p } else if !e.is_empty() { e } else { g.get_title().to_string() }
+        };
+        let ids: Vec<String> = ui.global::<Sys>().get_toggles().iter().map(|t| t.id.to_string()).collect();
+        let on = |id: &str| ui.global::<Sys>().get_toggles().iter().any(|t| t.id == id && t.on);
+        println!("GESTURE tiles {ids:?}");
+        if !land {
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            ctx.shot("gestures-compact");
+            swipe(&ctx, w / 2.0, h * 0.6, w / 2.0, h * 0.6 + 30.0);
+            ctx.shot("gestures-short-pull");
+            drag(&ctx, w / 2.0, h * 0.5, w / 2.0, h * 0.5 + 110.0);
+            ctx.shot("gestures-open-half");
+            mv(w / 2.0, h * 0.5 + 170.0);
+            ctx.advance(16);
+            up(w / 2.0, h * 0.5 + 170.0);
+            ctx.advance(900);
+            ctx.shot("gestures-open");
+            // the proof: a tile of the last row is under the finger now
+            let i = ids.iter().position(|t| t == "night").unwrap();
+            hold(&ctx, wide(i), 700);
+            check_eq!((page().as_str(), shell.get_app_id().as_str(), shell.get_controls_open()), ("Night Light", "settings", false), "Night Light held");
+            ctx.shot("gestures-held-night");
+            shell.invoke_close_app();
+            ctx.advance(900);
+            // one push up from anywhere takes the whole panel away, the
+            // tiles open or not; a short one leaves everything as it was
+            for open in [false, true] {
+                for (name, y) in [("the title", 60.0), ("the tiles", 118.0), ("the notifications", if open { h - 60.0 } else { 300.0 }), ("the empty place", h - 60.0)] {
+                    shell.set_controls_open(true);
+                    ctx.advance(900);
+                    if open { swipe(&ctx, w / 2.0, h * 0.5, w / 2.0, h * 0.5 + 200.0); }
+                    swipe(&ctx, w * 0.4, y, w * 0.4, y - 40.0);
+                    check!(shell.get_controls_open(), "a short push on {name}, tiles open {open}: the shade stays");
+                    let to = y - if y < 100.0 { 59.0 } else { 100.0 };
+                    drag(&ctx, w * 0.4, y, w * 0.4, to);
+                    if name == "the empty place" && open { ctx.shot("gestures-push"); }
+                    if y < 100.0 { mv(w * 0.4, -5.0); ctx.advance(16); }
+                    up(w * 0.4, to.min(if y < 100.0 { -5.0 } else { to }));
+                    ctx.advance(900);
+                    check!(!shell.get_controls_open(), "a push on {name}, tiles open {open}: the shade goes");
+                    check!(!shell.get_app_open(), "a push on {name}, tiles open {open}: no app opened");
+                }
+            }
+            // more notifications than fit: the list scrolls, then the push closes
+            let old = ui.global::<Sys>().get_notifications();
+            let one = old.row_data(0).unwrap();
+            ui.global::<Sys>().set_notifications(slint::ModelRc::new(slint::VecModel::from((0..14).map(|i| cheip_shell::NotifItem { id: 1000 + i, ..one.clone() }).collect::<Vec<_>>())));
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            swipe(&ctx, w * 0.4, h * 0.8, w * 0.4, h * 0.8 - 150.0);
+            check!(shell.get_controls_open(), "a long list scrolls first");
+            ctx.shot("gestures-long-scrolled");
+            swipe(&ctx, w * 0.4, h * 0.5, w * 0.4, h * 0.5 + 60.0);
+            check!(shell.get_controls_open(), "a long list scrolls back");
+            let mut n = 0;
+            while shell.get_controls_open() && n < 20 {
+                swipe(&ctx, w * 0.4, h * 0.8, w * 0.4, h * 0.8 - 250.0);
+                n += 1;
+            }
+            println!("GESTURE long list closed after {n} pushes");
+            check!((2..20).contains(&n), "a long list: closes at its end ({n})");
+            // the tiles open: one push, whatever the list
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            for _ in 0..12 { swipe(&ctx, w * 0.4, h * 0.4, w * 0.4, h * 0.4 + 250.0); }
+            swipe(&ctx, w * 0.4, h - 60.0, w * 0.4, h - 160.0);
+            check!(!shell.get_controls_open(), "a long list, tiles open: one push");
+            ui.global::<Sys>().set_notifications(old);
+            // every tile, all of them open: held, its page and no change
+            for (id, want) in [("wifi", "wifi"), ("bt", "devices"), ("dnd", "notifications"), ("dark", "style"), ("dati", "network"), ("eco", "battery"), ("night", "Night Light"), ("rot", "display"), ("abright", "display"), ("airplane", "network"), ("android", "android"), ("gps", "location")] {
+                let Some(i) = ids.iter().position(|t| t == id) else { continue };
+                shell.set_controls_open(true);
+                ctx.advance(900);
+                swipe(&ctx, w / 2.0, h * 0.5, w / 2.0, h * 0.5 + 200.0);
+                let was = on(id);
+                hold(&ctx, wide(i), 700);
+                check_eq!((page().as_str(), shell.get_app_id().as_str(), shell.get_controls_open()), (want, "settings", false), "{id} held, all open");
+                check_eq!(on(id), was, "{id} held, all open: not switched");
+                shell.invoke_close_app();
+                ctx.advance(900);
+            }
+            // one without a page: a hold is a tap
+            if let Some(i) = ids.iter().position(|t| t == "torcia") {
+                shell.set_controls_open(true);
+                ctx.advance(900);
+                swipe(&ctx, w / 2.0, h * 0.5, w / 2.0, h * 0.5 + 200.0);
+                hold(&ctx, wide(i), 700);
+                check!(shell.get_controls_open() && !shell.get_app_open(), "the flashlight held: the shade stays");
+                close(&ctx);
+            }
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            // a notification dragged sideways, a little downwards: it goes, the tiles stay
+            let n = ui.global::<Sys>().get_notifications().row_count();
+            if n > 0 {
+                // as a finger does it: a quarter of a second
+                down(w * 0.2, 300.0);
+                for i in 1..=15 { ctx.advance(16); mv(w * (0.2 + 0.7 * i as f32 / 15.0), 300.0 + 2.0 * i as f32); }
+                up(w * 0.9, 330.0);
+                ctx.advance(900);
+                ctx.shot("gestures-dismissed");
+                check_eq!(ui.global::<Sys>().get_notifications().row_count(), n - 1, "a notification dragged away");
+                check!(shell.get_controls_open());
+            }
+            close(&ctx);
+        }
+        if land {
+            for x in [w * 0.2, w * 0.8] {
+                shell.set_controls_open(true);
+                ctx.advance(900);
+                swipe(&ctx, x, h * 0.8, x, h * 0.8 - 120.0);
+                check!(!shell.get_controls_open(), "sideways, a push at {x}: the shade goes");
+            }
+        }
+        // 3. every tile of the first row: held, its page and no change; tapped, as before
+        let pages = [("wifi", "wifi"), ("bt", "devices"), ("dnd", "notifications"), ("dark", "style")];
+        for (id, want) in pages {
+            let Some(i) = ids.iter().position(|t| t == id).filter(|i| *i < 4) else { continue };
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            let was = on(id);
+            let p = if land { continue } else { tile(i) };
+            hold(&ctx, p, 700);
+            check_eq!((page().as_str(), shell.get_app_id().as_str()), (want, "settings"), "{id} held");
+            check_eq!(on(id), was, "{id} held: not switched");
+            shell.invoke_close_app();
+            ctx.advance(900);
+            shell.set_controls_open(true);
+            ctx.advance(900);
+            hold(&ctx, p, 180);
+            check!(shell.get_controls_open(), "{id} tapped: the shade stays");
+            check_eq!(on(id), !was, "{id} tapped: switched");
+            hold(&ctx, p, 180);
+            close(&ctx);
+        }
+        assert_eq!(failed.get(), 0, "failed checks");
+        println!("GESTURE all ok");
+        return;
+    }
+
     // CHEIP_ONLY=motion: the quick settings coming down and an app opening and
     // closing, frame by frame
     if std::env::var("CHEIP_ONLY").map(|v| v == "motion").unwrap_or(false) {
