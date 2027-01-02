@@ -5,7 +5,7 @@
   "pmos_device": "pantech-ef47s",
   "status": "port",
   "maintainer": "xDUKENUKEMx",
-  "tested": "0.6.46",
+  "tested": "0.6.51",
   "works": [
     "display",
     "touch",

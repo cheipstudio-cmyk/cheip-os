@@ -177,10 +177,10 @@ index 0000000..3b27b26
 +			      <&pm8921_xoadc 0x00 0x0a>,
 +			      <&pm8921_xoadc 0x00 0x08>;
 +		io-channel-names = "vbat", "usbin", "batt_therm";
-+		qcom,max-voltage-microvolt = <4200000>;
-+		qcom,resume-voltage-microvolt = <4100000>;
-+		qcom,max-bat-current-microamp = <525000>;
-+		qcom,max-usb-current-microamp = <500000>;
++		qcom,max-voltage-microvolt = <4350000>;
++		qcom,resume-voltage-microvolt = <4300000>;
++		qcom,max-bat-current-microamp = <900000>;
++		qcom,max-usb-current-microamp = <900000>;
 +	};
 +};
 +
