@@ -421,7 +421,7 @@ export component FilesApp inherits Rectangle {
             Icon { x: (parent.width - 24px) / 2; y: 20px; d: Icons.trash; size: 24px; tint: Theme.error; }
             ct := Text {
                 x: 24px; y: 56px; width: parent.width - 48px; height: self.preferred-height;
-                text: Files.sel-count == 1 ? @tr("Delete ") + Files.sel-name + "?" : @tr("Delete ") + Files.sel-count + @tr(" items?");
+                text: Files.sel-count == 1 ? @tr("Delete ") + Files.sel-name + @tr("?") : @tr("Delete ") + Files.sel-count + @tr(" items?");
                 horizontal-alignment: center;
                 color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500; wrap: word-wrap;
             }

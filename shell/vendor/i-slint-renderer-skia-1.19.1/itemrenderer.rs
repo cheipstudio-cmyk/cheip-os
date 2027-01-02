@@ -30,6 +30,71 @@ pub type SkiaBoxShadowCache = BoxShadowCache<skia_safe::Image>;
 struct RenderState {
     alpha: f32,
     transform: i_slint_core::lengths::ItemTransform,
+    /// Cheip: inside an element turned left to right (`transform-scale-x: -1`), which is how
+    /// the interface is mirrored for right-to-left languages. The places are mirrored, what is
+    /// read is not: texts, pictures and icons are turned back within their own box.
+    mirrored: bool,
+}
+
+/// Cheip: a text inside a mirrored element. Its box is turned back before it is drawn, so its
+/// start is on the right: the alignment changes sides.
+struct MirroredText<'a>(Pin<&'a dyn RenderText>);
+
+impl i_slint_core::item_rendering::HasFont for MirroredText<'_> {
+    fn font_request(self: Pin<&Self>, self_rc: &ItemRc) -> i_slint_core::graphics::FontRequest {
+        self.0.font_request(self_rc)
+    }
+}
+
+impl i_slint_core::item_rendering::RenderString for MirroredText<'_> {
+    fn text(self: Pin<&Self>) -> i_slint_core::item_rendering::PlainOrStyledText {
+        self.0.text()
+    }
+    fn max_lines(self: Pin<&Self>) -> i32 {
+        self.0.max_lines()
+    }
+    fn stroke(
+        self: Pin<&Self>,
+    ) -> (Brush, i_slint_core::lengths::LogicalLength, i_slint_core::items::TextStrokeStyle) {
+        self.0.stroke()
+    }
+    fn line_height_factor(self: Pin<&Self>) -> Option<f32> {
+        self.0.line_height_factor()
+    }
+}
+
+impl RenderText for MirroredText<'_> {
+    fn target_size(self: Pin<&Self>) -> LogicalSize {
+        self.0.target_size()
+    }
+    fn color(self: Pin<&Self>) -> Brush {
+        self.0.color()
+    }
+    fn alignment(
+        self: Pin<&Self>,
+    ) -> (i_slint_core::items::TextHorizontalAlignment, i_slint_core::items::TextVerticalAlignment)
+    {
+        use i_slint_core::items::TextHorizontalAlignment as H;
+        let (horizontal, vertical) = self.0.alignment();
+        let horizontal = match horizontal {
+            H::Center => H::Center,
+            H::End | H::Right => H::Left,
+            _ => H::Right,
+        };
+        (horizontal, vertical)
+    }
+    fn wrap(self: Pin<&Self>) -> i_slint_core::items::TextWrap {
+        self.0.wrap()
+    }
+    fn overflow(self: Pin<&Self>) -> i_slint_core::items::TextOverflow {
+        self.0.overflow()
+    }
+    fn is_markdown(self: Pin<&Self>) -> bool {
+        self.0.is_markdown()
+    }
+    fn selection(self: Pin<&Self>) -> Option<i_slint_core::item_rendering::TextSelection> {
+        self.0.selection()
+    }
 }
 
 pub struct SkiaItemRenderer<'a> {
@@ -47,6 +112,16 @@ pub struct SkiaItemRenderer<'a> {
 }
 
 impl<'a> SkiaItemRenderer<'a> {
+    /// Cheip: in a mirrored element, turn a box of this width back; true: the caller restores
+    fn turn_back(&self, width: PhysicalLength) -> bool {
+        if self.current_state.mirrored {
+            self.canvas.save();
+            self.canvas.translate(skia_safe::Vector::from((width.get(), 0.)));
+            self.canvas.scale((-1., 1.));
+        }
+        self.current_state.mirrored
+    }
+
     /// The device position of the item's origin, when the canvas only translates the item.
     fn translation_origin(&self) -> Option<skia_safe::Point> {
         let transform = self.canvas.local_to_device_as_3x3();
@@ -72,6 +147,7 @@ impl<'a> SkiaItemRenderer<'a> {
             current_state: RenderState {
                 alpha: 1.0,
                 transform: i_slint_core::lengths::ItemTransform::identity(),
+                mirrored: false,
             },
             image_cache,
             layer_cache,
@@ -720,7 +796,11 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         if geometry.is_empty() {
             return;
         }
+        let turned = self.turn_back(geometry.width_length());
         self.draw_image_impl(self_rc, image, geometry);
+        if turned {
+            self.canvas.restore();
+        }
     }
 
     fn draw_text(
@@ -730,6 +810,11 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         size: LogicalSize,
         _cache: &CachedRenderingData,
     ) {
+        let turned = self.turn_back(size.width_length() * self.scale_factor);
+        let mirrored_text = MirroredText(text);
+        // (the wrapper is not moved after this)
+        let text: Pin<&dyn RenderText> =
+            if turned { unsafe { Pin::new_unchecked(&mirrored_text) } } else { text };
         let (horizontal, vertical) = text.alignment();
         let anchor = i_slint_core::item_rendering::text_alignment_anchor(
             size * self.scale_factor,
@@ -739,6 +824,9 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
         let restore = self.save_canvas_and_pixel_align_origin(anchor);
         sharedparley::draw_text(self, text, Some(self_rc), size, Some(self.text_layout_cache));
         if restore {
+            self.canvas.restore();
+        }
+        if turned {
             self.canvas.restore();
         }
     }
@@ -824,6 +912,15 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
                 None => return,
             };
 
+        // Cheip: the icons (Material's 960 units high box) stay as drawn; other shapes, the
+        // lines of a chart for one, go with their page. The caller restores the canvas
+        if self.current_state.mirrored
+            && path.viewbox_height() == 960.
+            && path.viewbox_y() == -960.
+        {
+            self.canvas.translate((geometry.width(), 0.));
+            self.canvas.scale((-1., 1.));
+        }
         self.canvas.translate((physical_offset.x, physical_offset.y));
 
         let anti_alias = path.anti_alias();
@@ -997,6 +1094,9 @@ impl ItemRenderer for SkiaItemRenderer<'_> {
     fn scale(&mut self, x_factor: f32, y_factor: f32) {
         self.current_state.transform = self.current_state.transform.pre_scale(x_factor, y_factor);
         self.canvas.scale((x_factor, y_factor));
+        if x_factor < 0. {
+            self.current_state.mirrored = !self.current_state.mirrored;
+        }
     }
 
     fn apply_opacity(&mut self, opacity: f32) {
@@ -1183,6 +1283,8 @@ impl<'a> LayerRenderer<'a> for SkiaItemRenderer<'a> {
             self.text_layout_cache,
             self.box_shadow_cache,
         );
+        // the layer is drawn mirrored later: what is read is turned back inside it
+        sub_renderer.current_state.mirrored = self.current_state.mirrored;
         sub_renderer.translate(-bounding_rect.origin.to_vector());
 
         i_slint_core::item_rendering::render_item_children(

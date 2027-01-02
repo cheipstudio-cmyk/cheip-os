@@ -1,0 +1,170 @@
+// The Kurdish (Sorani) layout: eleven letters a row with the numbers on top,
+// two pages of symbols and a number pad, in the order Kurdish writers know
+// from Gboard. A key's small sign is what it types when held; `alts` are all
+// the signs that appear, the row next to the key first, `cols` in a row, and
+// `at` is the one marked at once.
+export struct CkbKey { c: string, put: string, hint: string, alts: [string], at: int, cols: int }
+
+export global Ckb {
+    // numbers
+    out property <[CkbKey]> num: [
+        { c: "۱", put: "۱", hint: "", at: 0, cols: 4, alts: ["1", "¹", "½", "⅓", "¼", "⅕", "⅙", "⅐", "⅛", "⅑", "⅒"] },
+        { c: "۲", put: "۲", hint: "", at: 0, cols: 4, alts: ["2", "²", "⅔", "⅖"] },
+        { c: "۳", put: "۳", hint: "", at: 1, cols: 5, alts: ["¾", "3", "³", "⅗", "⅜"] },
+        { c: "۴", put: "۴", hint: "", at: 1, cols: 3, alts: ["⅘", "4", "⁴"] },
+        { c: "۵", put: "۵", hint: "", at: 1, cols: 4, alts: ["⅚", "5", "⁵", "⅝"] },
+        { c: "۶", put: "۶", hint: "", at: 0, cols: 2, alts: ["6", "⁶"] },
+        { c: "۷", put: "۷", hint: "", at: 1, cols: 3, alts: ["⅞", "7", "⁷"] },
+        { c: "۸", put: "۸", hint: "", at: 0, cols: 2, alts: ["8", "⁸"] },
+        { c: "۹", put: "۹", hint: "", at: 1, cols: 2, alts: ["⁹", "9"] },
+        { c: "۰", put: "۰", hint: "", at: 2, cols: 3, alts: ["٬", "٫", "0", "∅", "ⁿ", "⁰"] },
+    ];
+    // letters
+    out property <[CkbKey]> r1: [
+        { c: "ڤ", put: "ڤ", hint: "%", at: 0, cols: 1, alts: ["%"] },
+        { c: "ئ", put: "ئ", hint: "\\", at: 0, cols: 2, alts: ["\\", "ء"] },
+        { c: "ێ", put: "ێ", hint: "|", at: 0, cols: 1, alts: ["|"] },
+        { c: "ق", put: "ق", hint: "=", at: 0, cols: 1, alts: ["="] },
+        { c: "ف", put: "ف", hint: "[", at: 0, cols: 1, alts: ["["] },
+        { c: "غ", put: "غ", hint: "]", at: 0, cols: 1, alts: ["]"] },
+        { c: "ع", put: "ع", hint: "<", at: 0, cols: 1, alts: ["<"] },
+        { c: "ە", put: "ە", hint: ">", at: 1, cols: 3, alts: ["ۀ", ">", "ة"] },
+        { c: "خ", put: "خ", hint: "{", at: 0, cols: 1, alts: ["{"] },
+        { c: "ح", put: "ح", hint: "}", at: 0, cols: 1, alts: ["}"] },
+        { c: "ج", put: "ج", hint: "°", at: 0, cols: 1, alts: ["°"] },
+    ];
+    // letters
+    out property <[CkbKey]> r2: [
+        { c: "ش", put: "ش", hint: "@", at: 0, cols: 2, alts: ["@", "ض"] },
+        { c: "س", put: "س", hint: "#", at: 0, cols: 2, alts: ["#", "ص"] },
+        { c: "ی", put: "ی", hint: "﷼", at: 0, cols: 1, alts: ["﷼"] },
+        { c: "ب", put: "ب", hint: "_", at: 0, cols: 1, alts: ["_"] },
+        { c: "ل", put: "ل", hint: "&", at: 0, cols: 1, alts: ["&"] },
+        { c: "ا", put: "ا", hint: "-", at: 0, cols: 2, alts: ["-", "آ"] },
+        { c: "ت", put: "ت", hint: "+", at: 0, cols: 2, alts: ["+", "ث"] },
+        { c: "ن", put: "ن", hint: "(", at: 0, cols: 1, alts: ["("] },
+        { c: "م", put: "م", hint: ")", at: 0, cols: 1, alts: [")"] },
+        { c: "ک", put: "ک", hint: "/", at: 0, cols: 1, alts: ["/"] },
+        { c: "گ", put: "گ", hint: "~", at: 0, cols: 1, alts: ["~"] },
+    ];
+    // letters
+    out property <[CkbKey]> r3: [
+        { c: "ژ", put: "ژ", hint: "`", at: 0, cols: 2, alts: ["`", "ظ"] },
+        { c: "ھ", put: "ه", hint: "٫", at: 0, cols: 3, alts: ["٫", "ھ", "ط"] },
+        { c: "ۆ", put: "ۆ", hint: "«", at: 0, cols: 2, alts: ["«", "ۊ"] },
+        { c: "ز", put: "ز", hint: "»", at: 0, cols: 1, alts: ["»"] },
+        { c: "ڵ", put: "ڵ", hint: ":", at: 0, cols: 1, alts: [":"] },
+        { c: "ر", put: "ر", hint: "؛", at: 0, cols: 2, alts: ["؛", "ڕ"] },
+        { c: "د", put: "د", hint: "!", at: 1, cols: 3, alts: ["ذ", "!", "ڎ"] },
+        { c: "پ", put: "پ", hint: "؟", at: 0, cols: 1, alts: ["؟"] },
+        { c: "و", put: "و", hint: "\\", at: 1, cols: 3, alts: ["ؤ", "\\", "ۇ"] },
+        { c: "چ", put: "چ", hint: "٪", at: 0, cols: 1, alts: ["٪"] },
+    ];
+    // the full stop, with the vowel signs
+    out property <[CkbKey]> dot: [
+        { c: ".", put: ".", hint: "◌َ", at: 6, cols: 8, alts: ["◌ٔ", "◌ْ", "◌ٍ", "◌ٌ", "◌ّ", "◌ً", "؟", "!", "◌ٖ", "◌ٰ", "◌ٓ", "◌ِ", "◌ُ", "ـ", "◌ٕ", "◌َ"] },
+    ];
+    // symbols, first page
+    out property <[CkbKey]> s1: [
+        { c: "@", put: "@", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "#", put: "#", hint: "", at: 0, cols: 1, alts: ["№"] },
+        { c: "﷼", put: "﷼", hint: "", at: 1, cols: 4, alts: ["€", "$", "¢", "£", "₹", "¥", "₱"] },
+        { c: "ـ", put: "ـ", hint: "", at: 0, cols: 1, alts: ["_"] },
+        { c: "&", put: "&", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "-", put: "-", hint: "", at: 1, cols: 4, alts: ["—", "_", "–", "·"] },
+        { c: "+", put: "+", hint: "", at: 0, cols: 1, alts: ["±"] },
+        { c: "(", put: ")", hint: "", at: 2, cols: 4, alts: ["[", "{", "﴾", "<"] },
+        { c: ")", put: "(", hint: "", at: 3, cols: 4, alts: ["]", "}", ">", "﴿"] },
+        { c: "/", put: "/", hint: "", at: 0, cols: 1, alts: [] },
+    ];
+    // symbols, first page
+    out property <[CkbKey]> s2: [
+        { c: "٫", put: "٫", hint: "", at: 1, cols: 4, alts: ["\"", "’", "'", "*"] },
+        { c: "«", put: "«", hint: "", at: 1, cols: 4, alts: ["<", "‹", "≤", "〈"] },
+        { c: "»", put: "»", hint: "", at: 1, cols: 4, alts: [">", "›", "≥", "〉"] },
+        { c: ":", put: ":", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "؛", put: "؛", hint: "", at: 0, cols: 1, alts: [";"] },
+        { c: "!", put: "!", hint: "", at: 0, cols: 1, alts: ["¡"] },
+        { c: "؟", put: "؟", hint: "", at: 0, cols: 2, alts: ["?", "¿"] },
+    ];
+    // symbols, second page
+    out property <[CkbKey]> t0: [
+        { c: "~", put: "~", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "`", put: "`", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "|", put: "|", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "•", put: "•", hint: "", at: 2, cols: 5, alts: ["♣", "♠", "♪", "♥", "♦"] },
+        { c: "√", put: "√", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "π", put: "π", hint: "", at: 1, cols: 3, alts: ["Ω", "Π", "μ"] },
+        { c: "÷", put: "÷", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "×", put: "×", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "§", put: "§", hint: "", at: 0, cols: 1, alts: ["¶"] },
+        { c: "∆", put: "∆", hint: "", at: 0, cols: 1, alts: [] },
+    ];
+    // symbols, second page
+    out property <[CkbKey]> t1: [
+        { c: "£", put: "£", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "¥", put: "¥", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "$", put: "$", hint: "", at: 1, cols: 3, alts: ["€", "¢", "£", "₹", "¥", "₱"] },
+        { c: "¢", put: "¢", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "^", put: "^", hint: "", at: 1, cols: 4, alts: ["←", "↑", "↓", "→"] },
+        { c: "°", put: "°", hint: "", at: 0, cols: 2, alts: ["′", "″"] },
+        { c: "=", put: "=", hint: "", at: 1, cols: 3, alts: ["∞", "≠", "≈"] },
+        { c: "{", put: "{", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "}", put: "}", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "\\", put: "\\", hint: "", at: 0, cols: 1, alts: [] },
+    ];
+    // symbols, second page
+    out property <[CkbKey]> t2: [
+        { c: "٪", put: "٪", hint: "", at: 1, cols: 3, alts: ["℅", "%", "‰"] },
+        { c: "©", put: "©", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "®", put: "®", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "™", put: "™", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "✓", put: "✓", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "[", put: "[", hint: "", at: 0, cols: 1, alts: [] },
+        { c: "]", put: "]", hint: "", at: 0, cols: 1, alts: [] },
+    ];
+    // the quotes around the space bar, second page
+    out property <[CkbKey]> lq: [
+        { c: "«", put: "«", hint: "", at: 1, cols: 4, alts: ["<", "‹", "≤", "〈"] },
+    ];
+    // the full stop on the symbols
+    out property <[CkbKey]> stop: [
+        { c: ".", put: ".", hint: "", at: 0, cols: 2, alts: ["؟", "!"] },
+    ];
+    out property <[CkbKey]> rq: [
+        { c: "»", put: "»", hint: "", at: 2, cols: 4, alts: ["〉", ">", "›", "≥"] },
+    ];
+    // What a held sign types. Text written right to left shows a bracket the
+    // other way round, so the key marked < types > and it reads as marked.
+    // The vowel signs are shown on a dotted circle, which is not typed
+    public pure function typed(a: string) -> string {
+        if (a == "(") { return ")"; }
+        if (a == ")") { return "("; }
+        if (a == "[") { return "]"; }
+        if (a == "]") { return "["; }
+        if (a == "{") { return "}"; }
+        if (a == "}") { return "{"; }
+        if (a == "<") { return ">"; }
+        if (a == ">") { return "<"; }
+        if (a == "‹") { return "›"; }
+        if (a == "›") { return "‹"; }
+        if (a == "≤") { return "≥"; }
+        if (a == "≥") { return "≤"; }
+        if (a == "〈") { return "〉"; }
+        if (a == "〉") { return "〈"; }
+        if (a == "◌ٔ") { return "\u{654}"; }
+        if (a == "◌ْ") { return "\u{652}"; }
+        if (a == "◌ٍ") { return "\u{64d}"; }
+        if (a == "◌ٌ") { return "\u{64c}"; }
+        if (a == "◌ّ") { return "\u{651}"; }
+        if (a == "◌ً") { return "\u{64b}"; }
+        if (a == "◌ٖ") { return "\u{656}"; }
+        if (a == "◌ٰ") { return "\u{670}"; }
+        if (a == "◌ٓ") { return "\u{653}"; }
+        if (a == "◌ِ") { return "\u{650}"; }
+        if (a == "◌ُ") { return "\u{64f}"; }
+        if (a == "◌ٕ") { return "\u{655}"; }
+        if (a == "◌َ") { return "\u{64e}"; }
+        return a;
+    }
+}

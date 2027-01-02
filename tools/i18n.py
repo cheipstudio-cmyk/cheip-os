@@ -10,7 +10,7 @@
 
 Strings set from Rust code are not covered yet (see docs/guides/TRANSLATE.md).
 """
-import glob, os, re, sys
+import glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(ROOT, "shell", "ui")
@@ -80,6 +80,18 @@ def strings():
                 seen.setdefault(k, []).append("%s:%d" % (os.path.relpath(f, ROOT), i))
     for w in FIXED:
         seen.setdefault(w, []).append("shell/src/calendar.rs")
+    # what the Rust code says with values in it, or picks from its own tables:
+    # one text to a line, %1 where a value goes
+    words = os.path.join(ROOT, "shell", "src", "i18n_words.txt")
+    if os.path.exists(words):
+        for i, w in enumerate(open(words, encoding="utf-8").read().splitlines(), 1):
+            if w:
+                seen.setdefault(w.replace('"', '\\"'), []).append("shell/src/i18n_words.txt:%d" % i)
+    # what each app does (the Store, and the app's own page)
+    apps = os.path.join(ROOT, "shell", "apps.json")
+    for name, a in json.load(open(apps, encoding="utf-8")).items():
+        if isinstance(a, dict) and a.get("about"):
+            seen.setdefault(a["about"].replace('"', '\\"'), []).append("shell/apps.json (%s)" % name)
     return rust_strings(seen)
 
 RUST = [os.path.join(ROOT, "shell", "src", "ctl_settings.rs")]

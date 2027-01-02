@@ -270,7 +270,7 @@ export component CalendarApp inherits Rectangle {
         }
         Segmented {
             x: 16px; y: 252px + sheet.more; width: parent.width - 32px;
-            items: ["None", "30 min", "1 hour", "2 hours"];
+            items: [@tr("None"), @tr("30 min"), @tr("1 hour"), @tr("2 hours")];
             selected <=> root.ev-remind;
         }
         HorizontalLayout {
@@ -514,6 +514,7 @@ component CheckLine inherits Rectangle {
     strike := Text { visible: false; text: root.item.text; font-family: Theme.body; font-size: 16px; }
     if !root.editing: TouchArea { x: 52px; width: root.width - 100px; clicked => { root.start-edit(); } }
     if root.editing: inp := TextInput {
+        transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
         x: 52px; y: 12px; width: root.width - 52px - 48px; height: 24px;
         text: root.item.text; single-line: true;
         color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
@@ -602,7 +603,7 @@ export component NotesApp inherits Rectangle {
                             font-family: Theme.body; font-size: 13px;
                         }
                     }
-                    if n.more > 0: Text { text: "+" + n.more + @tr(" more"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
+                    if n.more > 0: Text { text: Theme.ltr + "+" + n.more + Theme.ltr + @tr(" more"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 12px; overflow: elide; }
                     if n.preview.length == 0: Text { text: @tr("Empty list"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; }
                 }
             }
@@ -664,6 +665,7 @@ export component NotesApp inherits Rectangle {
 
         // text note
         t := TextInput {
+            transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
             x: 20px; y: 92px; width: parent.width - 40px; height: 40px;
             visible: !root.list-open;
             color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 28px;
@@ -674,6 +676,7 @@ export component NotesApp inherits Rectangle {
             color: Theme.on-surface-variant; font-family: Theme.display; font-size: 28px;
         }
         b := TextInput {
+            transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
             x: 20px; y: 140px; width: parent.width - 40px; height: parent.height - 160px;
             visible: !root.list-open;
             color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
@@ -685,6 +688,7 @@ export component NotesApp inherits Rectangle {
 
         // checklist
         lt := TextInput {
+            transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
             x: 20px; y: 92px; width: parent.width - 40px; height: 40px;
             visible: root.list-open;
             color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 28px;
@@ -717,6 +721,7 @@ export component NotesApp inherits Rectangle {
                         text: @tr("Add item"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
                     }
                     add := TextInput {
+                        transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
                         x: 52px; width: parent.width - 100px; height: parent.height;
                         vertical-alignment: center; single-line: true;
                         color: Theme.on-surface; font-family: Theme.body; font-size: 16px;
