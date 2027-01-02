@@ -218,6 +218,8 @@ impl Backend {
             Some("femtovg") => crate::renderer::femtovg::FemtoVGRendererAdapter::new,
             #[cfg(all(feature = "renderer-femtovg", feature = "renderer-software"))]
             Some("femtovg-mdp") => crate::renderer::femtovg_mdp::FemtoVGMdpRendererAdapter::new,
+            #[cfg(all(feature = "renderer-femtovg", feature = "renderer-software"))]
+            Some("femtovg-swpresent") => crate::renderer::femtovg_swpresent::FemtoVGSwPresentRendererAdapter::new,
             #[cfg(all(feature = "renderer-femtovg", feature = "renderer-software", feature = "renderer-skia-opengl"))]
             Some("skia-mdp") => crate::renderer::skia_mdp::SkiaMdpRendererAdapter::new,
             #[cfg(feature = "renderer-femtovg-wgpu")]
