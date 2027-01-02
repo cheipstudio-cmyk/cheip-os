@@ -1,0 +1,147 @@
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+index e81a7d8fb..0b2f723f4 100644
+--- a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+@@ -497,13 +497,14 @@ cont_splash_mem: splash@fac00000 {
+ 		 * CMA; a fixed reg is deterministic. Base and size are 4 MiB
+ 		 * aligned (CMA_MIN_ALIGNMENT with ARCH_FORCE_MAX_ORDER=10).
+ 		 */
+-		camera_cma: camera-cma@d0000000 {
++		camera_cma: camera-cma@a0000000 {
+ 			compatible = "shared-dma-pool";
+ 			reusable;
+-			/* 2026-09-21: 256 MiB; three cameras, and 128 MiB fragmented into
+-			 * 29 MiB free with a 25 MiB GN1 frame -> dma_alloc -EBUSY.
++			/* Moved from 0xd0000000 to 0xa0000000 (clean 510 MiB gap 0x97400000-0xb7200000)
++			 * so it never overlaps the bootloader's misaligned no-map log_s2d
++			 * carveout at 0xd8810000-0xda00ffff (caused Oops under >8GB RAM load).
+ 			 */
+-			reg = <0x0 0xd0000000 0x10000000>;	/* 256 MiB (was 128) */
++			reg = <0x0 0xa0000000 0x10000000>;	/* 256 MiB */
+ 		};
+ 	};
+ };
+@@ -1059,18 +1060,21 @@ ldo9s {
+ 				regulator-name = "vdd_gnss";
+ 				regulator-min-microvolt = <725000>;
+ 				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
+ 			};
+ 
+ 			ldo10s {
+ 				regulator-name = "vdd_gnss_rf";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
++				regulator-always-on;
+ 			};
+ 
+ 			ldo11s {
+ 				regulator-name = "vdd_gnss_aux";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
++				regulator-always-on;
+ 			};
+ 
+ 			/* ldo12s is unused */
+@@ -1102,14 +1106,18 @@ &hsi2c_8 {
+ 	eeprom: eeprom@50 {
+ 		compatible = "atmel,24c08";
+ 		reg = <0x50>;
+-	};
+-};
+ 
+-&gpu {
+-     mali-supply = <&buck2s_reg>;
+-     buck8s-supply = <&buck8s_reg>;
+-     ldo1s-supply = <&ldo1s_reg>;
+-     buck7m-supply = <&buck7m_reg>;
++		nvmem-layout {
++			compatible = "fixed-layout";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			/* cell vendor of the battery pack */
++			battery_id: battery-id@17 {
++				reg = <0x17 0x1>;
++			};
++		};
++	};
+ };
+ 
+ &hsi2c_12 {
+@@ -1148,7 +1156,15 @@ connector {
+ 						| PDO_FIXED_USB_COMM
+ 						| PDO_FIXED_HIGHER_CAP
+ 						| PDO_FIXED_DUAL_ROLE))
+-				     /* PDO_FIXED(9000, 2200, 0) */
++				     /*
++				      * Local (Nura): 9 V like the stock OS on a
++				      * non-PPS charger. The max77759 buck takes
++				      * it directly; the charger driver follows
++				      * the contract's current as its input limit
++				      * and fast-charge current stays at its own
++				      * limit. PPS needs the direct charger.
++				      */
++				     PDO_FIXED(9000, 2200, 0)
+ 				     /* PDO_PPS_APDO(5000, 11000, 3000) */>;
+ 			sink-vdos = <VDO_IDH(1, 1, IDH_PTYPE_PERIPH, 0,
+ 					     IDH_PTYPE_DFP_HOST, 2, 0x18d1)
+@@ -1200,7 +1216,7 @@ usbc0_role_sw: endpoint {
+ 		};
+ 	};
+ 
+-	fuel-gauge@36 {
++	fuel_gauge: fuel-gauge@36 {
+ 		compatible = "maxim,max77759-fg";
+ 		reg = <0x36>;
+ 
+@@ -1209,9 +1225,12 @@ fuel-gauge@36 {
+ 		interrupts-extended = <&gpa9 3 IRQ_TYPE_LEVEL_LOW>;
+ 
+ 		shunt-resistor-micro-ohms = <5000>;
++		power-supplies = <&max77759_pmic>;
++		nvmem-cells = <&battery_id>;
++		nvmem-cell-names = "battery-id";
+ 	};
+ 
+-	pmic@66 {
++	max77759_pmic: pmic@66 {
+ 		compatible = "maxim,max77759";
+ 		reg = <0x66>;
+ 
+@@ -1910,6 +1929,11 @@ &aoc {
+  * The vendor also sets dma-mode, a pdma0 channel pair and swap-mode on the
+  * controller. Those are properties of its own SPI driver; mainline's
+  * spi-s3c64xx has no equivalent, so the transfers run PIO here.
++ *
++ * Chip select is a GPIO: spi-s3c64xx drives the gs101 native CS in auto mode,
++ * which the BCM4775 never sees as a select (MISO stays low). The receiver
++ * needs CS held for the whole SSI frame, which the SPI core does with
++ * cs-gpios.
+  */
+ &usi5 {
+ 	samsung,mode = <USI_MODE_SPI>;
+@@ -1920,7 +1944,8 @@ &spi_5 {
+ 	#address-cells = <1>;
+ 	#size-cells = <0>;
+ 	pinctrl-names = "default";
+-	pinctrl-0 = <&spi5_bus>, <&spi5_cs_func>;
++	pinctrl-0 = <&spi5_bus>, <&gps_spi_cs>;
++	cs-gpios = <&gpp10 3 GPIO_ACTIVE_LOW>;
+ 	status = "okay";
+ 
+ 	gnss: bcm4775@0 {
+@@ -1969,6 +1994,13 @@ gps_host_req: gps-host-req-pins {
+ };
+ 
+ &pinctrl_peric0 {
++	gps_spi_cs: gps-spi-cs-pins {
++		samsung,pins = "gpp10-3";
++		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
++		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
++	};
++
+ 	gps_mcu_req: gps-mcu-req-pins {
+ 		samsung,pins = "gpp1-1";
+ 		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;

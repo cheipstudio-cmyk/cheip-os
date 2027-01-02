@@ -1,0 +1,460 @@
+diff --git a/shell/src/controller.rs b/shell/src/controller.rs
+index 9035e49..4ce73ef 100644
+--- a/shell/src/controller.rs
++++ b/shell/src/controller.rs
+@@ -2092,7 +2092,11 @@ pub fn grid_apps(st: &State) -> Vec<(String, String, bool, Option<PathBuf>)> {
+     let folders = live_folders(st, &cat);
+     let mut all: Vec<_> = cat
+         .into_iter()
+-        .filter(|(id, _, _, _)| !st.store.data.dock.contains(id) && !folders.iter().any(|f| f.apps.contains(id)))
++        .filter(|(id, _, _, _)| {
++            !id.starts_with("linux.desktop.")
++                && !st.store.data.dock.contains(id)
++                && !folders.iter().any(|f| f.apps.contains(id))
++        })
+         .collect();
+     for f in &folders {
+         all.push((f.id.clone(), f.name.clone(), false, None));
+@@ -2102,6 +2106,20 @@ pub fn grid_apps(st: &State) -> Vec<(String, String, bool, Option<PathBuf>)> {
+     all
+ }
+ 
++pub fn push_drawer(ui: &AppWindow, st: &State, query: &str) {
++    let q = query.trim().to_lowercase();
++    let mut apps = catalog();
++    apps.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
++    let entries: Vec<AppEntry> = apps
++        .into_iter()
++        .filter(|(_, n, _, _)| q.is_empty() || n.to_lowercase().contains(&q))
++        .map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon))
++        .collect();
++    let g = ui.global::<Shell>();
++    g.set_drawer_query(query.into());
++    g.set_drawer_apps(model(entries));
++}
++
+ pub fn push_apps(ui: &AppWindow, st: &State) {
+     let q = st.search.to_lowercase();
+     let grid: Vec<AppEntry> = if q.is_empty() {
+@@ -2886,7 +2904,7 @@ fn screen_timeout_tick(ui: &AppWindow) {
+     let idx = ui.global::<Sys>().get_screen_timeout().clamp(0, 5) as usize;
+     let last = crate::keys::LAST_ACTIVITY.load(std::sync::atomic::Ordering::Relaxed);
+     let limit = screen_limit(TIMEOUTS[idx], BRIEF.with(|b| b.get()), last);
+-    if limit == 0 {
++    if limit == 0 || std::path::Path::new("/run/caffeine.pid").exists() {
+         return;
+     }
+     let now = crate::keys::mono_secs();
+@@ -3764,6 +3782,51 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
+         crate::feedback::vibrate(12);
+         push_apps(&ui, &s);
+     }));
++    shell.on_open_drawer(with!(ui, st, |ui, s| {
++        push_drawer(&ui, &s, "");
++        ui.global::<Shell>().set_drawer_open(true);
++    }));
++    // External notification pipe (/run/cheip-notify.fifo): "title|text" or "app_id|title|text"
++    {
++        static NOTIF_PIPE: std::sync::Once = std::sync::Once::new();
++        NOTIF_PIPE.call_once(|| {
++            std::thread::spawn(|| {
++                let path = "/run/cheip-notify.fifo";
++                let _ = std::process::Command::new("mkfifo").arg(path).status();
++                loop {
++                    let Ok(f) = std::fs::File::open(path) else {
++                        std::thread::sleep(std::time::Duration::from_secs(2));
++                        continue;
++                    };
++                    use std::io::BufRead;
++                    for line in std::io::BufReader::new(f).lines().flatten() {
++                        let line = line.trim().to_string();
++                        if line.is_empty() { continue; }
++                        let parts: Vec<&str> = line.splitn(3, '|').collect();
++                        let (app, title, body) = match parts.as_slice() {
++                            [a, t, b] => (a.to_string(), t.to_string(), b.to_string()),
++                            [t, b] => ("system".to_string(), t.to_string(), b.to_string()),
++                            _ => ("system".to_string(), "Raven AI".to_string(), line),
++                        };
++                        let _ = slint::invoke_from_event_loop(move || {
++                            if let (Some(ui), Some(st)) = (ui_handle(), shared()) {
++                                let mut s = st.borrow_mut();
++                                post(&ui, &mut s, &app, &title, &body, crate::feedback::Sound::Message);
++                            }
++                        });
++                    }
++                }
++            });
++        });
++    }
++    shell.on_close_drawer(with!(ui, st, |ui, _s| {
++        let g = ui.global::<Shell>();
++        g.set_drawer_open(false);
++        g.set_drawer_query("".into());
++    }));
++    shell.on_drawer_search(with!(ui, st, |ui, s, q| {
++        push_drawer(&ui, &s, q.as_str());
++    }));
+     shell.on_open_folder(with!(ui, st, |ui, s, id| {
+         let cat = catalog();
+         let Some(f) = live_folders(&s, &cat).into_iter().find(|f| f.id == id.as_str()) else { return };
+diff --git a/shell/src/ctl_wl.rs b/shell/src/ctl_wl.rs
+index ec63e3d..2d6c240 100644
+--- a/shell/src/ctl_wl.rs
++++ b/shell/src/ctl_wl.rs
+@@ -906,6 +906,15 @@ fn spawn_app(app: &str, prog: &str, args: &[String], socket: &str) {
+             c.args(b).arg("--").arg(prog);
+             c
+         }
++        None if app.starts_with("linux.") && std::path::Path::new("/cheip_run/usr/bin").exists() => {
++            let mut c = app_command("chroot");
++            c.arg("/cheip_run").arg("env")
++                .arg("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
++                .arg(if prog.contains("firefox") { "HOME=/tmp/ff-root" } else { "HOME=/root" })
++                .arg("USER=root")
++                .arg(prog);
++            c
++        }
+         None => app_command(prog),
+     };
+     c.args(args);
+diff --git a/shell/src/linux_apps.rs b/shell/src/linux_apps.rs
+index 59639cc..5d4a70e 100644
+--- a/shell/src/linux_apps.rs
++++ b/shell/src/linux_apps.rs
+@@ -52,6 +52,13 @@ fn desktop_path(c: &Curated) -> PathBuf {
+     PathBuf::from(format!("/usr/share/applications/{}.desktop", c.desktop))
+ }
+ 
++/// Fallback desktop path for any installed Linux app (`linux.desktop.<stem>`)
++fn dynamic_desktop_path(id: &str) -> Option<PathBuf> {
++    let stem = id.strip_prefix("linux.desktop.")?;
++    let p = PathBuf::from(format!("/usr/share/applications/{stem}.desktop"));
++    p.exists().then_some(p)
++}
++
+ pub fn installed(c: &Curated) -> bool {
+     desktop_path(c).exists()
+ }
+@@ -73,18 +80,7 @@ fn desktop_field(text: &str, key: &str) -> Option<String> {
+     None
+ }
+ 
+-/// The command line from the desktop file, without the %f %U field codes
+-pub fn command(id: &str) -> Option<Vec<String>> {
+-    let c = by_id(id)?;
+-    let text = std::fs::read_to_string(desktop_path(c)).ok()?;
+-    let exec = desktop_field(&text, "Exec")?;
+-    let argv: Vec<String> = exec.split_whitespace().filter(|a| !a.starts_with('%')).map(|a| a.trim_matches('"').to_string()).collect();
+-    (!argv.is_empty()).then_some(argv)
+-}
+-
+-/// The app's icon from the icon theme: the biggest PNG, else the SVG
+-pub fn icon(c: &Curated) -> Option<PathBuf> {
+-    let name = std::fs::read_to_string(desktop_path(c)).ok().and_then(|t| desktop_field(&t, "Icon")).unwrap_or_else(|| c.desktop.to_string());
++fn icon_by_name(name: &str) -> Option<PathBuf> {
+     if name.starts_with('/') {
+         return Some(PathBuf::from(name)).filter(|p| p.exists());
+     }
+@@ -102,22 +98,115 @@ pub fn icon(c: &Curated) -> Option<PathBuf> {
+     pix.exists().then_some(pix)
+ }
+ 
++/// The command line from the desktop file, without the %f %U field codes.
++/// Terminal=true apps are launched inside `foot -e ...` when foot is installed.
++pub fn command(id: &str) -> Option<Vec<String>> {
++    let path = by_id(id)
++        .map(desktop_path)
++        .or_else(|| dynamic_desktop_path(id))?;
++    let text = std::fs::read_to_string(path).ok()?;
++    let exec = desktop_field(&text, "Exec")?;
++    let mut argv: Vec<String> = exec
++        .split_whitespace()
++        .filter(|a| !a.starts_with('%'))
++        .map(|a| a.trim_matches('"').to_string())
++        .collect();
++    if argv.is_empty() {
++        return None;
++    }
++    let is_term = desktop_field(&text, "Terminal")
++        .is_some_and(|v| v.eq_ignore_ascii_case("true"));
++    if is_term && Path::new("/usr/bin/foot").exists() && argv[0] != "foot" {
++        let mut wrapped = vec!["foot".to_string(), "-e".to_string()];
++        wrapped.append(&mut argv);
++        return Some(wrapped);
++    }
++    Some(argv)
++}
++
++/// The app's icon from the icon theme: the biggest PNG, else the SVG
++pub fn icon(c: &Curated) -> Option<PathBuf> {
++    let name = std::fs::read_to_string(desktop_path(c))
++        .ok()
++        .and_then(|t| desktop_field(&t, "Icon"))
++        .unwrap_or_else(|| c.desktop.to_string());
++    icon_by_name(&name)
++}
++
+ /// Installed Linux apps: (package, name), for Settings > Storage
+ pub fn installed_pkgs() -> Vec<(String, String)> {
+     CURATED.iter().filter(|c| installed(c)).map(|c| (c.pkg.to_string(), c.name.to_string())).collect()
+ }
+ 
+-/// Installed Linux apps for the home: (shell id, name, icon)
++/// Installed Linux apps for the home: curated apps PLUS all visible .desktop
++/// files in /usr/share/applications/ (Firefox, Foot, VLC, btop, Caffeine, ...)
+ pub fn installed_apps() -> Vec<(String, String, Option<PathBuf>)> {
+-    CURATED.iter().filter(|c| installed(c)).map(|c| (shell_id(c.pkg), c.name.to_string(), icon(c))).collect()
++    let mut out: Vec<(String, String, Option<PathBuf>)> = CURATED
++        .iter()
++        .filter(|c| installed(c))
++        .map(|c| (shell_id(c.pkg), c.name.to_string(), icon(c)))
++        .collect();
++    let mut seen_desktops: std::collections::HashSet<String> = CURATED
++        .iter()
++        .filter(|c| installed(c))
++        .map(|c| c.desktop.to_lowercase())
++        .collect();
++
++    if let Ok(entries) = std::fs::read_dir("/usr/share/applications") {
++        let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|x| x.path())).collect();
++        paths.sort();
++        for p in paths {
++            if p.extension().and_then(|e| e.to_str()) != Some("desktop") {
++                continue;
++            }
++            let Some(stem) = p.file_stem().and_then(|s| s.to_str()) else { continue };
++            if seen_desktops.contains(&stem.to_lowercase()) {
++                continue;
++            }
++            let Ok(text) = std::fs::read_to_string(&p) else { continue };
++            if desktop_field(&text, "Type").as_deref() != Some("Application") {
++                continue;
++            }
++            if desktop_field(&text, "NoDisplay").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
++                continue;
++            }
++            if desktop_field(&text, "Hidden").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
++                continue;
++            }
++            if desktop_field(&text, "Exec").is_none() {
++                continue;
++            }
++            let name = desktop_field(&text, "Name").unwrap_or_else(|| stem.to_string());
++            let ico = desktop_field(&text, "Icon").and_then(|n| icon_by_name(&n));
++            seen_desktops.insert(stem.to_lowercase());
++            out.push((format!("linux.desktop.{stem}"), name, ico));
++        }
++    }
++    out
+ }
+ 
+ /// The Wayland app_id belongs to this Linux app
+ pub fn matches_app_id(app_id_lower: &str) -> Option<String> {
+-    CURATED
+-        .iter()
+-        .find(|c| installed(c) && (app_id_lower == c.desktop.to_lowercase() || app_id_lower.contains(&c.pkg.replace("gnome-", ""))))
+-        .map(|c| shell_id(c.pkg))
++    if let Some(c) = CURATED.iter().find(|c| {
++        installed(c)
++            && (app_id_lower == c.desktop.to_lowercase()
++                || app_id_lower.contains(&c.pkg.replace("gnome-", "")))
++    }) {
++        return Some(shell_id(c.pkg));
++    }
++    if let Ok(entries) = std::fs::read_dir("/usr/share/applications") {
++        for p in entries.filter_map(|e| e.ok().map(|x| x.path())) {
++            if p.extension().and_then(|e| e.to_str()) != Some("desktop") {
++                continue;
++            }
++            if let Some(stem) = p.file_stem().and_then(|s| s.to_str()) {
++                if app_id_lower == stem.to_lowercase() {
++                    return Some(format!("linux.desktop.{stem}"));
++                }
++            }
++        }
++    }
++    None
+ }
+ 
+ pub fn progress_file(pkg: &str) -> PathBuf {
+diff --git a/shell/src/system.rs b/shell/src/system.rs
+index a840308..16d8f25 100644
+--- a/shell/src/system.rs
++++ b/shell/src/system.rs
+@@ -661,7 +661,9 @@ pub fn notif_light(on: bool) {
+ 
+ pub fn set_brightness(v: f32) {
+     if let Some(max) = backlight_dir().and_then(|d| read_trim(d.join("max_brightness"))).and_then(|m| m.parse::<f32>().ok()) {
+-        let val = ((v.clamp(0.02, 1.0)) * max).round() as i64;
++        // Perceptual curve + lower OLED floor (0.003 ~= 12/4095) so night minimum is genuinely dim
++        let lin = v.clamp(0.0, 1.0).powf(2.0).max(0.003);
++        let val = (lin * max).round() as i64;
+         set_light("brightness", val.to_string());
+     }
+ }
+@@ -1441,6 +1443,17 @@ const SPK_TOP_DB: i32 = -12;
+ 
+ pub fn set_volume(v: f32) {
+     let v = v.clamp(0.0, 1.0);
++    // Pixel 6 Pro (google-raven) CS35L41 stereo speakers via AoC
++    if std::path::Path::new("/cheip_run/usr/bin/amixer").exists() {
++        let gain = (v * 20.0).round() as u32;
++        let onoff = if v <= 0.001 { "0" } else { "1" };
++        let cmd = format!(
++            "amixer -q -c 0 cset name='AMP PCM Gain' {gain}; amixer -q -c 0 cset name='R AMP PCM Gain' {gain}; amixer -q -c 0 cset name='AMP Enable' {onoff}; amixer -q -c 0 cset name='R AMP Enable' {onoff}"
++        );
++        if run("chroot", &["/cheip_run", "sh", "-c", &cmd]) {
++            return;
++        }
++    }
+     let amp = loudspeaker_amp();
+     let names = mixer_controls();
+     let has_master = names.as_ref().is_some_and(|n| has_master_control(n));
+diff --git a/shell/ui/data.slint b/shell/ui/data.slint
+index 664af4c..a3df8ba 100644
+--- a/shell/ui/data.slint
++++ b/shell/ui/data.slint
+@@ -440,6 +440,13 @@ export global Shell {
+     callback unpin(string);
+     // dock: an icon held and dragged onto another place (indices)
+     callback dock-move(int, int);
++    // Dot Shell-style app drawer (all apps + live .desktop reload + search)
++    in-out property <bool> drawer-open: false;
++    in-out property <string> drawer-query: "";
++    in property <[AppEntry]> drawer-apps;
++    callback open-drawer();
++    callback close-drawer();
++    callback drawer-search(string);
+     callback app-info(string);
+     callback uninstall(string);
+ }
+diff --git a/shell/ui/screens.slint b/shell/ui/screens.slint
+index cfc4259..de5e07e 100644
+--- a/shell/ui/screens.slint
++++ b/shell/ui/screens.slint
+@@ -2019,6 +2019,125 @@ export component HomeScreen inherits Rectangle {
+             color: #ffffffcc; font-family: Theme.body; font-size: 13px; horizontal-alignment: center;
+         }
+     }
++
++    // ---------- Android-style invisible swipe-up trigger above dock (no pill) ----------
++    if !Shell.folder-open && !Shell.drawer-open && !Shell.edit-mode: TouchArea {
++        x: 0px;
++        y: root.height - 200px;
++        width: root.width;
++        height: 110px;
++        moved => {
++            if (self.mouse-y - self.pressed-y < -28px) {
++                Shell.haptic();
++                Shell.open-drawer();
++            }
++        }
++    }
++
++    // ---------- Dot Shell AMOLED App Drawer Overlay (120 Hz slide animation) ----------
++    drawer-overlay := Rectangle {
++        x: 0px;
++        y: Shell.drawer-open ? 0px : root.height;
++        width: root.width;
++        height: root.height;
++        z: 90;
++        opacity: Shell.drawer-open ? 1.0 : 0.0;
++        visible: Shell.drawer-open || self.opacity > 0.01;
++        background: #000000ee;
++        animate y { duration: 240ms * Theme.pace; easing: spring(0.28); }
++        animate opacity { duration: 180ms * Theme.pace; easing: Theme.ease; }
++        TouchArea {
++            moved => {
++                if (self.mouse-y - self.pressed-y > 72px) {
++                    Shell.close-drawer();
++                }
++            }
++        }
++        // Header + Search + Close
++        Rectangle {
++            x: 18px; y: 44px; width: root.width - 80px; height: 46px;
++            border-radius: 23px;
++            background: #141820;
++            border-width: 1px;
++            border-color: #ffffff1c;
++            TextInput {
++                x: 18px; y: 0px; width: parent.width - 36px; height: parent.height;
++                text: Shell.drawer-query;
++                color: #f8fafc;
++                font-family: Theme.body;
++                font-size: 16px;
++                vertical-alignment: center;
++                edited => { Shell.drawer-search(self.text); }
++            }
++            if Shell.drawer-query == "": Text {
++                x: 18px; y: 0px; width: parent.width - 36px; height: parent.height;
++                text: "Cerca app…";
++                color: #64748b;
++                font-family: Theme.body;
++                font-size: 16px;
++                vertical-alignment: center;
++            }
++        }
++        Rectangle {
++            x: root.width - 54px; y: 46px; width: 42px; height: 42px;
++            border-radius: 21px;
++            background: #141820;
++            Icon { d: Icons.close; size: 20px; tint: #e2e8f0; }
++            TouchArea { clicked => { Shell.close-drawer(); } }
++        }
++        Flickable {
++            x: 12px; y: 108px;
++            width: root.width - 24px;
++            height: root.height - 124px;
++            viewport-width: self.width;
++            viewport-height: max(self.height, ceil(Shell.drawer-apps.length / 4) * 102px + 24px);
++            for a[i] in Shell.drawer-apps: Rectangle {
++                x: mod(i, 4) * ((parent.width) / 4);
++                y: floor(i / 4) * 102px;
++                width: (parent.width) / 4;
++                height: 96px;
++                Rectangle {
++                    x: (parent.width - 58px) / 2;
++                    y: 4px;
++                    width: 58px;
++                    height: 58px;
++                    border-radius: 16px;
++                    background: a.has-picture ? transparent : a.tone;
++                    if a.has-picture: Image {
++                        width: parent.width; height: parent.height;
++                        source: a.picture;
++                        image-fit: contain;
++                    }
++                    if !a.has-picture: Text {
++                        text: a.initial;
++                        color: a.tone-on;
++                        font-family: Theme.display;
++                        font-size: 24px;
++                        font-weight: 700;
++                        horizontal-alignment: center;
++                        vertical-alignment: center;
++                    }
++                }
++                Text {
++                    x: 4px; y: 66px;
++                    width: parent.width - 8px;
++                    text: a.name;
++                    color: #e2e8f0;
++                    font-family: Theme.body;
++                    font-size: 12px;
++                    horizontal-alignment: center;
++                    overflow: elide;
++                }
++                da := TouchArea {
++                    clicked => {
++                        Shell.haptic();
++                        Shell.close-drawer();
++                        Shell.open-app(a.id, self.absolute-position.x, self.absolute-position.y, 58px);
++                    }
++                }
++            }
++        }
++    }
+ }
+ 
+ // ---------- Impostazioni rapide stile Android 16/17 ----------

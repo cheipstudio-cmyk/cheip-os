@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+import json
+import os
+import pty
+import re
+import select
+import subprocess
+import time
+import urllib.request
+
+CUR_TAG = "v0.6.49"
+REPO = "cheipstudio-cmyk/cheip-os"
+API = f"https://api.github.com/repos/{REPO}/releases/latest"
+PROTECTED = ("mesa", "libgallium", "cheip", "linux-", "kernel", "uboot", "firmware", "alpine-release", "musl", "glib", "gtk4")
+
+
+def run_llama_pty(prompt):
+    model = "/root/models/qwen2.5-3b-instruct-q4_k_m.gguf"
+    if not os.path.exists(model):
+        model = "/root/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"
+    cmd = [
+        "/usr/bin/llama-cli", "-m", model,
+        "-t", "4", "-c", "1024", "-n", "180",
+        "--temp", "0.2", "--color", "off",
+        "--no-display-prompt", "-st", "-p", prompt,
+    ]
+    master, slave = pty.openpty()
+    proc = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+    os.close(slave)
+    chunks = []
+    deadline = time.time() + 65
+    try:
+        while time.time() < deadline:
+            r, _, _ = select.select([master], [], [], 0.5)
+            if r:
+                try:
+                    d = os.read(master, 8192)
+                    if not d:
+                        break
+                    chunks.append(d)
+                except OSError:
+                    break
+            elif proc.poll() is not None:
+                break
+    finally:
+        os.close(master)
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+    out = b"".join(chunks).decode("utf-8", errors="replace")
+    out = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out)
+    lines = []
+    after = False
+    for line in out.splitlines():
+        t = line.strip()
+        if t.startswith("> "):
+            after = True
+            continue
+        if t.startswith("[ Prompt:") or t == "Exiting...":
+            break
+        if after and t:
+            lines.append(t)
+    return "\n".join(lines).strip() or out.strip()[-500:]
+
+
+def log_print(buf, text):
+    print(text)
+    buf.append(text)
+
+
+def main():
+    log_lines = []
+    log_print(log_lines, f"=== Raven Update Guard ({CUR_TAG}) ===")
+    latest, body = "", ""
+    try:
+        with urllib.request.urlopen(API, timeout=6) as r:
+            d = json.loads(r.read().decode("utf-8"))
+            latest = d.get("tag_name", "")
+            body = (d.get("body") or "")[:600]
+            log_print(log_lines, f"Upstream Cheip OS: {latest or 'n/d'}")
+    except Exception:
+        log_print(log_lines, "Upstream Cheip OS: offline/non raggiungibile")
+
+    sim = subprocess.run(["apk", "upgrade", "--simulate"], capture_output=True, text=True).stdout
+    safe_pkgs, blocked_pkgs = [], []
+    for line in sim.splitlines():
+        m = re.search(r"Upgrading\s+([^\s]+)\s+\(([^)]+)\)", line)
+        if not m:
+            continue
+        pkg, ver = m.group(1), m.group(2)
+        if any(p in pkg.lower() for p in PROTECTED):
+            blocked_pkgs.append(f"{pkg} ({ver})")
+        else:
+            safe_pkgs.append(pkg)
+
+    log_print(log_lines, f"Sicuri: {len(safe_pkgs)} | Protetti/bloccati: {len(blocked_pkgs)}")
+    if blocked_pkgs:
+        log_print(log_lines, "Protetti: " + ", ".join(blocked_pkgs[:8]))
+
+    prompt = (
+        f"Sei l'Update Guard del Pixel 6 Pro con Cheip OS {CUR_TAG} e patch custom "
+        "(cheip-shell v4, libgallium-26.3.3.so patchato, kernel boot_b custom, app Raven Rust). "
+        f"Scrivi in 3 brevi righe italiane: cosa c'e di nuovo, cosa si puo aggiornare senza rischi, cosa NON toccare. "
+        f"Upstream: {latest or 'none'} {body} | Sicuri: {', '.join(safe_pkgs) or 'nessuno'} | "
+        f"Bloccati: {', '.join(blocked_pkgs) or 'nessuno'}"
+    )
+    log_print(log_lines, "\n--- Analisi Qwen 3B ---")
+    log_print(log_lines, run_llama_pty(prompt))
+
+    log_print(log_lines, "\n--- Comando sicuro ---")
+    safe_script = "/tmp/raven_safe_upgrade.sh"
+    if safe_pkgs:
+        cmd_line = "apk upgrade " + " ".join(safe_pkgs)
+        log_print(log_lines, cmd_line)
+        with open(safe_script, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nset -e\n" + cmd_line + "\n")
+        os.chmod(safe_script, 0o755)
+    else:
+        log_print(log_lines, "# Nessun pacchetto sicuro da aggiornare ora.")
+        if os.path.exists(safe_script):
+            os.remove(safe_script)
+
+    with open("/tmp/raven-updater.log", "w", encoding="utf-8") as f:
+        f.write("\n".join(log_lines) + "\n")
+
+    if os.path.exists("/run/cheip-notify.fifo"):
+        subprocess.Popen(["sh", "-c", "printf 'linux.desktop.raven-updater|Updater|Analisi aggiornamenti completata!\\n' > /run/cheip-notify.fifo"])
+
+
+if __name__ == "__main__":
+    main()

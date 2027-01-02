@@ -1,0 +1,3148 @@
+diff --git a/aoc/alsa/aoc_alsa_ctl.c b/aoc/alsa/aoc_alsa_ctl.c
+index efe107ef8..9e4482353 100644
+--- a/aoc/alsa/aoc_alsa_ctl.c
++++ b/aoc/alsa/aoc_alsa_ctl.c
+@@ -1480,6 +1480,42 @@ static int voice_call_mic_mute_set(struct snd_kcontrol *kcontrol,
+ 	return 0;
+ }
+ 
++/*
++ * "Voice Call Mic Mute" with the ALSA switch polarity (1 = mic live), so
++ * UCM can use it as a CaptureSwitch.
++ */
++static int voice_call_mic_switch_get(struct snd_kcontrol *kcontrol,
++				     struct snd_ctl_elem_value *ucontrol)
++{
++	struct aoc_chip *chip = snd_kcontrol_chip(kcontrol);
++
++	if (mutex_lock_interruptible(&chip->audio_mutex))
++		return -EINTR;
++
++	ucontrol->value.integer.value[0] = !chip->voice_call_mic_mute;
++
++	mutex_unlock(&chip->audio_mutex);
++	return 0;
++}
++
++static int voice_call_mic_switch_set(struct snd_kcontrol *kcontrol,
++				     struct snd_ctl_elem_value *ucontrol)
++{
++	struct aoc_chip *chip = snd_kcontrol_chip(kcontrol);
++	int mute = !ucontrol->value.integer.value[0];
++
++	if (mutex_lock_interruptible(&chip->audio_mutex))
++		return -EINTR;
++
++	if (chip->voice_call_mic_mute != mute) {
++		chip->voice_call_mic_mute = mute;
++		aoc_voice_call_mic_mute(chip, mute);
++	}
++
++	mutex_unlock(&chip->audio_mutex);
++	return 0;
++}
++
+ static int voice_call_audio_enable_get(struct snd_kcontrol *kcontrol,
+ 				   struct snd_ctl_elem_value *ucontrol)
+ {
+@@ -2676,6 +2712,8 @@ static struct snd_kcontrol_new snd_aoc_ctl[] = {
+ 		     voice_call_mic_source_get, voice_call_mic_source_set),
+ 	SOC_SINGLE_EXT("Voice Call Mic Mute", SND_SOC_NOPM, 0, 1, 0,
+ 		       voice_call_mic_mute_get, voice_call_mic_mute_set),
++	SOC_SINGLE_EXT("Voice Call Mic Capture Switch", SND_SOC_NOPM, 0, 1, 0,
++		       voice_call_mic_switch_get, voice_call_mic_switch_set),
+ 	SOC_SINGLE_EXT("Voice Call Audio Enable", SND_SOC_NOPM, 0, 1, 0,
+ 		       voice_call_audio_enable_get,
+ 		       voice_call_audio_enable_set),
+diff --git a/aoc/aoc.c b/aoc/aoc.c
+index 3e98d4819..63992f9a8 100644
+--- a/aoc/aoc.c
++++ b/aoc/aoc.c
+@@ -1994,10 +1994,38 @@ static void aoc_did_become_online(struct work_struct *work)
+ 	mutex_unlock(&aoc_service_lock);
+ }
+ 
++/*
++ * Get the sensor rails that are still missing. At aoc probe time the
++ * s2mpg11 LDOs are sometimes not ready, and without them the AoC sensor
++ * hub (USF) probes its I2C sensors unpowered. Retry on every enable.
++ */
++static void aoc_get_sensor_regulators(struct aoc_prvdata *prvdata)
++{
++	struct regulator *reg;
++	int i;
++
++	for (i = 0; i < prvdata->sensor_power_count; i++) {
++		if (prvdata->sensor_regulator[i])
++			continue;
++		reg = devm_regulator_get_exclusive(prvdata->dev,
++						   prvdata->sensor_power_list[i]);
++		if (IS_ERR_OR_NULL(reg)) {
++			pr_err("failed to get %s regulator: %ld\n",
++			       prvdata->sensor_power_list[i], PTR_ERR(reg));
++			continue;
++		}
++		prvdata->sensor_regulator[i] = reg;
++	}
++}
++
+ static bool configure_sensor_regulator(struct aoc_prvdata *prvdata, bool enable)
+ {
+ 	bool check_enabled;
+ 	int i;
++
++	if (enable)
++		aoc_get_sensor_regulators(prvdata);
++
+ 	if (enable) {
+ 		check_enabled = true;
+ 		for (i = 0; i < prvdata->sensor_power_count; i++) {
+@@ -3617,14 +3645,9 @@ static int aoc_platform_probe(struct platform_device *pdev)
+ 					    (const char**)&prvdata->sensor_power_list,
+ 					    prvdata->sensor_power_count);
+ 
+-	for (i = 0; i < prvdata->sensor_power_count; i++) {
+-		prvdata->sensor_regulator[i] =
+-				devm_regulator_get_exclusive(dev, prvdata->sensor_power_list[i]);
+-		if (IS_ERR_OR_NULL(prvdata->sensor_regulator[i])) {
+-			prvdata->sensor_regulator[i] = NULL;
+-			pr_err("failed to get %s regulator.", prvdata->sensor_power_list[i]);
+-		}
+-	}
++	/* configure_sensor_regulator() gets the rails, and retries later. */
++	for (i = 0; i < prvdata->sensor_power_count; i++)
++		prvdata->sensor_regulator[i] = NULL;
+ 
+ 	reset_sensor_power(prvdata, true);
+ 
+diff --git a/aoc/aoc_channel_dev.c b/aoc/aoc_channel_dev.c
+index 5c1671a79..35f0ebf98 100644
+--- a/aoc/aoc_channel_dev.c
++++ b/aoc/aoc_channel_dev.c
+@@ -737,8 +737,12 @@ static void aocc_sh_mem_doorbell_probe(struct aoc_service_dev *dev)
+ 	}
+ 
+ 	/* Use the first channel device with the shared memory doorbell. */
++	/*
++	 * list_entry() on an empty list returns the list head itself, which
++	 * is not NULL; the doorbell service can probe before any channel.
++	 */
+ 	sh_mem_doorbell_channel_device =
+-		list_entry(aocc_devices_list.next, struct aocc_device_entry, list);
++		list_first_entry_or_null(&aocc_devices_list, struct aocc_device_entry, list);
+ 
+ 	/*
+ 	 * If both a shared memory doorbell service device and a channel device
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-oriole.dts b/arch/arm64/boot/dts/exynos/google/gs101-oriole.dts
+index ab0d000a2..2cff63bb1 100644
+--- a/arch/arm64/boot/dts/exynos/google/gs101-oriole.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-oriole.dts
+@@ -10,6 +10,7 @@
+ 
+ #include <dt-bindings/regulator/samsung,s2mpg10-regulator.h>
+ #include "gs101-pixel-common.dtsi"
++#include "gs101-oriole-battery.dtsi"
+ 
+ / {
+ 	model = "Oriole";
+@@ -153,3 +154,47 @@ controller-data {
+ 		};
+ 	};
+ };
++
++&hsi2c_8 {
++	/*
++	 * CS40L25A haptics, values from the stock DT. f0/redc here are the
++	 * stock defaults: the phone's factory calibration (persist
++	 * haptics/cs40l25a.cal) is written to f0_stored/redc_stored/q_stored
++	 * from userspace, like the stock vibrator HAL does.
++	 */
++	haptics@43 {
++		compatible = "cirrus,cs40l25a";
++		reg = <0x43>;
++		interrupt-parent = <&gpa6>;
++		interrupts = <5 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&gpp24 0 GPIO_ACTIVE_HIGH>;
++		async-suspend;
++		cirrus,fw-id-remap = <0x1400cb>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <4>;
++		cirrus,boost-ipk-milliamp = <4500>;
++		cirrus,boost-ctl-millivolt = <7500>;
++		cirrus,boost-clab-millivolt = <7500>;
++		cirrus,boost-ovp-millivolt = <12000>;
++		cirrus,f0-default = <0x265c50>;
++		cirrus,f0-min = <0x230000>;
++		cirrus,f0-max = <0x294000>;
++		cirrus,redc-comp-disable = <1>;
++		cirrus,redc-default = <0x50030>;
++		cirrus,redc-min = <0x36a2a>;
++		cirrus,redc-max = <0x51f40>;
++		cirrus,gpio1-rise-index = <2>;
++		cirrus,gpio1-fall-index = <1>;
++		cirrus,gpio1-fall-timeout = <0xb8ae>;
++		cirrus,gpio1-mode = <2>;
++		cirrus,hiber-enable;
++		cirrus,refclk-gpio2 = <1>;
++		cirrus,asp-bclk-freq-hz = <6144000>;
++		cirrus,asp-bclk-inv;
++		cirrus,asp-fmt = <0>;
++		cirrus,asp-slot-num = <2>;
++		cirrus,asp-slot-width = <32>;
++		cirrus,asp-samp-width = <24>;
++		cirrus,dcm-disable;
++	};
++};
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+index e81a7d8fb..325475c44 100644
+--- a/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101-pixel-common.dtsi
+@@ -1059,18 +1059,21 @@ ldo9s {
+ 				regulator-name = "vdd_gnss";
+ 				regulator-min-microvolt = <725000>;
+ 				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
+ 			};
+ 
+ 			ldo10s {
+ 				regulator-name = "vdd_gnss_rf";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
++				regulator-always-on;
+ 			};
+ 
+ 			ldo11s {
+ 				regulator-name = "vdd_gnss_aux";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
++				regulator-always-on;
+ 			};
+ 
+ 			/* ldo12s is unused */
+@@ -1102,14 +1105,18 @@ &hsi2c_8 {
+ 	eeprom: eeprom@50 {
+ 		compatible = "atmel,24c08";
+ 		reg = <0x50>;
+-	};
+-};
+ 
+-&gpu {
+-     mali-supply = <&buck2s_reg>;
+-     buck8s-supply = <&buck8s_reg>;
+-     ldo1s-supply = <&ldo1s_reg>;
+-     buck7m-supply = <&buck7m_reg>;
++		nvmem-layout {
++			compatible = "fixed-layout";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			/* cell vendor of the battery pack */
++			battery_id: battery-id@17 {
++				reg = <0x17 0x1>;
++			};
++		};
++	};
+ };
+ 
+ &hsi2c_12 {
+@@ -1148,7 +1155,15 @@ connector {
+ 						| PDO_FIXED_USB_COMM
+ 						| PDO_FIXED_HIGHER_CAP
+ 						| PDO_FIXED_DUAL_ROLE))
+-				     /* PDO_FIXED(9000, 2200, 0) */
++				     /*
++				      * Local (Nura): 9 V like the stock OS on a
++				      * non-PPS charger. The max77759 buck takes
++				      * it directly; the charger driver follows
++				      * the contract's current as its input limit
++				      * and fast-charge current stays at its own
++				      * limit. PPS needs the direct charger.
++				      */
++				     PDO_FIXED(9000, 2200, 0)
+ 				     /* PDO_PPS_APDO(5000, 11000, 3000) */>;
+ 			sink-vdos = <VDO_IDH(1, 1, IDH_PTYPE_PERIPH, 0,
+ 					     IDH_PTYPE_DFP_HOST, 2, 0x18d1)
+@@ -1200,7 +1215,7 @@ usbc0_role_sw: endpoint {
+ 		};
+ 	};
+ 
+-	fuel-gauge@36 {
++	fuel_gauge: fuel-gauge@36 {
+ 		compatible = "maxim,max77759-fg";
+ 		reg = <0x36>;
+ 
+@@ -1209,9 +1224,12 @@ fuel-gauge@36 {
+ 		interrupts-extended = <&gpa9 3 IRQ_TYPE_LEVEL_LOW>;
+ 
+ 		shunt-resistor-micro-ohms = <5000>;
++		power-supplies = <&max77759_pmic>;
++		nvmem-cells = <&battery_id>;
++		nvmem-cell-names = "battery-id";
+ 	};
+ 
+-	pmic@66 {
++	max77759_pmic: pmic@66 {
+ 		compatible = "maxim,max77759";
+ 		reg = <0x66>;
+ 
+@@ -1910,6 +1928,11 @@ &aoc {
+  * The vendor also sets dma-mode, a pdma0 channel pair and swap-mode on the
+  * controller. Those are properties of its own SPI driver; mainline's
+  * spi-s3c64xx has no equivalent, so the transfers run PIO here.
++ *
++ * Chip select is a GPIO: spi-s3c64xx drives the gs101 native CS in auto mode,
++ * which the BCM4775 never sees as a select (MISO stays low). The receiver
++ * needs CS held for the whole SSI frame, which the SPI core does with
++ * cs-gpios.
+  */
+ &usi5 {
+ 	samsung,mode = <USI_MODE_SPI>;
+@@ -1920,7 +1943,8 @@ &spi_5 {
+ 	#address-cells = <1>;
+ 	#size-cells = <0>;
+ 	pinctrl-names = "default";
+-	pinctrl-0 = <&spi5_bus>, <&spi5_cs_func>;
++	pinctrl-0 = <&spi5_bus>, <&gps_spi_cs>;
++	cs-gpios = <&gpp10 3 GPIO_ACTIVE_LOW>;
+ 	status = "okay";
+ 
+ 	gnss: bcm4775@0 {
+@@ -1969,6 +1993,13 @@ gps_host_req: gps-host-req-pins {
+ };
+ 
+ &pinctrl_peric0 {
++	gps_spi_cs: gps-spi-cs-pins {
++		samsung,pins = "gpp10-3";
++		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
++		samsung,pin-pud = <GS101_PIN_PULL_NONE>;
++		samsung,pin-drv = <GS101_PIN_DRV_2_5_MA>;
++	};
++
+ 	gps_mcu_req: gps-mcu-req-pins {
+ 		samsung,pins = "gpp1-1";
+ 		samsung,pin-function = <GS101_PIN_FUNC_OUTPUT>;
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101-raven.dts b/arch/arm64/boot/dts/exynos/google/gs101-raven.dts
+index fe8c86d31..6877b20d9 100644
+--- a/arch/arm64/boot/dts/exynos/google/gs101-raven.dts
++++ b/arch/arm64/boot/dts/exynos/google/gs101-raven.dts
+@@ -51,3 +51,59 @@ &aoc {
+ 	aoc-board-id = <0x20202>;
+ 	aoc-board-rev = <0x10000>;
+ };
++
++&framebuffer0 {
++	/delete-property/ vci-supply;
++	/delete-property/ vddi-supply;
++	status = "okay";
++};
++
++/ {
++	chosen {
++		/delete-property/ stdout-path;
++	};
++};
++
++&spitouch {
++	compatible = "samsung,s6sy791";
++	touchscreen-size-x = <1440>;
++	touchscreen-size-y = <3120>;
++	/delete-property/ fts,irq-gpio;
++	/delete-property/ fts,irq-flags;
++	/delete-property/ fts,reset-gpio-enable;
++	/delete-property/ fts,reset-gpio;
++	/delete-property/ fts,bus-reg-name;
++	/delete-property/ fts,pwr-reg-name;
++	pinctrl-names = "default";
++	pinctrl-0 = <&ts_irq &ts_reset &ap2aoc &aoc2ap_irq &spi11_bus &spi11_cs>;
++	spi-cpol;
++	spi-cpha;
++	interrupt-parent = <&gpa9>;
++	interrupts = <0 8>;
++	reset-gpios = <&gpp26 0 GPIO_ACTIVE_LOW>;
++	status = "okay";
++};
++
++&fuel_gauge {
++	/delete-property/ nvmem-cells;
++	/delete-property/ nvmem-cell-names;
++};
++
++/ {
++	trusty: trusty {
++		compatible = "android,trusty-smc-v1";
++
++		irq {
++			compatible = "android,trusty-irq-v1";
++			ipi-range = <8 15 8>;
++		};
++
++		log {
++			compatible = "android,trusty-log-v1";
++		};
++
++		virtio {
++			compatible = "android,trusty-virtio-v1";
++		};
++	};
++};
+diff --git a/arch/arm64/boot/dts/exynos/google/gs101.dtsi b/arch/arm64/boot/dts/exynos/google/gs101.dtsi
+index b641d1682..3188c765e 100644
+--- a/arch/arm64/boot/dts/exynos/google/gs101.dtsi
++++ b/arch/arm64/boot/dts/exynos/google/gs101.dtsi
+@@ -81,6 +81,7 @@ cpu0: cpu@0 {
+ 			capacity-dmips-mhz = <250>;
+ 			dynamic-power-coefficient = <70>;
+ 			operating-points-v2 = <&cpucl0_opp_table>;
++			#cooling-cells = <2>;
+ 		};
+ 
+ 		cpu1: cpu@100 {
+@@ -129,6 +130,7 @@ cpu4: cpu@400 {
+ 			capacity-dmips-mhz = <620>;
+ 			dynamic-power-coefficient = <284>;
+ 			operating-points-v2 = <&cpucl1_opp_table>;
++			#cooling-cells = <2>;
+ 		};
+ 
+ 		cpu5: cpu@500 {
+@@ -473,6 +475,30 @@ opp-2802000000 {
+ 		};
+ 	};
+ 
++	/*
++	 * Shader (G3D) rates of the vendor gpu_dvfs_table_v1, capped at
++	 * 572 MHz for now (the vendor table goes to 670 MHz).
++	 */
++	gpu_opp_table: opp-table-gpu {
++		compatible = "operating-points-v2";
++
++		opp-151000000 {
++			opp-hz = /bits/ 64 <151000000>;
++		};
++
++		opp-302000000 {
++			opp-hz = /bits/ 64 <302000000>;
++		};
++
++		opp-455000000 {
++			opp-hz = /bits/ 64 <455000000>;
++		};
++
++		opp-572000000 {
++			opp-hz = /bits/ 64 <572000000>;
++		};
++	};
++
+ 	/* ect node is required to be present by bootloader */
+ 	ect {
+ 	};
+@@ -1808,7 +1834,16 @@ pcie0: pcie@11920000 {
+ 			ranges = <0x82000000 0 0x40000000 0x40000000 0 0x00ff0000>;
+ 			bus-range = <0x00 0xff>;
+ 			num-lanes = <2>;
+-			max-link-speed = <3>;
++			/*
++			 * The s5123 link only ever trains to Gen1 with this
++			 * PHY setup, and with a higher limit
++			 * dw_pcie_wait_for_link() sleeps another 100 ms after
++			 * link-up (PCIe r6.0 6.6.1, > 5 GT/s) on every CP
++			 * wakeup; a CP left waiting that long sometimes drops
++			 * its side of the link, the relink then never detects
++			 * the endpoint and the CP crashes. Local.
++			 */
++			max-link-speed = <1>;
+ 			interrupts = <GIC_SPI 472 IRQ_TYPE_LEVEL_HIGH 0>;
+ 			interrupt-names = "msi";
+ 
+@@ -2390,25 +2425,16 @@ gpu: gpu@1c500000 {
+ 			reg = <0x1c500000 0x5000>;
+ 
+ 			/*
+-			 * The oscillator, deliberately, and it means the GPU
+-			 * runs at 24.576 MHz. The real clock is an ACPM DVFS
+-			 * one, <&acpm_ipc GS101_CLK_ACPM_DVFS_G3D>, which the
+-			 * vendor selects through gpu1_cmu_cal_id rather than a
+-			 * phandle; clk_summary shows g3d and g3dl2 sitting at
+-			 * 151 MHz with an enable count of zero while oscclk has
+-			 * 1c500000.gpu as its consumer.
+-			 *
+-			 * Switching to it was tried and reverted: the GPU then
+-			 * runs at 151 MHz on whatever voltage the bootloader
+-			 * left, because nothing couples frequency to the
+-			 * regulator. panfrost's devfreq, which would do that,
+-			 * bails out with "More than 1 supply is not supported
+-			 * yet" -- gs101_data in its compatible table declares
+-			 * several. The device dies under load as a result.
+-			 *
+-			 * So this line waits on GPU DVFS, not on the clock.
++			 * ACPM DVFS clocks: G3D drives the shader cores, G3DL2 the
++			 * L2/tiler ("bus"). ACPM firmware sets vdd_g3d/vdd_g3d_l2 for
++			 * each rate itself, so there is no supply here; panfrost's
++			 * gs101 hook sets the vendor L2 rate paired with each G3D OPP.
+ 			 */
+-			clocks = <&ext_24_5m>;
++			clocks = <&acpm_ipc GS101_CLK_ACPM_DVFS_G3D>,
++				 <&acpm_ipc GS101_CLK_ACPM_DVFS_G3DL2>;
++			clock-names = "core", "bus";
++			operating-points-v2 = <&gpu_opp_table>;
++			#cooling-cells = <2>;
+ 			interrupt-names = "job", "mmu", "gpu";
+ 			interrupts = <GIC_SPI 420 IRQ_TYPE_LEVEL_HIGH 0>,
+ 				     <GIC_SPI 421 IRQ_TYPE_LEVEL_HIGH 0>,
+@@ -2608,6 +2634,234 @@ map0 {
+ 					trip = <&cpu_big_alert>;
+ 					cooling-device = <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+ 				};
++
++				map1 {
++					trip = <&cpu_big_alert>;
++					cooling-device = <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map2 {
++					trip = <&cpu_big_alert>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++
++		/*
++		 * Probe 9 is the X1 hotspot: under X1-only load it runs ~10 C
++		 * above sensor 0 and rises ~35 C/s, so poll it every 100 ms
++		 * and give the hotter trips a minimum cooling state (step_wise
++		 * jumps straight to it instead of one step per rising poll).
++		 */
++		cpu-x1-thermal {
++			polling-delay-passive = <100>;
++			polling-delay = <100>;
++			thermal-sensors = <&tmu_cpu 9>;
++
++			trips {
++				cpu_x1_warm: warm {
++					temperature = <75000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				cpu_x1_hot: hot {
++					temperature = <85000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				cpu_x1_vhot: very-hot {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				cpu_x1_crit: critical {
++					temperature = <110000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&cpu_x1_warm>;
++					cooling-device = <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map1 {
++					trip = <&cpu_x1_hot>;
++					cooling-device = <&cpu6 8 THERMAL_NO_LIMIT>;
++				};
++
++				map2 {
++					trip = <&cpu_x1_hot>;
++					cooling-device = <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map3 {
++					trip = <&cpu_x1_hot>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map4 {
++					trip = <&cpu_x1_vhot>;
++					cooling-device = <&cpu6 12 THERMAL_NO_LIMIT>;
++				};
++
++				map5 {
++					trip = <&cpu_x1_vhot>;
++					cooling-device = <&cpu4 6 THERMAL_NO_LIMIT>;
++				};
++
++				map6 {
++					trip = <&cpu_x1_vhot>;
++					cooling-device = <&cpu0 4 THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++
++		/* Probe 3 is the hottest under A76-only load. */
++		cpu-mid-thermal {
++			polling-delay-passive = <100>;
++			polling-delay = <250>;
++			thermal-sensors = <&tmu_cpu 3>;
++
++			trips {
++				cpu_mid_hot: hot {
++					temperature = <85000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				cpu_mid_vhot: very-hot {
++					temperature = <95000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				cpu_mid_crit: critical {
++					temperature = <110000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&cpu_mid_hot>;
++					cooling-device = <&cpu4 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map1 {
++					trip = <&cpu_mid_hot>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map2 {
++					trip = <&cpu_mid_vhot>;
++					cooling-device = <&cpu4 6 THERMAL_NO_LIMIT>;
++				};
++
++				map3 {
++					trip = <&cpu_mid_vhot>;
++					cooling-device = <&cpu6 12 THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++
++		/* Read-only zones (no polling, no trips) for the other
++		 * calibrated TMU probes; 12-15 read as uncalibrated. */
++		tmu-probe1-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 1>;
++		};
++
++		tmu-probe2-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 2>;
++		};
++
++		tmu-probe4-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 4>;
++		};
++
++		tmu-probe5-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 5>;
++		};
++
++		tmu-probe6-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 6>;
++		};
++
++		tmu-probe7-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 7>;
++		};
++
++		tmu-probe8-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 8>;
++		};
++
++		tmu-probe10-thermal {
++			polling-delay-passive = <0>;
++			polling-delay = <0>;
++			thermal-sensors = <&tmu_cpu 10>;
++		};
++
++		/*
++		 * No sensor sits on the GPU (that is TMU_SUB). GPU load warms
++		 * every TMU_TOP probe by about the same amount; probe 11 rises
++		 * the most (+12 C in 30 s at 572 MHz).
++		 */
++		gpu-thermal {
++			polling-delay-passive = <100>;
++			polling-delay = <250>;
++			thermal-sensors = <&tmu_cpu 11>;
++
++			trips {
++				gpu_warm: warm {
++					temperature = <75000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				gpu_hot: hot {
++					temperature = <85000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				gpu_crit: critical {
++					temperature = <110000>;
++					hysteresis = <0>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&gpu_warm>;
++					cooling-device = <&gpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				/* Lowest OPP from 85 C. */
++				map1 {
++					trip = <&gpu_hot>;
++					cooling-device = <&gpu 3 3>;
++				};
+ 			};
+ 		};
+ 	};
+diff --git a/bcmdhd/Kbuild b/bcmdhd/Kbuild
+index be4c3ceae..08aa0e720 100644
+--- a/bcmdhd/Kbuild
++++ b/bcmdhd/Kbuild
+@@ -155,7 +155,6 @@ DHDCFLAGS += -DPRIORITIZE_ARP
+ DHDCFLAGS += -DWAIT_FOR_DISCONNECT_MAX=20
+ 
+ #static if
+-DHDCFLAGS += -DWL_STATIC_IF
+ 
+ # Wapi
+ #DHDCFLAGS += -DBCMWAPI_WPI -DBCMWAPI_WAI
+@@ -179,7 +178,7 @@ DHDCFLAGS += -DRTT_GEOFENCE_INTERVAL
+ DHDCFLAGS += -DRTT_GEOFENCE_CONT
+ 
+ #Debug flag
+-ifneq ($(CONFIG_FIB_RULES),)
++ifneq ($(BCMDHD_ANDROID_DEBUGABILITY),)
+ DHDCFLAGS += -DDEBUGABILITY
+ DHDCFLAGS += -DDEBUGABILITY_DISABLE_MEMDUMP
+ DHDCFLAGS += -DDHD_DEBUGABILITY_LOG_DUMP_RING
+@@ -307,7 +306,7 @@ ifneq ($(CONFIG_BCMDHD_PCIE),)
+ 	DHDCFLAGS += -DWBRC
+ endif
+ 
+-ifneq ($(CONFIG_FIB_RULES),)
++ifneq ($(BCMDHD_ANDROID_DEBUGABILITY),)
+ # Debugability
+ # HAL File dump is supported only for iptable builds(brcm_wlan_iptables_defconfig)
+ ifneq ($(CONFIG_SOC_GOOGLE),)
+@@ -436,6 +435,8 @@ DHDCFLAGS += -DRSSI_MONITOR_SUPPORT
+ DHDCFLAGS += -DSET_SSID_FAIL_CUSTOM_RC=100
+ DHDCFLAGS += -DDHD_EVENT_LOG_FILTER
+ DHDCFLAGS += -DWL_CFGVENDOR_SEND_HANG_EVENT
++# No Android Wi-Fi HAL: restart the interface on HANG in the driver
++DHDCFLAGS += -DDHD_HANG_IFACE_RESTART
+ # Packet
+ DHDCFLAGS += -DBLOCK_IPV6_PACKET
+ #DHDCFLAGS += -DDHD_DONOT_FORWARD_BCMEVENT_AS_NETWORK_PKT # NAN test failure
+diff --git a/bcmdhd/dhd_custom_google.c b/bcmdhd/dhd_custom_google.c
+index 29f42c26f..9323d7b43 100644
+--- a/bcmdhd/dhd_custom_google.c
++++ b/bcmdhd/dhd_custom_google.c
+@@ -1019,8 +1019,12 @@ void dhd_plat_pin_dbg_show(void *plat_info)
+ #endif /* PRINT_WAKEUP_GPIO_STATUS */
+ }
+ 
++/* pcie-gs101: root complex MSI receiver state (lost MSI debugging) */
++extern void exynos_pcie_rc_print_msi_register(int ch_num);
++
+ void dhd_plat_pcie_register_dump(void *plat_info)
+ {
++	exynos_pcie_rc_print_msi_register(pcie_ch_num);
+ #ifdef EXYNOS_PCIE_DEBUG
+ 	exynos_pcie_register_dump(1);
+ #endif /* EXYNOS_PCIE_DEBUG */
+diff --git a/bcmdhd/dhd_linux.c b/bcmdhd/dhd_linux.c
+index d69637002..4a4cf03d4 100644
+--- a/bcmdhd/dhd_linux.c
++++ b/bcmdhd/dhd_linux.c
+@@ -17488,6 +17488,28 @@ static void dhd_hang_process(struct work_struct *work_data)
+ 	wl_cfg80211_hang(dev, WLAN_REASON_UNSPECIFIED);
+ #endif
+ 
++#ifdef DHD_HANG_IFACE_RESTART
++	/*
++	 * The HANG goes up as an Android vendor event that only the Wi-Fi HAL
++	 * acts on; on a regular Linux system nobody listens and the interface
++	 * stays "connected" on a dead dongle. Restart it here as the HAL would:
++	 * dhd_stop() powers the dongle off (the HANG set force_reg_on), and
++	 * dhd_open() reloads the firmware. cfg80211 reports the disconnect on
++	 * the way down, so wpa_supplicant and NetworkManager reconnect.
++	 */
++	rtnl_lock();
++	if (dev->flags & IFF_UP) {
++		int err;
++
++		DHD_ERROR(("%s: restarting %s after HANG\n", __FUNCTION__, dev->name));
++		dev_close(dev);
++		err = dev_open(dev, NULL);
++		if (err)
++			DHD_ERROR(("%s: %s reopen failed: %d\n", __FUNCTION__, dev->name, err));
++	}
++	rtnl_unlock();
++#endif /* DHD_HANG_IFACE_RESTART */
++
+ #ifdef IFACE_HANG_FORCE_DEV_CLOSE
+ 	/*
+ 	 * In case of wif scan only mode, upper layer doesn't handle hang
+diff --git a/bcmdhd/dhd_linux_lb.c b/bcmdhd/dhd_linux_lb.c
+index 04d2c5573..01458c1ad 100644
+--- a/bcmdhd/dhd_linux_lb.c
++++ b/bcmdhd/dhd_linux_lb.c
+@@ -323,6 +323,16 @@ dhd_cpu_callback(struct notifier_block *nfb, unsigned long action, void *hcpu)
+ }
+ #endif /* LINUX_VERSION_CODE < 4.10.0 */
+ 
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
++/*
++ * Local: CPUHP_AP_ONLINE_DYN hands out a dynamic state number. Remember it:
++ * removing CPUHP_AP_ONLINE_DYN itself removes nothing, so every rmmod left
++ * the "dhd" hotplug callbacks pointing into the freed module and the next
++ * CPU offline/online (e.g. system suspend) oopsed in cpuhp/N.
++ */
++static int dhd_cpuhp_state = -1;
++#endif
++
+ int dhd_register_cpuhp_callback(dhd_info_t *dhd)
+ {
+ 	int cpuhp_ret = 0;
+@@ -333,6 +343,8 @@ int dhd_register_cpuhp_callback(dhd_info_t *dhd)
+ 	if (cpuhp_ret < 0) {
+ 		DHD_ERROR(("%s(): cpuhp_setup_state failed %d RX LB won't happen \r\n",
+ 			__FUNCTION__, cpuhp_ret));
++	} else {
++		dhd_cpuhp_state = cpuhp_ret;
+ 	}
+ #else
+ 	/*
+@@ -351,7 +363,10 @@ int dhd_unregister_cpuhp_callback(dhd_info_t *dhd)
+ 	int ret = 0;
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
+ 	/* Don't want to call tear down while unregistering */
+-	cpuhp_remove_state_nocalls(CPUHP_AP_ONLINE_DYN);
++	if (dhd_cpuhp_state >= 0) {
++		cpuhp_remove_state_nocalls(dhd_cpuhp_state);
++		dhd_cpuhp_state = -1;
++	}
+ #else
+ 	if (dhd->cpu_notifier.notifier_call != NULL) {
+ 		unregister_cpu_notifier(&dhd->cpu_notifier);
+diff --git a/bcmdhd/dhd_pcie.c b/bcmdhd/dhd_pcie.c
+index a62f9aef7..4a2d0007d 100644
+--- a/bcmdhd/dhd_pcie.c
++++ b/bcmdhd/dhd_pcie.c
+@@ -83,6 +83,7 @@
+ #include BCMEMBEDIMAGE
+ #endif /* BCMEMBEDIMAGE */
+ 
++#include <linux/suspend.h>
+ #ifdef DHD_PCIE_NATIVE_RUNTIMEPM
+ #include <linux/pm_runtime.h>
+ #endif /* DHD_PCIE_NATIVE_RUNTIMEPM */
+@@ -111,6 +112,11 @@
+ #define MEMBLOCK	2048		/* Block size used for downloading of dongle image */
+ #ifdef LINUX
+ #define MAX_WKLK_IDLE_CHECK	3 /* times dhd_wake_lock checked before deciding not to suspend */
++/*
++ * Local: Linux system suspend (systemd) does not retry like Android autosleep,
++ * so let the timed rx/txfl (100 ms) and evt (1.5 s) wake locks run out instead.
++ */
++#define MAX_WKLK_SYS_SUSPEND_CHECK	200	/* x 10 ms */
+ #endif /* LINUX */
+ 
+ #define	DHD_MAX_ITEMS_HPP_TXCPL_RING	512
+@@ -9514,6 +9520,13 @@ dhdpcie_bus_suspend(struct dhd_bus *bus, bool state)
+ 			OSL_SLEEP(1);
+ 			idle_retry++;
+ 		}
++		idle_retry = 0;
++		while (active && pm_suspend_target_state != PM_SUSPEND_ON &&
++			idle_retry < MAX_WKLK_SYS_SUSPEND_CHECK) {
++			OSL_SLEEP(10);
++			idle_retry++;
++			active = dhd_os_check_wakelock_all(bus->dhd);
++		}
+ 
+ 		if (bus->wait_for_d3_ack) {
+ 			DHD_RPM(("%s: Got D3 Ack \n", __FUNCTION__));
+diff --git a/cs35l41dna/cs35l41.c b/cs35l41dna/cs35l41.c
+index d56a86abd..b5c0ffada 100644
+--- a/cs35l41dna/cs35l41.c
++++ b/cs35l41dna/cs35l41.c
+@@ -1853,11 +1853,35 @@ static const struct cs35l41_otp_map_element_t *cs35l41_find_otp_map(u32 otp_id)
+ 	return NULL;
+ }
+ 
++#define CS35L41_OTP_READ_TRIES	5
++#define CS35L41_OTP_READ_CHUNK	8
++
++/*
++ * Read OTP_MEM in chunks small enough for the SPI controller to do in PIO.
++ * On gs101 a 128-byte read goes through DMA and, on some boots, the data
++ * past the first 64-byte FIFO load comes back shifted by a bit.
++ */
++static int cs35l41_otp_read(struct cs35l41_private *cs35l41, u32 *buf)
++{
++	int i, ret;
++
++	for (i = 0; i < CS35L41_OTP_SIZE_WORDS; i += CS35L41_OTP_READ_CHUNK) {
++		ret = regmap_bulk_read(cs35l41->regmap,
++				       CS35L41_OTP_MEM0 + i * sizeof(*buf),
++				       &buf[i], CS35L41_OTP_READ_CHUNK);
++		if (ret < 0)
++			return ret;
++	}
++
++	return 0;
++}
++
+ static int cs35l41_otp_unpack(void *data)
+ {
+ 	struct cs35l41_private *cs35l41 = data;
+ 	u32 *otp_mem = NULL;
+-	int i;
++	u32 *otp_chk = NULL;
++	int i, try;
+ 	int bit_offset, word_offset;
+ 	unsigned int bit_sum = 8;
+ 	u32 otp_val, otp_id_reg;
+@@ -1868,8 +1892,11 @@ static int cs35l41_otp_unpack(void *data)
+ 	u32 orig_spi_freq = 0;
+ 
+ 	otp_mem = kmalloc_array(32, sizeof(*otp_mem), GFP_KERNEL);
+-	if (!otp_mem)
+-		return -ENOMEM;
++	otp_chk = kmalloc_array(32, sizeof(*otp_chk), GFP_KERNEL);
++	if (!otp_mem || !otp_chk) {
++		ret = -ENOMEM;
++		goto err_otp_unpack;
++	}
+ 
+ 	ret = regmap_read(cs35l41->regmap, CS35L41_OTPID, &otp_id_reg);
+ 	if (ret < 0) {
+@@ -1894,12 +1921,21 @@ static int cs35l41_otp_unpack(void *data)
+ 		spi_setup(spi);
+ 	}
+ 
+-	ret = regmap_bulk_read(cs35l41->regmap, CS35L41_OTP_MEM0, otp_mem,
+-						CS35L41_OTP_SIZE_WORDS);
+-	if (ret < 0) {
+-		dev_err(cs35l41->dev, "Read OTP Mem failed\n");
+-		ret = -EINVAL;
+-		goto err_otp_unpack;
++	/*
++	 * A corrupted OTP read mis-trims the analog blocks for the whole
++	 * boot. Only accept the OTP once two consecutive reads agree.
++	 */
++	ret = cs35l41_otp_read(cs35l41, otp_mem);
++	for (try = 1; ret >= 0 && try < CS35L41_OTP_READ_TRIES; try++) {
++		ret = cs35l41_otp_read(cs35l41, otp_chk);
++		if (ret < 0)
++			break;
++		if (!memcmp(otp_mem, otp_chk,
++			    CS35L41_OTP_SIZE_WORDS * sizeof(*otp_mem)))
++			break;
++		dev_warn(cs35l41->dev, "OTP read %d mismatch, retrying\n",
++			 try);
++		swap(otp_mem, otp_chk);
+ 	}
+ 
+ 	if (cs35l41->bus_spi) {
+@@ -1907,6 +1943,17 @@ static int cs35l41_otp_unpack(void *data)
+ 		spi_setup(spi);
+ 	}
+ 
++	if (ret < 0) {
++		dev_err(cs35l41->dev, "Read OTP Mem failed\n");
++		ret = -EINVAL;
++		goto err_otp_unpack;
++	}
++	if (try == CS35L41_OTP_READ_TRIES) {
++		dev_err(cs35l41->dev, "OTP reads never agreed\n");
++		ret = -EIO;
++		goto err_otp_unpack;
++	}
++
+ 	otp_map = otp_map_match->map;
+ 
+ 	bit_offset = otp_map_match->bit_offset;
+@@ -1982,6 +2029,7 @@ static int cs35l41_otp_unpack(void *data)
+ 	ret = 0;
+ 
+ err_otp_unpack:
++	kfree(otp_chk);
+ 	kfree(otp_mem);
+ 	return ret;
+ }
+diff --git a/drivers/bluetooth/btbcm.c b/drivers/bluetooth/btbcm.c
+index 576635136..366419149 100644
+--- a/drivers/bluetooth/btbcm.c
++++ b/drivers/bluetooth/btbcm.c
+@@ -31,6 +31,7 @@
+ #define BDADDR_BCM4334B0 (&(bdaddr_t) {{0x00, 0x00, 0x00, 0xb0, 0x34, 0x43}})
+ #define BDADDR_BCM4345C5 (&(bdaddr_t) {{0xac, 0x1f, 0x00, 0xc5, 0x45, 0x43}})
+ #define BDADDR_BCM43341B (&(bdaddr_t) {{0xac, 0x1f, 0x00, 0x1b, 0x34, 0x43}})
++#define BDADDR_BCM4389C1 (&(bdaddr_t) {{0x93, 0x76, 0x00, 0x00, 0x89, 0x43}})
+ 
+ #define BCM_FW_NAME_LEN			64
+ #define BCM_FW_NAME_COUNT_MAX		5
+@@ -120,6 +121,10 @@ int btbcm_check_bdaddr(struct hci_dev *hdev)
+ 	 *
+ 	 * The address AA:AA:AA:AA:AA:AA indicates a BCM43430A1 controller
+ 	 * with no configured address.
++	 *
++	 * The address 43:89:00:00:76:93 indicates a BCM4389C1 controller
++	 * with no configured address. It is set by the BRCMcfg block of the
++	 * patch RAM file, so every controller loaded with it reports it.
+ 	 */
+ 	if (!bacmp(&bda->bdaddr, BDADDR_BCM20702A0) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM20702A1) ||
+@@ -130,7 +135,8 @@ int btbcm_check_bdaddr(struct hci_dev *hdev)
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM4345C5) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM43430A0) ||
+ 	    !bacmp(&bda->bdaddr, BDADDR_BCM43430A1) ||
+-	    !bacmp(&bda->bdaddr, BDADDR_BCM43341B)) {
++	    !bacmp(&bda->bdaddr, BDADDR_BCM43341B) ||
++	    !bacmp(&bda->bdaddr, BDADDR_BCM4389C1)) {
+ 		/* Try falling back to BDADDR EFI variable */
+ 		if (btbcm_set_bdaddr_from_efi(hdev) != 0) {
+ 			bt_dev_info(hdev, "BCM: Using default device address (%pMR)",
+diff --git a/drivers/clk/samsung/clk-gs101.c b/drivers/clk/samsung/clk-gs101.c
+index 12a867e99..dc522df4a 100644
+--- a/drivers/clk/samsung/clk-gs101.c
++++ b/drivers/clk/samsung/clk-gs101.c
+@@ -622,16 +622,11 @@ static const unsigned long top_clk_regs[] __initconst = {
+ 	QUEUE_ENTRY5_BLK_CMU_CMU_TOP,
+ 	QUEUE_ENTRY6_BLK_CMU_CMU_TOP,
+ 	QUEUE_ENTRY7_BLK_CMU_CMU_TOP,
+-	MIFMIRROR_QUEUE_CTRL_REG,
+-	MIFMIRROR_QUEUE_ENTRY0,
+-	MIFMIRROR_QUEUE_ENTRY1,
+-	MIFMIRROR_QUEUE_ENTRY2,
+-	MIFMIRROR_QUEUE_ENTRY3,
+-	MIFMIRROR_QUEUE_ENTRY4,
+-	MIFMIRROR_QUEUE_ENTRY5,
+-	MIFMIRROR_QUEUE_ENTRY6,
+-	MIFMIRROR_QUEUE_ENTRY7,
+-	MIFMIRROR_QUEUE_BUSY,
++	/*
++	 * Local: not MIFMIRROR_QUEUE_* (0x3e00-0x3e30). That queue mirrors the
++	 * ACPM-driven MIF clock switches; writing QUEUE_BUSY back from the
++	 * syscore save/restore kills the SoC (vendor SYS_SLEEP never saves it).
++	 */
+ 	GENERALIO_ACD_CHANNEL_0,
+ 	GENERALIO_ACD_CHANNEL_1,
+ 	GENERALIO_ACD_CHANNEL_2,
+diff --git a/drivers/gpu/drm/gs101/gs101_decon.c b/drivers/gpu/drm/gs101/gs101_decon.c
+index d3710f84e..5dab6eb5f 100644
+--- a/drivers/gpu/drm/gs101/gs101_decon.c
++++ b/drivers/gpu/drm/gs101/gs101_decon.c
+@@ -37,6 +37,7 @@
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_crtc.h>
++#include <drm/drm_modes.h>
+ #include <drm/drm_modeset_helper_vtables.h>
+ #include <drm/drm_plane.h>
+ #include <drm/drm_probe_helper.h>
+@@ -328,7 +329,31 @@ static void gs101_decon_atomic_flush(struct drm_crtc *crtc,
+ 	spin_unlock_irq(&crtc->dev->event_lock);
+ }
+ 
++/*
++ * A change of refresh rate alone is seamless, as in the vendor driver
++ * (s6e3fc3_is_mode_seamless(): drm_mode_equal_no_clocks()). In command mode
++ * the panel sets the frame rate through TE and DECON only follows it, so
++ * nothing on the host side depends on the mode clock. A full modeset would
++ * instead disable and re-enable DECON, which cannot be set up again here
++ * (hw_init() is a stub), and doing that while switching to 90 Hz froze the
++ * phone. gs101_drm_commit_tail() tells the panel about the new rate.
++ */
++static int gs101_decon_atomic_check(struct drm_crtc *crtc,
++				    struct drm_atomic_commit *state)
++{
++	struct drm_crtc_state *old = drm_atomic_get_old_crtc_state(state, crtc);
++	struct drm_crtc_state *new = drm_atomic_get_new_crtc_state(state, crtc);
++
++	if (new->mode_changed && !new->active_changed &&
++	    !new->connectors_changed && old->active && new->active &&
++	    drm_mode_equal_no_clocks(&old->mode, &new->mode))
++		new->mode_changed = false;
++
++	return 0;
++}
++
+ static const struct drm_crtc_helper_funcs gs101_decon_crtc_helper_funcs = {
++	.atomic_check	= gs101_decon_atomic_check,
+ 	.atomic_enable	= gs101_decon_atomic_enable,
+ 	.atomic_disable	= gs101_decon_atomic_disable,
+ 	.atomic_flush	= gs101_decon_atomic_flush,
+diff --git a/drivers/gpu/drm/gs101/gs101_drm.h b/drivers/gpu/drm/gs101/gs101_drm.h
+index e206558c4..5e822de9d 100644
+--- a/drivers/gpu/drm/gs101/gs101_drm.h
++++ b/drivers/gpu/drm/gs101/gs101_drm.h
+@@ -20,6 +20,7 @@ struct gs101_drm {
+ 	struct drm_device drm;
+ 	struct drm_encoder encoder;
+ 	struct drm_connector connector;
++	struct drm_panel *panel;
+ };
+ 
+ extern struct platform_driver gs101_decon_driver;
+diff --git a/drivers/gpu/drm/gs101/gs101_drm_drv.c b/drivers/gpu/drm/gs101/gs101_drm_drv.c
+index 115455258..77552e3e8 100644
+--- a/drivers/gpu/drm/gs101/gs101_drm_drv.c
++++ b/drivers/gpu/drm/gs101/gs101_drm_drv.c
+@@ -30,6 +30,7 @@
+ #include <drm/drm_gem_dma_helper.h>
+ #include <drm/drm_gem_framebuffer_helper.h>
+ #include <drm/drm_mode_config.h>
++#include <drm/drm_modes.h>
+ #include <drm/drm_modeset_helper_vtables.h>
+ #include <drm/drm_of.h>
+ #include <drm/drm_print.h>
+@@ -56,8 +57,38 @@ static const struct drm_driver gs101_drm_driver = {
+ 	DRM_FBDEV_DMA_DRIVER_OPS,
+ };
+ 
++/*
++ * After a seamless refresh change (gs101_decon_atomic_check()) the panel still
++ * runs at the old rate. drm_panel has no op for this; the panel's enable path
++ * sends the frequency for the current CRTC mode (s6e3fc3_set_vrefresh(), the
++ * vendor s6e3fc3_change_frequency()), so go through disable and enable. For
++ * this panel that touches no power state: disable only stops the deferred
++ * work, enable resends display on and reapplies brightness and rate.
++ */
++static void gs101_drm_commit_tail(struct drm_atomic_commit *state)
++{
++	struct gs101_drm *priv = container_of(state->dev, struct gs101_drm, drm);
++	struct drm_crtc_state *old, *new;
++	struct drm_crtc *crtc;
++	bool refresh = false;
++	int i;
++
++	drm_atomic_helper_commit_tail_rpm(state);
++
++	for_each_oldnew_crtc_in_state(state, crtc, old, new, i)
++		if (old->active && new->active &&
++		    !drm_atomic_crtc_needs_modeset(new) &&
++		    drm_mode_vrefresh(&old->mode) != drm_mode_vrefresh(&new->mode))
++			refresh = true;
++
++	if (refresh && priv->panel) {
++		drm_panel_disable(priv->panel);
++		drm_panel_enable(priv->panel);
++	}
++}
++
+ static const struct drm_mode_config_helper_funcs gs101_drm_mode_config_helper_funcs = {
+-	.atomic_commit_tail	= drm_atomic_helper_commit_tail_rpm,
++	.atomic_commit_tail	= gs101_drm_commit_tail,
+ };
+ 
+ static const struct drm_mode_config_funcs gs101_drm_mode_config_funcs = {
+@@ -216,6 +247,7 @@ static int gs101_drm_attach_panel(struct gs101_drm *priv)
+ 		if (ret)
+ 			return ret;
+ 
++		priv->panel = panel;
+ 		drm_info(drm, "panel attached through bridge\n");
+ 
+ 		return 0;
+diff --git a/drivers/gpu/drm/panel/panel-samsung-s6e3fc3.c b/drivers/gpu/drm/panel/panel-samsung-s6e3fc3.c
+index bc6d64c39..65a54f009 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-s6e3fc3.c
++++ b/drivers/gpu/drm/panel/panel-samsung-s6e3fc3.c
+@@ -59,33 +59,33 @@ static inline struct s6e3fc3 *to_s6e3fc3(struct drm_panel *panel)
+ }
+ 
+ static const struct drm_display_mode s6e3fc3_mode = {
+-	.name = "1080x2400x60",
+-	.clock = 168498,
+-	.hdisplay = 1080,
+-	.hsync_start = 1080 + 32,
+-	.hsync_end = 1080 + 32 + 12,
+-	.htotal = 1080 + 32 + 12 + 26,
+-	.vdisplay = 2400,
+-	.vsync_start = 2400 + 12,
+-	.vsync_end = 2400 + 12 + 4,
+-	.vtotal = 2400 + 12 + 4 + 26,
+-	.width_mm = 67,
+-	.height_mm = 148,
++	.name = "1440x3120x60",
++	.clock = 298620,
++	.hdisplay = 1440,
++	.hsync_start = 1440 + 80,
++	.hsync_end = 1440 + 80 + 24,
++	.htotal = 1440 + 80 + 24 + 36,
++	.vdisplay = 3120,
++	.vsync_start = 3120 + 12,
++	.vsync_end = 3120 + 12 + 4,
++	.vtotal = 3120 + 12 + 4 + 14,
++	.width_mm = 71,
++	.height_mm = 154,
+ };
+ 
+ static const struct drm_display_mode s6e3fc3_mode_90 = {
+-	.name = "1080x2400x90",
+-	.clock = 253989,
+-	.hdisplay = 1080,
+-	.hsync_start = 1080 + 32,
+-	.hsync_end = 1080 + 32 + 12,
+-	.htotal = 1080 + 32 + 12 + 26,
+-	.vdisplay = 2400,
+-	.vsync_start = 2400 + 12,
+-	.vsync_end = 2400 + 12 + 4,
+-	.vtotal = 2400 + 12 + 4 + 26,
+-	.width_mm = 67,
+-	.height_mm = 148,
++	.name = "1440x3120x60",
++	.clock = 298620,
++	.hdisplay = 1440,
++	.hsync_start = 1440 + 80,
++	.hsync_end = 1440 + 80 + 24,
++	.htotal = 1440 + 80 + 24 + 36,
++	.vdisplay = 3120,
++	.vsync_start = 3120 + 12,
++	.vsync_end = 3120 + 12 + 4,
++	.vtotal = 3120 + 12 + 4 + 14,
++	.width_mm = 71,
++	.height_mm = 154,
+ };
+ 
+ static int s6e3fc3_dcs(struct s6e3fc3 *ctx, u8 cmd)
+@@ -180,10 +180,9 @@ static void s6e3fc3_set_vrefresh(struct s6e3fc3 *ctx, int vrefresh)
+ 	static const u8 freq_update[] = { 0xf7, 0x0f };
+ 	u8 freq[] = { 0x60, vrefresh == 90 ? 0x08 : 0x00 };
+ 
+-	mipi_dsi_dcs_write_buffer(ctx->dsi, key_on, sizeof(key_on));
+-	mipi_dsi_dcs_write_buffer(ctx->dsi, freq, sizeof(freq));
+-	mipi_dsi_dcs_write_buffer(ctx->dsi, freq_update, sizeof(freq_update));
+-	mipi_dsi_dcs_write_buffer(ctx->dsi, key_off, sizeof(key_off));
++	/* s6e3hc3 (raven): keep bootloader TE/refresh setup until dedicated driver */
++	(void)key_on; (void)key_off; (void)freq_update; (void)freq;
++	return;
+ }
+ 
+ static void s6e3fc3_bl_work(struct work_struct *work)
+@@ -240,7 +239,11 @@ static int s6e3fc3_get_modes(struct drm_panel *panel,
+ 
+ 	ctx->connector = connector;
+ 
+-	mode = drm_mode_duplicate(connector->dev, &s6e3fc3_mode);
++	/*
++	 * 90 Hz is preferred, like the stock "Smooth display" default;
++	 * compositors that apply the preferred mode then run at 90 Hz.
++	 */
++	mode = drm_mode_duplicate(connector->dev, &s6e3fc3_mode_90);
+ 	if (!mode)
+ 		return -ENOMEM;
+ 
+@@ -248,7 +251,7 @@ static int s6e3fc3_get_modes(struct drm_panel *panel,
+ 	mode->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
+ 	drm_mode_probed_add(connector, mode);
+ 
+-	mode = drm_mode_duplicate(connector->dev, &s6e3fc3_mode_90);
++	mode = drm_mode_duplicate(connector->dev, &s6e3fc3_mode);
+ 	if (!mode)
+ 		return -ENOMEM;
+ 
+diff --git a/drivers/gpu/drm/panfrost/panfrost_devfreq.c b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+index b51c30778..c355135c6 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_devfreq.c
++++ b/drivers/gpu/drm/panfrost/panfrost_devfreq.c
+@@ -150,6 +150,21 @@ int panfrost_devfreq_init(struct panfrost_device *pfdev)
+ 		}
+ 	}
+ 
++	if (pfdev->comp->opp_config_clks) {
++		/* { NULL, NULL }: the device's single unnamed (first) clock */
++		static const char * const clk_names[] = { NULL, NULL };
++		struct dev_pm_opp_config config = {
++			.clk_names = clk_names,
++			.config_clks = pfdev->comp->opp_config_clks,
++		};
++
++		ret = devm_pm_opp_set_config(dev, &config);
++		if (ret) {
++			DRM_DEV_ERROR(dev, "Couldn't set OPP clock config\n");
++			return ret;
++		}
++	}
++
+ 	ret = devm_pm_opp_of_add_table(dev);
+ 	if (ret) {
+ 		/* Optional, continue without devfreq */
+diff --git a/drivers/gpu/drm/panfrost/panfrost_device.h b/drivers/gpu/drm/panfrost/panfrost_device.h
+index ec55c136b..928b81f13 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_device.h
++++ b/drivers/gpu/drm/panfrost/panfrost_device.h
+@@ -8,6 +8,7 @@
+ #include <linux/atomic.h>
+ #include <linux/io-pgtable.h>
+ #include <linux/pm.h>
++#include <linux/pm_opp.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/spinlock.h>
+ #include <drm/drm_auth.h>
+@@ -115,6 +116,12 @@ struct panfrost_compatible {
+ 
+ 	/* GPU configuration quirks */
+ 	u8 gpu_quirks;
++
++	/* Optional OPP clock callback, for SoCs that pair a second clock */
++	config_clks_t opp_config_clks;
++
++	/* Don't power the GPU up before cpufreq runs on every CPU */
++	bool wait_for_cpufreq;
+ };
+ 
+ /**
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index 3d57cc8d5..30f4dfcdc 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -7,6 +7,9 @@
+ #include <asm/arch_timer.h>
+ #endif
+ 
++#include <linux/clk.h>
++#include <linux/cpufreq.h>
++#include <linux/delay.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/pagemap.h>
+@@ -960,6 +963,33 @@ module_param_named(transparent_hugepage, panfrost_transparent_hugepage, bool, 04
+ MODULE_PARM_DESC(transparent_hugepage, "Use a dedicated tmpfs mount point with Transparent Hugepage enabled (true = default)");
+ #endif
+ 
++/*
++ * gs101: the GPU's first power-up must come after cpufreq has started on
++ * all clusters. When panfrost probed first (both wait for the ACPM
++ * clocks), 20 of 27 boots wedged the GPU at its first power-up ("error
++ * powering up gpu shader", soft and hard reset time out, no display until
++ * a cold boot). Only 4 of 31 boots with cpufreq first did, all with
++ * cpufreq finishing less than 21 ms before panfrost. Wait for every CPU's
++ * policy (cpufreq-dt binding retries the deferred probe), then let the
++ * first ACPM CPU DVFS requests settle.
++ */
++static int panfrost_wait_for_cpufreq(struct device *dev)
++{
++	struct cpufreq_policy *policy;
++	unsigned int cpu;
++
++	for_each_possible_cpu(cpu) {
++		policy = cpufreq_cpu_get(cpu);
++		if (!policy)
++			return dev_err_probe(dev, -EPROBE_DEFER,
++					     "waiting for cpufreq on CPU%u\n", cpu);
++		cpufreq_cpu_put(policy);
++	}
++
++	msleep(100);
++	return 0;
++}
++
+ static int panfrost_probe(struct platform_device *pdev)
+ {
+ 	struct panfrost_device *pfdev;
+@@ -976,6 +1006,12 @@ static int panfrost_probe(struct platform_device *pdev)
+ 	if (!pfdev->comp)
+ 		return -ENODEV;
+ 
++	if (pfdev->comp->wait_for_cpufreq) {
++		err = panfrost_wait_for_cpufreq(&pdev->dev);
++		if (err)
++			return err;
++	}
++
+ 	pfdev->coherent = device_get_dma_attr(&pdev->dev) == DEV_DMA_COHERENT;
+ 
+ 	mutex_init(&pfdev->shrinker_lock);
+@@ -1078,12 +1114,64 @@ static const struct panfrost_compatible default_data = {
+ 	.pm_domain_names = NULL,
+ };
+ 
+-static const char * const gs101_supplies[] = { "mali", "buck8s", "ldo1s", "buck7m", NULL };
++/*
++ * gs101 G3D (shaders, "core") and G3DL2 (L2/tiler, "bus") are ACPM DVFS
++ * clocks; the ACPM firmware sets the GPU voltages for each rate, so there
++ * are no supplies. Each G3D rate is paired with the vendor
++ * gpu_dvfs_table_v1 L2 rate, and L2 must never drop below G3D: raise L2
++ * first, lower G3D first.
++ */
++static const struct {
++	unsigned long g3d;
++	unsigned long l2;
++} gs101_l2_rates[] = {
++	{ 151000000, 302000000 },
++	{ 302000000, 434000000 },
++	{ 455000000, 603000000 },
++	{ 572000000, 750000000 },
++	{ 670000000, 996000000 },
++};
++
++static int gs101_opp_config_clks(struct device *dev, struct opp_table *opp_table,
++				 struct dev_pm_opp *opp, void *data, bool scaling_down)
++{
++	struct panfrost_device *pfdev = dev_get_drvdata(dev);
++	unsigned long *target = data;
++	unsigned long g3d, l2;
++	int i, ret;
++
++	g3d = target ? *target : dev_pm_opp_get_freq(opp);
++
++	l2 = gs101_l2_rates[ARRAY_SIZE(gs101_l2_rates) - 1].l2;
++	for (i = 0; i < ARRAY_SIZE(gs101_l2_rates); i++) {
++		if (g3d <= gs101_l2_rates[i].g3d) {
++			l2 = gs101_l2_rates[i].l2;
++			break;
++		}
++	}
++
++	if (scaling_down) {
++		ret = clk_set_rate(pfdev->clock, g3d);
++		if (!ret)
++			ret = clk_set_rate(pfdev->bus_clock, l2);
++	} else {
++		ret = clk_set_rate(pfdev->bus_clock, l2);
++		if (!ret)
++			ret = clk_set_rate(pfdev->clock, g3d);
++	}
++	if (ret)
++		dev_err(dev, "failed to set G3D %lu / L2 %lu: %d\n", g3d, l2, ret);
++
++	return ret;
++}
++
+ static const struct panfrost_compatible gs101_data = {
+-	.num_supplies = ARRAY_SIZE(gs101_supplies) - 1,
+-	.supply_names = gs101_supplies,
++	.num_supplies = 0,
++	.supply_names = NULL,
+ 	.num_pm_domains = 1, /* optional */
+ 	.pm_domain_names = NULL,
++	.opp_config_clks = gs101_opp_config_clks,
++	.wait_for_cpufreq = true,
+ };
+ 
+ 
+diff --git a/drivers/input/misc/Kconfig b/drivers/input/misc/Kconfig
+index 1f6c57dba..dd0b527f7 100644
+--- a/drivers/input/misc/Kconfig
++++ b/drivers/input/misc/Kconfig
+@@ -168,6 +168,8 @@ config INPUT_CS40L50_VIBRA
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called cs40l50-vibra.
+ 
++source "drivers/input/misc/cs40l2x/Kconfig"
++
+ config INPUT_E3X0_BUTTON
+ 	tristate "NI Ettus Research USRP E3xx Button support."
+ 	default n
+diff --git a/drivers/input/misc/Makefile b/drivers/input/misc/Makefile
+index 2281d6803..0b12b2ac3 100644
+--- a/drivers/input/misc/Makefile
++++ b/drivers/input/misc/Makefile
+@@ -31,6 +31,7 @@ obj-$(CONFIG_INPUT_CMA3000_I2C)		+= cma3000_d0x_i2c.o
+ obj-$(CONFIG_INPUT_COBALT_BTNS)		+= cobalt_btns.o
+ obj-$(CONFIG_INPUT_CPCAP_PWRBUTTON)	+= cpcap-pwrbutton.o
+ obj-$(CONFIG_INPUT_CS40L50_VIBRA)	+= cs40l50-vibra.o
++obj-$(CONFIG_INPUT_CS40L2X)		+= cs40l2x/
+ obj-$(CONFIG_INPUT_DA7280_HAPTICS)	+= da7280.o
+ obj-$(CONFIG_INPUT_DA9052_ONKEY)	+= da9052_onkey.o
+ obj-$(CONFIG_INPUT_DA9055_ONKEY)	+= da9055_onkey.o
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index 8f0ee4236..cf6ad5c25 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -77,7 +77,7 @@ obj-$(CONFIG_TOUCHSCREEN_USB_COMPOSITE)	+= usbtouchscreen.o
+ obj-$(CONFIG_TOUCHSCREEN_PENMOUNT)	+= penmount.o
+ obj-$(CONFIG_TOUCHSCREEN_PIXCIR)	+= pixcir_i2c_ts.o
+ obj-$(CONFIG_TOUCHSCREEN_RM_TS)		+= raydium_i2c_ts.o
+-obj-$(CONFIG_TOUCHSCREEN_S6SY761)	+= s6sy761.o
++obj-$(CONFIG_TOUCHSCREEN_S6SY761)	+= s6sy761_core.o s6sy761_spi.o
+ obj-$(CONFIG_TOUCHSCREEN_SILEAD)	+= silead.o
+ obj-$(CONFIG_TOUCHSCREEN_SIS_I2C)	+= sis_i2c.o
+ obj-$(CONFIG_TOUCHSCREEN_ST_FTS_V521_SPI)	+= fts_spi/
+diff --git a/drivers/media/i2c/imx386.c b/drivers/media/i2c/imx386.c
+index 02049b265..040150cb5 100644
+--- a/drivers/media/i2c/imx386.c
++++ b/drivers/media/i2c/imx386.c
+@@ -292,6 +292,13 @@ static const struct imx386_reg imx386_global_regs[] = {
+ 	{ 0x0101, 0x00 },
+ 	{ 0x0101, 0x03 },
+ 	{ 0x300b, 0x01 },
++	/*
++	 * Embedded data off, as the vendor HAL does. Otherwise a 640-byte
++	 * embedded-data line precedes every frame on VC0; the CSIS routes by
++	 * VC, so the WDMA takes it as 512 pixels, the image slips 512 pixels
++	 * per frame and the WDMA FIFO jams after ~57 frames.
++	 */
++	{ 0x4041, 0x00 },
+ };
+ 
+ static const struct imx386_reg_list imx386_global_setting = {
+diff --git a/drivers/media/platform/samsung/gs101-mipi-csis.c b/drivers/media/platform/samsung/gs101-mipi-csis.c
+index 75a2c5672..44e1ddeab 100644
+--- a/drivers/media/platform/samsung/gs101-mipi-csis.c
++++ b/drivers/media/platform/samsung/gs101-mipi-csis.c
+@@ -255,6 +255,24 @@ static bool gs101_csis_repack_1e = true;
+ module_param_named(repack_1e, gs101_csis_repack_1e, bool, 0644);
+ MODULE_PARM_DESC(repack_1e, "repack WDMA FMT 0x1e to SRGGB10P in buf_finish (default 1)");
+ 
++/*
++ * Ping-pong the WDMA between address slots 0 and 1 (read at stream start).
++ * With a single slot the next buffer address can only be written from the
++ * FRAME_END interrupt, and the DMA raises FRAME_END together with the next
++ * FRAME_START (INT_SRC 0x110 on every frame), so the address always
++ * changed after the next frame had begun. Usually only a few lines in;
++ * with the CPUs busy far enough that the top of the new frame landed in
++ * the buffer just handed to userspace while the next buffer kept the top
++ * of a frame four buffers old (2026-10-11: up to 29/300 frames, seen in
++ * apps as the preview jumping back). With two slots
++ * the channel moves to the other, already programmed slot by itself at
++ * FRAME_START, and FRAME_END only refills the slot that just completed:
++ * a whole frame time instead of the blanking.
++ */
++static bool gs101_csis_pingpong = true;
++module_param_named(pingpong, gs101_csis_pingpong, bool, 0644);
++MODULE_PARM_DESC(pingpong, "WDMA ping-pong between two address slots (default 1; 0 = single slot)");
++
+ struct gs101_csis {
+ 	struct device		*dev;
+ 	void __iomem		*link;		/* csis-link0 */
+@@ -320,7 +338,11 @@ struct gs101_csis {
+ 	struct v4l2_pix_format		pixfmt;
+ 	struct list_head		buf_list;
+ 	struct gs101_csis_buffer	*cur_buf;
+-	spinlock_t			buf_lock;	/* protects buf_list/cur_buf/dma_armed */
++	/* ping-pong: buffer in ADDR1/ADDR2 (NULL = scratch), slot being written */
++	struct gs101_csis_buffer	*slot_buf[2];
++	bool				pp;
++	unsigned int			pp_writing;
++	spinlock_t			buf_lock;	/* protects buf_list/cur_buf/slot_buf/dma_armed */
+ 	bool				dma_armed;	/* WDMA channel programmed by start_streaming */
+ 	unsigned int			sequence;	/* frame counter for vb2 */
+ 	struct mutex			lock;		/* serialises ioctls */
+@@ -448,6 +470,22 @@ static void gs101_csis_hw_set_dma_addr(struct gs101_csis *csis, dma_addr_t addr)
+ 	is_hw_set_reg(vc, &csi_dmax_chx_regs[CSIS_DMAX_CHX_R_FCNTSEQ], seq);
+ }
+ 
++/* Ping-pong: program one address slot (0 = ADDR1, 1 = ADDR2). */
++static void gs101_csis_hw_set_slot_addr(struct gs101_csis *csis,
++					unsigned int slot, dma_addr_t addr)
++{
++	is_hw_set_reg(gs101_csis_ctx(csis),
++		      &csi_dmax_chx_regs[CSIS_DMAX_CHX_R_ADDR1 + slot],
++		      lower_32_bits(addr));
++}
++
++static u32 gs101_csis_hw_frameptr(struct gs101_csis *csis)
++{
++	return is_hw_get_field(gs101_csis_ctx(csis),
++			       &csi_dmax_chx_regs[CSIS_DMAX_CHX_R_ACT_CTRL],
++			       &csi_dmax_chx_fields[CSIS_DMAX_CHX_F_ACTIVE_FRAMEPTR]);
++}
++
+ /*
+  * Channel 0 write enable. Cleared on buffer underrun so the WDMA never keeps
+  * writing into a buffer already handed back to userspace; re-armed from
+@@ -869,6 +907,49 @@ static irqreturn_t gs101_csis_irq(int irq, void *data)
+ 	if (err)
+ 		dev_warn_ratelimited(csis->dev, "WDMA error INT_SRC=0x%08x\n", src);
+ 
++	if (csis->pp) {
++		struct gs101_csis_buffer *done = NULL, *next;
++		u32 ptr;
++
++		spin_lock(&csis->buf_lock);
++		/*
++		 * FRAME_END first: it normally arrives together with the next
++		 * FRAME_START; pp_writing (from the previous FRAME_START) still
++		 * names the slot that just completed, and the channel is
++		 * already writing the other one. Then FRAME_START: ACTIVE_FRAMEPTR
++		 * is the slot this frame goes to.
++		 */
++		if (src & (1 << (CSIS_INT_DMA_FRAME_END + GS101_CSIS_VC0))) {
++			unsigned int slot = csis->pp_writing;
++
++			done = csis->slot_buf[slot];
++			next = list_first_entry_or_null(&csis->buf_list,
++						struct gs101_csis_buffer, list);
++			if (next)
++				list_del(&next->list);
++			csis->slot_buf[slot] = next;
++			gs101_csis_hw_set_slot_addr(csis, slot, next ?
++						    next->addr : csis->scratch_addr);
++		}
++		if (src & (1 << (CSIS_INT_DMA_FRAME_START + GS101_CSIS_VC0))) {
++			ptr = gs101_csis_hw_frameptr(csis);
++			if (ptr <= 1)
++				csis->pp_writing = ptr;
++			else	/* not a slot we use: keep alternating */
++				csis->pp_writing ^= 1;
++		}
++		spin_unlock(&csis->buf_lock);
++
++		if (done) {
++			done->vb.vb2_buf.timestamp = ktime_get_ns();
++			done->vb.sequence = csis->sequence++;
++			done->vb.field = V4L2_FIELD_NONE;
++			vb2_buffer_done(&done->vb.vb2_buf,
++					err ? VB2_BUF_STATE_ERROR : VB2_BUF_STATE_DONE);
++		}
++		return IRQ_HANDLED;
++	}
++
+ 	/* Sensor on MIPI VC0 -> channel 0 frame-end. */
+ 	if (src & (1 << (CSIS_INT_DMA_FRAME_END + GS101_CSIS_VC0))) {
+ 		struct gs101_csis_buffer *done, *next;
+@@ -1072,12 +1153,19 @@ static void gs101_csis_return_buffers(struct gs101_csis *csis,
+ {
+ 	struct gs101_csis_buffer *buf, *tmp;
+ 	unsigned long flags;
++	unsigned int i;
+ 
+ 	spin_lock_irqsave(&csis->buf_lock, flags);
+ 	if (csis->cur_buf) {
+ 		vb2_buffer_done(&csis->cur_buf->vb.vb2_buf, state);
+ 		csis->cur_buf = NULL;
+ 	}
++	for (i = 0; i < ARRAY_SIZE(csis->slot_buf); i++) {
++		if (csis->slot_buf[i])
++			vb2_buffer_done(&csis->slot_buf[i]->vb.vb2_buf, state);
++		csis->slot_buf[i] = NULL;
++	}
++	csis->pp = false;
+ 	list_for_each_entry_safe(buf, tmp, &csis->buf_list, list) {
+ 		list_del(&buf->list);
+ 		vb2_buffer_done(&buf->vb.vb2_buf, state);
+@@ -1495,6 +1583,24 @@ static int gs101_csis_start_streaming(struct vb2_queue *q, unsigned int count)
+ 	}
+ 	gs101_csis_hw_start(csis, first->addr);
+ 	spin_lock_irqsave(&csis->buf_lock, flags);
++	if (gs101_csis_pingpong) {
++		struct gs101_csis_buffer *second;
++
++		/* slot 0 = first (hw_start), slot 1 = the next buffer or scratch */
++		second = list_first_entry_or_null(&csis->buf_list,
++						  struct gs101_csis_buffer, list);
++		if (second)
++			list_del(&second->list);
++		csis->slot_buf[0] = first;
++		csis->slot_buf[1] = second;
++		csis->cur_buf = NULL;
++		gs101_csis_hw_set_slot_addr(csis, 1, second ? second->addr :
++					    csis->scratch_addr);
++		is_hw_set_reg(gs101_csis_ctx(csis),
++			      &csi_dmax_chx_regs[CSIS_DMAX_CHX_R_FCNTSEQ], 0x3);
++		csis->pp_writing = 0;
++		csis->pp = true;
++	}
+ 	csis->sequence = 0;
+ 	csis->dma_armed = true;
+ 	if (csis->dma_ch < 4)
+@@ -1654,6 +1760,7 @@ static void gs101_csis_set_sensor_size(struct gs101_csis *csis, u32 *w, u32 *h)
+ static void gs101_csis_set_pixfmt(struct gs101_csis *csis,
+ 				  struct v4l2_pix_format *pf)
+ {
++	u32 fmt = gs101_csis_effective_wdma_fmt(csis);
+ 	u32 w, h;
+ 
+ 	if (!gs101_csis_is_8bit(pf->pixelformat))	/* 8-bit kept when asked for (motion) */
+@@ -1704,12 +1811,24 @@ static void gs101_csis_set_pixfmt(struct gs101_csis *csis,
+ 		pf->sizeimage = pf->width * 2 * pf->height;
+ 		return;
+ 	}
+-	if (gs101_csis_effective_wdma_fmt(csis) == 0x04 &&
+-	    pf->bytesperline >= pf->width * 5 / 4 &&
+-	    !(pf->bytesperline % 64))
++	/*
++	 * 2026-10-11: the same holds for FMT 6 (16-bit unpacked, the front's
++	 * default): width*2 = 6560 for the IMX355's full 3280 px mode is not a
++	 * 64-byte multiple, so Mesa (panfrost) refuses to import the buffer
++	 * and the software ISP falls back to a CPU upload of every frame
++	 * (~55 ms per frame). Honour a 64-byte-multiple stride from the caller,
++	 * and pad to one otherwise.
++	 */
++	if (fmt == 0x1e)
++		pf->bytesperline = pf->width * 2;	/* exact: 4 px per 8 bytes */
++	else if (pf->bytesperline >= (fmt == 0x04 ? pf->width * 5 / 4
++						   : pf->width * 2) &&
++		 !(pf->bytesperline % 64))
+ 		;	/* keep the caller's stride */
+-	else
++	else if (fmt == 0x04)
+ 		pf->bytesperline = pf->width * 2;
++	else
++		pf->bytesperline = ALIGN(pf->width * 2, 64);
+ 	pf->sizeimage = pf->bytesperline * pf->height;
+ }
+ 
+diff --git a/drivers/pci/controller/dwc/pcie-gs101.c b/drivers/pci/controller/dwc/pcie-gs101.c
+index 9a4e96b6a..4d6dbbeb7 100644
+--- a/drivers/pci/controller/dwc/pcie-gs101.c
++++ b/drivers/pci/controller/dwc/pcie-gs101.c
+@@ -38,12 +38,16 @@
+ #define PCIE_APP_REQ_EXIT_L1_MODE	0x3bc
+ #define   APP_REQ_EXIT_L1_MODE		BIT(0)
+ #define   L1_REQ_NAK_CONTROL_MASTER	BIT(4)
++#define PCIE_IRQ0			0x000
++#define   IRQ_RADM_PM_TO_ACK		BIT(29)
+ #define PCIE_IRQ2			0x008
+ #define   IRQ_MSI_RISING_ASSERT		BIT(17)
+ #define PCIE_IRQ2_EN			0x018
+ #define   IRQ_MSI_CTRL_EN_RISING_EDG	BIT(17)
+ /* vendor pcie-exynos-rc.h, used when relinking after a power-off */
++#define PCIE_APP_REQ_EXIT_L1		0x06c
+ #define PCIE_DEVICE_TYPE		0x080
++#define PCIE_XMIT_PME_TURNOFF		0x118
+ #define   DEVICE_TYPE_RC		0x4
+ #define PCIE_SOFT_RESET			0x3a4
+ #define   SOFT_PWR_RESET		BIT(1)
+@@ -53,6 +57,7 @@
+ #define S_RCVRY_LOCK			0x0d
+ #define S_L0				0x11
+ #define S_L1_IDLE			0x14
++#define S_L2_IDLE			0x15
+ 
+ /* PMU PCIE_PHY_CONTROL bits */
+ #define PCIE_PHY_ISOLATION		BIT(0)
+@@ -79,12 +84,21 @@ struct gs101_pcie {
+ #define to_gs101_pcie(x)	dev_get_drvdata((x)->dev)
+ 
+ /*
+- * exynos_pcie_poweron() link training: tries and wait per try. The vendor
+- * retries up to 10 times with ~24-48 ms each; a good relink here reaches L0
+- * well inside 150 ms, and 5 tries stay inside the CP's ~3 s wakeup budget.
++ * exynos_pcie_poweron() link training: tries and wait per try, as the
++ * vendor's exynos_pcie_rc_establish_link() does (10 tries, MAX_TIMEOUT 4800
++ * x 10 us polls). A good relink reaches L0 ~15 ms after PERST# release
++ * (35 ms in all). A try that misses never detects the endpoint however long
++ * it waits (LTSSM 0x0 for the whole try); a fresh PERST# cycle does. The CP
++ * drops PHONE_ACTIVE ~1 s after it raised CP2AP_WAKEUP, so retry fast: 500 ms
++ * x 4 fitted only two tries in that second (CP crash under ModemManager,
++ * 2026-10-10).
+  */
+-#define GS101_RELINK_TRIES	5
+-#define GS101_RELINK_WAIT_MS	150
++#define GS101_RELINK_TRIES	10
++#define GS101_RELINK_WAIT_US	50000
++#define GS101_RELINK_POLL_US	500
++
++/* PME_Turn_Off ack and L2 entry waits, vendor MAX_L2_TIMEOUT x 10 us */
++#define GS101_L2_WAIT_US	20000
+ 
+ /*
+  * The Samsung CP interface driver addresses root complexes by channel number
+@@ -270,6 +284,32 @@ static void gs101_pcie_setup_elbi(struct gs101_pcie *pcie)
+ 	}
+ }
+ 
++/*
++ * IRQ2 only latches a rising edge of the iMSI-RX output, and that output is
++ * the OR of every unmasked pending vector. An MSI that lands just as the core
++ * clears STATUS can leave the output high without the edge ever being seen:
++ * STATUS stays set, IRQ2 stays clear and the vector never interrupts again
++ * (bcmdhd: ioctl timeout with the completion sitting in its ring, 2026-10-12,
++ * STATUS=0x1 MASK=0xfffffffe IRQ2 bit 17 clear). Mask and unmask everything
++ * after demuxing so anything still pending raises a fresh edge. The vendor
++ * driver does the same after its MSI handler.
++ */
++static void gs101_pcie_msi_rearm(struct gs101_pcie *pcie)
++{
++	struct dw_pcie_rp *pp = &pcie->pci.pp;
++	struct dw_pcie *pci = &pcie->pci;
++	unsigned int i, num_ctrls = pp->num_vectors / MAX_MSI_IRQS_PER_CTRL;
++
++	guard(raw_spinlock_irqsave)(&pp->lock);
++	for (i = 0; i < num_ctrls; i++) {
++		u32 off = PCIE_MSI_INTR0_MASK + i * MSI_REG_CTRL_BLOCK_SIZE;
++
++		dw_pcie_writel_dbi(pci, off, ~0);
++		dw_pcie_readl_dbi(pci, off);		/* post before unmasking */
++		dw_pcie_writel_dbi(pci, off, pp->irq_mask[i]);
++	}
++}
++
+ static irqreturn_t gs101_pcie_irq_handler(int irq, void *arg)
+ {
+ 	struct gs101_pcie *pcie = arg;
+@@ -287,8 +327,10 @@ static irqreturn_t gs101_pcie_irq_handler(int irq, void *arg)
+ 	val = gs101_elbi_read(pcie, PCIE_IRQ2);
+ 	gs101_elbi_write(pcie, val, PCIE_IRQ2);		/* write-1-to-clear */
+ 
+-	if (val & IRQ_MSI_RISING_ASSERT)
++	if (val & IRQ_MSI_RISING_ASSERT) {
+ 		dw_handle_msi_irq(pp);
++		gs101_pcie_msi_rearm(pcie);
++	}
+ 
+ 	return IRQ_HANDLED;
+ }
+@@ -620,10 +662,10 @@ int exynos_pcie_poweron(int ch_num, int spd, int width)
+ 		/* ret = dw_pcie_wait_for_link(&pcie->pci); */
+ 		/* if (ret) */
+ 		/*	return ret; */
+-		for (i = 0; i < GS101_RELINK_WAIT_MS / 10; i++) {
++		for (i = 0; i < GS101_RELINK_WAIT_US / GS101_RELINK_POLL_US; i++) {
+ 			if (gs101_pcie_link_up(&pcie->pci))
+ 				break;
+-			usleep_range(10000, 11000);
++			usleep_range(GS101_RELINK_POLL_US, GS101_RELINK_POLL_US + 50);
+ 		}
+ 		if (!gs101_pcie_link_up(&pcie->pci)) {
+ 			enum dw_pcie_ltssm ltssm = dw_pcie_get_ltssm(&pcie->pci);
+@@ -637,7 +679,7 @@ int exynos_pcie_poweron(int ch_num, int spd, int width)
+ 			gpiod_set_value_cansleep(pcie->perst, 1);
+ 			pcie->link_was_up = true;
+ 			if (++try_cnt < GS101_RELINK_TRIES) {
+-				dev_warn(pcie->pci.dev, "relink: no link (LTSSM 0x%x), retrying\n",
++				dev_warn_ratelimited(pcie->pci.dev, "relink: no link (LTSSM 0x%x), retrying\n",
+ 					 ltssm);
+ 				goto retry;
+ 			}
+@@ -645,6 +687,9 @@ int exynos_pcie_poweron(int ch_num, int spd, int width)
+ 				try_cnt);
+ 			return -ENODEV;
+ 		}
++		if (try_cnt)
++			dev_info(pcie->pci.dev, "relink: link up on try %d\n",
++				 try_cnt + 1);
+ 		/* reports speed/width; returns at once now that the link is up */
+ 		ret = dw_pcie_wait_for_link(&pcie->pci);
+ 		if (ret)
+@@ -689,6 +734,56 @@ int exynos_pcie_poweroff(int ch_num)
+ 	return 0;
+ }
+ */
++/*
++ * Put the link into L2 before PERST#, as the vendor's
++ * exynos_pcie_rc_send_pme_turn_off() does on every power-off: send
++ * PME_Turn_Off, wait for the endpoint's PME_TO_Ack, then for its
++ * Enter_L23_Ready (LTSSM L2_IDLE). Without it the CP only ever saw a surprise
++ * link down when it went to sleep, and the next relink now and then found no
++ * endpoint at all.
++ */
++static void gs101_pcie_send_pme_turn_off(struct gs101_pcie *pcie)
++{
++	struct device *dev = pcie->pci.dev;
++	u32 val;
++	int i;
++
++	if (!gs101_pcie_link_up(&pcie->pci))
++		return;
++
++	/* clear a stale ack from the last power-off (write-1-to-clear) */
++	gs101_elbi_write(pcie, IRQ_RADM_PM_TO_ACK, PCIE_IRQ0);
++
++	gs101_elbi_write(pcie, 0x1, PCIE_APP_REQ_EXIT_L1);
++	val = gs101_elbi_read(pcie, PCIE_APP_REQ_EXIT_L1_MODE);
++	val &= ~APP_REQ_EXIT_L1_MODE;
++	val |= L1_REQ_NAK_CONTROL_MASTER;
++	gs101_elbi_write(pcie, val, PCIE_APP_REQ_EXIT_L1_MODE);
++
++	gs101_elbi_write(pcie, 0x1, PCIE_XMIT_PME_TURNOFF);
++	for (i = 0; i < GS101_L2_WAIT_US / 10; i++) {
++		if (gs101_elbi_read(pcie, PCIE_IRQ0) & IRQ_RADM_PM_TO_ACK)
++			break;
++		udelay(10);
++	}
++	if (i == GS101_L2_WAIT_US / 10)
++		dev_warn_ratelimited(dev, "power-off: no PME_TO_Ack from the endpoint\n");
++	udelay(10);
++	gs101_elbi_write(pcie, 0x0, PCIE_XMIT_PME_TURNOFF);
++
++	for (i = 0; i < GS101_L2_WAIT_US / 10; i++) {
++		val = gs101_elbi_read(pcie, PCIE_ELBI_RDLH_LINKUP) & LTSSM_STATE_MASK;
++		if (val == S_L2_IDLE)
++			break;
++		udelay(10);
++	}
++	if (i == GS101_L2_WAIT_US / 10)
++		dev_warn_ratelimited(dev, "power-off: no L2 entry (LTSSM 0x%x)\n", val);
++
++	gs101_elbi_write(pcie, IRQ_RADM_PM_TO_ACK, PCIE_IRQ0);
++	gs101_elbi_write(pcie, 0x0, PCIE_APP_REQ_EXIT_L1);
++}
++
+ int exynos_pcie_poweroff(int ch_num)
+ {
+ 	struct gs101_pcie *pcie = gs101_pcie_get_ch(ch_num);
+@@ -696,6 +791,7 @@ int exynos_pcie_poweroff(int ch_num)
+ 	if (!pcie)
+ 		return -ENODEV;
+ 
++	gs101_pcie_send_pme_turn_off(pcie);
+ 	dw_pcie_stop_link(&pcie->pci);
+ 	gpiod_set_value_cansleep(pcie->perst, 1);
+ 	/* the next exynos_pcie_poweron() has to redo the PHY */
+@@ -759,6 +855,24 @@ EXPORT_SYMBOL_GPL(register_separated_msi_vector);
+ 
+ void exynos_pcie_rc_print_msi_register(int ch_num)
+ {
++	struct gs101_pcie *pcie = gs101_pcie_get_ch(ch_num);
++	struct dw_pcie *pci;
++
++	if (!pcie)
++		return;
++
++	pci = &pcie->pci;
++	if (!gs101_pcie_link_up(pci)) {
++		dev_info(pci->dev, "MSI: link down\n");
++		return;
++	}
++
++	dev_info(pci->dev, "MSI: IRQ2 %#010x IRQ2_EN %#010x EN %#010x MASK %#010x STATUS %#010x\n",
++		 gs101_elbi_read(pcie, PCIE_IRQ2),
++		 gs101_elbi_read(pcie, PCIE_IRQ2_EN),
++		 dw_pcie_readl_dbi(pci, PCIE_MSI_INTR0_ENABLE),
++		 dw_pcie_readl_dbi(pci, PCIE_MSI_INTR0_MASK),
++		 dw_pcie_readl_dbi(pci, PCIE_MSI_INTR0_STATUS));
+ }
+ EXPORT_SYMBOL_GPL(exynos_pcie_rc_print_msi_register);
+ 
+diff --git a/drivers/power/supply/max17042_battery.c b/drivers/power/supply/max17042_battery.c
+index d409d2f0d..240534fd8 100644
+--- a/drivers/power/supply/max17042_battery.c
++++ b/drivers/power/supply/max17042_battery.c
+@@ -20,6 +20,7 @@
+ #include <linux/pm.h>
+ #include <linux/power_supply.h>
+ #include <linux/power/max17042_battery.h>
++#include <linux/nvmem-consumer.h>
+ #include <linux/of.h>
+ #include <linux/regmap.h>
+ 
+@@ -38,7 +39,14 @@
+ 
+ /* Interrupt mask bits */
+ #define CFG_ALRT_BIT_ENBL	(1 << 2)
++#define CFG_TEX_BIT		(1 << 8)
+ #define CFG2_DSOCI_BIT_ENBL	(1 << 7)
++#define CFG2_LDMDL_BIT		(1 << 5)
++#define FSTAT_DNR_BIT		(1 << 0)
++
++#define MAX77759_MODEL_WORDS	48
++#define MAX77759_CGAIN_DEFAULT	0x0400
++#define MAX77759_LOAD_RETRIES	3
+ 
+ #define VFSOC0_LOCK		0x0000
+ #define VFSOC0_UNLOCK		0x0080
+@@ -62,12 +70,52 @@
+ #define MAX17042_RESISTANCE_LSB		1 / 4096 /* Ω */
+ #define MAX17042_TEMPERATURE_LSB	1 / 256 /* °C */
+ 
++/*
++ * Cell parameters of a MAX77759 battery model, in the order of Maxim's
++ * model INI files (and of the "maxim,fg-params" DT property).
++ */
++struct max77759_model_params {
++	u16 iavg_empty;
++	u16 relaxcfg;
++	u16 learncfg;
++	u16 config;
++	u16 config2;
++	u16 fullsocthr;
++	u16 fullcaprep;
++	u16 designcap;
++	u16 dpacc;
++	u16 dqacc;
++	u16 fullcapnom;
++	u16 v_empty;
++	u16 qrtable00;
++	u16 qrtable10;
++	u16 qrtable20;
++	u16 qrtable30;
++	u16 rcomp0;
++	u16 tempco;
++	u16 ichgterm;
++	u16 tgain;
++	u16 toff;
++	u16 curve;
++	u16 misccfg;
++	u16 atrate;
++	u16 convgcfg;
++	u16 filtercfg;
++	u16 taskperiod;
++};
++
++struct max77759_model {
++	u16 table[MAX77759_MODEL_WORDS];
++	struct max77759_model_params params;
++};
++
+ struct max17042_chip {
+ 	struct device *dev;
+ 	struct regmap *regmap;
+ 	struct power_supply *battery;
+ 	enum max170xx_chip_type chip_type;
+ 	struct max17042_config_data *config_data;
++	struct max77759_model *model;
+ 	struct work_struct work;
+ 	int    init_complete;
+ 	int    irq;
+@@ -987,6 +1035,182 @@ static irqreturn_t max17042_thread_handler(int id, void *dev)
+ 	return IRQ_HANDLED;
+ }
+ 
++static int max77759_write_model_table(struct max17042_chip *chip)
++{
++	struct regmap *map = chip->regmap;
++	u16 data[MAX77759_MODEL_WORDS];
++	int ret, i;
++
++	max17042_unlock_model(chip);
++	ret = regmap_bulk_write(map, MAX17042_MODELChrTbl, chip->model->table,
++				MAX77759_MODEL_WORDS);
++	if (!ret)
++		ret = regmap_bulk_read(map, MAX17042_MODELChrTbl, data,
++				       MAX77759_MODEL_WORDS);
++	if (!ret && memcmp(data, chip->model->table, sizeof(data)))
++		ret = -EIO;
++	max17042_lock_model(chip);
++	if (ret)
++		return ret;
++
++	/* A locked model table reads back as all ones */
++	ret = regmap_bulk_read(map, MAX17042_MODELChrTbl, data,
++			       MAX77759_MODEL_WORDS);
++	if (ret)
++		return ret;
++	for (i = 0; i < MAX77759_MODEL_WORDS; i++)
++		if (data[i] != 0xffff)
++			return -EIO;
++
++	return 0;
++}
++
++static int max77759_write_model_params(struct max17042_chip *chip)
++{
++	const struct max77759_model_params *p = &chip->model->params;
++	struct regmap *map = chip->regmap;
++	const struct {
++		u8 reg;
++		u16 val;
++	} regs[] = {
++		{ MAX17042_RepCap,	0 },
++		{ MAX17042_RelaxCFG,	p->relaxcfg },
++	}, extra[] = {
++		{ MAX17042_LearnCFG,	p->learncfg },
++		{ MAX17042_CONFIG,	p->config },
++		{ MAX17055_Config2,	p->config2 },
++		{ MAX17047_FullSOCThr,	p->fullsocthr },
++		{ MAX17042_FullCAP0,	p->fullcaprep },	/* FullCapRep */
++		{ MAX17042_DesignCap,	p->designcap },
++		{ MAX17042_dPacc,	p->dpacc },
++		{ MAX17042_dQacc,	p->dqacc },
++		{ MAX17042_FullCAPNom,	p->fullcapnom },
++		{ MAX17047_V_empty,	p->v_empty },
++		{ MAX17047_QRTbl00,	p->qrtable00 },
++		{ MAX17047_QRTbl10,	p->qrtable10 },
++		{ MAX17047_QRTbl20,	p->qrtable20 },
++		{ MAX17047_QRTbl30,	p->qrtable30 },
++		{ MAX17042_RCOMP0,	p->rcomp0 },
++		{ MAX17042_TempCo,	p->tempco },
++		{ MAX17042_TaskPeriod,	p->taskperiod },
++		{ MAX17042_ICHGTerm,	p->ichgterm },
++		{ MAX17042_TGAIN,	p->tgain },
++		{ MAX17042_TOFF,	p->toff },
++		{ MAX17042_MiscCFG,	p->misccfg },
++		{ MAX17042_AtRate,	p->atrate },
++		{ MAX17055_CVMixCap,	p->fullcapnom * 3 / 4 },
++		{ MAX17055_CVHalfTime,	0x0600 },
++		{ MAX17055_ConvgCfg,	p->convgcfg },
++	};
++	unsigned int vfsoc;
++	int ret = 0, i;
++
++	for (i = 0; i < ARRAY_SIZE(regs) && !ret; i++)
++		ret = regmap_write(map, regs[i].reg, regs[i].val);
++	if (ret)
++		return ret;
++
++	/* The rest of the cell parameters sit behind the VFSOC0 lock */
++	ret = regmap_write(map, MAX17042_VFSOC0Enable, VFSOC0_UNLOCK);
++	if (!ret)
++		ret = regmap_read(map, MAX17042_VFSOC, &vfsoc);
++	if (!ret)
++		ret = regmap_write(map, MAX17042_VFSOC0, vfsoc);
++	for (i = 0; i < ARRAY_SIZE(extra) && !ret; i++)
++		ret = regmap_write(map, extra[i].reg, extra[i].val);
++	regmap_write(map, MAX17042_VFSOC0Enable, VFSOC0_LOCK);
++	if (ret)
++		return ret;
++
++	ret = regmap_write(map, MAX17055_Curve, p->curve);
++	if (!ret)
++		ret = regmap_write(map, MAX17042_FilterCFG, p->filtercfg);
++	if (!ret)
++		ret = regmap_write(map, MAX17042_CGAIN, MAX77759_CGAIN_DEFAULT);
++
++	return ret;
++}
++
++/*
++ * Load a custom battery model into a MAX77759 fuel gauge after it lost power,
++ * following the sequence of Maxim's model loading guide as used by Google's
++ * max_m5 driver.
++ */
++static int max77759_load_model(struct max17042_chip *chip)
++{
++	const struct max77759_model_params *p = &chip->model->params;
++	struct regmap *map = chip->regmap;
++	unsigned int val, nom, rep;
++	int ret, retry, i;
++
++	for (i = 0; i < 20; i++) {
++		ret = regmap_read(map, MAX17042_FSTAT, &val);
++		if (ret)
++			return ret;
++		if (!(val & FSTAT_DNR_BIT))
++			break;
++		msleep(50);
++	}
++
++	ret = regmap_read(map, MAX17055_Config2, &val);
++	if (ret)
++		return ret;
++	if (val & CFG2_LDMDL_BIT)
++		return -EBUSY;
++
++	ret = max77759_write_model_table(chip);
++	if (ret)
++		return ret;
++
++	for (retry = 0; retry < MAX77759_LOAD_RETRIES; retry++) {
++		msleep(500);
++
++		ret = max77759_write_model_params(chip);
++		if (ret)
++			return ret;
++
++		ret = regmap_set_bits(map, MAX17055_Config2, CFG2_LDMDL_BIT);
++		if (ret)
++			return ret;
++
++		/* The gauge clears LdMdl when done, usually within 400 ms */
++		for (i = 0; i < 20; i++) {
++			msleep(50);
++			ret = regmap_read(map, MAX17055_Config2, &val);
++			if (ret)
++				return ret;
++			if (val & CFG2_LDMDL_BIT)
++				continue;
++			ret = regmap_read(map, MAX17042_RepCap, &val);
++			if (ret)
++				return ret;
++			if (val)
++				break;
++		}
++		if (i == 20)
++			return -ETIMEDOUT;
++
++		/*
++		 * The gauge sometimes recomputes FullCapRep and FullCapNom too
++		 * far apart; reload the parameters until they make sense.
++		 */
++		ret = regmap_read(map, MAX17042_FullCAP0, &rep);
++		if (!ret)
++			ret = regmap_read(map, MAX17042_FullCAPNom, &nom);
++		if (ret)
++			return ret;
++		if (abs((int)nom - (int)rep) <=
++		    abs(p->fullcapnom - p->fullcaprep) + p->designcap / 100)
++			break;
++
++		dev_warn(chip->dev, "model load: FullCapNom %#x FullCapRep %#x, retrying\n",
++			 nom, rep);
++	}
++
++	chip->task_period = p->taskperiod;
++	return 0;
++}
++
+ static void max17042_init_worker(struct work_struct *work)
+ {
+ 	struct max17042_chip *chip = container_of(work,
+@@ -1000,10 +1224,73 @@ static void max17042_init_worker(struct work_struct *work)
+ 			return;
+ 	}
+ 
++	if (chip->model) {
++		ret = max77759_load_model(chip);
++		if (ret) {
++			dev_err(chip->dev, "failed to load battery model: %d\n",
++				ret);
++		} else {
++			regmap_clear_bits(chip->regmap, MAX17042_STATUS,
++					  STATUS_POR_BIT);
++			dev_info(chip->dev, "loaded battery model\n");
++		}
++	}
++
+ 	chip->init_complete = 1;
+ }
+ 
+ #ifdef CONFIG_OF
++/*
++ * Battery packs from different cell vendors need different models. Pick the
++ * model child node whose maxim,battery-id matches the "battery-id" nvmem cell,
++ * which usually lives in the pack EEPROM.
++ */
++static int max77759_parse_model(struct max17042_chip *chip)
++{
++	struct device *dev = chip->dev;
++	struct max77759_model *model;
++	u32 child_id;
++	u8 id;
++	int ret;
++
++	ret = nvmem_cell_read_u8(dev, "battery-id", &id);
++	if (ret == -EPROBE_DEFER)
++		return ret;
++	if (ret) {
++		if (ret != -ENOENT)
++			dev_warn(dev, "cannot read battery id: %d\n", ret);
++		return 0;
++	}
++
++	for_each_available_child_of_node_scoped(dev->of_node, child) {
++		if (of_property_read_u32(child, "maxim,battery-id", &child_id) ||
++		    child_id != id)
++			continue;
++
++		model = devm_kzalloc(dev, sizeof(*model), GFP_KERNEL);
++		if (!model)
++			return -ENOMEM;
++
++		ret = of_property_read_u16_array(child, "maxim,fg-model",
++						 model->table,
++						 MAX77759_MODEL_WORDS);
++		if (!ret)
++			ret = of_property_read_u16_array(child, "maxim,fg-params",
++					(u16 *)&model->params,
++					sizeof(model->params) / sizeof(u16));
++		if (ret)
++			return dev_err_probe(dev, ret, "invalid model %pOFn\n",
++					     child);
++
++		dev_dbg(dev, "battery id %u: using model %pOFn\n", id, child);
++		chip->model = model;
++		return 0;
++	}
++
++	dev_warn(dev, "no model for battery id %u\n", id);
++	return 0;
++}
++
+ static int max17042_parse_dt(struct max17042_chip *chip)
+ {
+ 	struct device_node *np = chip->dev->of_node;
+@@ -1031,6 +1318,9 @@ static int max17042_parse_dt(struct max17042_chip *chip)
+ 	if (of_property_read_s32(np, "maxim,over-volt", &chip->vmax))
+ 		chip->vmax = INT_MAX;
+ 
++	if (chip->chip_type == MAXIM_DEVICE_TYPE_MAX77759)
++		return max77759_parse_model(chip);
++
+ 	return 0;
+ }
+ #endif
+@@ -1201,6 +1491,18 @@ static int max17042_probe(struct i2c_client *client, struct device *dev, int irq
+ 	dev_dbg(dev, "task period: %#.4x (%d)\n", chip->task_period,
+ 		chip->task_period);
+ 
++	/*
++	 * Config.TEx makes the gauge wait for the host to write Temp. This
++	 * driver never does, so the reported temperature would stay frozen at
++	 * whatever was last written (22.0 C on Pixel 6, where firmware leaves
++	 * TEx set). Let the gauge convert its thermistor input instead.
++	 */
++	regmap_read(chip->regmap, MAX17042_CONFIG, &val);
++	if (val & CFG_TEX_BIT) {
++		dev_info(dev, "clearing Config.TEx, measuring temperature\n");
++		regmap_update_bits(chip->regmap, MAX17042_CONFIG, CFG_TEX_BIT, 0);
++	}
++
+ 	chip->battery = devm_power_supply_register(dev, max17042_desc,
+ 						   &psy_cfg);
+ 	if (IS_ERR(chip->battery))
+diff --git a/drivers/power/supply/max77759_charger.c b/drivers/power/supply/max77759_charger.c
+index 62f9e23d6..f2088f166 100644
+--- a/drivers/power/supply/max77759_charger.c
++++ b/drivers/power/supply/max77759_charger.c
+@@ -30,6 +30,12 @@
+ #define MAX_NUM_RETRIES				3
+ #define PSY_WORK_RETRY_DELAY_MS			10
+ 
++/* Temperature-dependent step charging */
++#define TEMP_WORK_INTERVAL_MS			30000
++#define CV_TIER_MARGIN_UV			20000
++#define CV_TIER_DEBOUNCE			3
++#define ROOM_TEMP_DECI_C			250
++
+ #define FOREACH_IRQ(S)			\
+ 	S(AICL),			\
+ 	S(CHGIN),			\
+@@ -84,6 +90,25 @@ struct max77759_charger {
+ 	int irqs[NUM_IRQS];
+ 	struct mutex lock; /* protects the state below */
+ 	enum max77759_chgr_mode mode;
++
++	/* Step charging by battery temperature, see max77759_temp_work() */
++	struct power_supply *bat_psy;
++	struct delayed_work temp_work;
++	int *temp_limits;	/* tenths of a degree C, n_temps entries */
++	u32 *cv_limits;		/* uV, n_tiers entries */
++	u32 *cc_limits;		/* % of capacity, (n_temps - 1) x n_tiers */
++	int n_temps;
++	int n_tiers;		/* usable tiers, up to fv_max_mv */
++	int cc_stride;		/* tiers per cc_limits row */
++	u32 capacity_uah;
++	u32 cc_max_ua;
++	u32 fv_max_mv;
++	int tier;
++	int tier_debounce;
++	int band;
++	int cc_ua;		/* last current set, to log changes */
++	int temp_health;	/* POWER_SUPPLY_HEALTH_UNKNOWN when charging is allowed */
++	bool charge_inhibit;
+ };
+ 
+ static inline int unlock_prot_regs(struct max77759_charger *chg, bool unlock)
+@@ -122,7 +147,8 @@ static int get_online(struct max77759_charger *chg)
+ 	guard(mutex)(&chg->lock);
+ 
+ 	return (val & MAX77759_CHGR_REG_CHG_DETAILS_02_CHGIN_STS) &&
+-		(chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON);
++		(chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++		 chg->mode == MAX77759_CHGR_MODE_BUCK_ON);
+ }
+ 
+ static int get_status(struct max77759_charger *chg)
+@@ -130,6 +156,10 @@ static int get_status(struct max77759_charger *chg)
+ 	u32 val;
+ 	int ret;
+ 
++	scoped_guard(mutex, &chg->lock)
++		if (chg->mode == MAX77759_CHGR_MODE_BUCK_ON)
++			return POWER_SUPPLY_STATUS_NOT_CHARGING;
++
+ 	ret = regmap_read(chg->regmap, MAX77759_CHGR_REG_CHG_DETAILS_01, &val);
+ 	if (ret)
+ 		return ret;
+@@ -255,6 +285,10 @@ static int get_health(struct max77759_charger *chg)
+ 		ret = get_chg_health(chg);
+ 		if (ret < 0 || ret != POWER_SUPPLY_HEALTH_GOOD)
+ 			return ret;
++
++		scoped_guard(mutex, &chg->lock)
++			if (chg->temp_health != POWER_SUPPLY_HEALTH_UNKNOWN)
++				return chg->temp_health;
+ 	}
+ 
+ 	return get_batt_health(chg);
+@@ -397,6 +431,8 @@ static int max77759_charger_get_property(struct power_supply *psy,
+ 		break;
+ 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX:
+ 		ret = get_float_voltage(chg);
++		if (ret > 0)
++			ret *= 1000;	/* mV to uV */
+ 		break;
+ 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+ 		ret = get_input_current_limit(chg);
+@@ -427,9 +463,14 @@ static int charger_set_mode(struct max77759_charger *chg,
+ 	if (chg->mode == mode)
+ 		return 0;
+ 
++	/* Charging can be switched on and off while the buck stays on */
+ 	if ((mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++	     mode == MAX77759_CHGR_MODE_BUCK_ON ||
+ 	     mode == MAX77759_CHGR_MODE_OTG_BOOST_ON) &&
+-	    chg->mode != MAX77759_CHGR_MODE_OFF) {
++	    chg->mode != MAX77759_CHGR_MODE_OFF &&
++	    !(mode != MAX77759_CHGR_MODE_OTG_BOOST_ON &&
++	      (chg->mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++	       chg->mode == MAX77759_CHGR_MODE_BUCK_ON))) {
+ 		dev_err(chg->dev, "Invalid mode transition from %d to %d\n",
+ 			chg->mode, mode);
+ 		return -EINVAL;
+@@ -540,6 +581,196 @@ static int max77759_init_irqhandler(struct max77759_charger *chg)
+ 	return 0;
+ }
+ 
++/*
++ * Optional step-charging table, in the format of Google's charger driver:
++ * google,chg-temp-limits are the battery temperature band edges (tenths of
++ * a degree C), google,chg-cv-limits the float voltage of each tier (uV) and
++ * google,chg-cc-limits one row per band of the charge current of each tier,
++ * in percent of the battery capacity. Charging stops outside the bands and
++ * in tiers with a zero current.
++ */
++static int max77759_parse_step_charging(struct max77759_charger *chg)
++{
++	struct device *dev = chg->dev;
++	int n_temps, n_tiers, n_cc, ret;
++
++	n_temps = device_property_count_u32(dev, "google,chg-temp-limits");
++	if (n_temps <= 0)
++		return 0;
++
++	n_tiers = device_property_count_u32(dev, "google,chg-cv-limits");
++	n_cc = device_property_count_u32(dev, "google,chg-cc-limits");
++	if (n_temps < 2 || n_tiers <= 0 || n_cc != (n_temps - 1) * n_tiers ||
++	    !chg->capacity_uah)
++		return dev_err_probe(dev, -EINVAL,
++				     "invalid step charging table\n");
++
++	chg->temp_limits = devm_kcalloc(dev, n_temps, sizeof(u32), GFP_KERNEL);
++	chg->cv_limits = devm_kcalloc(dev, n_tiers, sizeof(u32), GFP_KERNEL);
++	chg->cc_limits = devm_kcalloc(dev, n_cc, sizeof(u32), GFP_KERNEL);
++	if (!chg->temp_limits || !chg->cv_limits || !chg->cc_limits)
++		return -ENOMEM;
++
++	ret = device_property_read_u32_array(dev, "google,chg-temp-limits",
++					     (u32 *)chg->temp_limits, n_temps);
++	if (!ret)
++		ret = device_property_read_u32_array(dev, "google,chg-cv-limits",
++						     chg->cv_limits, n_tiers);
++	if (!ret)
++		ret = device_property_read_u32_array(dev, "google,chg-cc-limits",
++						     chg->cc_limits, n_cc);
++	if (ret)
++		return dev_err_probe(dev, ret, "invalid step charging table\n");
++
++	/* Tiers above the battery's maximum float voltage are never used */
++	while (n_tiers > 1 && chg->cv_limits[n_tiers - 1] / 1000 > chg->fv_max_mv)
++		n_tiers--;
++
++	chg->cc_stride = n_cc / (n_temps - 1);
++	chg->n_temps = n_temps;
++	chg->n_tiers = n_tiers;
++	return 0;
++}
++
++static int max77759_cc_limit(struct max77759_charger *chg, int band, int tier)
++{
++	u64 cc = (u64)chg->capacity_uah *
++		 chg->cc_limits[band * chg->cc_stride + tier];
++
++	return min_t(u64, div_u64(cc, 100), chg->cc_max_ua);
++}
++
++static int max77759_find_bat_psy(struct power_supply *psy, void *data)
++{
++	struct max77759_charger *chg = data;
++	int i;
++
++	if (psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
++		return 0;
++
++	for (i = 0; i < psy->num_supplies; i++) {
++		if (!strcmp(psy->supplied_from[i], chg->psy->desc->name)) {
++			chg->bat_psy = power_supply_get_by_name(psy->desc->name);
++			return 1;
++		}
++	}
++
++	return 0;
++}
++
++static void max77759_put_bat_psy(void *data)
++{
++	struct max77759_charger *chg = data;
++
++	if (chg->bat_psy)
++		power_supply_put(chg->bat_psy);
++}
++
++static void max77759_set_charge_inhibit(struct max77759_charger *chg,
++					bool inhibit, int health)
++{
++	enum max77759_chgr_mode mode;
++
++	scoped_guard(mutex, &chg->lock) {
++		chg->temp_health = health;
++		if (chg->charge_inhibit == inhibit)
++			return;
++		chg->charge_inhibit = inhibit;
++		mode = chg->mode;
++	}
++
++	dev_info(chg->dev, "battery charging %s\n",
++		 inhibit ? "stopped by temperature" : "resumed");
++
++	if (mode == MAX77759_CHGR_MODE_CHG_BUCK_ON ||
++	    mode == MAX77759_CHGR_MODE_BUCK_ON)
++		charger_set_mode(chg, inhibit ? MAX77759_CHGR_MODE_BUCK_ON :
++					MAX77759_CHGR_MODE_CHG_BUCK_ON);
++	power_supply_changed(chg->psy);
++}
++
++/*
++ * While a charger is attached, follow the battery temperature: pick the
++ * band, then charge each voltage tier at its current until the battery
++ * reaches the tier voltage and the current tapers to what the next tier
++ * allows.
++ */
++static void max77759_temp_work(struct work_struct *work)
++{
++	struct max77759_charger *chg =
++		container_of(work, struct max77759_charger, temp_work.work);
++	union power_supply_propval temp, vbat, ibat;
++	int band, cc, next_cc, health;
++
++	if (!chg->bat_psy) {
++		power_supply_for_each_psy(chg, max77759_find_bat_psy);
++		if (!chg->bat_psy)
++			goto out;
++	}
++
++	if (power_supply_get_property(chg->bat_psy, POWER_SUPPLY_PROP_TEMP,
++				      &temp) ||
++	    power_supply_get_property(chg->bat_psy,
++				      POWER_SUPPLY_PROP_VOLTAGE_NOW, &vbat) ||
++	    power_supply_get_property(chg->bat_psy,
++				      POWER_SUPPLY_PROP_CURRENT_NOW, &ibat))
++		goto out;
++
++	if (temp.intval < chg->temp_limits[0] ||
++	    temp.intval >= chg->temp_limits[chg->n_temps - 1]) {
++		health = temp.intval < chg->temp_limits[0] ?
++			 POWER_SUPPLY_HEALTH_COLD : POWER_SUPPLY_HEALTH_OVERHEAT;
++		max77759_set_charge_inhibit(chg, true, health);
++		goto out;
++	}
++
++	for (band = 0; temp.intval >= chg->temp_limits[band + 1]; band++)
++		;
++
++	if (chg->tier < 0) {
++		/* Just plugged in: start at the tier the battery is in */
++		for (chg->tier = 0; chg->tier < chg->n_tiers - 1; chg->tier++)
++			if (vbat.intval < chg->cv_limits[chg->tier])
++				break;
++		chg->tier_debounce = 0;
++	} else if (chg->tier < chg->n_tiers - 1) {
++		next_cc = max77759_cc_limit(chg, band, chg->tier + 1);
++		if (next_cc && vbat.intval >= chg->cv_limits[chg->tier] -
++					      CV_TIER_MARGIN_UV &&
++		    ibat.intval <= next_cc) {
++			if (++chg->tier_debounce >= CV_TIER_DEBOUNCE) {
++				chg->tier++;
++				chg->tier_debounce = 0;
++			}
++		} else {
++			chg->tier_debounce = 0;
++		}
++	}
++
++	cc = max77759_cc_limit(chg, band, chg->tier);
++	if (!cc) {
++		max77759_set_charge_inhibit(chg, true,
++					    temp.intval < ROOM_TEMP_DECI_C ?
++					    POWER_SUPPLY_HEALTH_COOL :
++					    POWER_SUPPLY_HEALTH_WARM);
++		goto out;
++	}
++
++	if (band != chg->band || cc != chg->cc_ua)
++		dev_info(chg->dev, "battery %d.%d C: charging at %d mA to %u mV\n",
++			 temp.intval / 10, abs(temp.intval % 10), cc / 1000,
++			 chg->cv_limits[chg->tier] / 1000);
++	chg->band = band;
++	chg->cc_ua = cc;
++	set_fast_charge_current_limit(chg, cc);
++	set_float_voltage_limit(chg, chg->cv_limits[chg->tier] / 1000);
++	max77759_set_charge_inhibit(chg, false, POWER_SUPPLY_HEALTH_UNKNOWN);
++
++out:
++	schedule_delayed_work(&chg->temp_work,
++			      msecs_to_jiffies(TEMP_WORK_INTERVAL_MS));
++}
++
+ static int max77759_charger_init(struct max77759_charger *chg)
+ {
+ 	struct power_supply_battery_info *info;
+@@ -561,7 +792,15 @@ static int max77759_charger_init(struct max77759_charger *chg)
+ 	} else {
+ 		fv = info->constant_charge_voltage_max_uv / 1000;
+ 		fast_chg_curr = info->constant_charge_current_max_ua;
++		if (info->charge_full_design_uah > 0)
++			chg->capacity_uah = info->charge_full_design_uah;
+ 	}
++	chg->fv_max_mv = fv;
++	chg->cc_max_ua = fast_chg_curr;
++
++	ret = max77759_parse_step_charging(chg);
++	if (ret)
++		return ret;
+ 
+ 	ret = set_fast_charge_current_limit(chg, fast_chg_curr);
+ 	if (ret)
+@@ -598,6 +837,7 @@ static void psy_work_item(struct work_struct *work)
+ 	struct max77759_charger *chg =
+ 		container_of(work, struct max77759_charger, psy_work.work);
+ 	union power_supply_propval current_limit, online;
++	bool inhibit;
+ 	int ret;
+ 
+ 	ret = power_supply_get_property(chg->tcpm_psy,
+@@ -619,6 +859,14 @@ static void psy_work_item(struct work_struct *work)
+ 		goto err;
+ 	}
+ 
++	/*
++	 * tcpm reports 0 for a Default-USB-power source (plain PC port or
++	 * USB-A charger) when the TCPC has no BC1.2 detection, which would
++	 * leave the buck off. Fall back to the USB 2.0 default of 500 mA.
++	 */
++	if (online.intval && !current_limit.intval)
++		current_limit.intval = 500000;
++
+ 	if (online.intval && current_limit.intval) {
+ 		ret = set_input_current_limit(chg, current_limit.intval);
+ 		if (ret) {
+@@ -627,9 +875,19 @@ static void psy_work_item(struct work_struct *work)
+ 			goto err;
+ 		}
+ 
+-		charger_set_mode(chg, MAX77759_CHGR_MODE_CHG_BUCK_ON);
++		scoped_guard(mutex, &chg->lock)
++			inhibit = chg->charge_inhibit;
++		charger_set_mode(chg, inhibit ? MAX77759_CHGR_MODE_BUCK_ON :
++				 MAX77759_CHGR_MODE_CHG_BUCK_ON);
++		if (chg->n_temps)
++			mod_delayed_work(system_wq, &chg->temp_work, 0);
+ 	} else {
+ 		charger_set_mode(chg, MAX77759_CHGR_MODE_OFF);
++		if (chg->n_temps) {
++			cancel_delayed_work(&chg->temp_work);
++			chg->tier = -1;
++			chg->band = -1;
++		}
+ 	}
+ 
+ 	scoped_guard(mutex, &chg->retry_lock) {
+@@ -745,6 +1003,18 @@ static int max77759_charger_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, PTR_ERR(chg->chgin_otg_rdev),
+ 				     "Failed to register chgin otg regulator\n");
+ 
++	chg->tier = -1;
++	chg->band = -1;
++	chg->temp_health = POWER_SUPPLY_HEALTH_UNKNOWN;
++	ret = devm_add_action_or_reset(dev, max77759_put_bat_psy, chg);
++	if (ret)
++		return ret;
++
++	ret = devm_delayed_work_autocancel(dev, &chg->temp_work,
++					   max77759_temp_work);
++	if (ret)
++		return dev_err_probe(dev, ret, "Failed to initialize temp work\n");
++
+ 	ret = devm_delayed_work_autocancel(dev, &chg->psy_work, psy_work_item);
+ 	if (ret)
+ 		return dev_err_probe(dev, ret, "Failed to initialize psy work\n");
+@@ -766,6 +1036,26 @@ static int max77759_charger_probe(struct platform_device *pdev)
+ 	return max77759_init_irqhandler(chg);
+ }
+ 
++/*
++ * The charger keeps CHG_CNFG_00 while the SoC is off. Probe and cable
++ * removal leave it in MODE_OFF, so a phone shut down while unplugged would
++ * not charge from a cable inserted later. Hand it back in the charge+buck
++ * mode the bootloader expects, with a USB 2.0-safe input limit.
++ */
++static void max77759_charger_shutdown(struct platform_device *pdev)
++{
++	struct max77759_charger *chg = platform_get_drvdata(pdev);
++
++	if (!chg)
++		return;
++
++	cancel_delayed_work_sync(&chg->psy_work);
++	cancel_delayed_work_sync(&chg->temp_work);
++	set_input_current_limit(chg, 500000);
++	charger_set_mode(chg, MAX77759_CHGR_MODE_OFF);
++	charger_set_mode(chg, MAX77759_CHGR_MODE_CHG_BUCK_ON);
++}
++
+ static const struct platform_device_id max77759_charger_id[] = {
+ 	{ .name = "max77759-charger" },
+ 	{ }
+@@ -778,6 +1068,7 @@ static struct platform_driver max77759_charger_driver = {
+ 		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
+ 	},
+ 	.probe = max77759_charger_probe,
++	.shutdown = max77759_charger_shutdown,
+ 	.id_table = max77759_charger_id,
+ };
+ module_platform_driver(max77759_charger_driver);
+diff --git a/drivers/soc/samsung/exynos-pmu.c b/drivers/soc/samsung/exynos-pmu.c
+index d58376c38..3a91b0b04 100644
+--- a/drivers/soc/samsung/exynos-pmu.c
++++ b/drivers/soc/samsung/exynos-pmu.c
+@@ -18,6 +18,7 @@
+ #include <linux/delay.h>
+ #include <linux/reboot.h>
+ #include <linux/regmap.h>
++#include <linux/suspend.h>
+ 
+ #include <linux/soc/samsung/exynos-regs-pmu.h>
+ #include <linux/soc/samsung/exynos-pmu.h>
+@@ -556,6 +557,14 @@ static int exynos_pmu_probe(struct platform_device *pdev)
+ 
+ static int exynos_cpupm_suspend_noirq(struct device *dev)
+ {
++	/*
++	 * In suspend-to-idle the CPUs still sleep through cpuidle, so keep
++	 * doing the ACPM C2 hint. Without it CPU_SUSPEND returns at once
++	 * and the s2idle loop spins.
++	 */
++	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
++		return 0;
++
+ 	raw_spin_lock(&pmu_context->cpupm_lock);
+ 	pmu_context->sys_insuspend = true;
+ 	raw_spin_unlock(&pmu_context->cpupm_lock);
+diff --git a/gps/bbd.c b/gps/bbd.c
+index 5f89cb254..43b134d8f 100644
+--- a/gps/bbd.c
++++ b/gps/bbd.c
+@@ -210,16 +210,16 @@ static ssize_t bbd_control(struct bbd_device *bbd, const char *buf, ssize_t len)
+ 	pr_info("%s\n", buf);
+ #endif
+ 
+-	if (strcmp(buf, ESW_CTRL_READY)) {
++	if (!strcmp(buf, ESW_CTRL_READY)) {
+ 		if (bbd->ssp_cb && bbd->ssp_cb->on_mcu_ready)
+ 			bbd->ssp_cb->on_mcu_ready(bbd->ssp_priv, true);
+-	} else if (strcmp(buf, ESW_CTRL_NOTREADY)) {
++	} else if (!strcmp(buf, ESW_CTRL_NOTREADY)) {
+ 		struct circ_buf *circ = &bbd->priv[BBD_MINOR_SENSOR].read_buf;
+ 
+ 		circ->head = circ->tail = 0;
+ 		if (bbd->ssp_cb && bbd->ssp_cb->on_mcu_ready)
+ 			bbd->ssp_cb->on_mcu_ready(bbd->ssp_priv, false);
+-	} else if (strcmp(buf, ESW_CTRL_CRASHED)) {
++	} else if (!strcmp(buf, ESW_CTRL_CRASHED)) {
+ 		struct circ_buf *circ = &bbd->priv[BBD_MINOR_SENSOR].read_buf;
+ 
+ 		circ->head = circ->tail = 0;
+@@ -229,27 +229,27 @@ static ssize_t bbd_control(struct bbd_device *bbd, const char *buf, ssize_t len)
+ 
+ 		if (bbd->ssp_cb && bbd->ssp_cb->on_control)
+ 			bbd->ssp_cb->on_control(bbd->ssp_priv, buf);
+-	} else if (strcmp(buf, BBD_CTRL_DEBUG_OFF)) {
++	} else if (!strcmp(buf, BBD_CTRL_DEBUG_OFF)) {
+ 		bbd->db = false;
+ #if IS_ENABLED(CONFIG_SENSORS_SSP)
+ 	} else if (!strcmp(buf, SSP_DEBUG_ON)) {
+ 		bbd->ssp_dbg = true;
+ 		bbd->ssp_pkt_dbg = true;
+-	} else if (!strstr(buf, SSP_DEBUG_OFF)) {
++	} else if (!strcmp(buf, SSP_DEBUG_OFF)) {
+ 		bbd->ssp_dbg = false;
+ 		bbd->ssp_pkt_dbg = false;
+ #endif
+-	} else if (strcmp(buf, SSI_DEBUG_ON)) {
++	} else if (!strcmp(buf, SSI_DEBUG_ON)) {
+ 		bcm_ssi_debug(bbd->dev, 0, true);
+-	} else if (strcmp(buf, SSI_DEBUG_OFF)) {
++	} else if (!strcmp(buf, SSI_DEBUG_OFF)) {
+ 		bcm_ssi_debug(bbd->dev, 0, false);
+-	} else if (strcmp(buf, PZC_DEBUG_ON)) {
++	} else if (!strcmp(buf, PZC_DEBUG_ON)) {
+ 		bcm_ssi_debug(bbd->dev, 1, true);
+-	} else if (strcmp(buf, PZC_DEBUG_OFF)) {
++	} else if (!strcmp(buf, PZC_DEBUG_OFF)) {
+ 		bcm_ssi_debug(bbd->dev, 1, false);
+-	} else if (strcmp(buf, RNG_DEBUG_ON)) {
++	} else if (!strcmp(buf, RNG_DEBUG_ON)) {
+ 		bcm_ssi_debug(bbd->dev, 2, true);
+-	} else if (strcmp(buf, RNG_DEBUG_OFF)) {
++	} else if (!strcmp(buf, RNG_DEBUG_OFF)) {
+ 		bcm_ssi_debug(bbd->dev, 2, false);
+ #ifdef BBD_PWR_STATUS
+ 	} else if (!strcmp(buf, GPSD_CORE_ON)) {
+@@ -745,7 +745,7 @@ struct bbd_device *bbd_init(struct device *dev, bool legacy_patch)
+ 	bbd->class = class_create("bbd");
+ 	if (IS_ERR(bbd->class)) {
+ 		pr_err("failed to create class bbd\n");
+-		goto exit;
++		goto free_region;
+ 	}
+ 
+ 	/* Create BBD char devices */
+@@ -781,17 +781,16 @@ struct bbd_device *bbd_init(struct device *dev, bool legacy_patch)
+ 		if (ret) {
+ 			pr_err("failed to cdev_add() \"%s\", ret=%d",
+ 					 bbd_dev_name[minor], ret);
+-			unregister_chrdev_region(bbd_cdev->devno, 1);
+ 			goto free_class;
+ 		}
+ 
+ 		/* Let it show in FS */
+ 		bbd_cdev->dev = device_create(bbd->class, NULL,
+ 				bbd_cdev->devno, bbd, "%s", bbd_dev_name[minor]);
+-		if (IS_ERR_OR_NULL(dev)) {
++		if (IS_ERR(bbd_cdev->dev)) {
++			ret = PTR_ERR(bbd_cdev->dev);
+ 			pr_err("failed to device_create() \"%s\", ret = %d",
+ 					bbd_dev_name[minor], ret);
+-			unregister_chrdev_region(bbd_cdev->devno, 1);
+ 			cdev_del(&bbd_cdev->cdev);
+ 			goto free_class;
+ 		}
+@@ -838,9 +837,10 @@ struct bbd_device *bbd_init(struct device *dev, bool legacy_patch)
+ 
+ 		device_destroy(bbd->class, devno);
+ 		cdev_del(cdev);
+-		unregister_chrdev_region(devno, 1);
+ 	}
+ 	class_destroy(bbd->class);
++free_region:
++	unregister_chrdev_region(bbd->dev_num, BBD_DEVICE_INDEX);
+ exit:
+ 	kvfree(bbd);
+ 	return NULL;
+@@ -848,27 +848,32 @@ struct bbd_device *bbd_init(struct device *dev, bool legacy_patch)
+ 
+ EXPORT_SYMBOL_GPL(bbd_init);
+ 
+-void bbd_exit(struct device *dev)
++void bbd_exit(struct bbd_device *bbd)
+ {
+-	struct bbd_device *bbd = dev_get_drvdata(dev);
+ 	int minor;
+ 
++	if (!bbd)
++		return;
++
+ #if IS_ENABLED(CONFIG_SENSORS_SSP)
+ 	/* Shutdown SSP first*/
+ 	pssp_driver->shutdown(&dummy_spi);
+ #endif
+ 
++	unregister_pm_notifier(&bbd->notifier);
++
+ 	/* Remove BBD char devices */
+ 	for (minor = BBD_MINOR_SENSOR; minor < BBD_DEVICE_INDEX; minor++) {
+ 		struct bbd_cdev_priv *bbd_cdev = &bbd->priv[minor];
+ 
+ 		device_destroy(bbd->class, bbd_cdev->devno);
+ 		cdev_del(&bbd_cdev->cdev);
+-		unregister_chrdev_region(bbd_cdev->devno, 1);
+ 
+ 		pr_info("(%d,%d) unregistered /dev/%s\n",
+ 				MAJOR(bbd->dev_num), minor, bbd_dev_name[minor]);
+ 	}
++	/* One region, allocated as a block in bbd_init() */
++	unregister_chrdev_region(bbd->dev_num, BBD_DEVICE_INDEX);
+ 
+ #ifdef DEBUG_1HZ_STAT
+ 	bbd_exit_stat(bbd);
+diff --git a/gps/bbd.h b/gps/bbd.h
+index f0ffed63e..706935510 100644
+--- a/gps/bbd.h
++++ b/gps/bbd.h
+@@ -197,7 +197,7 @@ struct bbd_callbacks {
+ extern void	bbd_register(void *ext_data, struct bbd_callbacks *pcallbacks);
+ extern int	bbd_mcu_reset(void);
+ extern struct bbd_device *bbd_init(struct device *dev, bool legacy_patch);
+-extern void bbd_exit(struct device *dev);
++extern void bbd_exit(struct bbd_device *bbd);
+ extern void bcm_ssi_debug(struct device *dev, int type, bool value);
+ 
+ #endif /* __BBD_H__ */
+diff --git a/gps/bcm_gps_spi.c b/gps/bcm_gps_spi.c
+index 39c54fa1e..371832f50 100644
+--- a/gps/bcm_gps_spi.c
++++ b/gps/bcm_gps_spi.c
+@@ -1377,7 +1377,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 	}
+ 
+ 	/* Check IRQ# */
+-	ret = gpio_request(host_req, "HOST REQ");
++	ret = devm_gpio_request_one(&spi->dev, host_req, GPIOF_IN, "HOST REQ");
+ 	if (ret) {
+ 		dev_err(&spi->dev, "failed to request HOST REQ, ret:%d", ret);
+ 		goto err_exit;
+@@ -1390,7 +1390,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 	}
+ 
+ 	/* Config GPIO */
+-	ret = gpio_request(mcu_req, "MCU REQ");
++	ret = devm_gpio_request_one(&spi->dev, mcu_req, GPIOF_IN, "MCU REQ");
+ 	if (ret) {
+ 		dev_err(&spi->dev, "failed to request MCU REQ, ret:%d", ret);
+ 		goto err_exit;
+@@ -1401,7 +1401,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 				ret);
+ 		goto err_exit;
+ 	}
+-	ret = gpio_request(mcu_resp, "MCU RESP");
++	ret = devm_gpio_request_one(&spi->dev, mcu_resp, GPIOF_IN, "MCU RESP");
+ 	if (ret) {
+ 		dev_err(&spi->dev, "failed to request MCU RESP, ret:%d", ret);
+ 		goto err_exit;
+@@ -1413,7 +1413,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 		goto err_exit;
+ 	}
+ 
+-	ret = gpio_request(nstandby, "GPS NSTANDBY");
++	ret = devm_gpio_request_one(&spi->dev, nstandby, GPIOF_IN, "GPS NSTANDBY");
+ 	if (ret) {
+ 		dev_err(&spi->dev, "failed to request GPS NSTANDBY, ret:%d", ret);
+ 		goto err_exit;
+@@ -1428,7 +1428,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 	/* enable gps_power */
+ 	gps_power = of_get_named_gpio(spi->dev.of_node, "gps-power-enable", 0);
+ 	if (gps_power >= 0) {
+-		ret = gpio_request(gps_power, "GPS POWER");
++		ret = devm_gpio_request_one(&spi->dev, gps_power, GPIOF_IN, "GPS POWER");
+ 		if (ret) {
+ 			dev_err(&spi->dev, "failed to request GPS POWER, ret:%d", ret);
+ 			goto err_exit;
+@@ -1525,7 +1525,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 	/* Init BBD & SSP */
+ 	priv->bbd = bbd_init(&spi->dev, legacy_patch);
+ 	if (priv->bbd == NULL)
+-		goto free_wq;
++		goto free_misc;
+ 
+ 	if (device_create_file(&priv->spi->dev, &dev_attr_nstandby))
+ 		dev_err(&spi->dev, "Unable to create sysfs 4775 nstandby entry");
+@@ -1539,7 +1539,7 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 	if (ret) {
+ 		dev_err(&spi->dev, "Failed to register BCM477x SPI TTY IRQ %d.\n",
+ 				spi->irq);
+-		goto free_wq;
++		goto free_bbd;
+ 	}
+ 
+ 	dev_info(&spi->dev, "Probe OK. ssp-host-req=%d, irq=%d, priv=0x%pK\n",
+@@ -1547,6 +1547,14 @@ static int bcm_spi_probe(struct spi_device *spi)
+ 
+ 	return 0;
+ 
++free_bbd:
++	device_remove_file(&spi->dev, &dev_attr_nstandby);
++	device_remove_file(&spi->dev, &dev_attr_sspmcureq);
++	bbd_exit(priv->bbd);
++free_misc:
++	device_remove_file(&spi->dev, &dev_attr_coredump);
++	platform_device_unregister(&priv->sscd_dev);
++	misc_deregister(&priv->misc);
+ free_wq:
+ 	if (priv->serial_wq)
+ 		destroy_workqueue(priv->serial_wq);
+@@ -1578,7 +1586,8 @@ static void bcm_spi_remove(struct spi_device *spi)
+ 	}
+ 
+ 	/* Free everything */
+-	bbd_exit(&spi->dev);
++	misc_deregister(&priv->misc);
++	bbd_exit(priv->bbd);
+ 
+ 	/* Clean ssr dump driver */
+ 	platform_device_unregister(&priv->sscd_dev);
+diff --git a/gps/bcm_gps_spi.h b/gps/bcm_gps_spi.h
+index acf6f7f26..db90b242c 100644
+--- a/gps/bcm_gps_spi.h
++++ b/gps/bcm_gps_spi.h
+@@ -11,7 +11,14 @@
+ #include <linux/platform_data/sscoredump.h>
+ 
+ #define WORD_BURST_SIZE			4
+-#define CONFIG_SPI_DMA_BYTES_PER_WORD	4
++/*
++ * The vendor sent frames of MIN_DMA_SIZE and up as 32-bit words, for its DMA
++ * path (with the controller's swap-mode restoring byte order). Mainline's
++ * spi-s3c64xx runs this port PIO and splits long transfers into 63-byte
++ * chunks, which 32-bit words cannot fill: every such chunk timed out with
++ * "TX overrun". Byte-sized words throughout; the alignment below is a no-op.
++ */
++#define CONFIG_SPI_DMA_BYTES_PER_WORD	1
+ #define CONFIG_SPI_DMA_BITS_PER_WORD	(CONFIG_SPI_DMA_BYTES_PER_WORD * 8)
+ #define MIN_DMA_SIZE			64
+ #define DELAY_FOR_SYSTEM_OVERLOADED_MS	100
+diff --git a/include/linux/mfd/max77759.h b/include/linux/mfd/max77759.h
+index 7c0b13219..10f400e97 100644
+--- a/include/linux/mfd/max77759.h
++++ b/include/linux/mfd/max77759.h
+@@ -205,6 +205,7 @@ enum max77759_chgr_chg_dtls_states {
+ 
+ enum max77759_chgr_mode {
+ 	MAX77759_CHGR_MODE_OFF = 0x0,
++	MAX77759_CHGR_MODE_BUCK_ON = 0x4,
+ 	MAX77759_CHGR_MODE_CHG_BUCK_ON = 0x5,
+ 	MAX77759_CHGR_MODE_OTG_BOOST_ON = 0xA,
+ };
+diff --git a/modem/Kbuild b/modem/Kbuild
+index 2eb435006..d3a1f0f0f 100644
+--- a/modem/Kbuild
++++ b/modem/Kbuild
+@@ -35,6 +35,7 @@ ccflags-y += -DCONFIG_LINK_DEVICE_PCIE=1
+ ccflags-y += -DCONFIG_LINK_DEVICE_WITH_SBD_ARCH=1
+ ccflags-y += -DCONFIG_CP_PKTPROC=1
+ ccflags-y += -DCONFIG_CP_PKTPROC_UL=1
++ccflags-y += -DCONFIG_CH_EXTENSION=1
+ 
+ # cp_gpio_type puts CP_WRST_N, CP2AP_CP_WRST_N and PM_WRST_N behind
+ # !CP_WRESET_WA, and s5100_get_pdata() requires every entry up to CP_GPIO_MAX
+diff --git a/trusty/drivers/trusty/trusty-virtio.c b/trusty/drivers/trusty/trusty-virtio.c
+index 4e65283d4..35202efa0 100644
+--- a/trusty/drivers/trusty/trusty-virtio.c
++++ b/trusty/drivers/trusty/trusty-virtio.c
+@@ -69,6 +69,7 @@ struct trusty_vdev {
+ 	struct list_head	node;
+ 	struct virtio_device	vdev;
+ 	struct trusty_ctx	*tctx;
++	bool			started;
+ 	u32			notifyid;
+ 	unsigned int		config_len;
+ 	void			*config;
+@@ -277,8 +278,54 @@ static u8 trusty_virtio_get_status(struct virtio_device *vdev)
+ static void trusty_virtio_set_status(struct virtio_device *vdev, u8 status)
+ {
+ 	struct trusty_vdev *tvdev = vdev_to_tvdev(vdev);
++	struct trusty_ctx *tctx = tvdev->tctx;
+ 
+ 	tvdev->vdev_descr->status = status;
++
++	/*
++	 * Google Trusty's validate_descr() + tipc_dev_probe() expect
++	 * status == ACKNOWLEDGE|DRIVER|DRIVER_OK (7) AND valid FF-A vring
++	 * handles (da/pa) populated by find_vqs(). Issue SMC_SC_VIRTIO_START
++	 * right when the virtio driver sets DRIVER_OK (once).
++	 */
++	if ((status & VIRTIO_CONFIG_S_DRIVER_OK) && !tvdev->started &&
++	    tctx->shared_sz) {
++		int ret;
++
++		tvdev->started = true;
++		dev_info(tctx->dev,
++			 "DBG START id=%llx sz=%zu vdev=%u status=%u df=0x%x gf=0x%x vr0=%08x:%08x vr1=%08x:%08x\n",
++			 (u64)tctx->shared_id, tctx->shared_sz,
++			 tvdev->notifyid, tvdev->vdev_descr->status,
++			 tvdev->vdev_descr->dfeatures, tvdev->vdev_descr->gfeatures,
++			 tvdev->vring_num > 0 ? tvdev->vrings[0].vr_descr->pa : 0,
++			 tvdev->vring_num > 0 ? tvdev->vrings[0].vr_descr->da : 0,
++			 tvdev->vring_num > 1 ? tvdev->vrings[1].vr_descr->pa : 0,
++			 tvdev->vring_num > 1 ? tvdev->vrings[1].vr_descr->da : 0);
++		ret = trusty_virtio_start(tctx, tctx->shared_id,
++					  tctx->shared_sz);
++		dev_info(tctx->dev, "DBG START(descr_sz=%zu) -> %d\n",
++			 tctx->shared_sz, ret);
++		if (ret && tctx->shared_sz != PAGE_SIZE) {
++			ret = trusty_virtio_start(tctx, tctx->shared_id,
++						  PAGE_SIZE);
++			dev_info(tctx->dev, "DBG START(PAGE_SIZE) -> %d\n", ret);
++		}
++		if (ret) {
++			/* Also test with gfeatures=0 and status=7 */
++			u32 saved_gf = tvdev->vdev_descr->gfeatures;
++			tvdev->vdev_descr->gfeatures = 0;
++			ret = trusty_virtio_start(tctx, tctx->shared_id,
++						  tctx->shared_sz);
++			dev_info(tctx->dev, "DBG START(gf=0) -> %d\n", ret);
++			if (ret)
++				tvdev->vdev_descr->gfeatures = saved_gf;
++		}
++		if (ret)
++			dev_err(tctx->dev,
++				"SMC_SC_VIRTIO_START on DRIVER_OK failed (%d)\n",
++				ret);
++	}
+ }
+ 
+ static void _del_vqs(struct virtio_device *vdev)
+@@ -642,12 +689,10 @@ static int trusty_virtio_add_devices(struct trusty_ctx *tctx)
+ 
+ 	mutex_lock(&tctx->mlock);
+ 
+-	/* parse device descriptor and add virtio devices */
+-	ret = trusty_parse_device_descr(tctx, descr_va, descr_sz);
+-	if (ret) {
+-		dev_err(tctx->dev, "failed (%d) to parse device descr\n", ret);
+-		goto err_parse_descr;
+-	}
++	/* attach shared area BEFORE register_virtio_device so DRIVER_OK can START */
++	tctx->shared_va = descr_va;
++	tctx->shared_id = descr_id;
++	tctx->shared_sz = descr_sz;
+ 
+ 	/* register call notifier */
+ 	ret = trusty_call_notifier_register(tctx->dev->parent,
+@@ -658,24 +703,15 @@ static int trusty_virtio_add_devices(struct trusty_ctx *tctx)
+ 		goto err_register_notifier;
+ 	}
+ 
+-	/*
+-	 * START must be issued here, before the tipc driver's find_vqs shares
+-	 * the vrings; issuing it later makes Trusty reject it with -2. (DRIVER_OK
+-	 * lands only after this probe returns, but Trusty does not require it for
+-	 * START -- and it rejects vq kicks with -7 regardless, because this
+-	 * resident Trusty runs no tipc/hwmgr backend.)
+-	 */
+-	ret = trusty_virtio_start(tctx, descr_id, descr_sz);
++	/* parse device descriptor and add virtio devices */
++	ret = trusty_parse_device_descr(tctx, descr_va, descr_sz);
+ 	if (ret) {
+-		dev_err(tctx->dev, "failed (%d) to start virtio\n", ret);
+-		goto err_start_virtio;
++		dev_err(tctx->dev, "failed (%d) to parse device descr\n", ret);
++		goto err_parse_descr;
+ 	}
+ 
+-	/* attach shared area */
+-	tctx->shared_va = descr_va;
+-	tctx->shared_id = descr_id;
+-	tctx->shared_sz = descr_buf_sz;
+-
++	/* KEEP tctx->shared_sz = descr_sz (exact size returned by GET_DESCR)
++	 * so async DRIVER_OK passes exact descr_sz to SMC_SC_VIRTIO_START! */
+ 	mutex_unlock(&tctx->mlock);
+ 
+ 	return 0;
+@@ -687,6 +723,9 @@ static int trusty_virtio_add_devices(struct trusty_ctx *tctx)
+ err_register_notifier:
+ err_parse_descr:
+ 	_remove_devices_locked(tctx);
++	tctx->shared_va = NULL;
++	tctx->shared_id = 0;
++	tctx->shared_sz = 0;
+ 	mutex_unlock(&tctx->mlock);
+ 	cancel_work_sync(&tctx->kick_vqs);
+ 	trusty_virtio_stop(tctx, descr_id, descr_sz);

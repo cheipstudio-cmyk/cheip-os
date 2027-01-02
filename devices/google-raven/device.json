@@ -1,0 +1,12 @@
+{
+  "name": "Google Pixel 6 Pro",
+  "codename": "google-raven",
+  "arch": "aarch64",
+  "pmos_device": "google-raven",
+  "status": "port",
+  "maintainer": "andreadelsarto",
+  "works": ["display", "touch", "gpu", "wifi", "usb", "battery", "storage", "power-key", "volume-keys", "audio-speaker", "microphone", "browser", "youtube", "vibration"],
+  "missing": ["camera", "suspend", "modem", "bluetooth"],
+  "install": "fastboot",
+  "notes": "Google Tensor G1 (GS101), 12 GB RAM, 128/256/512 GB UFS 3.1, Mali-G78 MC20 (Panfrost), 1440x3120 120 Hz LTPO OLED, A/B slots. Running mainline Linux 7.2.0-rc3 with standalone boot_b initramfs and userdata rootfs. Audio via CS35L41 stereo speakers and AoC 48 kHz capture/playback; haptics via CS40L25A. Local offline AI (Qwen2.5-3B/1.5B + Whisper base) and 10 native Rust/GTK4/Cairo apps included."
+}

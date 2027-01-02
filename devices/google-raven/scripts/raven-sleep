@@ -1,0 +1,26 @@
+#!/bin/sh
+# Low-power s2idle sleep profile (drops GPU 151MHz + Wi-Fi power_save on), restores 455MHz on wake
+BL=$(ls -d /sys/class/backlight/* | head -n 1)
+PREV_BL=$(cat "$BL/brightness" 2>/dev/null || echo 1800)
+[ "$PREV_BL" -lt 100 ] && PREV_BL=1200
+
+# Enter low-power profile
+echo 0 > "$BL/brightness"
+echo 4 > "$BL/bl_power"
+echo 151000000 > /sys/class/devfreq/1c500000.gpu/min_freq 2>/dev/null || true
+command -v iw >/dev/null && iw dev wlan0 set power_save on 2>/dev/null || true
+
+if [ -n "$1" ] && [ -w /sys/class/rtc/rtc0/wakealarm ]; then
+  echo 0 > /sys/class/rtc/rtc0/wakealarm
+  echo "+$1" > /sys/class/rtc/rtc0/wakealarm
+fi
+echo s2idle > /sys/power/mem_sleep 2>/dev/null || true
+echo mem > /sys/power/state
+
+# Restore snappy 120 Hz profile on wake
+echo 455000000 > /sys/class/devfreq/1c500000.gpu/min_freq 2>/dev/null || true
+echo 0 > "$BL/bl_power"
+echo "$PREV_BL" > "$BL/brightness"
+(sleep 2; udhcpc -i wlan0 -q -n -t 3 >/dev/null 2>&1 || true; iw dev wlan0 set power_save off 2>/dev/null || true) &
+echo "RAVEN_WAKE_V2_OK"
+~ # [6n

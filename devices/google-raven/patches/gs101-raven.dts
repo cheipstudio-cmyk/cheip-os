@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Raven Device Tree
+ *
+ * Copyright 2021-2023 Google LLC
+ * Copyright 2023-2025 Linaro Ltd
+ */
+
+/dts-v1/;
+
+#include "gs101-pixel-common.dtsi"
+
+/ {
+	model = "Raven";
+	compatible = "google,gs101-raven", "google,gs101";
+};
+
+&acpm_ipc {
+	pmic-2 {
+		regulators {
+			ldo4s {
+				regulator-name = "vdd2_uwb";
+				regulator-min-microvolt = <2500000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			ldo14s {
+				regulator-name = "vdd3_uwb";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+			};
+		};
+	};
+};
+
+&cont_splash_mem {
+	reg = <0x0 0xfac00000 (1440 * 3120 * 4)>;
+	status = "okay";
+};
+
+&framebuffer0 {
+	width = <1440>;
+	height = <3120>;
+	stride = <(1440 * 4)>;
+	format = "a8r8g8b8";
+	status = "okay";
+};
+
+&aoc {
+	aoc-board-cfg = "r4";
+	aoc-board-id = <0x20202>;
+	aoc-board-rev = <0x10000>;
+};
+
+&framebuffer0 {
+	/delete-property/ vci-supply;
+	/delete-property/ vddi-supply;
+	status = "okay";
+};
+
+/ {
+	chosen {
+		/delete-property/ stdout-path;
+	};
+};
+
+&spitouch {
+	compatible = "samsung,s6sy791";
+	touchscreen-size-x = <1440>;
+	touchscreen-size-y = <3120>;
+	/delete-property/ fts,irq-gpio;
+	/delete-property/ fts,irq-flags;
+	/delete-property/ fts,reset-gpio-enable;
+	/delete-property/ fts,reset-gpio;
+	/delete-property/ fts,bus-reg-name;
+	/delete-property/ fts,pwr-reg-name;
+	pinctrl-names = "default";
+	pinctrl-0 = <&ts_irq &ts_reset &ap2aoc &aoc2ap_irq &spi11_bus &spi11_cs>;
+	spi-cpol;
+	spi-cpha;
+	interrupt-parent = <&gpa9>;
+	interrupts = <0 8>;
+	reset-gpios = <&gpp26 0 GPIO_ACTIVE_LOW>;
+	status = "okay";
+};
+
+&hsi2c_8 {
+	/* Avoid phandle 0x65 collision with bootloader-injected tpu_fw@93000000 */
+	/delete-property/ pinctrl-0;
+	/delete-property/ pinctrl-names;
+	/* CS40L25A haptics (copied from gs101-oriole.dts stock DT) */
+	haptics@43 {
+		compatible = "cirrus,cs40l25a";
+		reg = <0x43>;
+		interrupt-parent = <&gpa6>;
+		interrupts = <5 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&gpp24 0 GPIO_ACTIVE_HIGH>;
+		async-suspend;
+		cirrus,fw-id-remap = <0x1400cb>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <4>;
+		cirrus,boost-ipk-milliamp = <4500>;
+		cirrus,boost-ctl-millivolt = <7500>;
+		cirrus,boost-clab-millivolt = <7500>;
+		cirrus,boost-ovp-millivolt = <12000>;
+		cirrus,f0-default = <0x265c50>;
+		cirrus,f0-min = <0x230000>;
+		cirrus,f0-max = <0x294000>;
+		cirrus,redc-comp-disable;
+		cirrus,redc-default = <0x50030>;
+		cirrus,redc-min = <0x36a2a>;
+		cirrus,redc-max = <0x51f40>;
+		cirrus,gpio1-rise-index = <2>;
+		cirrus,gpio1-fall-index = <1>;
+		cirrus,gpio1-fall-timeout = <0xb8ae>;
+		cirrus,gpio1-mode = <2>;
+		cirrus,refclk-gpio2;
+		cirrus,asp-bclk-freq-hz = <6144000>;
+		cirrus,asp-bclk-inv;
+		cirrus,asp-fmt = <0>;
+		cirrus,asp-slot-num = <2>;
+		cirrus,asp-slot-width = <32>;
+		cirrus,asp-samp-width = <24>;
+		cirrus,dcm-disable;
+	};
+};
+
+&fuel_gauge {
+	/delete-property/ nvmem-cells;
+	/delete-property/ nvmem-cell-names;
+};
+
+/ {
+	trusty: trusty {
+		compatible = "android,trusty-smc-v1";
+
+		irq {
+			compatible = "android,trusty-irq-v1";
+			ipi-range = <8 15 8>;
+		};
+
+		log {
+			compatible = "android,trusty-log-v1";
+		};
+
+		virtio {
+			compatible = "android,trusty-virtio-v1";
+		};
+	};
+};
