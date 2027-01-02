@@ -201,7 +201,7 @@ export component StoreApp inherits Rectangle {
         // a turned phone is 360 px tall: shorter rows so Updates fits
         property <length> rh: root.height < 420px ? 44px : 52px;
         x: 12px; y: root.height < 420px ? 148px : 152px; width: root.lx - 24px; spacing: root.height < 420px ? 2px : 4px; alignment: start;
-        for t[i] in [{ l: "Android", g: Icons.android-f }, { l: "Linux", g: Icons.code-f }, { l: "System", g: Icons.app-settings }]: Rectangle {
+        for t[i] in [{ l: @tr("Android"), g: Icons.android-f }, { l: @tr("Linux"), g: Icons.code-f }, { l: @tr("System"), g: Icons.app-settings }]: Rectangle {
             height: parent.rh; border-radius: parent.rh / 2;
             background: StoreG.tab == i && !root.searching ? Theme.secondary-container : rt.pressed ? Theme.state-pressed : transparent;
             Icon { x: 18px; d: t.g; size: 22px; tint: StoreG.tab == i && !root.searching ? Theme.on-secondary-container : Theme.on-surface-variant; }
@@ -251,7 +251,7 @@ export component StoreApp inherits Rectangle {
     property <length> tabs-y: 152px;
     if !root.searching && !root.wide: Segmented {
         x: 16px; y: root.tabs-y; width: root.width - 32px;
-        items: ["Android", "Linux", "System"];
+        items: [@tr("Android"), @tr("Linux"), @tr("System")];
         selected: StoreG.tab;
         picked(i) => { StoreG.tab = i; }
     }

@@ -86,15 +86,18 @@ pub fn contact_rows(st: &State) -> Vec<ContactRow> {
 fn day_label(ts: i64, today: chrono::NaiveDate) -> String {
     let Some(t) = chrono::DateTime::from_timestamp(ts, 0).map(|d| d.with_timezone(&Local).date_naive()) else { return String::new() };
     match (today - t).num_days() {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
-        2..=6 => t.format("%A").to_string(),
-        _ => t.format("%a, %b %-d").to_string(),
+        0 => crate::i18n::tr("Today"),
+        1 => crate::i18n::tr("Yesterday"),
+        2..=6 => crate::i18n::tr(crate::calendar::WEEKDAYS[chrono::Datelike::weekday(&t).num_days_from_monday() as usize]),
+        _ => {
+            let (d, wd) = (crate::calendar::short_label(t), crate::calendar::short_day(chrono::Datelike::weekday(&t).num_days_from_monday() as usize));
+            if crate::i18n::current() == "en" { format!("{wd}, {d}") } else { format!("{wd} {d}") }
+        },
     }
 }
 
 fn call_detail(dir: &str, secs: i64) -> String {
-    let len = if secs >= 60 { format!("{} min", secs / 60) } else if secs > 0 { format!("{secs} s") } else { String::new() };
+    let len = if secs >= 60 { crate::i18n::trf("%1 min", &[&(secs / 60).to_string()]) } else if secs > 0 { crate::i18n::trf("%1 s", &[&secs.to_string()]) } else { String::new() };
     let what = match dir {
         "missed" => crate::i18n::tr("Missed"),
         "blocked" => crate::i18n::tr("Blocked"),
@@ -212,7 +215,7 @@ pub fn push_threads(ui: &AppWindow, st: &State) {
                     initial: initial(&name),
                     name: name.into(),
                     number: number.into(),
-                    last: one_line(&if last.state == "failed" { format!("Not sent: {}", last.text) } else if last.outgoing { format!("You: {}", last.text) } else { last.text }).into(),
+                    last: one_line(&if last.state == "failed" { crate::i18n::trf("Not sent: %1", &[&last.text]) } else if last.outgoing { crate::i18n::trf("You: %1", &[&last.text]) } else { last.text }).into(),
                     when: when(last.ts, now).into(),
                     unread: unread as i32,
                     selected,
@@ -330,9 +333,9 @@ fn show_call(ui: &AppWindow, st: &mut State) {
             p.set_in_call(!ringing);
             call_clock(ui, c.answered_at);
             if !st.modem_ok && st.live {
-                p.set_call_state("Modem not available".into());
+                p.set_call_state(crate::i18n::tr("Modem not available").into());
             } else if c.answered_at.is_none() && !c.incoming {
-                p.set_call_state("Calling…".into());
+                p.set_call_state(crate::i18n::tr("Calling…").into());
             }
         }
         None => {
@@ -974,7 +977,7 @@ pub fn timers(ui: &AppWindow, st: &Shared) -> Vec<slint::Timer> {
             let Some(ms) = crate::controller::hw_snapshot().and_then(|h| h.modem) else { return };
             let ok = ms.present;
             let p = ui.global::<Phone>();
-            p.set_modem_label((if ok { ms.operator.clone() } else { "Modem not available".to_string() }).into());
+            p.set_modem_label((if ok { ms.operator.clone() } else { crate::i18n::tr("Modem not available") }).into());
             let set = ui.global::<Settings>();
             set.set_modem_operator(ms.operator.into());
             set.set_modem_signal(if ok { format!("{}%", ms.signal) } else { "--".into() }.into());

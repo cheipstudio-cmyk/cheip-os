@@ -8,7 +8,71 @@ use std::sync::Mutex;
 
 include!(concat!(env!("OUT_DIR"), "/langs.rs"));
 
-static CUR: Mutex<Option<(String, HashMap<String, String>)>> = Mutex::new(None);
+/// A sentence with values in it, cut at its values: the pieces, the number
+/// of the value after each piece, the translation
+type Pattern = (Vec<String>, Vec<usize>, String);
+
+struct Words {
+    code: String,
+    map: HashMap<String, String>,
+    patterns: Vec<Pattern>,
+}
+
+static CUR: Mutex<Option<Words>> = Mutex::new(None);
+
+impl Words {
+    fn new(code: &str, po: &str) -> Self {
+        let map = parse(po);
+        let mut patterns: Vec<Pattern> = map.iter().filter_map(|(k, v)| pattern(k).map(|(p, n)| (p, n, v.clone()))).collect();
+        // the longest wording first: it is the most precise
+        patterns.sort_by_key(|p| std::cmp::Reverse(p.0.iter().map(|x| x.len()).sum::<usize>()));
+        Self { code: code.into(), map, patterns }
+    }
+
+    /// The translation: of the word as written, or of the sentence it is
+    /// with its values in place ("Connected to Home" is "Connected to %1")
+    fn find(&self, s: &str) -> Option<String> {
+        if let Some(v) = self.map.get(s) {
+            return Some(v.clone());
+        }
+        self.patterns.iter().find_map(|(parts, order, to)| {
+            let mut rest = s.strip_prefix(parts[0].as_str())?;
+            let mut out = to.clone();
+            for (i, n) in order.iter().enumerate() {
+                let next = parts[i + 1].as_str();
+                let last = i + 1 == order.len();
+                let end = if last { rest.len().checked_sub(next.len()).filter(|e| rest.is_char_boundary(*e) && &rest[*e..] == next)? } else { rest.find(next)? };
+                let value = &rest[..end];
+                if value.is_empty() {
+                    return None;
+                }
+                out = out.replace(&format!("%{n}"), self.map.get(value).map_or(value, |v| v.as_str()));
+                rest = &rest[end + next.len()..];
+            }
+            Some(out)
+        })
+    }
+}
+
+/// Cut "Connected to %1" at its values. None for a text without values, or
+/// with too few words of its own to know it by
+fn pattern(k: &str) -> Option<(Vec<String>, Vec<usize>)> {
+    let (mut parts, mut order, mut cur) = (vec![], vec![], String::new());
+    let mut it = k.chars().peekable();
+    while let Some(c) = it.next() {
+        match it.peek().and_then(|d| d.to_digit(10)) {
+            Some(d) if c == '%' && d > 0 => {
+                it.next();
+                parts.push(std::mem::take(&mut cur));
+                order.push(d as usize);
+            }
+            _ => cur.push(c),
+        }
+    }
+    parts.push(cur);
+    let letters: usize = parts.iter().map(|p| p.chars().filter(|c| c.is_alphabetic()).count()).sum();
+    (!order.is_empty() && letters >= 6 && parts[1..parts.len() - 1].iter().all(|p| !p.is_empty())).then_some((parts, order))
+}
 
 /// The languages there is a file for: (code, name in that language)
 pub fn languages() -> Vec<(&'static str, &'static str)> {
@@ -47,13 +111,13 @@ fn parse(po: &str) -> HashMap<String, String> {
 /// the words as written)
 pub fn set(lang: &str) {
     let found = LANGS.iter().find(|(code, _, _)| *code == lang);
-    *CUR.lock().unwrap_or_else(|e| e.into_inner()) = found.map(|(code, _, po)| (code.to_string(), parse(po)));
+    *CUR.lock().unwrap_or_else(|e| e.into_inner()) = found.map(|(code, _, po)| Words::new(code, po));
     let _ = slint::select_bundled_translation(if found.is_some() { lang } else { "" });
 }
 
 /// The current language code ("en" when none is set)
 pub fn current() -> String {
-    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(c, _)| c.clone()).unwrap_or_else(|| "en".into())
+    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|w| w.code.clone()).unwrap_or_else(|| "en".into())
 }
 
 /// A sentence with values in it: %1, %2... in the text (so that each
@@ -73,7 +137,33 @@ pub fn tr(s: &str) -> String {
     if s.is_empty() {
         return String::new();
     }
-    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|(_, m)| m.get(s).cloned()).unwrap_or_else(|| s.to_string())
+    CUR.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|w| w.find(s)).unwrap_or_else(|| s.to_string())
+}
+
+/// "2 h 5 min", "35 min", "3 h"
+pub fn hours(h: i64, m: i64) -> String {
+    match (h, m) {
+        (0, m) => trf("%1 min", &[&m.to_string()]),
+        (h, 0) => trf("%1 h", &[&h.to_string()]),
+        (h, m) => trf("%1 h %2 min", &[&h.to_string(), &m.to_string()]),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sentences_with_values() {
+        let w = Words::new("xx", "msgid \"Connected to %1\"\nmsgstr \"%1: verbunden\"\n\nmsgid \"Moved %1 to %2\"\nmsgstr \"%2 <- %1\"\n\nmsgid \"%1 h\"\nmsgstr \"%1 std\"\n\nmsgid \"Home\"\nmsgstr \"Zuhause\"\n");
+        assert_eq!(w.find("Connected to Cafe 7").as_deref(), Some("Cafe 7: verbunden"));
+        assert_eq!(w.find("Connected to Home").as_deref(), Some("Zuhause: verbunden"));
+        assert_eq!(w.find("Moved a b to c").as_deref(), Some("c <- a b"));
+        assert_eq!(w.find("Connected to "), None);
+        // too short to be known by its words: only when asked for as it is
+        assert_eq!(w.find("mp3 h"), None);
+        assert_eq!(w.find("%1 h").as_deref(), Some("%1 std"));
+    }
 }
 
 #[test]

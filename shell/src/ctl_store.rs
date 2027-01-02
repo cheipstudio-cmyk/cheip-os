@@ -361,13 +361,14 @@ fn sys_item(ui: &AppWindow, id: &str, name: &str, os_busy: bool, os_p: f32) -> S
     } else {
         ("Open", false, 0.0)
     };
-    let summary = info.about.split(". ").next().unwrap_or("").trim_end_matches('.').to_string();
+    let about = crate::i18n::tr(&info.about);
+    let summary = about.split(". ").next().unwrap_or("").trim_end_matches('.').to_string();
     StoreItem {
         id: format!("sys:{id}").into(),
         glyph: controller::glyph(ui, id),
         name: name.into(),
         summary: summary.into(),
-        category: if controller::OPTIONAL_APPS.contains(&id) { "System app" } else { "System app  ·  built in" }.into(),
+        category: crate::i18n::tr(if controller::OPTIONAL_APPS.contains(&id) { "System app" } else { "System app  ·  built in" }).into(),
         version: info.version.clone().into(),
         size: format!("v{}", up.as_ref().map(|u| format!("{} → {}", info.version, u.version)).unwrap_or(info.version)).into(),
         icon: Image::default(),
@@ -754,9 +755,9 @@ pub fn open_detail(ui: &AppWindow, id: &str) {
         push(ui);
         let Some(item) = g.get_system().iter().find(|a| a.id.as_str() == id) else { return };
         let info = crate::appinfo::local(sid);
-        let mut desc = info.about.clone();
+        let mut desc = crate::i18n::tr(&info.about);
         if let Some(u) = crate::appinfo::update(sid) {
-            desc.push_str(&format!("\n\nComing in version {}: {}", u.version, if u.new.is_empty() { "fixes and improvements" } else { u.new.as_str() }));
+            desc.push_str(&format!("\n\n{}", crate::i18n::trf("Coming in version %1: %2", &[&u.version, &if u.new.is_empty() { crate::i18n::tr("fixes and improvements") } else { u.new.clone() }])));
         }
         desc.push_str(&format!("\n\nNew in version {}: {}", info.version, info.new));
         g.set_detail(item);
@@ -781,7 +782,7 @@ pub fn open_detail(ui: &AppWindow, id: &str) {
         g.set_perm_cam(crate::perms::allowed(id, "cam"));
         g.set_perm_mic(crate::perms::allowed(id, "mic"));
         g.set_detail_desc(c.about.into());
-        g.set_detail_meta(format!("Linux app  ·  {}  ·  from the Alpine repositories, signed", c.pkg).into());
+        g.set_detail_meta(crate::i18n::trf("Linux app  ·  %1  ·  from the Alpine repositories, signed", &[c.pkg.as_ref()]).into());
         g.set_detail_shots(ModelRc::default());
         g.set_detail_open(true);
         return;

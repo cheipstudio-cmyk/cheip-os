@@ -477,7 +477,7 @@ export component MessagesApp inherits Rectangle {
             Icon { x: (dlg.width - 24px) / 2; y: 20px; d: Icons.trash; size: 24px; tint: Theme.error; }
             dt := Text {
                 x: 24px; y: 56px; width: dlg.width - 48px; height: self.preferred-height; horizontal-alignment: center; wrap: word-wrap;
-                text: @tr("Delete the conversation with ") + root.confirm-name + "?";
+                text: @tr("Delete the conversation with ") + root.confirm-name + @tr("?");
                 color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500;
             }
             ds := Text {
@@ -507,7 +507,7 @@ export component MessagesApp inherits Rectangle {
                 x: 24px; y: 56px; width: sdlg.width - 48px; height: self.preferred-height; horizontal-alignment: center; wrap: word-wrap;
                 text: root.picking-msgs
                     ? (Msg.sel-msgs == 1 ? @tr("Delete this message?") : @tr("Delete ") + Msg.sel-msgs + @tr(" messages?"))
-                    : (Msg.sel-threads == 1 ? @tr("Delete the conversation with ") + Msg.sel-name + "?" : @tr("Delete ") + Msg.sel-threads + @tr(" conversations?"));
+                    : (Msg.sel-threads == 1 ? @tr("Delete the conversation with ") + Msg.sel-name + @tr("?") : @tr("Delete ") + Msg.sel-threads + @tr(" conversations?"));
                 color: Theme.on-surface; font-family: Theme.display; font-size: 20px; font-weight: 500;
             }
             sds := Text {

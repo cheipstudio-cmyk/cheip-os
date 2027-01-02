@@ -63,11 +63,11 @@ fn kind_id(k: &Kind) -> i32 {
 fn when(modified: i64) -> String {
     let age = chrono::Local::now().timestamp() - modified;
     if age < 86_400 {
-        "Today".into()
+        crate::i18n::tr("Today")
     } else if age < 2 * 86_400 {
-        "Yesterday".into()
+        crate::i18n::tr("Yesterday")
     } else {
-        chrono::DateTime::from_timestamp(modified, 0).map(|d| d.format("%b %-d, %Y").to_string()).unwrap_or_default()
+        chrono::DateTime::from_timestamp(modified, 0).map(|d| crate::calendar::year_label(d.date_naive())).unwrap_or_default()
     }
 }
 
@@ -76,7 +76,7 @@ fn info(e: &Entry, meta: Option<&Meta>) -> String {
         return i;
     }
     match e.kind {
-        Kind::Dir => format!("Folder · {}", when(e.modified)),
+        Kind::Dir => format!("{} · {}", crate::i18n::tr("Folder"), when(e.modified)),
         _ => format!("{} · {}", files::human_size(e.size), when(e.modified)),
     }
 }
@@ -191,13 +191,13 @@ pub fn push_home(ui: &AppWindow, st: &State) {
                 id: c.id().into(),
                 label: c.label().into(),
                 glyph: glyph(ui, c),
-                detail: format!("{n} {} · {}", if n == 1 { "item" } else { "items" }, files::human_size(media::total_size(&items))).into(),
+                detail: format!("{} · {}", count(n, crate::i18n::tr("1 item"), crate::i18n::tr("%1 items")), files::human_size(media::total_size(&items))).into(),
             }
         })
         .collect();
     f.set_categories(model(cats));
     if let Some((used, total)) = files::disk_usage(&home) {
-        f.set_storage(format!("{} free of {}", files::human_size(total.saturating_sub(used)), files::human_size(total)).into());
+        f.set_storage(crate::i18n::trf("%1 free of %2", &[&files::human_size(total.saturating_sub(used)), &files::human_size(total)]).into());
         f.set_storage_ratio(if total > 0 { used as f32 / total as f32 } else { 0.0 });
         let s = ui.global::<Settings>();
         s.set_storage_used(files::human_size(used).into());
@@ -212,12 +212,12 @@ fn push_list(ui: &AppWindow, st: &mut State) {
     let rows: Vec<FileRow> = list.iter().map(|e| row(fx, e)).collect();
     let f = ui.global::<Files>();
     let n = rows.len();
-    f.set_count_label(format!("{n} {}", if n == 1 { "item" } else { "items" }).into());
+    f.set_count_label(count(n, crate::i18n::tr("1 item"), crate::i18n::tr("%1 items")).into());
     f.set_entries(model(rows));
     push_sel(ui, fx);
     let home = files::home();
     let at_home = st.cwd == home;
-    f.set_path_label((if at_home { "Internal storage".to_string() } else { st.cwd.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() }).into());
+    f.set_path_label((if at_home { crate::i18n::tr("Internal storage") } else { st.cwd.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() }).into());
     f.set_can_up(!at_home);
 }
 
@@ -278,7 +278,7 @@ pub fn build_meta(items: &[Entry]) -> Vec<(PathBuf, Meta)> {
                             m.thumb = Some(dst);
                         }
                     }
-                    let who = if a.artist.is_empty() { "Unknown artist".to_string() } else { a.artist.clone() };
+                    let who = if a.artist.is_empty() { crate::i18n::tr("Unknown artist") } else { a.artist.clone() };
                     m.info = Some(if a.secs > 0 { format!("{who} · {}", media::fmt_duration(a.secs)) } else { who });
                     m.title = Some(a.title);
                     m.artist = Some(a.artist);
@@ -400,7 +400,7 @@ fn show_image(ui: &AppWindow, st: &mut State) {
 fn show_pdf_page(ui: &AppWindow, st: &mut State) {
     let Some((p, page, pages)) = st.fx.pdf.clone() else { return };
     let f = ui.global::<Files>();
-    f.set_viewer_pos(format!("Page {page} / {pages}").into());
+    f.set_viewer_pos(crate::i18n::trf("Page %1 / %2", &[&page.to_string(), &pages.to_string()]).into());
     #[cfg(target_arch = "wasm32")]
     {
         let img = crate::vfs::find(&p).and_then(|v| v.pages.get(page as usize - 1)).and_then(|b| crate::vfs::decode(b));
@@ -474,7 +474,7 @@ fn play_track(ui: &AppWindow, st: &mut State) {
     };
     let f = ui.global::<Files>();
     f.set_track_title(title.into());
-    f.set_track_artist((if artist.is_empty() { "Unknown artist".to_string() } else { artist }).into());
+    f.set_track_artist((if artist.is_empty() { crate::i18n::tr("Unknown artist") } else { artist }).into());
     f.set_has_cover(cover.is_some());
     f.set_track_cover(cover.unwrap_or_default());
     f.set_audio_active(true);

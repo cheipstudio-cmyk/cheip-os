@@ -328,7 +328,7 @@ export component WebSelBar inherits Rectangle {
     drop-shadow-blur: 12px; drop-shadow-color: #00000060; drop-shadow-offset-y: 2px;
     row := HorizontalLayout {
         x: 8px; spacing: 2px;
-        for b[i] in [{ t: "Copy" }, { t: "Select all" }, { t: "Search" }]: Rectangle {
+        for b[i] in [{ t: @tr("Copy") }, { t: @tr("Select all") }, { t: @tr("Search") }]: Rectangle {
             width: lbl.preferred-width + 28px; border-radius: 20px;
             background: ta.pressed ? Theme.state-pressed : transparent;
             lbl := Text { text: b.t; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; }

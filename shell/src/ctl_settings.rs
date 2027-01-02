@@ -1032,7 +1032,7 @@ fn build(ui: &AppWindow, st: &State, page: &str) -> (String, Vec<SRow>) {
                 sw("x:autotime", "Set time automatically", "From the internet, when there is a connection", auto),
             ];
             if !auto {
-                v.push(act("act:setdt", "Set date and time", &now.format("%d %b %Y, %H:%M").to_string(), i.get_calendar_f()));
+                v.push(act("act:setdt", "Set date and time", &format!("{}, {}", crate::calendar::year_label(now.date_naive()), now.format("%H:%M")), i.get_calendar_f()));
             }
             v.push(act("act:tz", "Time zone", &ui.global::<Settings>().get_timezone(), i.get_world_f()));
             v.push(sw("p:h24", "Use 24-hour format", "13:00", pb(st, "h24", true)));

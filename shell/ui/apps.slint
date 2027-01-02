@@ -270,7 +270,7 @@ export component CalendarApp inherits Rectangle {
         }
         Segmented {
             x: 16px; y: 252px + sheet.more; width: parent.width - 32px;
-            items: ["None", "30 min", "1 hour", "2 hours"];
+            items: [@tr("None"), @tr("30 min"), @tr("1 hour"), @tr("2 hours")];
             selected <=> root.ev-remind;
         }
         HorizontalLayout {

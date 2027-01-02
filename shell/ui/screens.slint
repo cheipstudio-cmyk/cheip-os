@@ -174,7 +174,7 @@ export component MediaCard inherits Rectangle {
     Text { x: 104px; y: 14px; width: parent.width - 118px; text: Audio.title; color: Theme.on-surface; font-family: Theme.body; font-size: 15px; font-weight: 600; overflow: elide; }
     Text { x: 104px; y: 34px; width: parent.width - 118px; text: Audio.sub; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; overflow: elide; }
     // which app plays it
-    Text { x: 104px; y: 54px; width: parent.width - 104px - 152px; height: 44px; vertical-alignment: center; text: Audio.source; color: Theme.primary; font-family: Theme.body; font-size: 13px; font-weight: 600; overflow: elide; }
+    Text { x: 104px; y: 54px; width: parent.width - 104px - 152px; height: 44px; vertical-alignment: center; text: Audio.source == "Music" ? @tr("Music") : Audio.source; color: Theme.primary; font-family: Theme.body; font-size: 13px; font-weight: 600; overflow: elide; }
     // how far it is, on a line to tap or drag, and how long it is
     if !Audio.live: line := Rectangle {
         y: 98px; height: 32px;
@@ -763,7 +763,7 @@ component WidgetTile inherits Rectangle {
         : root.kind == "alarm" ? (Clock.next-alarm != "" ? Clock.next-alarm : @tr("None set"))
         : (root.has-note ? (Notes.notes[0].title != "" ? Notes.notes[0].title : Notes.notes[0].body) : @tr("No notes"));
     property <string> sub: root.kind == "weather" ? Weather.desc : root.kind == "music" ? (Audio.active ? Audio.sub : "")
-        : root.kind == "ram" ? @tr("System ") + Sys.mem-used + ", swap " + Sys.swap-used
+        : root.kind == "ram" ? @tr("System ") + Sys.mem-used + @tr(", swap ") + Sys.swap-used
         : root.kind == "calendar" ? (root.has-event ? Cal.upcoming[0].time : "") : "";
     property <float> frac: root.kind == "ram" ? (Sys.mem-used + Sys.swap-used) / max(1, Sys.mem-total + Sys.swap-total) : root.kind == "bat" ? (Sys.has-battery ? Sys.battery / 100 : 0)
         : root.kind == "disk" ? Sys.disk-frac : -1;
@@ -1676,7 +1676,7 @@ export component HomeScreen inherits Rectangle {
             Text { x: 24px; y: 418px; text: @tr("Clock size"); color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
             Segmented {
                 x: 16px; y: 442px; width: parent.width - 32px;
-                items: ["Small", "Medium", "Large"];
+                items: [@tr("Small"), @tr("Medium"), @tr("Large")];
                 selected: Sys.hero-size;
                 picked(i) => { Sys.pref("hero_size", i); }
             }
@@ -1763,7 +1763,7 @@ export component HomeScreen inherits Rectangle {
             Text { x: 24px; y: 336px; text: @tr("Text size"); color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 700; }
             Segmented {
                 x: 16px; y: 360px; width: parent.width - 32px;
-                items: ["Small", "Medium", "Large"];
+                items: [@tr("Small"), @tr("Medium"), @tr("Large")];
                 selected: Sys.w-text;
                 picked(i) => { Sys.pref("w_text", i); }
             }
@@ -1869,7 +1869,7 @@ export component HomeScreen inherits Rectangle {
         animate transform-scale { duration: 380ms * Theme.pace; easing: spring(0.35); }
         TouchArea { }
         AppIcon { x: (parent.width - 56px) / 2; y: 22px; app: root.ask-app; size: 56px; interactive: false; }
-        Text { x: 20px; y: 90px; width: parent.width - 40px; text: @tr("Uninstall ") + root.ask-app.name + "?"; color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; horizontal-alignment: center; overflow: elide; }
+        Text { x: 20px; y: 90px; width: parent.width - 40px; text: @tr("Uninstall ") + root.ask-app.name + @tr("?"); color: Theme.on-surface; font-family: Theme.display; font-size: 22px; font-weight: 500; horizontal-alignment: center; overflow: elide; }
         Text { x: 24px; y: 122px; width: parent.width - 48px; text: (Sys.tablet ? @tr("The app and all its data are removed from the tablet. You can install it again from the Store.") : @tr("The app and all its data are removed from the phone. You can install it again from the Store.")); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; wrap: word-wrap; }
         HorizontalLayout {
             x: 20px; y: parent.height - 68px; width: parent.width - 40px; height: 48px; spacing: 12px;
@@ -2073,7 +2073,7 @@ component QsEditor inherits Rectangle {
         round((mod(root.drag, 4) * (root.cw + root.gap) + root.ddx) / (root.cw + root.gap))
         + 4 * round((floor(root.drag / 4) * root.ch + root.ddy) / root.ch)));
     TouchArea { }
-    Text { x: 20px; y: 30px; text: @tr("Edit tiles"); color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
+    Text { x: 20px; y: 30px; width: root.width - 224px; overflow: elide; text: @tr("Edit tiles"); color: Theme.on-surface; font-family: Theme.display; font-size: 28px; font-weight: 500; }
     PillButton {
         x: root.width - 196px; y: 28px; height: 40px; pad: 16px; label: @tr("Reset"); active: true;
         clicked => { Sys.qs-reset(); }
@@ -2737,7 +2737,7 @@ export component SwitcherScreen inherits Rectangle {
         }
         Text {
             x: parent.width - self.width - 2px; y: 0; height: 16px;
-            text: max(0, ram.all - Sys.mem-used - Sys.swap-used) + " MB free";
+            text: max(0, ram.all - Sys.mem-used - Sys.swap-used) + @tr(" MB free");
             color: #ffffffb0; font-family: Theme.body; font-size: 13px;
         }
         bar := Rectangle {

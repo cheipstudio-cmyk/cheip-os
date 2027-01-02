@@ -324,7 +324,7 @@ component TimerTab inherits Rectangle {
         HorizontalLayout {
             x: 0; width: root.half;
             y: root.land ? (root.height - 80px) / 2 - (Clock.timer-input != "" ? 40px : 0px) : 24px; height: 80px; alignment: center; spacing: 6px;
-            for part[i] in ["h", "m", "s"]: HorizontalLayout {
+            for part[i] in [@tr("hours" => "h"), @tr("minutes" => "m"), @tr("seconds" => "s")]: HorizontalLayout {
                 spacing: 2px;
                 Text {
                     property <int> v: i == 0 ? floor(Clock.timer-input.to-float() / 10000) : (i == 1 ? mod(floor(Clock.timer-input.to-float() / 100), 100) : mod(Clock.timer-input.to-float(), 100));

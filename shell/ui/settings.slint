@@ -1021,7 +1021,7 @@ export component SettingsApp inherits Rectangle {
             }
             if Settings.info-glyph != "": Icon { x: (parent.width - 44px) / 2; y: 30px; d: Settings.info-glyph; size: 44px; tint: Theme.on-primary-container; }
             Text { y: 108px; width: parent.width; text: Settings.info-name; color: Theme.on-surface; font-family: Theme.display; font-weight: 500; font-size: 26px; horizontal-alignment: center; }
-            Text { y: 142px; width: parent.width; text: Settings.info-kind; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; }
+            Text { y: 142px; width: parent.width; text: Settings.info-kind == "Linux app" ? @tr("Linux app") : Settings.info-android ? @tr("Android app") : @tr("System app"); color: Theme.on-surface-variant; font-family: Theme.body; font-size: 14px; horizontal-alignment: center; }
         }
         HorizontalLayout {
             alignment: center; spacing: 10px; height: 64px; padding-bottom: 14px;

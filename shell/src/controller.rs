@@ -136,7 +136,7 @@ pub fn when(ts: i64, now: NaiveDateTime) -> String {
     let days = (now.date() - t.date()).num_days();
     match days {
         0 => format!("{:02}:{:02}", t.hour(), t.minute()),
-        1 => "Yesterday".into(),
+        1 => crate::i18n::tr("Yesterday"),
         _ => cal::short_label(t.date()),
     }
 }
@@ -499,7 +499,7 @@ pub fn post(ui: &AppWindow, st: &mut State, app_id: &str, title: &str, text: &st
         wake_soon();
     }
     if !in_app {
-        shell.set_headsup(item);
+        shell.set_headsup(shown(&item));
         shell.set_headsup_shown(true);
         let t = slint::Timer::default();
         t.start(slint::TimerMode::SingleShot, std::time::Duration::from_millis(4200), || {
@@ -1127,7 +1127,7 @@ fn push_standby_from(ui: &AppWindow, s: &State) {
     // every app; Phone and Messages always on (calls and messages arrive)
     let v: Vec<crate::DetoxItem> = catalog()
         .into_iter()
-        .map(|(id, name, _, _)| crate::DetoxItem { glyph: glyph(ui, &id), on: matches!(id.as_str(), "phone" | "messages") || keep.contains(&id), id: id.into(), name: name.into() })
+        .map(|(id, name, _, _)| crate::DetoxItem { glyph: glyph(ui, &id), on: matches!(id.as_str(), "phone" | "messages") || keep.contains(&id), name: if SYSTEM_APPS.iter().any(|(a, _, _)| *a == id) { crate::i18n::tr(&name).into() } else { name.into() }, id: id.into() })
         .collect();
     let names: Vec<String> = v.iter().filter(|a| a.on).map(|a| crate::i18n::tr(&a.name)).collect();
     ui.global::<Sys>().set_standby_kept(names.join(", ").into());
@@ -1614,11 +1614,11 @@ fn plug_changed(ui: &AppWindow, ch: bool) {
 fn dur_text(h: f64) -> String {
     let m = (h * 60.0).round() as i64;
     if m < 60 {
-        format!("{m} min")
+        crate::i18n::hours(0, m)
     } else if m < 600 {
-        format!("{} h {} min", m / 60, m % 60)
+        crate::i18n::trf("%1 h %2 min", &[&(m / 60).to_string(), &(m % 60).to_string()])
     } else {
-        format!("{} h", m / 60)
+        crate::i18n::hours(m / 60, 0)
     }
 }
 
@@ -1712,18 +1712,18 @@ fn push_power(ui: &AppWindow, hw: &Hw) {
         _ if level >= 0 => "Estimating, it takes a few minutes".to_string(),
         _ => String::new(),
     };
-    s.set_bat_time(time.into());
+    s.set_bat_time(crate::i18n::tr(&time).into());
     s.set_bat_current(match p.ma {
-        Some(ma) if ma < -5.0 => format!("Charging at {:.0} mA", -ma),
-        Some(ma) => format!("Using {:.0} mA", ma.max(0.0)),
+        Some(ma) if ma < -5.0 => crate::i18n::trf("Charging at %1 mA", &[&format!("{:.0}", -ma)]),
+        Some(ma) => crate::i18n::trf("Using %1 mA", &[&format!("{:.0}", ma.max(0.0))]),
         None => String::new(),
     }.into());
     s.set_bat_health(match p.health {
         Some(h) => format!("{h}%"),
-        None => "Not reported by this battery".to_string(),
+        None => crate::i18n::tr("Not reported by this battery"),
     }.into());
     s.set_bat_cycles(match p.cycles {
-        Some(c) if p.cycles_counted => format!("{c:.1} since Cheip OS was installed"),
+        Some(c) if p.cycles_counted => crate::i18n::trf("%1 since Cheip OS was installed", &[&format!("{c:.1}")]),
         Some(c) => format!("{c:.0}"),
         None => String::new(),
     }.into());
@@ -2111,11 +2111,11 @@ fn folder_name(a: &str, b: &str) -> String {
     let tools = |x: &str| matches!(x, "calculator" | "clock" | "calendar" | "notes" | "weather" | "settings" | "store");
     let android = |x: &str| x.contains('.') && !x.starts_with("linux.") && !x.starts_with("folder.");
     if game(a) && game(b) {
-        "Games".into()
+        crate::i18n::tr("Games")
     } else if media(a) && media(b) {
-        "Media".into()
+        crate::i18n::tr("Media")
     } else if tools(a) && tools(b) {
-        "Tools".into()
+        crate::i18n::tr("Tools")
     } else if crate::bridge::is(a) && crate::bridge::is(b) {
         "Android".into()
     } else if a.starts_with("linux.") && b.starts_with("linux.") {
@@ -2123,7 +2123,7 @@ fn folder_name(a: &str, b: &str) -> String {
     } else if android(a) && android(b) {
         "Android".into()
     } else {
-        "Folder".into()
+        crate::i18n::tr("Folder")
     }
 }
 
@@ -2147,7 +2147,7 @@ pub fn push_apps(ui: &AppWindow, st: &State) {
     let grid: Vec<AppEntry> = if q.is_empty() {
         grid_apps(st).into_iter().map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon)).collect()
     } else {
-        catalog().into_iter().filter(|(_, n, _, _)| n.to_lowercase().contains(&q)).map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon)).collect()
+        catalog().into_iter().filter(|(_, n, _, _)| n.to_lowercase().contains(&q) || crate::i18n::tr(n).to_lowercase().contains(&q)).map(|(id, n, a, icon)| entry(ui, st, &id, &n, a, icon)).collect()
     };
     let cat = catalog();
     let dock = st
@@ -2294,10 +2294,10 @@ pub fn push_recents(ui: &AppWindow, st: &State) {
         .enumerate()
         .map(|(i, r)| RecentItem {
             id: r.id.clone().into(),
-            name: r.name.clone().into(),
+            name: if r.android { r.name.clone() } else { crate::i18n::tr(&r.name) }.into(),
             glyph: glyph(ui, &r.id),
             mem: crate::ctl_mem::app_mem(&r.id, r.android, st.live),
-            state: (if i == 0 { "last opened" } else if r.android { "Android, paused" } else { "paused" }).into(),
+            state: crate::i18n::tr(if i == 0 { "last opened" } else if r.android { "Android, paused" } else { "paused" }).into(),
             android: r.android,
             shot: SHOTS.with(|m| m.borrow().get(&r.id).cloned()).unwrap_or_default(),
             has_shot: SHOTS.with(|m| m.borrow().contains_key(&r.id)),
@@ -2306,9 +2306,25 @@ pub fn push_recents(ui: &AppWindow, st: &State) {
     ui.global::<Shell>().set_recents(model(v));
 }
 
+/// A notification as it is shown: what the phone itself says, in the current
+/// language (kept as written: some are looked up by their title). What other
+/// people wrote is never touched
+fn shown(n: &NotifItem) -> NotifItem {
+    let mut n = n.clone();
+    if n.app_id == "mail" {
+        n.app = crate::i18n::tr(&n.app).into();
+    } else if n.app_id == "phone" {
+        n.app = crate::i18n::tr(&n.app).into();
+    } else if matches!(n.app_id.as_str(), "settings" | "system" | "store" | "usb" | "clock" | "files" | "browser" | "battery" | "detox" | "camera") {
+        n.app = crate::i18n::tr(&n.app).into();
+        n.text = crate::i18n::tr(&n.text).into();
+    }
+    n
+}
+
 pub fn push_notifs(ui: &AppWindow, st: &State) {
     let s = ui.global::<Sys>();
-    s.set_notifications(model(st.notifs.clone()));
+    s.set_notifications(model(st.notifs.iter().map(shown).collect()));
     // one icon per app, newest first; work in progress (downloads) left out
     let mut apps: Vec<(String, SharedString)> = Vec::new();
     let mut latest: Vec<NotifItem> = Vec::new();
@@ -2354,7 +2370,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
     // "November" this year, "Jan 2027" another year (always fits)
     // the month as a heading: capital first letter in every language
     let mname: String = { let n = crate::i18n::tr(cal::MONTHS[(m - 1) as usize]); let mut c = n.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default() };
-    let label = if y == st.today.year() { mname } else { format!("{} {}", mname.chars().take(3).collect::<String>(), y) };
+    let label = if y == st.today.year() { mname } else { format!("{} {}", { let s = cal::short_month((m - 1) as usize); let mut c = s.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() }, y) };
     c.set_month_label(label.into());
     c.set_cells(model(cells));
     if let Some(date) = NaiveDate::from_ymd_opt(y, m, sel) {
@@ -2384,7 +2400,7 @@ pub fn push_calendar(ui: &AppWindow, st: &State) {
             remind: REMIND_MINUTES.iter().position(|m| *m == e.remind).unwrap_or(0) as i32,
             remind_label: remind_label(e.remind).into(),
             day: if with_day {
-                d.map(|d| if d == st.today { "Today".to_string() } else if d == st.today.succ_opt().unwrap_or(d) { "Tomorrow".to_string() } else { cal::short_label(d) }).unwrap_or_default()
+                d.map(|d| if d == st.today { crate::i18n::tr("Today") } else if d == st.today.succ_opt().unwrap_or(d) { crate::i18n::tr("Tomorrow") } else { cal::short_label(d) }).unwrap_or_default()
             } else {
                 String::new()
             }
@@ -2408,10 +2424,10 @@ pub const REMIND_MINUTES: [i32; 4] = [0, 30, 60, 120];
 
 fn remind_label(m: i32) -> String {
     match m {
-        0 => "No reminder".into(),
-        m if m < 60 => format!("{m} min before"),
-        60 => "1 hour before".into(),
-        m => format!("{} hours before", m / 60),
+        0 => crate::i18n::tr("No reminder"),
+        m if m < 60 => crate::i18n::trf("%1 min before", &[&m.to_string()]),
+        60 => crate::i18n::tr("1 hour before"),
+        m => crate::i18n::trf("%1 hours before", &[&(m / 60).to_string()]),
     }
 }
 
@@ -3824,7 +3840,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
     shell.on_rename_folder(with!(ui, st, |ui, s, id, name| {
         let name = name.trim();
         if let Some(f) = s.store.data.folders.iter_mut().find(|f| f.id == id.as_str()) {
-            f.name = if name.is_empty() { "Folder".into() } else { name.to_string() };
+            f.name = if name.is_empty() { crate::i18n::tr("Folder") } else { name.to_string() };
             ui.global::<Shell>().set_folder_name(f.name.clone().into());
         }
         s.store.save();
@@ -4146,7 +4162,7 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
         push_notes(&ui, &s);
     }));
     notes.on_save(with!(ui, st, |ui, s, id, title, body| {
-        let title = if title.trim().is_empty() { SharedString::from("Untitled") } else { title };
+        let title = if title.trim().is_empty() { SharedString::from(crate::i18n::tr("Untitled")) } else { title };
         s.store.upsert_note(id, &title, &body, Local::now().timestamp());
         s.store.save();
         push_notes(&ui, &s);

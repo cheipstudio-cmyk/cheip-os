@@ -91,9 +91,9 @@ fn when(ts: i64) -> String {
     if t.date_naive() == now.date_naive() {
         t.format("%H:%M").to_string()
     } else if now.signed_duration_since(t).num_days() < 6 && t < now {
-        t.format("%a").to_string()
+        crate::calendar::short_day(t.weekday().num_days_from_monday() as usize)
     } else if t.year() == now.year() {
-        t.format("%-d %b").to_string()
+        crate::calendar::short_label(t.date_naive())
     } else {
         t.format("%-d/%-m/%y").to_string()
     }
@@ -101,7 +101,7 @@ fn when(ts: i64) -> String {
 
 fn when_long(ts: i64) -> String {
     use chrono::{Local, TimeZone};
-    Local.timestamp_opt(ts, 0).single().map(|t| t.format("%-d %b %Y, %H:%M").to_string()).unwrap_or_default()
+    Local.timestamp_opt(ts, 0).single().map(|t| if crate::i18n::current() == "en" { t.format("%-d %b %Y, %H:%M").to_string() } else { format!("{} {}", crate::calendar::year_label(t.date_naive()), t.format("%H:%M")) }).unwrap_or_default()
 }
 
 fn initial(s: &str) -> String {
@@ -136,10 +136,10 @@ fn push_rows(ui: &AppWindow) {
         let g = ui.global::<MailG>();
         g.set_rows(ModelRc::new(VecModel::from(v.rows.iter().map(row).collect::<Vec<_>>())));
         g.set_more_left(v.oldest > 1 && v.search.is_none());
-        let b: Vec<MailBox> = v.boxes.iter().map(|f| MailBox { label: f.label.clone().into(), kind: f.kind.clone().into() }).collect();
+        let b: Vec<MailBox> = v.boxes.iter().map(|f| MailBox { label: box_label(f), kind: f.kind.clone().into() }).collect();
         g.set_boxes(ModelRc::new(VecModel::from(b)));
         g.set_box(v.box_i as i32);
-        g.set_box_label(v.boxes.get(v.box_i).map(|f| f.label.clone()).unwrap_or_else(|| "Inbox".into()).into());
+        g.set_box_label(v.boxes.get(v.box_i).map(box_label).unwrap_or_else(|| crate::i18n::tr("Inbox").into()));
     });
 }
 
@@ -694,6 +694,12 @@ fn view_html(ui: &AppWindow) {
     }
 }
 
+/// The folders every mailbox has, in the current language; the user's own
+/// folders keep their name
+fn box_label(f: &Folder) -> slint::SharedString {
+    if matches!(f.kind.as_str(), "inbox" | "sent" | "drafts" | "junk" | "trash" | "archive") { crate::i18n::tr(&f.label).into() } else { f.label.clone().into() }
+}
+
 fn hint(email: &str) -> String {
     let dom = email.rsplit('@').next().unwrap_or("").to_lowercase();
     if mail::is_microsoft(email) {
@@ -731,11 +737,11 @@ fn setup(ui: &AppWindow, email: String, pass: String, name: String, imap: String
     let g = ui.global::<MailG>();
     let email = email.trim().to_string();
     if !email.contains('@') || !email.contains('.') {
-        g.set_s_error("Write your full email address".into());
+        g.set_s_error(crate::i18n::tr("Write your full email address").into());
         return;
     }
     if mail::is_microsoft(&email) {
-        g.set_s_error("Outlook and Hotmail are not supported yet".into());
+        g.set_s_error(crate::i18n::tr("Outlook and Hotmail are not supported yet").into());
         return;
     }
     if pass.is_empty() {
@@ -945,7 +951,7 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
         let Some(ui) = handle() else { return };
         let g = ui.global::<MailG>();
         let t = t.trim().to_string();
-        g.set_s_hint(hint(&t).into());
+        g.set_s_hint(crate::i18n::tr(&hint(&t)).into());
         if t.contains('@') {
             let (ih, ip, sh, sp) = servers(&t);
             g.set_s_imap(format!("{ih}:{ip}").into());
