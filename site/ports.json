@@ -159,6 +159,33 @@
    ]
   },
   {
+   "id": "microsoft-cityman",
+   "name": "Lumia 950 XL",
+   "maker": "Microsoft / Nokia",
+   "status": "ready",
+   "maintainer": null,
+   "folder": "microsoft-cityman",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "battery",
+    "usb",
+    "storage",
+    "bluetooth",
+    "charging",
+    "rotation",
+    "audio",
+    "modem",
+    "camera",
+    "suspend"
+   ],
+   "missing": [
+    "gps"
+   ]
+  },
+  {
    "id": "google-bonito",
    "name": "Google Pixel 3a XL",
    "maker": "Google",
@@ -275,33 +302,6 @@
     "headset jack",
     "modem",
     "suspend"
-   ]
-  },
-  {
-   "id": "microsoft-cityman",
-   "name": "Lumia 950 XL",
-   "maker": "Lumia",
-   "status": "testing",
-   "maintainer": "Pathansan",
-   "folder": "microsoft-cityman",
-   "works": [
-    "display",
-    "touch",
-    "gpu",
-    "wifi",
-    "battery",
-    "usb",
-    "storage",
-    "bluetooth",
-    "charging",
-    "rotation",
-    "audio",
-    "modem",
-    "camera",
-    "suspend"
-   ],
-   "missing": [
-    "gps"
    ]
   },
   {
@@ -525,6 +525,30 @@
    ]
   },
   {
+   "id": "oneplus-dumpling",
+   "name": "OnePlus 5T",
+   "maker": "OnePlus",
+   "status": "testing",
+   "maintainer": "jeffreylai-999",
+   "folder": "oneplus-dumpling",
+   "works": [
+    "display",
+    "touch",
+    "usb",
+    "gpu"
+   ],
+   "missing": [
+    "battery",
+    "wifi",
+    "sensors",
+    "bluetooth",
+    "audio",
+    "modem",
+    "camera",
+    "suspend"
+   ]
+  },
+  {
    "id": "oneplus-fajita",
    "name": "OnePlus 6T",
    "maker": "OnePlus",
@@ -582,6 +606,38 @@
    "missing": [
     "camera",
     "fingerprint"
+   ]
+  },
+  {
+   "id": "pantech-ef47s",
+   "name": "Pantech Sky Vega Racer 2",
+   "maker": "Pantech",
+   "status": "testing",
+   "maintainer": "xDUKENUKEMx",
+   "folder": "pantech-ef47s",
+   "works": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "headphone-jack",
+    "flashlight",
+    "charging",
+    "battery",
+    "usb",
+    "volume-keys",
+    "cpufreq"
+   ],
+   "missing": [
+    "sensors",
+    "rotation",
+    "camera",
+    "vibration",
+    "modem",
+    "gps",
+    "suspend"
    ]
   },
   {
@@ -1228,32 +1284,31 @@
     "touch-keys",
     "usb",
     "wifi",
-    "bluetooth",
     "audio",
     "audio-speaker",
-    "headphone-jack",
+    "rotation",
     "charging",
     "battery",
     "flashlight",
     "notification-led",
     "vibration",
     "gpu",
-    "gpu-ui",
-    "modem",
-    "sms",
-    "mobile-data",
-    "suspend"
+    "gpu-ui"
    ],
    "missing": [
     "camera",
-    "proximity"
+    "proximity",
+    "modem",
+    "bluetooth",
+    "headphone-jack",
+    "suspend"
    ]
   },
   {
    "id": "xiaomi-rolex",
    "name": "Xiaomi Redmi 4A",
    "maker": "Xiaomi",
-   "status": "testing",
+   "status": "ready",
    "maintainer": "Ydnerr",
    "folder": "xiaomi-rolex",
    "works": [
@@ -1261,6 +1316,7 @@
     "touch",
     "touch-keys",
     "usb",
+    "wifi",
     "bluetooth",
     "audio",
     "audio-speaker",
@@ -1272,13 +1328,14 @@
     "notification-led",
     "vibration",
     "camera-front",
+    "camera-rear",
+    "gps",
     "gpu",
     "gpu-ui",
     "suspend"
    ],
    "missing": [
-    "wifi",
-    "camera-rear"
+    "modem"
    ]
   },
   {
@@ -1313,6 +1370,37 @@
     "sensors",
     "fingerprint",
     "suspend"
+   ]
+  },
+  {
+   "id": "xiaomi-wayne",
+   "name": "Xiaomi Mi 6X",
+   "maker": "Xiaomi",
+   "status": "testing",
+   "maintainer": "DevHamid",
+   "folder": "xiaomi-wayne",
+   "works": [
+    "boots Cheip OS userspace on ma",
+    "display 1080x2160 panel at 60",
+    "touch novatek-nvt-ts 5 residua",
+    "GPU Adreno 512 renders GLES vi",
+    "CPU DVFS (cpufreq-dt + schedut",
+    "battery gauge and charging (qc",
+    "Bluetooth controller hci0 UP R",
+    "speaker playback (PRI_MI2S_RX",
+    "Waydroid Android container boo"
+   ],
+   "missing": [
+    "wifi data path (wlan0 disconne",
+    "bluetooth data path (hci0 up s",
+    "audio microphone capture (TX m",
+    "camera capture (camss/cci in t",
+    "modem calls SMS mobile data (I",
+    "suspend / deep sleep (only s2i",
+    "sensors end to end (IIO device",
+    "gps",
+    "fingerprint",
+    "sandboxed-Play Waydroid image"
    ]
   },
   {

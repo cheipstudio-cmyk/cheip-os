@@ -227,6 +227,37 @@
    "works": null,
    "missing": null,
    "folder": "samsung-gtowifi"
+  },
+  {
+   "id": "microsoft-cityman",
+   "name": "Lumia 950 XL",
+   "maker": "Microsoft / Nokia",
+   "status": "ready",
+   "codename": "microsoft-cityman",
+   "arch": "aarch64",
+   "soc": "Snapdragon 810",
+   "install": null,
+   "match": {
+    "usb": [
+     "Lumia 950 XL",
+     "RM-1085",
+     "RM-1116",
+     "cityman"
+    ],
+    "fastboot": [
+     "microsoft-cityman",
+     "cityman"
+    ]
+   },
+   "works": {
+    "en": "Display, Touch, GPU graphics, Wi-Fi, Battery level, USB, Storage, Bluetooth, Charging, Rotation, Sound, Calls, SMS and data, Camera, Deep sleep",
+    "it": "Schermo, Touch, Grafica GPU, Wi-Fi, Livello batteria, USB, Memoria, Bluetooth, Ricarica, Rotazione, Audio, Chiamate, SMS e dati, Fotocamera, Sospensione profonda"
+   },
+   "missing": {
+    "en": "GPS",
+    "it": "GPS"
+   },
+   "folder": "microsoft-cityman"
   }
  ]
 }
