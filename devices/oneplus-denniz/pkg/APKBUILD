@@ -3,7 +3,7 @@
 # linux-postmarketos-mediatek-mt6893 and device-oneplus-denniz packages.
 pkgname=cheip-device-oneplus-denniz
 pkgver=0.1
-pkgrel=5
+pkgrel=6
 pkgdesc="Cheip OS: OnePlus Nord 2 5G (oneplus-denniz) audio route, modem, display and session settings"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
@@ -14,7 +14,7 @@ install="$pkgname.post-install $pkgname.post-upgrade"
 source="shell.env cheip-sleep denniz-audio.start denniz-asound.conf
 	mt6893-modem-bringup mt6893-modem-fs-runner rpc-policy.json
 	denniz-modem denniz-modem.initd 99-denniz-modem.rules denniz-data nmcli
-	denniz-voice-hold denniz-voice
+	denniz-voice-hold denniz-voice no-i2cscan
 	Mobile-data.nmconnection
 	modem_at_mux.py modem_at_probe.py modem_data_session.py
 	modem_fs_backend.py modem_fs_wire.py modem_ipv6_probe.py
@@ -37,6 +37,9 @@ package() {
 	install -Dm755 "$srcdir"/denniz-data "$pkgdir"/usr/libexec/cheip/denniz-data
 	install -Dm755 "$srcdir"/denniz-voice-hold "$pkgdir"/usr/libexec/cheip/voice-hold
 	install -Dm755 "$srcdir"/denniz-voice "$pkgdir"/usr/libexec/cheip/denniz-voice
+	# The MT6893 I2C controller does not recover from a NACK, so skip the
+	# boot-time probe of unclaimed I2C addresses (system/cheip-helper i2cscan).
+	install -Dm644 "$srcdir"/no-i2cscan "$pkgdir"/usr/libexec/cheip/no-i2cscan
 	install -Dm755 "$srcdir"/nmcli "$pkgdir"/usr/local/bin/nmcli
 	install -Dm755 "$srcdir"/denniz-modem.initd "$pkgdir"/etc/init.d/denniz-modem
 	install -Dm644 "$srcdir"/99-denniz-modem.rules \
@@ -62,6 +65,7 @@ ef0450d494740dbf0af5ce955589753419f54fccba7ab19359768a34b8c86ab87c464bbca4e2edd5
 505aad9f8578148389b6355ffc5360bd804c498d531ddff12d467c9de1f50eb4a8c4d05f528c92521338f98f063fed12f98e254b157ecec3b8e1858c847c7ad8  nmcli
 1e901f17cd646a867ef4db7f8d3fe7778af84e25167e41d8df3f9588419b70aeecc949db26e9f772d54099e7068937dd9029533dc3e76947b5420c238cb23714  denniz-voice-hold
 51ba5f17dd923f6a75c6c398fb8d9e8addf8cc2995604d21d69cf2ed806df85cefe436410fe835acd97e052de4f95d8f07624f27e7a9d4be80fad875c7816ed1  denniz-voice
+b3052274d0c9e3714578a4d8f2622974cfba5c3b4d2938313670b30aee13952e40b3332858ae1f8415d25ebacb62a75eae08fde0fabe66214a71a7258a0acd50  no-i2cscan
 8c6e51fb27026febbb676f7664f3ab898b9c3f26b8d740ebf136fb7f3918fe9d69f5c5de46abea9da4284e9f019add1006e6534ae6142507736bbfe2a2d63a6e  Mobile-data.nmconnection
 12d5e9b49d25a8fd9901e7e7d1756447815dc02c2ffe4d9974224f580ea4e496d01307d7156982a343a4f3ebeee677724d20352fa58aaa04754e036b928cc2cb  modem_at_mux.py
 6a6ae796a730198286c2e855aac6ec701a701350e2d08ce9c3c3b22efc21efcc8da937bd8a8762a35680d165d8b61d187656203a0ced6d968e74db237e47c092  modem_at_probe.py

@@ -168,7 +168,10 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   The front ambient-light/proximity sensor is a **TCS3701** handled by the
   MTK SCP sensor hub/NanoHub firmware, and the MN29005 rear ALS node in the
   dtbo has `available_sensor = <0>` on this project, so no AP-I2C light
-  sensor is populated.
+  sensor is populated. Because the MTK I2C controller does not recover from
+  a NACK (a single probe of an unclaimed address leaves the bus timing out),
+  the package installs `/usr/libexec/cheip/no-i2cscan` so the Cheip boot-time
+  I2C scan is skipped instead of wedging the slider/haptics/amp buses.
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
