@@ -1,0 +1,119 @@
+#!/sbin/openrc-run
+# Stage the stock modem and ADSP firmware and start their remoteprocs. The
+# modem firmware brings up WCN3990 Wi-Fi; the ADSP firmware backs the ALSA
+# SoundWire/WCD937x/TAS2562 audio card.
+
+name="ginkgo-mpss"
+description="Stage Qualcomm modem and ADSP firmware, start Wi-Fi and audio remoteprocs"
+
+depend() {
+	need localmount rmtfs tqftpserv
+	before networkmanager
+}
+
+stage_coprocessor_firmware() {
+	modem_dev=
+	for candidate in /dev/block/by-name/modem /dev/block/bootdevice/by-name/modem /dev/mmcblk0p80; do
+		if [ -b "$candidate" ]; then
+			modem_dev="$candidate"
+			break
+		fi
+	done
+	[ -n "$modem_dev" ] || {
+		eerror "modem partition not found"
+		return 1
+	}
+
+	modem_mount=/run/ginkgo-modem-firmware
+	modem_dir="$modem_mount/image"
+	modem_mounted=0
+	modem_fw_dir=/lib/firmware/qcom/sm6125/xiaomi/ginkgo
+	wlan_fw_dir=/lib/firmware/ath10k/WCN3990/hw1.0
+	wlan_stub=/usr/share/cheip/ath10k/WCN3990/hw1.0/firmware-5.bin
+	mkdir -p "$modem_mount" "$modem_fw_dir" "$wlan_fw_dir" || return 1
+	if [ ! -r "$modem_dir/modem.mdt" ]; then
+		mount -t vfat -o ro "$modem_dev" "$modem_mount" || {
+			eerror "cannot mount modem firmware partition read-only"
+			return 1
+		}
+		modem_mounted=1
+	fi
+	[ -r "$modem_dir/modem.mdt" ] || {
+		[ "$modem_mounted" -eq 0 ] || umount "$modem_mount"
+		eerror "modem.mdt missing from modem partition"
+		return 1
+	}
+
+	copy_atomic() {
+		src="$1"
+		dst="$2"
+		if [ -f "$dst" ] && cmp -s "$src" "$dst" 2>/dev/null; then
+			return 0
+		fi
+		tmp="$dst.tmp"
+		cp "$src" "$tmp" || { rm -f "$tmp"; return 1; }
+		chmod 644 "$tmp" 2>/dev/null || true
+		mv -f "$tmp" "$dst" || { rm -f "$tmp"; return 1; }
+	}
+
+	copy_status=0
+	copy_atomic "$modem_dir/modem.mdt" "$modem_fw_dir/modem.mdt" || copy_status=1
+	for segment in "$modem_dir"/modem.b*; do
+		[ -f "$segment" ] || continue
+		copy_atomic "$segment" "$modem_fw_dir/$(basename "$segment")" || copy_status=1
+	done
+	for firmware in "$modem_dir"/adsp.mdt "$modem_dir"/adsp.b* "$modem_dir"/adsp*.jsn "$modem_dir"/modem*.jsn; do
+		[ -f "$firmware" ] || continue
+		copy_atomic "$firmware" "$modem_fw_dir/$(basename "$firmware")" || copy_status=1
+	done
+	if [ -f "$modem_dir/wlanmdsp.mbn" ]; then
+		copy_atomic "$modem_dir/wlanmdsp.mbn" "$wlan_fw_dir/wlanmdsp.mbn" || copy_status=1
+	fi
+	# ginkgo needs the c3j board calibration wrapped in ath10k's board-2.bin
+	# container. The BDF remains on this phone's modem partition; do not ship it.
+	if [ -f "$modem_dir/bdf_c3j.bin" ]; then
+		copy_atomic "$modem_dir/bdf_c3j.bin" "$wlan_fw_dir/bdf_c3j.bin" || copy_status=1
+		/usr/libexec/cheip/ginkgo-board2.py "$wlan_fw_dir/bdf_c3j.bin" "$wlan_fw_dir/board-2.bin.tmp" || copy_status=1
+		if [ -f "$wlan_fw_dir/board-2.bin.tmp" ]; then
+			chmod 644 "$wlan_fw_dir/board-2.bin.tmp" 2>/dev/null || true
+			mv -f "$wlan_fw_dir/board-2.bin.tmp" "$wlan_fw_dir/board-2.bin" || copy_status=1
+		fi
+	else
+		eerror "bdf_c3j.bin missing from modem firmware partition"
+		copy_status=1
+	fi
+	# On WCN3990 the modem loads the actual WLAN image from wlanmdsp.mbn.
+	# ath10k needs only this 60-byte non-BMI API descriptor; the generic
+	# firmware package's full image is the wrong interface for this device.
+	if [ -r "$wlan_stub" ]; then
+		copy_atomic "$wlan_stub" "$wlan_fw_dir/firmware-5.bin" || copy_status=1
+	else
+		eerror "WCN3990 firmware-5.bin descriptor missing"
+		copy_status=1
+	fi
+	if [ "$modem_mounted" -eq 1 ]; then
+		umount "$modem_mount" || copy_status=1
+	fi
+	rmdir "$modem_mount" 2>/dev/null || true
+	[ "$copy_status" -eq 0 ] || eerror "failed to stage modem/ADSP firmware"
+	return "$copy_status"
+}
+
+start() {
+	ebegin "Staging SM6125 modem and ADSP firmware"
+	stage_coprocessor_firmware || {
+		eend 1
+		return 1
+	}
+	for rp in /sys/class/remoteproc/remoteproc*; do
+		[ -r "$rp/name" ] || continue
+		case "$(cat "$rp/name")" in
+			*6080000.remoteproc*|*modem*|*ab00000.remoteproc*|*adsp*)
+				if [ "$(cat "$rp/state" 2>/dev/null)" != "running" ]; then
+					echo start > "$rp/state" 2>/dev/null || true
+				fi
+				;;
+		esac
+	done
+	eend 0
+}

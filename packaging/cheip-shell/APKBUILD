@@ -3,7 +3,7 @@ pkgname=cheip-shell
 # placeholder: the real version (the RELEASE file) is written here at build
 # time by the release and by scripts/pmaports-cheip.sh
 pkgver=0.0.0
-pkgrel=0
+pkgrel=1
 pkgdesc="Shell di Cheip OS: home, controlli, app di sistema, OTA"
 url="https://cheipstudio.org"
 arch="armv7 aarch64 x86 x86_64"

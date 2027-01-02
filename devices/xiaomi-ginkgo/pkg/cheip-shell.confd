@@ -1,0 +1,3 @@
+# postmarketOS creates the default phone account as `user` (UID 10000).
+# Use that account so OpenRC can launch the shell on a fresh ginkgo rootfs.
+cheip_user="user"

@@ -1,0 +1,50 @@
+# Maintainer: syazkhondoker <syazkhondoker@users.noreply.github.com>
+# Mainline Linux 7.0 kernel for Xiaomi Redmi Note 8 (SM6125 / ginkgo).
+_flavor=postmarketos-qcom-sm6125
+pkgname=linux-$_flavor
+pkgver=7.0
+pkgrel=0
+pkgdesc="Mainline kernel for Qualcomm SM6125 (Xiaomi Redmi Note 8)"
+arch="aarch64"
+_carch="arm64"
+url="https://kernel.org"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps pmb:cross-native"
+makedepends="bash bc bison clang coreutils devicepkg-dev findutils flex gmp-dev lld llvm mpc1-dev mpfr-dev openssl-dev perl postmarketos-installkernel python3 dtc pahole elfutils-dev linux-headers xz zstd"
+source="https://cdn.kernel.org/pub/linux/kernel/v${pkgver%%.*}.x/linux-$pkgver.tar.xz
+	0001-qcom-pd-mapper-sm6125.patch
+	0002-sm6125-ginkgo-audio.patch
+	0001-arm64-dts-qcom-sm6125-Add-debug-UART.patch
+	0002-arm64-dts-qcom-sm6125-xiaomi-ginkgo-Fix-boot.patch
+	0003-drm-panel-novatek-nt36672a-Add-ginkgo-Tianma.patch
+	0004-drm-msm-dpu-sm6125-INTF1-prog-fetch.patch
+	0005-arm64-dts-qcom-sm6125-ginkgo-display-wifi.patch
+	ginkgo.fragment"
+builddir="$srcdir/linux-$pkgver"
+
+prepare() {
+	default_prepare
+	make ARCH="$_carch" LLVM=1 defconfig
+	"$builddir"/scripts/kconfig/merge_config.sh -m -O "$builddir" \
+		"$builddir/.config" "$srcdir/ginkgo.fragment"
+	make ARCH="$_carch" LLVM=1 olddefconfig
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor" \
+		Image.gz dtbs
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	install -Dm644 "$builddir"/arch/arm64/boot/Image.gz \
+		"$pkgdir"/boot/vmlinuz-$_flavor
+	make dtbs_install \
+		ARCH="$_carch" LLVM=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	install -D "$builddir"/include/config/kernel.release \
+		"$pkgdir"/usr/share/kernel/$_flavor/kernel.release
+}
+
+sha512sums="SKIP"

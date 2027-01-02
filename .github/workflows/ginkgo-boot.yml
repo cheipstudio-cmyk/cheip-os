@@ -1,0 +1,124 @@
+name: Ginkgo boot image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
+  PMOS_PASSWORD: "147147"
+
+jobs:
+  shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CHEIP_ARCH: aarch64
+      CHEIP_FEATURES: device-skia
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v2-u2404
+          workspaces: shell
+          shared-key: aarch64-skia
+      - name: Build Cheip shell
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ginkgo-cheip-shell
+          path: cheip-shell-aarch64
+          retention-days: 1
+
+  boot:
+    needs: shell
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ginkgo-cheip-shell
+          path: prebuilt/
+      - name: Prepare Cheip shell source
+        run: |
+          VER="$(tr -d ' \n' < RELEASE)"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
+          chmod 755 prebuilt/cheip-shell-aarch64
+          git add -f prebuilt/cheip-shell-aarch64
+          git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "build Ginkgo boot image"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx xz-utils
+      - name: Set up pmbootstrap
+        run: |
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          python3 tools/patch_pmbootstrap.py "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          sudo modprobe loop || true
+          yes "" | pmbootstrap init || true
+          pmbootstrap config user cheip
+          pmbootstrap config hostname cheip-os
+          echo "WORK=$(pmbootstrap config work)" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+      - name: Configure signing key
+        run: |
+          mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
+          if [ -z "$CHEIP_APK_KEY" ]; then
+            openssl genrsa -out /tmp/cheip-os.rsa 2048
+            openssl rsa -in /tmp/cheip-os.rsa -pubout -out keys/cheip-os.rsa.pub
+            CHEIP_APK_KEY="$(cat /tmp/cheip-os.rsa)"
+          fi
+          printf '%s\n' "$CHEIP_APK_KEY" > "$WORK/config_abuild/cheip-os.rsa"
+          cp keys/cheip-os.rsa.pub "$WORK/config_abuild/cheip-os.rsa.pub"
+          cp keys/cheip-os.rsa.pub "$WORK/config_apk_keys/cheip-os.rsa.pub"
+          echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/cheip-os.rsa"' > "$WORK/config_abuild/abuild.conf"
+          chmod 600 "$WORK/config_abuild/cheip-os.rsa"
+          sudo chown -R 12345:12345 "$WORK/config_abuild"
+      - name: Prepare Ginkgo and Cheip packages
+        run: |
+          PMDEV="$(python3 -c 'import json; print(json.load(open("devices/xiaomi-ginkgo/device.json"))["pmos_device"])')"
+          mkdir -p "$APORTS/cheip"
+          cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
+          VER="$(tr -d ' \n' < RELEASE)"
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          cp -r devices/xiaomi-ginkgo/pkg "$APORTS/cheip/cheip-device-xiaomi-ginkgo"
+          cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          sh devices/xiaomi-ginkgo/build/prepare-aports.sh "$APORTS" "$PWD"
+          pmbootstrap config device "$PMDEV"
+          pmbootstrap config ui cheip
+          pmbootstrap checksum cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-ginkgo
+      - name: Build packages and export boot image only
+        run: |
+          pmbootstrap -j "$(nproc)" build --force --arch aarch64 \
+            linux-postmarketos-qcom-sm6125 device-xiaomi-ginkgo \
+            cheip-shell postmarketos-ui-cheip cheip-device-xiaomi-ginkgo
+          pmbootstrap -y install --zap --no-image --password "$PMOS_PASSWORD" \
+            --add cheip-device-xiaomi-ginkgo
+          EXPORT="$(mktemp -d)"
+          pmbootstrap export "$EXPORT"
+          mkdir -p out
+          cp -L "$EXPORT/boot.img" out/boot.img
+          sha256sum out/boot.img
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiaomi-ginkgo-boot
+          path: out/boot.img
+          if-no-files-found: error
+          retention-days: 7

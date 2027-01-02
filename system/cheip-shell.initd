@@ -46,6 +46,10 @@ start_pre() {
 		# what the interface kept in /root goes to the user's home, once
 		/usr/libexec/cheip/cheip-user-migrate "$cheip_user" >/dev/null 2>&1
 		uid=$(id -u "$cheip_user")
+		# The parent must be searchable by the user; OpenRC may create it
+		# root:root 0700 before this service starts.
+		install -d -o root -g root -m 755 /run/user
+		chmod 755 /run/user
 		install -d -o "$cheip_user" -m 700 "/run/user/$uid"
 		chmod 666 /dev/tty1 2>/dev/null
 	fi

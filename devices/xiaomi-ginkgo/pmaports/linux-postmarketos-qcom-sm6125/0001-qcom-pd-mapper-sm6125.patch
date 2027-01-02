@@ -1,0 +1,17 @@
+From: Cheip OS maintainers
+Subject: [PATCH] soc: qcom: pd-mapper: add SM6125 WLAN domain map
+
+SM6125 uses the same modem WLAN protection-domain mapping as SM6115. Without
+the match entry, the in-kernel PD mapper does not provide wlan/fw to the
+modem, leaving ath10k_snoc waiting indefinitely for WLFW QMI.
+
+--- a/drivers/soc/qcom/qcom_pd_mapper.c
++++ b/drivers/soc/qcom/qcom_pd_mapper.c
+@@ -588,6 +588,7 @@ static const struct of_device_id qcom_pdm_domains[] __maybe_unused = {
+ 	{ .compatible = "qcom,sdm845", .data = sdm845_domains, },
+ 	{ .compatible = "qcom,sm4250", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6115", .data = sm6115_domains, },
++	{ .compatible = "qcom,sm6125", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6350", .data = sm6350_domains, },
+ 	{ .compatible = "qcom,sm7150", .data = sm7150_domains, },
+ 	{ .compatible = "qcom,sm7225", .data = sm6350_domains, },

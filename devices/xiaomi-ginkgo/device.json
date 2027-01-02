@@ -1,0 +1,32 @@
+{
+  "name": "Xiaomi Redmi Note 8",
+  "codename": "xiaomi-ginkgo",
+  "arch": "aarch64",
+  "chip": "Snapdragon 665 (SM6125)",
+  "ram": "4 GB",
+  "pmos_device": "xiaomi-ginkgo",
+  "status": "port",
+  "maintainer": "syazkhondoker",
+  "works": [
+    "charging",
+    "microsd"
+  ],
+  "missing": [
+    "display",
+    "touch",
+    "gpu",
+    "wifi",
+    "usb",
+    "storage",
+    "battery",
+    "bluetooth",
+    "audio",
+    "sensors",
+    "modem",
+    "camera",
+    "fingerprint",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "notes": "Bring-up port for Xiaomi Redmi Note 8 (ginkgo, SM6125 / trinket, Adreno 610). Confirmed test unit has the Tianma display panel (NT36672A). Bootloader unlocked; boots Linux directly through fastboot / stock bootloader without lk2nd. The current display and Wi-Fi DTS work is under validation; do not treat those features as verified until tested on the device. Charging works, but the charging/battery indicator is inaccurate."
+}

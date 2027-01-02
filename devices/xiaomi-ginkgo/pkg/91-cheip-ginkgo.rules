@@ -1,0 +1,2 @@
+# Xiaomi Redmi Note 8: allow the video group (cheip user) to control panel bl_power.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video /sys/class/backlight/%k/bl_power", RUN+="/bin/chmod g+w /sys/class/backlight/%k/bl_power"
