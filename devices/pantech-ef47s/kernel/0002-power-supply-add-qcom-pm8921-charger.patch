@@ -50,15 +50,17 @@ new file mode 100644
 index 0000000..1111111
 --- /dev/null
 +++ b/drivers/power/supply/qcom_pm8921_charger.c
-@@ -0,0 +1,595 @@
+@@ -0,0 +1,761 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Qualcomm PM8921 SSBI Battery Charger driver
 + */
 +
 +#include <linux/bits.h>
++#include <linux/delay.h>
 +#include <linux/device.h>
 +#include <linux/iio/consumer.h>
++#include <linux/jiffies.h>
 +#include <linux/kernel.h>
 +#include <linux/module.h>
 +#include <linux/mutex.h>
@@ -66,29 +68,46 @@ index 0000000..1111111
 +#include <linux/platform_device.h>
 +#include <linux/power_supply.h>
 +#include <linux/property.h>
++#include <linux/reboot.h>
 +#include <linux/regmap.h>
 +
-+/* PM8921 SSBI charger registers */
++/* PM8921 SSBI charger and PON shutdown/reset registers */
 +#define PM8921_PBL_ACCESS2		0x005
++#define PM8921_SYS_CONFIG_2		0x007
++#define PM8921_CHG_BUCK_CLOCK_CTRL	0x014
++#define PM8921_PON_CTRL_1		0x01c
++#define PM8921_SLEEP_CTRL		0x10a
 +#define PM8921_CHG_CNTRL		0x204
 +#define PM8921_CHG_IBAT_MAX		0x205
 +#define PM8921_CHG_TEST			0x206
++#define PM8921_CHG_BUCK_CTRL_TEST3	0x209
 +#define PM8921_CHG_IBAT_SAFE		0x210
++#define PM8921_CHG_CNTRL_2		0x212
 +#define PM8921_CHG_VBAT_DET		0x213
 +#define PM8921_CHG_ITERM		0x215
 +#define PM8921_CHG_CNTRL_3		0x216
 +#define PM8921_CHG_TWDOG		0x218
++#define PM8921_CHG_TCHG_MAX		0x21b
 +#define PM8921_CHG_VDD_MAX		0x220
 +#define PM8921_CHG_VDD_SAFE		0x221
 +
 +#define PM8921_ENUM_TIMER_STOP_BIT	BIT(1)
++#define PM8921_BOOT_DONE_BIT		BIT(6)
++#define PM8921_PON_CTRL_1_PULL_UP_MASK	0xe0
++#define PM8921_PON_CTRL_1_USB_PWR_EN	BIT(4)
++#define PM8921_PON_CTRL_1_WD_EN_MASK	BIT(3)
++#define PM8921_SLEEP_CTRL_SMPL_EN_BIT	BIT(2)
 +#define PM8921_IUSB_MAX_MASK		0x1c
 +#define PM8921_IUSB_MAX_SHIFT		2
 +
 +#define PM8921_CHG_CHARGE_DIS_BIT	BIT(1)
++#define PM8921_VREF_BATT_THERM_FORCE_ON	BIT(7)
++#define PM8921_CHG_BAT_TEMP_DIS_BIT	BIT(2)
 +#define PM8921_CHG_EN_BIT		BIT(7)
 +#define PM8921_CHG_FAILED_CLEAR_MASK	(BIT(0) | BIT(1))
 +#define PM8921_CHG_WD_MASK		0x1f
++#define PM8921_CHG_TCHG_MASK		0x7f
++#define PM8921_CHG_TCHG_MAX_512MIN	0x7f
 +
 +#define PM8921_CHG_V_MIN_MV		3240
 +#define PM8921_CHG_V_STEP_MV		20
@@ -126,7 +145,7 @@ index 0000000..1111111
 +	int cap;
 +};
 +
-+static const struct pm8921_ocv_point pm8921_ocv_table[] = {
++static const struct pm8921_ocv_point pm8921_ocv_table_4200[] = {
 +	{ 4180, 100 },
 +	{ 4100,  90 },
 +	{ 4020,  80 },
@@ -137,6 +156,20 @@ index 0000000..1111111
 +	{ 3730,  30 },
 +	{ 3680,  20 },
 +	{ 3600,  10 },
++	{ 3400,   0 },
++};
++
++static const struct pm8921_ocv_point pm8921_ocv_table_4350[] = {
++	{ 4300, 100 },
++	{ 4210,  90 },
++	{ 4110,  80 },
++	{ 4010,  70 },
++	{ 3920,  60 },
++	{ 3840,  50 },
++	{ 3780,  40 },
++	{ 3740,  30 },
++	{ 3690,  20 },
++	{ 3620,  10 },
 +	{ 3400,   0 },
 +};
 +
@@ -151,11 +184,13 @@ index 0000000..1111111
 +
 +	struct power_supply *batt_psy;
 +	struct power_supply *usb_psy;
++	struct notifier_block reboot_nb;
 +
 +	u32 max_voltage_mv;
 +	u32 resume_voltage_mv;
 +	u32 max_bat_current_ma;
 +	u32 max_usb_current_ma;
++	unsigned long last_kick_jiffies;
 +};
 +
 +static int pm8921_chg_get_fsm_state(struct pm8921_chg *chg)
@@ -232,7 +267,7 @@ index 0000000..1111111
 +{
 +	u8 val;
 +
-+	ma = clamp_t(u32, ma, 325, 900);
++	ma = clamp_t(u32, ma, 325, 1500);
 +	val = (ma - PM8921_CHG_I_MIN_MA) / PM8921_CHG_I_STEP_MA;
 +	return regmap_update_bits(chg->regmap, PM8921_CHG_IBAT_MAX,
 +				  PM8921_CHG_I_MASK, val);
@@ -242,7 +277,7 @@ index 0000000..1111111
 +{
 +	int idx = 0, i;
 +
-+	ma = clamp_t(u32, ma, 100, 900);
++	ma = clamp_t(u32, ma, 100, 1500);
 +	for (i = ARRAY_SIZE(pm8921_usb_ma_table) - 1; i >= 0; i--) {
 +		if (pm8921_usb_ma_table[i] <= ma) {
 +			idx = i;
@@ -254,6 +289,54 @@ index 0000000..1111111
 +	return regmap_update_bits(chg->regmap, PM8921_PBL_ACCESS2,
 +				  PM8921_IUSB_MAX_MASK,
 +				  idx << PM8921_IUSB_MAX_SHIFT);
++}
++
++static int pm8921_chg_disable_eoc_fsm(struct pm8921_chg *chg)
++{
++	int ret;
++
++	ret = regmap_write(chg->regmap, PM8921_CHG_BUCK_CTRL_TEST3, 0xd9);
++	if (ret)
++		return ret;
++	/* Disable hardware EOC FSM which otherwise false-trips mid-charge */
++	return regmap_write(chg->regmap, PM8921_CHG_BUCK_CTRL_TEST3, 0x91);
++}
++
++static int pm8921_chg_kick_charging(struct pm8921_chg *chg)
++{
++	int ret;
++
++	mutex_lock(&chg->lock);
++	ret = pm8921_chg_disable_eoc_fsm(chg);
++	if (ret)
++		goto out;
++
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				 PM8921_CHG_FAILED_CLEAR_MASK,
++				 PM8921_CHG_FAILED_CLEAR_MASK);
++	if (ret)
++		goto out;
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				 PM8921_CHG_FAILED_CLEAR_MASK, 0);
++	if (ret)
++		goto out;
++
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL,
++				 PM8921_CHG_CHARGE_DIS_BIT, 0);
++	if (ret)
++		goto out;
++
++	/* Toggle CHG_EN to exit latched ON_CHG_HIGHI_1 and enter FAST_CHG_7 */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				 PM8921_CHG_EN_BIT, 0);
++	if (ret)
++		goto out;
++	msleep(20);
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
++				 PM8921_CHG_EN_BIT, PM8921_CHG_EN_BIT);
++out:
++	mutex_unlock(&chg->lock);
++	return ret;
 +}
 +
 +static int pm8921_chg_read_usbin_online(struct pm8921_chg *chg)
@@ -269,6 +352,7 @@ index 0000000..1111111
 +static int pm8921_chg_get_batt_status(struct pm8921_chg *chg)
 +{
 +	int fsm = pm8921_chg_get_fsm_state(chg);
++	int uv = 0, vbat_mv;
 +
 +	if (fsm < 0)
 +		return POWER_SUPPLY_STATUS_UNKNOWN;
@@ -282,7 +366,30 @@ index 0000000..1111111
 +		return POWER_SUPPLY_STATUS_CHARGING;
 +	case FSM_STATE_EOC_10:
 +	case FSM_STATE_ON_CHG_HIGHI_1:
-+		return POWER_SUPPLY_STATUS_FULL;
++		if (iio_read_channel_processed(chg->vbat_chan, &uv) == 0) {
++			vbat_mv = uv / 1000;
++			if (vbat_mv >= (int)chg->max_voltage_mv - 100)
++				return POWER_SUPPLY_STATUS_FULL;
++			if (pm8921_chg_read_usbin_online(chg) &&
++			    vbat_mv > 3000 &&
++			    vbat_mv < (int)chg->resume_voltage_mv) {
++				if (!chg->last_kick_jiffies ||
++				    time_after(jiffies,
++					       chg->last_kick_jiffies + 30 * HZ)) {
++					chg->last_kick_jiffies = jiffies;
++					pm8921_chg_kick_charging(chg);
++					fsm = pm8921_chg_get_fsm_state(chg);
++					if (fsm == FSM_STATE_FAST_CHG_7 ||
++					    fsm == FSM_STATE_TRKL_CHG_8 ||
++					    fsm == FSM_STATE_ON_CHG_AND_BAT_6)
++						return POWER_SUPPLY_STATUS_CHARGING;
++				}
++				return POWER_SUPPLY_STATUS_NOT_CHARGING;
++			}
++		}
++		return pm8921_chg_read_usbin_online(chg) ?
++			POWER_SUPPLY_STATUS_NOT_CHARGING :
++			POWER_SUPPLY_STATUS_DISCHARGING;
 +	case FSM_STATE_ON_BAT_3:
 +		return POWER_SUPPLY_STATUS_DISCHARGING;
 +	default:
@@ -292,18 +399,28 @@ index 0000000..1111111
 +	}
 +}
 +
-+static int pm8921_chg_ocv_to_cap(int mv)
++static int pm8921_chg_ocv_to_cap(struct pm8921_chg *chg, int mv)
 +{
++	const struct pm8921_ocv_point *table;
++	size_t n;
 +	int i;
 +
-+	if (mv >= pm8921_ocv_table[0].mv)
++	if (chg->max_voltage_mv >= 4300) {
++		table = pm8921_ocv_table_4350;
++		n = ARRAY_SIZE(pm8921_ocv_table_4350);
++	} else {
++		table = pm8921_ocv_table_4200;
++		n = ARRAY_SIZE(pm8921_ocv_table_4200);
++	}
++
++	if (mv >= table[0].mv)
 +		return 100;
 +
-+	for (i = 0; i < ARRAY_SIZE(pm8921_ocv_table) - 1; i++) {
-+		int hi_mv = pm8921_ocv_table[i].mv;
-+		int lo_mv = pm8921_ocv_table[i + 1].mv;
-+		int hi_cap = pm8921_ocv_table[i].cap;
-+		int lo_cap = pm8921_ocv_table[i + 1].cap;
++	for (i = 0; i < (int)n - 1; i++) {
++		int hi_mv = table[i].mv;
++		int lo_mv = table[i + 1].mv;
++		int hi_cap = table[i].cap;
++		int lo_cap = table[i + 1].cap;
 +
 +		if (mv >= lo_mv) {
 +			return lo_cap + (mv - lo_mv) * (hi_cap - lo_cap) /
@@ -440,7 +557,7 @@ index 0000000..1111111
 +		mv = uv / 1000;
 +		if (status == POWER_SUPPLY_STATUS_CHARGING)
 +			mv -= 80;
-+		val->intval = pm8921_chg_ocv_to_cap(mv);
++		val->intval = pm8921_chg_ocv_to_cap(chg, mv);
 +		return 0;
 +	case POWER_SUPPLY_PROP_TEMP:
 +		ret = iio_read_channel_processed(chg->therm_chan, &mc);
@@ -466,7 +583,7 @@ index 0000000..1111111
 +	if (psp != POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX)
 +		return -EINVAL;
 +
-+	ma = clamp_t(u32, val->intval / 1000, 325, 900);
++	ma = clamp_t(u32, val->intval / 1000, 325, 1500);
 +	chg->max_bat_current_ma = ma;
 +	return pm8921_chg_set_ibatmax(chg, ma);
 +}
@@ -490,29 +607,36 @@ index 0000000..1111111
 +static int pm8921_chg_hw_init(struct pm8921_chg *chg)
 +{
 +	int ret;
++	u32 vdd_safe_mv;
 +	u8 vdd_safe, vbat_det, ibat_safe;
 +
-+	/* Clear any latched charger failure flags and disable watchdog */
-+	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
-+				 PM8921_CHG_FAILED_CLEAR_MASK,
-+				 PM8921_CHG_FAILED_CLEAR_MASK);
++	/* Signal boot done so PM8921 exits bootloader charging restrictions */
++	ret = regmap_update_bits(chg->regmap, PM8921_SYS_CONFIG_2,
++				 PM8921_BOOT_DONE_BIT, PM8921_BOOT_DONE_BIT);
 +	if (ret)
 +		return ret;
 +
++	/* Disable watchdog and raise fast-charge safety timer to 512 min */
 +	ret = regmap_update_bits(chg->regmap, PM8921_CHG_TWDOG,
 +				 PM8921_CHG_WD_MASK, 0);
 +	if (ret)
 +		return ret;
 +
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_TCHG_MAX,
++				 PM8921_CHG_TCHG_MASK,
++				 PM8921_CHG_TCHG_MAX_512MIN);
++	if (ret)
++		return ret;
++
 +	/* Program safe hardware voltage and current ceilings */
-+	vdd_safe = (clamp_t(u32, chg->max_voltage_mv, 3400, 4350) -
-+		    PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
++	vdd_safe_mv = clamp_t(u32, chg->max_voltage_mv + 40, 3400, 4480);
++	vdd_safe = (vdd_safe_mv - PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
 +	ret = regmap_update_bits(chg->regmap, PM8921_CHG_VDD_SAFE,
 +				 PM8921_CHG_V_MASK, vdd_safe);
 +	if (ret)
 +		return ret;
 +
-+	vbat_det = (clamp_t(u32, chg->resume_voltage_mv, 3400, 4300) -
++	vbat_det = (clamp_t(u32, chg->resume_voltage_mv, 3400, 4350) -
 +		    PM8921_CHG_V_MIN_MV) / PM8921_CHG_V_STEP_MV;
 +	ret = regmap_update_bits(chg->regmap, PM8921_CHG_VBAT_DET,
 +				 PM8921_CHG_V_MASK, vbat_det);
@@ -523,7 +647,7 @@ index 0000000..1111111
 +	if (ret)
 +		return ret;
 +
-+	ibat_safe = (925 - PM8921_CHG_I_MIN_MA) / PM8921_CHG_I_STEP_MA;
++	ibat_safe = (1500 - PM8921_CHG_I_MIN_MA) / PM8921_CHG_I_STEP_MA;
 +	ret = regmap_update_bits(chg->regmap, PM8921_CHG_IBAT_SAFE,
 +				 PM8921_CHG_I_MASK, ibat_safe);
 +	if (ret)
@@ -539,7 +663,7 @@ index 0000000..1111111
 +	if (ret)
 +		return ret;
 +
-+	/* Stop USB enumeration timer and set safe USB input limit */
++	/* Stop USB enumeration timer and set USB input current limit */
 +	ret = regmap_update_bits(chg->regmap, PM8921_PBL_ACCESS2,
 +				 PM8921_ENUM_TIMER_STOP_BIT,
 +				 PM8921_ENUM_TIMER_STOP_BIT);
@@ -550,14 +674,51 @@ index 0000000..1111111
 +	if (ret)
 +		return ret;
 +
-+	/* Enable autonomous charging */
-+	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL,
-+				 PM8921_CHG_CHARGE_DIS_BIT, 0);
++	/* Enable battery temperature control and 3.2 MHz buck clock */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_2,
++				 PM8921_CHG_BAT_TEMP_DIS_BIT, 0);
 +	if (ret)
 +		return ret;
 +
-+	return regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL_3,
-+				  PM8921_CHG_EN_BIT, PM8921_CHG_EN_BIT);
++	ret = regmap_write(chg->regmap, PM8921_CHG_BUCK_CLOCK_CTRL, 0x15);
++	if (ret)
++		return ret;
++
++	/* Force battery therm VREF on */
++	ret = regmap_update_bits(chg->regmap, PM8921_CHG_CNTRL,
++				 PM8921_VREF_BATT_THERM_FORCE_ON,
++				 PM8921_VREF_BATT_THERM_FORCE_ON);
++	if (ret)
++		return ret;
++
++	/* Disable false-tripping HW EOC FSM, clear faults, and start charging */
++	return pm8921_chg_kick_charging(chg);
++}
++
++static int pm8921_chg_reboot_notify(struct notifier_block *nb,
++				    unsigned long action, void *data)
++{
++	struct pm8921_chg *chg = container_of(nb, struct pm8921_chg, reboot_nb);
++	bool is_reset = (action == SYS_RESTART);
++
++	/*
++	 * Configure PM8921 PS_HOLD action before msm-poweroff pulls PS_HOLD
++	 * low: clear WD_EN & SMPL on poweroff so the PMIC shuts down instead
++	 * of rebooting, and set them on restart. Keep PULL_UP + USB_PWR_EN set
++	 * so plugging in USB/charger can still power the device back on.
++	 */
++	regmap_update_bits(chg->regmap, PM8921_SLEEP_CTRL,
++			   PM8921_SLEEP_CTRL_SMPL_EN_BIT,
++			   is_reset ? PM8921_SLEEP_CTRL_SMPL_EN_BIT : 0);
++	regmap_update_bits(chg->regmap, PM8921_PON_CTRL_1,
++			   PM8921_PON_CTRL_1_PULL_UP_MASK |
++			   PM8921_PON_CTRL_1_USB_PWR_EN |
++			   PM8921_PON_CTRL_1_WD_EN_MASK,
++			   PM8921_PON_CTRL_1_PULL_UP_MASK |
++			   PM8921_PON_CTRL_1_USB_PWR_EN |
++			   (is_reset ? PM8921_PON_CTRL_1_WD_EN_MASK : 0));
++
++	return NOTIFY_DONE;
 +}
 +
 +static int pm8921_chg_probe(struct platform_device *pdev)
@@ -621,6 +782,11 @@ index 0000000..1111111
 +	chg->batt_psy = devm_power_supply_register(dev, &pm8921_batt_desc, &psy_cfg);
 +	if (IS_ERR(chg->batt_psy))
 +		return dev_err_probe(dev, PTR_ERR(chg->batt_psy), "register batt psy\n");
++
++	chg->reboot_nb.notifier_call = pm8921_chg_reboot_notify;
++	ret = devm_register_reboot_notifier(dev, &chg->reboot_nb);
++	if (ret)
++		dev_warn(dev, "Failed to register PM8921 reboot notifier: %d\n", ret);
 +
 +	dev_info(dev, "PM8921 charger ready (max %u mV, ibat %u mA, iusb %u mA, fsm %d)\n",
 +		 chg->max_voltage_mv, chg->max_bat_current_ma,
