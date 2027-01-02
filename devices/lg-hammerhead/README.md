@@ -1,7 +1,9 @@
 # Google Nexus 5 (`lg-hammerhead`)
 
 > **Work in progress.** Cheip OS boots to the home and the shell is drawn
-> on the GPU, but the CPU stays slow (no cpufreq) and there is no sound.
+> on the GPU. CPU frequency scaling (300–2265.6 MHz), audio (speaker playback
+> and handset microphone capture) and the 0.6.51 update work with the kernel
+> patches in `kernel/`.
 
 <p align="center">
   <img src="photos/welcome.jpg" width="24%" alt="First start on the Nexus 5">
@@ -11,8 +13,9 @@
 </p>
 
 LG D820/D821: MSM8974 (Snapdragon 800, four Krait cores up to 2.26 GHz),
-2 GB RAM, Adreno 330, 1080×1920 IPS, BCM4339 Wi-Fi. Kernel: the pmaports
-`linux-postmarketos-qcom-msm8974` (6.16), unchanged.
+2 GB RAM, Adreno 330, 1080×1920 IPS, BCM4339 Wi-Fi. Kernel: pmaports
+`linux-postmarketos-qcom-msm8974` (6.16) with the audio and cpufreq patches
+in `kernel/`.
 
 ## Install
 
@@ -32,8 +35,8 @@ USB came up, with the very same files that sometimes booted fine.
 ## What's here
 
 - [`device.json`](device.json): status, what works.
-- [`APKBUILD`](APKBUILD) + `files/`: the `cheip-device-lg-hammerhead`
-  package, installed next to `postmarketos-ui-cheip`:
+- [`pkg/`](pkg): the `cheip-device-lg-hammerhead` package, installed next
+  to `postmarketos-ui-cheip`:
   - `60-cheip-hammerhead.conf` (kernel command line):
     `module_blacklist=simpledrm`. `postmarketos-ui-cheip` puts simpledrm in
     the initramfs for the Lumia's UEFI framebuffer; loaded that early here
@@ -46,29 +49,82 @@ USB came up, with the very same files that sometimes booted fine.
     BCM4335 settings, for the same family of old Broadcom firmware.
   - `hammerhead-backlight.start`: backlight on once after the shell starts
     (its screen-on path is Lumia-specific), as on the S4.
+  - `60-hammerhead-audio.conf`: ALSA's default path for the WCD9320 card:
+    playback goes through a softvol `Master` control (the card has none,
+    and the shell's volume slider otherwise picked `ADC1`) into MultiMedia1
+    (`hw:0,0`); capture goes to MultiMedia2 (`hw:0,1`), so playback and
+    capture do not share one DSP routing session. The shell's
+    `/etc/asound.conf` still switches to Bluetooth headphones. The plug
+    also forces S16_LE/48 kHz stereo: the DSP back end is fixed to 16-bit
+    at 48 kHz, and letting GStreamer use S24_LE gave quiet, bass-heavy
+    broken audio.
+  - `Nexus5.conf`, `Nexus5-HiFi.conf`, `hammerhead-audio.start`: ALSA UCM
+    profile for the `Nexus 5` card. At boot it selects `HiFi` with
+    `Speaker` and `Mic`: SLIMbus playback/capture routing, speaker path
+    and handset microphone (`AMIC1` → `ADC1` → `DEC6` → SLIM `TX7`). The
+    UCM file also defines `Headphones`, `Earpiece` and `HeadsetMic`
+    devices, but automatic jack switching is not wired yet.
+  - `keep-msm-vram`: keeps `msm.vram=192m` in the kernel command line.
+    Cheip's `cheip-cmdline` otherwise drops it, the Adreno 330 then gets a
+    16 MB carveout, and the 0.6.51 shell loops on `get_pages: -28` / Skia
+    `swap failed (out of memory)`.
   - `cheip-device-lg-hammerhead.post-install`: sets the Cheip boot logo at
     install time and skips the first-boot reboot of `cheip-bootfix`.
+  - `10-fsck-root.sh`: initramfs `/hooks-extra` hook that runs `e2fsck -p`
+    (falling back to `-fy`) on the ext4 root before mounting it, so a power
+    loss repairs the journal/orphans automatically on the next boot.
+- [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` support:
+  - `0001-ASoC-add-WCD9320-codec-and-MSM8974-sound-card.patch` adds the
+    WCD9320 (Taiko) codec, the MSM8974 QDSP6 machine driver, the hammerhead
+    audio device tree nodes, SLIMbus/APR/remoteproc fixes and the capture
+    fixes.
+  - `0002-n5-cpufreq.patch` adds the hammerhead Krait cpufreq driver
+    (`n5-cpufreq`, from the `lmsql/nexus5-msm8974-mainline-kernel` work):
+    it reads the qfprom speed/PVS fuses, drives the HFPLLs, the L2/APCS SAW
+    gang rail (VDD_APC) and VDDCX/VDD_MEM corners, and exposes
+    300–2265.6 MHz to schedutil. Starts enabled on speed-bin-1/PVS-1 units
+    (this phone), disabled otherwise (`n5_cpufreq.enable=0` keeps it off).
+  - `config-additions` enables the audio, APR, SLIMbus, PMIC clock-divider
+    and `ARM_N5_CPUFREQ` options.
+- [`build.sh`](build.sh) and [`build/prepare-aports.sh`](build/prepare-aports.sh):
+  apply `kernel/` to pmaports' kernel package and build it with
+  `pkg/` (`sh devices/lg-hammerhead/build.sh`).
 
 ## Status
 
-Tested on a D821 (12/2026), Cheip OS 0.6.34.
+Tested on a D821 (12/2026), Cheip OS 0.6.51.
 
-Works: display (72 Hz), touch, GPU (freedreno, Skia GL), Wi-Fi,
-Bluetooth, battery and charging, USB networking and SSH, power and volume
-keys, sensors (light, proximity, accelerometer, gyroscope, compass,
-barometer).
+Works: display (72 Hz), touch, GPU (freedreno, Skia GL), CPU frequency
+scaling (300–2265.6 MHz, schedutil), Wi-Fi, Bluetooth, audio (speaker
+playback and handset microphone capture), battery and charging, USB
+networking and SSH, power and volume keys, sensors (light, proximity,
+accelerometer, gyroscope, compass, barometer), Android apps through
+Cheip Bridge (armv7 engine; F-Droid and AntennaPod 3.13 open and play,
+with the Bridge media-session/AudioTrack fixes in PR #640).
 
 Missing:
 
-- **cpufreq.** The kernel has no Krait frequency scaling for MSM8974:
-  `KRAITCC` and `ARM_QCOM_CPUFREQ_NVMEM` are off, the device tree has no
-  CPU OPP table and mainline has no driver for the Krait core voltage
-  regulators. The cores stay at the bootloader clock and animations are
-  slow. The msm8974-mainline work stopped at 4.18.
-- **Audio**: no sound card in the mainline kernel for this phone.
-- **Android apps**: Waydroid hung while installing Aurora Store. The
-  kernel has binder (`binder`, `hwbinder`, `vndbinder`); not investigated.
+- **Headset jack auto-switching**: the UCM profile has `Headphones`,
+  `Earpiece` and `HeadsetMic` devices, but nothing switches to them on
+  jack insertion yet (the boot default is `Speaker` + `Mic`).
+- **Android apps limitations**: 32-bit ARM apps only (no Play services);
+  AntennaPod playback/pause-resume and online search need the Cheip Bridge
+  fixes in PR #640.
 - Modem, camera, suspend.
+
+Audio: tested on the phone with the kernel from `kernel/` (6.16.12).
+`aplay -D default` plays 44.1/48 kHz stereo and `arecord -D default`
+records 48 kHz mono / 44.1 kHz stereo from the handset mic; both can run
+at once. `alsaucm -c "Nexus 5" list _verbs` shows `HiFi`. The boot script
+waits for the card (the ADSP takes a few seconds) before applying the UCM
+profile and creating the softvol `Master`; the shell's Media volume
+slider then controls playback level.
+
+CPU frequency: `n5-cpufreq` starts during boot on this unit (fuses: speed
+bin 1, PVS bin 1) and exposes 300–2265.6 MHz; schedutil is set by the Cheip
+shell. A 4-core stress test reached 2265.6 MHz at 68 °C with no errors.
+The L2 cache stays at 729.6 MHz unless `n5_cpufreq.l2=1` is set (the
+driver's opt-in); VDD_MEM is scaled with the CPU corners.
 
 Shell notes for the owner (outside this folder):
 

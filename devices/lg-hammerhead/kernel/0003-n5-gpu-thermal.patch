@@ -1,0 +1,103 @@
+--- a/arch/arm/boot/dts/qcom/qcom-msm8974-lge-nexus5-hammerhead.dts
++++ b/arch/arm/boot/dts/qcom/qcom-msm8974-lge-nexus5-hammerhead.dts
+@@ -8,6 +8,7 @@
+ #include <dt-bindings/soc/qcom,apr.h>
+ #include <dt-bindings/sound/qcom,q6afe.h>
+ #include <dt-bindings/sound/qcom,q6asm.h>
++#include <dt-bindings/thermal/thermal.h>
+ 
+ / {
+ 	model = "LG Nexus 5";
+@@ -962,3 +963,33 @@
+ 		clock-names = "axi";
+ 	};
+ };
++
++/* CPU thermal throttling: on the existing 75 C passive trips, cool the shared CPU rail */
++&cpu0 {
++	#cooling-cells = <2>;
++};
++
++/ {
++	thermal-zones {
++		cpu0-thermal {
++			cooling-maps {
++				map0 { trip = <&cpu_alert0>; cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>; };
++			};
++		};
++		cpu1-thermal {
++			cooling-maps {
++				map0 { trip = <&cpu_alert1>; cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>; };
++			};
++		};
++		cpu2-thermal {
++			cooling-maps {
++				map0 { trip = <&cpu_alert2>; cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>; };
++			};
++		};
++		cpu3-thermal {
++			cooling-maps {
++				map0 { trip = <&cpu_alert3>; cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>; };
++			};
++		};
++	};
++};
+--- a/drivers/clk/qcom/clk-smd-rpm.c
++++ b/drivers/clk/qcom/clk-smd-rpm.c
+@@ -346,8 +346,12 @@
+ 
+ 	guard(mutex)(&rpm_smd_clk_lock);
+ 
+-	if (!r->enabled)
++	if (!r->enabled) {
++		/* n5_gfx3d: keep it for the prepare, else the GPU always starts at INT_MAX = full speed */
++		if (r->rpm_res_type == QCOM_SMD_RPM_MEM_CLK && r->rpm_clk_id == 1)
++			r->rate = rate;
+ 		return 0;
++	}
+ 
+ 	to_active_sleep(r, rate, &this_rate, &this_sleep_rate);
+ 
+--- a/drivers/gpu/drm/msm/msm_gpu.c
++++ b/drivers/gpu/drm/msm/msm_gpu.c
+@@ -672,7 +672,7 @@
+ 	/* Calculate the clock frequency from the number of CP cycles */
+ 	if (elapsed) {
+ 		clock = cycles * 1000;
+-		do_div(clock, elapsed);
++		clock = div64_u64(clock, elapsed);
+ 	}
+ 
+ 	submit->queue->ctx->elapsed_ns += elapsed;
+@@ -964,6 +964,7 @@
+ 	}
+ 
+ 	msm_gem_object_set_name(gpu->memptrs_bo, "memptrs");
++	memset(memptrs, 0, sizeof(struct msm_rbmemptrs) * nr_rings);
+ 
+ 	if (nr_rings > ARRAY_SIZE(gpu->rb)) {
+ 		DRM_DEV_INFO_ONCE(drm->dev, "Only creating %zu ringbuffers\n",
+--- a/drivers/gpu/drm/msm/msm_gem_shrinker.c
++++ b/drivers/gpu/drm/msm/msm_gem_shrinker.c
+@@ -46,6 +46,10 @@
+ static bool
+ purge(struct drm_gem_object *obj)
+ {
++	/* VRAM carveout buffers have no shmem backing to give back: */
++	if (to_msm_bo(obj)->vram_node)
++		return false;
++
+ 	if (!is_purgeable(to_msm_bo(obj)))
+ 		return false;
+ 
+@@ -60,6 +64,10 @@
+ static bool
+ evict(struct drm_gem_object *obj)
+ {
++	/* VRAM carveout buffers have no shmem backing to give back: */
++	if (to_msm_bo(obj)->vram_node)
++		return false;
++
+ 	if (is_unevictable(to_msm_bo(obj)))
+ 		return false;
+ 
