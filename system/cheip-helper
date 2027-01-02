@@ -718,6 +718,15 @@ case "${1:-}" in
 		rm -f /var/lib/cheip/ds-testing /var/lib/cheip/ds-booted /var/lib/cheip/oc-gpu-testing /var/lib/cheip/oc-gpu-booted
 		;;
 	i2cscan)
+		# Devices whose I2C controller cannot take stray probes ship
+		# /usr/libexec/cheip/no-i2cscan (one NACK wedges the MT6893 I2C
+		# controller on the OnePlus Nord 2, taking the alert slider,
+		# haptics and speaker amps down with it).
+		if [ -e /usr/libexec/cheip/no-i2cscan ]; then
+			echo "skipped: I2C probing disabled on this device" > /var/log/cheip-i2c.txt
+			cat /var/log/cheip-i2c.txt
+			exit 0
+		fi
 		# read only: which addresses answer on every I2C bus (finding the
 		# light sensor); kept for the phone report
 		python3 - > /var/log/cheip-i2c.txt 2>&1 <<'PY' || true
