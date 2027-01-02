@@ -1,0 +1,144 @@
+# Mesa with the PowerVR GE8320 drivers (aarch64)
+# Source: https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320
+# Branch: ge8320-performance (native Gallium powervr + Imagination Vulkan + Zink)
+pkgname=mesa-pvr-ge8320
+pkgver=27.0.0_git135
+_commit=4461946b58a9eb1bad604b4ad364848d5ba7d57f
+pkgrel=1
+pkgdesc="Mesa 3D graphics library with PowerVR GE8320 (PowerVR Gallium + Imagination Vulkan + Zink, Wayland/X11)"
+url="https://github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320"
+arch="aarch64"
+license="MIT AND SGI-B-2.0 AND BSL-1.0"
+depends="
+	elfutils-libelf
+	eudev-libs
+	expat
+	libdisplay-info
+	libdrm
+	libgcc
+	libx11
+	libxcb
+	libxext
+	libxxf86vm
+	libxshmfence
+	llvm23-libs
+	spirv-tools
+	libstdc++
+	vulkan-loader
+	wayland-libs-client
+	wayland-libs-server
+	zlib
+	zstd-libs
+	"
+makedepends="
+	bison
+	clang-dev
+	elfutils-dev
+	eudev-dev
+	expat-dev
+	flex
+	glslang-dev
+	libclc-dev
+	libdisplay-info-dev
+	libdrm-dev
+	libx11-dev
+	libxcb-dev
+	libxext-dev
+	libxfixes-dev
+	libxrandr-dev
+	libxshmfence-dev
+	libxxf86vm-dev
+	llvm-dev
+	meson
+	ninja
+	py3-mako
+	py3-packaging
+	py3-yaml
+	python3
+	spirv-llvm-translator-dev
+	spirv-tools-dev
+	vulkan-loader-dev
+	wayland-dev
+	wayland-protocols
+	xorgproto
+	zlib-dev
+	zstd-dev
+	"
+provides="
+	mesa=$pkgver-r$pkgrel
+	mesa-dri-gallium=$pkgver-r$pkgrel
+	mesa-egl=$pkgver-r$pkgrel
+	mesa-gbm=$pkgver-r$pkgrel
+	mesa-gl=$pkgver-r$pkgrel
+	mesa-gles=$pkgver-r$pkgrel
+	mesa-vulkan-imagination=$pkgver-r$pkgrel
+	mesa-vulkan-powervr=$pkgver-r$pkgrel
+	"
+replaces="
+	mesa
+	mesa-dri-gallium
+	mesa-egl
+	mesa-gbm
+	mesa-gl
+	mesa-gles
+	mesa-vulkan-imagination
+	mesa-vulkan-powervr
+	"
+provider_priority=999
+subpackages="$pkgname-dev"
+options="!check"
+source="$pkgname-$_commit.tar.gz::https://codeload.github.com/Linux-Mainline-on-MT6765/mesa-pvr-ge8320/tar.gz/$_commit"
+builddir="$srcdir/$pkgname-$_commit"
+
+build() {
+	cd "$builddir"
+
+	if [ -n "${MESON_CROSS_FILE:-}" ]; then
+		set -- --cross-file "$MESON_CROSS_FILE" \
+			-Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled
+		unset PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH
+	else
+		if [ "${PMB_CROSS:-}" = crossdirect ]; then
+			export CC=clang CXX=clang++
+		fi
+		set -- -Dllvm=enabled -Dshared-llvm=enabled
+	fi
+
+	rm -rf "$srcdir/build"
+	meson setup "$srcdir/build" \
+		"$@" \
+		--prefix=/usr \
+		--sysconfdir=/etc \
+		--mandir=/usr/share/man \
+		--localstatedir=/var \
+		-Dvulkan-drivers=imagination \
+		-Dgallium-drivers=powervr,zink \
+		-Dplatforms=wayland,x11 \
+		-Degl=enabled \
+		-Dgbm=enabled \
+		-Dgles1=enabled \
+		-Dgles2=enabled \
+		-Dopengl=true \
+		-Dglvnd=disabled \
+		-Dglx=dri \
+		-Dvalgrind=disabled \
+		-Dlibunwind=disabled \
+		-Dbuild-tests=false \
+		-Dbuildtype=release \
+		-Doptimization=2 \
+		-Db_ndebug=true \
+		-Dc_args=-mcpu=cortex-a53 \
+		-Dcpp_args=-mcpu=cortex-a53
+
+	ninja -C "$srcdir/build"
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C "$srcdir/build"
+	if [ -d "$pkgdir/usr/lib/pkgconfig" ]; then
+		sed -i 's/^\(Version: .*\)-devel$/\1/' "$pkgdir"/usr/lib/pkgconfig/*.pc
+	fi
+}
+sha512sums="
+dfa17b47966be3ffb8b4805e7e372f57a7115c5b939164e932b83729886fc805b412dade365a2ed876e1b7aae3076af9312ebbabcdc740e96c6846f3241f604c  mesa-pvr-ge8320-4461946b58a9eb1bad604b4ad364848d5ba7d57f.tar.gz
+"

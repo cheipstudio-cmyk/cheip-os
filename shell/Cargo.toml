@@ -45,6 +45,8 @@ device = [
 ]
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
+# Telefono con FemtoVG su wgpu (Vulkan diretto, senza Zink)
+device-wgpu = ["device", "slint/renderer-femtovg-wgpu", "dep:i-slint-renderer-femtovg", "i-slint-renderer-femtovg/unstable-wgpu-30", "i-slint-core/unstable-wgpu-30"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
 native = ["dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte", "dep:roxmltree"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
@@ -72,6 +74,7 @@ url = "2"
 percent-encoding = "2"
 # Solo per gli screenshot headless: il backend del telefono abilita già i decoder
 i-slint-core = { version = "=1.19.1", features = ["image-decoders"], optional = true }
+i-slint-renderer-femtovg = { version = "=1.19.1", default-features = false, optional = true }
 # Cheip OS patch (vendor/): turn the screen at runtime for auto-rotate
 i-slint-backend-linuxkms = { version = "=1.19.1", default-features = false, optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
@@ -117,5 +120,6 @@ panic = "unwind"
 # Cheip OS: linuxkms with double-buffered dumb buffers (partial redraws on the phone)
 [patch.crates-io]
 i-slint-backend-linuxkms = { path = "vendor/i-slint-backend-linuxkms-1.19.1" }
+i-slint-renderer-femtovg = { path = "vendor/i-slint-renderer-femtovg-1.19.1" }
 i-slint-renderer-skia = { path = "vendor/i-slint-renderer-skia-1.19.1" }
 smithay = { path = "vendor/smithay-0.7.0" }

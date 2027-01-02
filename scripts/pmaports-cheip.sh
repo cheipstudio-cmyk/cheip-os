@@ -16,14 +16,14 @@ A=${1:-$(pmbootstrap config aports 2>/dev/null | tail -n 1)}
 VER=$(tr -d ' \n' < RELEASE)
 D="$A/cheip"
 mkdir -p "$D"
-rm -rf "$D/cheip-shell" "$D/postmarketos-ui-cheip" "$D/cheip-app-calculator"
-cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip packaging/cheip-app-calculator "$D/"
+rm -rf "$D/cheip-shell" "$D/postmarketos-ui-cheip" "$D/cheip-app-calculator" "$D/mesa-pvr-ge8320"
+cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip packaging/cheip-app-calculator packaging/mesa-pvr-ge8320 "$D/"
 sed -i "s/^pkgver=.*/pkgver=$VER/" "$D/cheip-shell/APKBUILD" "$D/postmarketos-ui-cheip/APKBUILD"
 sed -i "s/^_osver=.*/_osver=$VER/" "$D/cheip-app-calculator/APKBUILD"
 git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$D/cheip-shell/cheip-os-$VER.tar.gz" HEAD
 cp "$D/cheip-shell/cheip-os-$VER.tar.gz" "$D/cheip-app-calculator/"
 cp keys/cheip-os.rsa.pub "$D/postmarketos-ui-cheip/"
-pmbootstrap checksum cheip-shell postmarketos-ui-cheip cheip-app-calculator
+pmbootstrap checksum cheip-shell postmarketos-ui-cheip cheip-app-calculator mesa-pvr-ge8320
 pmbootstrap config ui cheip
 echo "Cheip OS $VER is in $D, and the UI is set to cheip."
 echo "These packages are built and signed by you: such an image is for testing,"
