@@ -3,7 +3,7 @@
 pkgname=device-oneplus-dumpling
 pkgdesc="OnePlus 5T"
 pkgver=10
-pkgrel=0
+pkgrel=1
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -12,6 +12,8 @@ depends="
 	linux-postmarketos-qcom-msm8998
 	mkbootimg
 	postmarketos-base
+	sns-reg
+	sns-reg-openrc
 	soc-qcom-msm8998
 "
 makedepends="devicepkg-dev"

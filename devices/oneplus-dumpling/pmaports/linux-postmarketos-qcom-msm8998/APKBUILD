@@ -3,7 +3,7 @@
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.1.0
-pkgrel=1
+pkgrel=14
 _commit="b9550ca03daff5fd7664d10a045bd4ab073f81d4"
 pkgdesc="Mainline 6.1 kernel fork for MSM8998 devices"
 arch="aarch64"
@@ -31,6 +31,27 @@ source="
 	$_config
 	0001-pinctrl-aw9523-fix-remove-signature.patch
 	0002-drm-msm-a5xx-use-single-ring.patch
+	0003-arm64-dts-msm8998-oneplus-dumpling-use-bq27541-gauge.patch
+	0004-arm64-dts-msm8998-oneplus-cpu-capacity-without-cpufreq.patch
+	0005-arm64-dts-msm8998-oneplus-gpu-fixed-342mhz.patch
+	0006-leds-flash-pmi8998-torch.patch
+	0007-wifi-ath10k-fix-skb-leak-on-incomplete-msdu.patch
+	0008-wifi-ath10k-trigger-hardware-recovery-upon-rx-failures.patch
+	0009-wifi-ath10k-make-in-order-rx-amsdu-buffers-persistent.patch
+	0010-arm64-dts-msm8998-oneplus-headphone-wcd9335.patch
+	0011-regmap-irq-use-num-config-regs.patch
+	0012-regmap-irq-fix-config-buffer-out-of-bounds.patch
+	0013-iio-qrtr-bus-and-qcom-smgr.patch
+	0014-drm-msm-a5xx-reset-the-GPU-when-resuming-it.patch
+	0015-drm-msm-always-recover-the-gpu.patch
+	0016-wifi-ath10k-no-txbf-write-on-disconnect.patch
+	0017-net-ipa-gsi-wrr-weight-non-command-channels.patch
+	0018-net-ipa-v3.1-system-header-table.patch
+	0019-clk-qcom-gcc-msm8998-use-retention-for-usb-gdsc.patch
+	0020-ASoC-qcom-msm8998-use-the-WCD9335-SLIMbus-port-count.patch
+	0021-ASoC-codecs-wcd9335-reject-too-many-slots-in-set_cha.patch
+	0022-ASoC-codecs-wcd9335-detect-a-headphone-plugged-in-at.patch
+	0023-drm-panel-s6e3fc1-switch-the-panel-off-while-the-DSI.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -50,7 +71,11 @@ prepare() {
 		--enable CONFIG_NVMEM_QCOM_QFPROM \
 		--enable CONFIG_RD_ZSTD \
 		--enable CONFIG_USB_CONFIGFS_ACM \
-		--enable CONFIG_USB_CONFIGFS_NCM
+		--enable CONFIG_USB_CONFIGFS_NCM \
+		--enable CONFIG_IIO_BUFFER \
+		--enable CONFIG_IIO_KFIFO_BUF \
+		--module CONFIG_IIO_QCOM_SMGR \
+		--enable CONFIG_SUSPEND
 	make ARCH="$_carch" olddefconfig
 }
 

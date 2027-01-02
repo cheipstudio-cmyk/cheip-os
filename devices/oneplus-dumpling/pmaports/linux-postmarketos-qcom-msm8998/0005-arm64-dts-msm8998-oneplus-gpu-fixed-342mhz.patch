@@ -1,0 +1,45 @@
+Subject: [PATCH] arm64: dts: msm8998-oneplus: run the GPU at a fixed 342 MHz
+
+257 -> 342 MHz (+33%) with no voltage change. Source: OnePlusOSS
+android_kernel_oneplus_msm8998, oneplus/QC8998_Q_10.0, msm8998-v2.dtsi:
+gfx_vreg corner 3 (342 MHz) ceiling 772000 uV, MX level SVS, mem-acc setting 1
+(the same as 257 MHz; it changes from 414 MHz up).
+
+--- a/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
+@@ -674,6 +674,11 @@
+ 
+ &adreno_gpu {
+ 	status = "okay";
++	/*
++	 * The OnePlus kernel wants VDDMX at SVS for 180-414 MHz; the a5xx
++	 * driver casts no vote of its own, so set a default one.
++	 */
++	required-opps = <&rpmpd_opp_svs>;
+ 
+ 	zap-shader {
+ 		memory-region = <&zap_shader_region>; // gpu_mem?
+@@ -681,10 +686,10 @@
+ 	};
+ 
+ 	/*
+-	 * We are lacking support for the GPU regulator. Hence, disable higher
+-	 * frequencies for now to prevent the platform from hanging on high
+-	 * graphics loads. Perhaps the pm8005_s1 voltage below could be
+-	 * adjusted but I'd rather not touch it.
++	 * GPU CPR is not supported, so VDD_GFX (pm8005_s1) stays at 988 mV.
++	 * The OnePlus kernel's ceiling for 342 MHz is 772 mV, so this rail
++	 * voltage is enough and is not changed here. A single OPP is kept on
++	 * purpose: the GPU PLL is never reprogrammed while rendering.
+ 	 */
+ 	opp-table {
+ 		/delete-node/ opp-710000097;
+@@ -692,7 +697,7 @@
+ 		/delete-node/ opp-596000097;
+ 		/delete-node/ opp-515000097;
+ 		/delete-node/ opp-414000000;
+-		/delete-node/ opp-342000000;
++		/delete-node/ opp-257000000;
+ 	};
+ };
+ 

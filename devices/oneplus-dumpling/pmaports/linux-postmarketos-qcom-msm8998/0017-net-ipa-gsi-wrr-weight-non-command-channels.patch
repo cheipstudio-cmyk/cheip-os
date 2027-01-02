@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 18:13:00 +0800
+Subject: [PATCH] net: ipa: don't starve non-command GSI channels with a WRR
+ weight of 0
+
+gsi_channel_program() writes WRR_WEIGHT only for the AP command channel
+and leaves it at 0 for every other channel. On IPA v3.1 (MSM8998) a
+weight of 0 gives the channel no share of the GSI weighted round-robin
+scheduler: the modem TX channel moves one TRE and is never scheduled
+again.
+
+The stall is silent. There are no TX completions, so BQL inflight only
+grows; once it passes the limit the queue is stopped, ipa_start_xmit()
+is no longer called, and the driver logs nothing. The IPA netdev has no
+ndo_tx_timeout, so the TX watchdog does not warn either.
+
+Seen on OnePlus 5T: after connecting, rmnet_ipa0 sent 3 packets (256
+bytes), 84 bytes completed, BQL inflight stayed at 172 with limit 84,
+the GSI interrupt count stopped, and no packet was received.
+
+The Qualcomm driver (ipa_v3/ipa_dp.c) uses the maximum weight for
+APPS_CMD_PROD and 1 for every other channel. Do the same.
+
+Tested on OnePlus 5T (kernel 6.1, IPA v3.1) with a temporary module:
+inflight returns to 0 after every transmit, the GSI interrupt count
+rises with traffic and ping replies arrive. With the next patch (and a
+test-only mapping at IOVA 0), 100 pings of 1028 bytes: the modem bearer
+counted all 102800 bytes sent, and every byte it received reached
+Linux.
+
+This change alone exposes a second fault (IOVA 0x38 read on the first
+reply, then a modem crash), fixed by the next patch. Apply both.
+
+Same change as the Pixel 2 XL patch by Giuseppe Maggio
+<jertlok@proton.me> in porthole-dev/pmaports (0057-net-ipa-don-t-
+starve-non-command-channels-with-a-WRR.patch), adapted to 6.1. The
+LG V30 tree (ansioss/linux-lg-joan, same SoC) also uses 1.
+---
+ drivers/net/ipa/gsi.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/net/ipa/gsi.c b/drivers/net/ipa/gsi.c
+index bea2da1..da0b4d6 100644
+--- a/drivers/net/ipa/gsi.c
++++ b/drivers/net/ipa/gsi.c
+@@ -787,6 +787,8 @@ static void gsi_channel_program(struct gsi_channel *channel, bool doorbell)
+ 	/* Command channel gets low weighted round-robin priority */
+ 	if (channel->command)
+ 		wrr_weight = field_max(WRR_WEIGHT_FMASK);
++	else
++		wrr_weight = 1;		/* never 0: 0 starves the channel */
+ 	val = u32_encode_bits(wrr_weight, WRR_WEIGHT_FMASK);
+ 
+ 	/* Max prefetch is 1 segment (do not set MAX_PREFETCH_FMASK) */

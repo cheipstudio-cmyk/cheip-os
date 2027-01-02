@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sets the Bluetooth address once hci0 has settled. The kernel keeps hci0 up
+# for 2 s after setup; an address set in that window leaves the controller
+# hidden from bluetoothd ("No default controller available"). In the window
+# hciconfig says "DOWN RUNNING", afterwards just "DOWN".
+i=0
+while [ "$i" -lt 10 ]; do
+	if yes | btmgmt info 2>/dev/null | grep -q '^hci0' &&
+		hciconfig hci0 2>/dev/null | grep -Eq '^[[:space:]]*DOWN[[:space:]]*$'; then
+		break
+	fi
+	i=$((i + 1))
+	sleep 1
+done
+exec /usr/bin/bootmac --bluetooth

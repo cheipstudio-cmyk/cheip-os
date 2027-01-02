@@ -9,6 +9,8 @@ REPO="$2"
 SRC="$REPO/devices/oneplus-dumpling/pmaports"
 
 for pkg in \
+	pd-mapper \
+	sns-reg \
 	linux-postmarketos-qcom-msm8998 \
 	soc-qcom-msm8998 \
 	firmware-oneplus-msm8998 \
@@ -17,3 +19,11 @@ do
 	rm -rf "$PMA/device/archived/$pkg" "$PMA/device/testing/$pkg"
 	cp -r "$SRC/$pkg" "$PMA/device/testing/$pkg"
 done
+
+# The UI package offers only systemd to pmbootstrap, which then ignores
+# "service_manager openrc". This phone runs OpenRC (docs/adr/0003): say so in
+# the copy used for the build.
+UI="$PMA/cheip/postmarketos-ui-cheip/APKBUILD"
+if [ -f "$UI" ]; then
+	sed -i '/^options=/s/ *pmb:[a-z]*-systemd//g' "$UI"
+fi

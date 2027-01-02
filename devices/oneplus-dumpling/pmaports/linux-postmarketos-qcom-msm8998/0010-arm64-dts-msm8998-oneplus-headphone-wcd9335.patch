@@ -1,0 +1,228 @@
+Subject: [PATCH] arm64: dts: qcom: msm8998-oneplus: enable the headphone jack (WCD9335)
+
+Sound card with the WCD9335 codec on SLIMbus, after the Sony Yoshino device
+tree in this kernel. The codec reset (GPIO 64), interrupt (GPIO 54) and clock
+pin (pm8998 GPIO 13, func2) match the stock OnePlus 5T device tree.
+
+The stock hph-en0/hph-en1 pins (GPIO 67/68) are left out on purpose: the
+OnePlus kernel only raises them while its "HiFi Function" control is on, and
+the LineageOS mixer paths of the 5T never turn that on. They idle low.
+
+The TFA9891 speaker amplifier and its I2C bus stay disabled.
+UNTESTED on a phone.
+
+---
+--- a/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
+@@ -11,6 +11,8 @@
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/leds/common.h>
+ #include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
++#include <dt-bindings/sound/qcom,q6afe.h>
++#include <dt-bindings/sound/qcom,q6asm.h>
+ #include "msm8998.dtsi"
+ #include "pm8005.dtsi"
+ #include "pm8998.dtsi"
+@@ -150,6 +152,16 @@
+ 		};
+ 	};
+ 
++	/* not inside clocks {}: the kernel makes no device for a node in there */
++	div1_mclk: divclk1 {
++		compatible = "gpio-gate-clock";
++		pinctrl-0 = <&audio_mclk_pin>;
++		pinctrl-names = "default";
++		clocks = <&rpmcc RPM_SMD_DIV_CLK1>;
++		#clock-cells = <0>;
++		enable-gpios = <&pm8998_gpio 13 GPIO_ACTIVE_HIGH>;
++	};
++
+ 	blp637: battery {
+ 		compatible = "simple-battery";
+ 
+@@ -401,7 +413,19 @@
+ 	};
+ };
+ 
++&lpass_q6_smmu {
++	qcom,bypass-cbndx = /bits/ 8 <11>;
++	qcom,reset-nodisable-cbs = /bits/ 8 <12>;
++	status = "okay";
++};
++
+ &pm8998_gpio {
++	audio_mclk_pin: audio-mclk-pin-active-state {
++		pins = "gpio13";
++		function = "func2";
++		power-source = <0>;
++	};
++
+ 	vol_keys_default: vol-keys-state {
+ 		pins = "gpio5", "gpio6";
+ 		function = "normal";
+@@ -443,6 +467,20 @@
+ 	status = "okay";
+ };
+ 
++&q6asmdai {
++	dai@0 {
++		reg = <0>;
++	};
++
++	dai@1 {
++		reg = <1>;
++	};
++
++	dai@2 {
++		reg = <2>;
++	};
++};
++
+ &qusb2phy {
+ 	status = "okay";
+ 
+@@ -767,9 +805,127 @@
+ 	//regulator-max-microvolt = <1100000>;
+ };
+ 
++&slimbam {
++	status = "okay";
++};
++
++&slim {
++	status = "okay";
++};
++
++&slim_ngd {
++	tasha_ifd: tas-ifd {
++		compatible = "slim217,1a0";
++		reg = <0 0>;
++	};
++
++	wcd9335: codec@1 {
++		compatible = "slim217,1a0";
++		reg = <1 0>;
++
++		clock-names = "mclk", "slimbus";
++		clocks = <&div1_mclk>, <&rpmcc RPM_SMD_LN_BB_CLK1>;
++		#clock-cells = <0>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cdc_reset_n &wcd_int_n>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <54 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-names = "intr1";
++		interrupt-controller;
++		#interrupt-cells = <1>;
++
++		reset-gpios = <&tlmm 64 GPIO_ACTIVE_HIGH>;
++		slim-ifc-dev = <&tasha_ifd>;
++
++		vdd-buck-supply = <&vreg_s4a_1p8>;
++		vdd-buck-sido-supply = <&vreg_s4a_1p8>;
++		vdd-tx-supply = <&vreg_s4a_1p8>;
++		vdd-rx-supply = <&vreg_s4a_1p8>;
++		vdd-io-supply = <&vreg_s4a_1p8>;
++
++		#sound-dai-cells = <1>;
++	};
++};
++
++/* Headphone jack only. The TFA9891 speaker amplifier stays disabled. */
++&sound {
++	compatible = "qcom,msm8998-sndcard";
++	model = "OnePlus 5";
++	audio-routing = "RX_BIAS", "MCLK",
++			"AMIC2", "MIC BIAS2",
++			"MM_DL1", "MultiMedia1 Playback",
++			"MM_DL2", "MultiMedia2 Playback",
++			"MultiMedia3 Capture", "MM_UL3";
++
++	mm1-dai-link {
++		link-name = "MultiMedia1";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
++		};
++	};
++
++	mm2-dai-link {
++		link-name = "MultiMedia2";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
++		};
++	};
++
++	mm3-dai-link {
++		link-name = "MultiMedia3";
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA3>;
++		};
++	};
++
++	slim-dai-link {
++		link-name = "SLIM Playback";
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_RX>;
++		};
++		platform {
++			sound-dai = <&q6routing>;
++		};
++		codec {
++			sound-dai = <&wcd9335 0>;
++		};
++	};
++
++	slimcap-dai-link {
++		link-name = "SLIM Capture";
++		cpu {
++			sound-dai = <&q6afedai SLIMBUS_0_TX>;
++		};
++		platform {
++			sound-dai = <&q6routing>;
++		};
++		codec {
++			sound-dai = <&wcd9335 1>;
++		};
++	};
++};
++
+ &tlmm {
+ 	gpio-reserved-ranges = <0 4>, <81 4>;
+ 
++	wcd_int_n: wcd-int-n {
++		pins = "gpio54";
++		function = "gpio";
++		bias-pull-down;
++		drive-strength = <2>;
++		input-enable;
++	};
++
++	cdc_reset_n: cdc-reset-n {
++		pins = "gpio64";
++		function = "gpio";
++		bias-pull-down;
++		drive-strength = <16>;
++		output-high;
++	};
++
+ 	disp_en_default: disp-en {
+ 		pins = "gpio62";
+ 		function = "gpio";
+--- a/arch/arm64/boot/dts/qcom/msm8998-oneplus-dumpling.dts
++++ b/arch/arm64/boot/dts/qcom/msm8998-oneplus-dumpling.dts
+@@ -39,3 +39,14 @@
+ 		compatible = "ti,bq27541";
+ 	};
+ };
++
++/* The sound card name selects the ALSA UCM profile */
++&sound {
++	model = "OnePlus 5T";
++};
++
++/* Both headphone jack switches are normally open (stock: mbhc-*-swh = 1) */
++&wcd9335 {
++	qcom,hphl-jack-type-normally-open;
++	qcom,gnd-jack-type-normally-open;
++};

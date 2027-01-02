@@ -9,13 +9,14 @@
     "display",
     "touch",
     "usb",
-    "gpu"
+    "gpu",
+    "wifi",
+    "battery",
+    "bluetooth",
+    "flashlight",
+    "sensors"
   ],
   "missing": [
-    "battery",
-    "wifi",
-    "sensors",
-    "bluetooth",
     "audio",
     "modem",
     "camera",

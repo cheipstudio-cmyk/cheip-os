@@ -1,0 +1,52 @@
+Subject: [PATCH] arm64: dts: msm8998-oneplus: describe real CPU capacity without cpufreq
+
+The scheduler is told that Gold is 1.5x faster than Silver, but without
+cpufreq Gold is fixed at 300 MHz and Silver at about 1555 MHz. Drop this
+patch when CPR3 and qcom-cpufreq-hw are enabled.
+
+--- a/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8998-oneplus-common.dtsi
+@@ -218,6 +218,43 @@
+ 	status = "okay";
+ };
+ 
++/*
++ * Only for kernels built without CPR3 and qcom-cpufreq-hw: Silver then stays
++ * at about 1555 MHz and Gold at 300 MHz, so Gold is the slow cluster.
++ * 1536 * 300 / 1555 = 296. Drop this when CPU frequency scaling is enabled.
++ */
++&CPU0 {
++	capacity-dmips-mhz = <1024>;
++};
++
++&CPU1 {
++	capacity-dmips-mhz = <1024>;
++};
++
++&CPU2 {
++	capacity-dmips-mhz = <1024>;
++};
++
++&CPU3 {
++	capacity-dmips-mhz = <1024>;
++};
++
++&CPU4 {
++	capacity-dmips-mhz = <296>;
++};
++
++&CPU5 {
++	capacity-dmips-mhz = <296>;
++};
++
++&CPU6 {
++	capacity-dmips-mhz = <296>;
++};
++
++&CPU7 {
++	capacity-dmips-mhz = <296>;
++};
++
+ &blsp1_i2c5 {
+ 	status = "okay";
+ 

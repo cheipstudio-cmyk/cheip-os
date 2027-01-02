@@ -1,0 +1,89 @@
+From: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
+Subject: [PATCH 20/22] ASoC: qcom: msm8998: use the WCD9335 SLIMbus port
+ counts
+
+msm8998.c was forked from an older sdm845.c and sized its SLIMbus
+channel tables with 14 RX and 17 TX entries. msm8998_dai_init() passes
+ARRAY_SIZE() of both tables to snd_soc_dai_set_channel_map() on the
+WCD9335 codec DAI, but the codec only has 13 RX ports (WCD9335_RX_MAX)
+and 16 TX ports (WCD9335_TX_MAX), and wcd9335_set_channel_map() copies
+rx_num/tx_num entries without a bounds check.
+
+The RX overrun writes rx_chs[13], which is tx_chs[0], and is then
+overwritten by the TX loop. The TX overrun writes tx_chs[16], which
+lies past the array, over the fields that follow it in struct
+wcd9335_codec on arm64:
+
+  tx_chs[16].ch_num      -> num_rx_port (set to 0)
+  tx_chs[16].list.next   -> jack (points into wcd9335_codec)
+  tx_chs[16].list.prev   -> hphl/gnd_jack_type_normally_open,
+                            mbhc_btn_enabled, mbhc_btn0_released
+
+snd_soc_component_set_jack() right after repairs wcd->jack, but
+mbhc_btn0_released is left non-zero, so the first plug after boot is
+reported as SND_JACK_HEADSET even when no button event was seen, and
+an MBHC interrupt between the two calls would dereference a bogus jack
+pointer.
+
+Use 13 RX and 16 TX slots, as upstream sdm845.c does since
+commit 4800fe6ea102 ("ASoC: qcom: sdm845: Fix array out of range on rx slim channels").
+The 17th TX initializer was 0 anyway, and RX channel 157 has no port
+on WCD9335.
+
+stream_prepared[] and sruntime[] are indexed by the AFE port id
+(cpu_dai->id), not by a SLIMbus port, and were also sized with
+SLIM_MAX_RX_PORTS. Size them with AFE_PORT_MAX, as upstream did for
+sdm845 in
+commit 1c668e1c0a0f ("ASoC: qcom: sdm845: Fix array out of bounds access").
+On the OnePlus 5/5T only SLIMBUS_0_RX/TX (ids 2 and 3) use them today,
+but QUATERNARY_TDM_RX_0 (id 72) for the speaker amplifiers would read
+far past the end.
+---
+ sound/soc/qcom/msm8998.c | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/sound/soc/qcom/msm8998.c b/sound/soc/qcom/msm8998.c
+index e40bade35..0a87a8bb3 100644
+--- a/sound/soc/qcom/msm8998.c
++++ b/sound/soc/qcom/msm8998.c
+@@ -30,17 +30,17 @@
+ #define RIGHT_SPK_TDM_TX_MASK	0xC0
+ #define SPK_TDM_RX_MASK		0x03
+ #define NUM_TDM_SLOTS		8
+-#define SLIM_MAX_TX_PORTS	17
+-#define SLIM_MAX_RX_PORTS	14
++#define SLIM_MAX_TX_PORTS	16
++#define SLIM_MAX_RX_PORTS	13
+ #define WCD934X_DEFAULT_MCLK_RATE 9600000
+ 
+ struct msm8998_snd_data {
+ 	struct snd_soc_jack jack;
+ 	bool jack_setup;
+-	bool stream_prepared[SLIM_MAX_RX_PORTS];
++	bool stream_prepared[AFE_PORT_MAX];
+ 	struct snd_soc_card *card;
+ 	uint32_t quat_tdm_clk_count;
+-	struct sdw_stream_runtime *sruntime[SLIM_MAX_RX_PORTS];
++	struct sdw_stream_runtime *sruntime[AFE_PORT_MAX];
+ };
+ 
+ static unsigned int tdm_slot_offset[8] = {0, 4, 8, 12, 16, 20, 24, 28};
+@@ -203,13 +203,13 @@ static int msm8998_dai_init(struct snd_soc_pcm_runtime *rtd)
+ 	struct snd_jack *jack;
+ 	/*
+ 	 * Codec SLIMBUS configuration
+-	 * RX1, RX2, RX3, RX4, RX5, RX6, RX7, RX8, RX9, RX10, RX11, RX12, RX13, RX14
++	 * RX1, RX2, RX3, RX4, RX5, RX6, RX7, RX8, RX9, RX10, RX11, RX12, RX13
+ 	 * TX1, TX2, TX3, TX4, TX5, TX6, TX7, TX8, TX9, TX10, TX11, TX12, TX13, TX14,
+ 	 * TX15, TX16
+ 	 */
+ 	unsigned int rx_ch[SLIM_MAX_RX_PORTS] = {144, 145, 146, 147, 148, 149,
+ 						 150, 151, 152, 153, 154, 155,
+-						 156, 157 };
++						 156 };
+ 	unsigned int tx_ch[SLIM_MAX_TX_PORTS] = {128, 129, 130, 131, 132, 133,
+ 						 134, 135, 136, 137, 138, 139,
+ 						 140, 141, 142, 143};
+-- 
+2.53.0
+

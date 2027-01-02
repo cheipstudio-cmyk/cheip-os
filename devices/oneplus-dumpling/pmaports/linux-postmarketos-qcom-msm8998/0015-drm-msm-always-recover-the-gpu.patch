@@ -1,0 +1,54 @@
+Subject: [PATCH] drm/msm: always recover the gpu
+
+Backport to 6.1 of two mainline commits:
+  01a0d6cd7032e9993feea19fadb03ef9d5b488f2 "drm/msm: always recover the gpu"
+  b303e1d52811de7d1bcf793560754d4df68d4a1c "drm/msm: Recover HW before retire
+  hung submit"
+
+recover_worker() first advances the fence of the hung ring. With only one
+submit outstanding, msm_gpu_active() is then false and the GPU is never reset,
+so the next submit hangs as well. Always recover it, before the hung submit's
+buffers are released.
+
+--- a/drivers/gpu/drm/msm/msm_gpu.c
++++ b/drivers/gpu/drm/msm/msm_gpu.c
+@@ -419,25 +419,23 @@
+ 		msm_update_fence(ring->fctx, fence);
+ 	}
+ 
+-	if (msm_gpu_active(gpu)) {
+-		/* retire completed submits, plus the one that hung: */
+-		retire_submits(gpu);
++	gpu->funcs->recover(gpu);
+ 
+-		gpu->funcs->recover(gpu);
++	/* retire completed submits, plus the one that hung: */
++	retire_submits(gpu);
+ 
+-		/*
+-		 * Replay all remaining submits starting with highest priority
+-		 * ring
+-		 */
+-		for (i = 0; i < gpu->nr_rings; i++) {
+-			struct msm_ringbuffer *ring = gpu->rb[i];
+-			unsigned long flags;
++	/*
++	 * Replay all remaining submits starting with highest priority
++	 * ring
++	 */
++	for (i = 0; i < gpu->nr_rings; i++) {
++		struct msm_ringbuffer *ring = gpu->rb[i];
++		unsigned long flags;
+ 
+-			spin_lock_irqsave(&ring->submit_lock, flags);
+-			list_for_each_entry(submit, &ring->submits, node)
+-				gpu->funcs->submit(gpu, submit);
+-			spin_unlock_irqrestore(&ring->submit_lock, flags);
+-		}
++		spin_lock_irqsave(&ring->submit_lock, flags);
++		list_for_each_entry(submit, &ring->submits, node)
++			gpu->funcs->submit(gpu, submit);
++		spin_unlock_irqrestore(&ring->submit_lock, flags);
+ 	}
+ 
+ 	pm_runtime_put(&gpu->pdev->dev);

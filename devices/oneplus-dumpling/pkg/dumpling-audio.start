@@ -1,0 +1,15 @@
+#!/bin/sh
+# OnePlus 5T: route the sound card to the headphones (UCM), once per boot.
+# There is no sound server on Cheip OS to do it. The card only appears after
+# pd-mapper has started the audio services, so wait in the background.
+(
+	n=0
+	until grep -q "OnePlus 5T" /proc/asound/cards 2>/dev/null; do
+		n=$((n + 1))
+		[ "$n" -ge 60 ] && { echo "no sound card after 2 minutes"; exit 0; }
+		sleep 2
+	done
+	alsaucm -c "OnePlus 5T" set _boot ""
+	alsaucm -c "OnePlus 5T" set _verb HiFi set _enadev Headphones
+) > /var/log/cheip-dumpling-audio.txt 2>&1 &
+exit 0

@@ -1,0 +1,29 @@
+Subject: [PATCH] arm64: dts: qcom: msm8998-oneplus-dumpling: use bq27541 fuel gauge
+
+The gauge at 0x55 was bound as ti,bq27411, so the driver used the bq27421
+register map and reported 0 V, 0 % and -273.1 C. Raw reads on a OnePlus 5T
+decode correctly with the bq27541 map: 27.5 C (0x06), 4291 mV (0x08),
+99 % (0x2c), 2143 mAh full (0x12), 3210 mAh design (0x3c).
+
+The bq27411 binding also makes the driver send bq27421 config commands to
+the chip at probe; the bq27541 entry has no data memory table, so it does not.
+
+Override only dumpling; OnePlus 5 is left alone. DeviceType was not queried.
+
+---
+--- a/arch/arm64/boot/dts/qcom/msm8998-oneplus-dumpling.dts	2027-01-01 12:18:24.806917766 +0800
++++ b/arch/arm64/boot/dts/qcom/msm8998-oneplus-dumpling.dts	2027-01-01 12:18:24.810228491 +0800
+@@ -29,3 +29,13 @@
+ &panel {
+ 	compatible = "samsung,s6e3fc1";
+ };
++
++/*
++ * This battery pack carries a bq27541-type gauge, not the bq27411 assumed in
++ * the common file. The gauge is in the pack, so other units may differ.
++ */
++&blsp2_i2c1 {
++	fuel-gauge@55 {
++		compatible = "ti,bq27541";
++	};
++};

@@ -1,0 +1,440 @@
+diff --git a/SConstruct b/SConstruct
+index a292882..ed95679 100644
+--- a/SConstruct
++++ b/SConstruct
+@@ -13,7 +13,7 @@ map = env.Library(
+ )
+ 
+ env.Program(
+-	source = ["main.c", "qmi/sns_reg.c", map],
++	source = ["main.c", "raw.c", "qmi/sns_reg.c", map],
+ 	target = "sns-reg",
+ 	LIBS = ["qrtr"]
+ )
+diff --git a/main.c b/main.c
+index c34e6f1..1e88a60 100644
+--- a/main.c
++++ b/main.c
+@@ -19,6 +19,7 @@
+ #include <unistd.h>
+ 
+ #include "map.h"
++#include "raw.h"
+ #include "qmi/sns_reg.h"
+ 
+ #define LINE_SIZE	0x100
+@@ -64,6 +65,7 @@ int handle_group_request(int sock, struct qrtr_packet *packet, unsigned long *re
+ 	size_t index = 0;
+ 	size_t size = 0;
+ 	struct key key;
++	unsigned char *data = NULL;
+ 	struct qrtr_packet out_packet;
+ 	int ret;
+ 
+@@ -80,13 +82,20 @@ int handle_group_request(int sock, struct qrtr_packet *packet, unsigned long *re
+ 		return ret;
+ 	}
+ 
+-	group = group_by_id(request.id);
++	if (raw_registry_loaded())
++		data = raw_group(request.id, &size);
++	else
++		group = group_by_id(request.id);
+ 
+-	printf("Requested group %04d%s\n", request.id, !group ? " unmapped!" : "");
++	printf("Requested group %04d%s\n", request.id, !group && !data ? " unmapped!" : "");
+ 
+ 	response.id = request.id;
+ 
+-	if (!group) {
++	if (data) {
++		response.result = QMI_RESULT_SUCCESS_V01;
++		memcpy(response.data, data, size);
++		response.data_len = size;
++	} else if (!group) {
+ 		response.result = QMI_RESULT_FAILURE_V01;
+ 	} else {
+ 		response.result = QMI_RESULT_SUCCESS_V01;
+@@ -129,11 +138,65 @@ out:
+ 	return ret;
+ }
+ 
++/*
++ * SSC stores calibration and state this way and expects an answer. The data
++ * is kept in memory only: the registry file is never changed.
++ */
++int handle_group_write_request(int sock, struct qrtr_packet *packet)
++{
++	unsigned char buffer[0x100];
++	struct sns_reg_group_write_req request = { };
++	struct sns_reg_group_write_resp response = { };
++	struct qrtr_packet out_packet = {
++		.data = buffer,
++		.data_len = sizeof(buffer),
++	};
++	unsigned char *data = NULL;
++	unsigned int txn_id;
++	size_t size = 0;
++	bool ok;
++	int ret;
++
++	ret = qmi_decode_message(&request, &txn_id, packet, QMI_REQUEST,
++				 SNS_REG_GROUP_WRITE_MSG_ID,
++				 sns_reg_group_write_req_ei);
++	if (ret < 0) {
++		fprintf(stderr, "Failed to decode write request: %d\n", ret);
++		return ret;
++	}
++
++	if (raw_registry_loaded())
++		data = raw_group(request.id, &size);
++
++	ok = data && size == request.data_len;
++	if (ok)
++		memcpy(data, request.data, size);
++
++	printf("Write group %04d, %u bytes: %s\n", request.id, request.data_len,
++	       ok ? "ok (memory only)" : "refused");
++
++	response.result = ok ? QMI_RESULT_SUCCESS_V01 : QMI_RESULT_FAILURE_V01;
++
++	ret = qmi_encode_message(&out_packet, QMI_RESPONSE,
++				 SNS_REG_GROUP_WRITE_MSG_ID, txn_id, &response,
++				 sns_reg_group_write_resp_ei);
++	if (ret < 0) {
++		fprintf(stderr, "Failed to encode write response: %d\n", ret);
++		return ret;
++	}
++
++	ret = qrtr_sendto(sock, packet->node, packet->port, out_packet.data, out_packet.data_len);
++	if (ret)
++		fprintf(stderr, "Failed to send write response: %d\n", ret);
++
++	return ret;
++}
++
+ int main(int argc, const char **argv)
+ {
+ 	int fd;
+ 	struct stat stat;
+-	unsigned long *registry;
++	unsigned long *registry = NULL;
+ 	int sock;
+ 	int pollfds;
+ 	struct sockaddr_qrtr sq;
+@@ -141,9 +204,19 @@ int main(int argc, const char **argv)
+ 	struct qrtr_packet packet;
+ 	struct qmi_header *header;
+ 	struct sns_reg_group_req request;
++	size_t i;
+ 	int ret;
+ 
+-	fd = open("/etc/sns-reg.d/registry.conf", O_RDONLY);
++	setvbuf(stdout, NULL, _IOLBF, 0);
++
++	/* sns-reg --raw FILE: serve a binary sns.reg */
++	if (argc == 3 && !strcmp(argv[1], "--raw")) {
++		if (!raw_registry_load(argv[2]))
++			return 1;
++		goto serve;
++	}
++
++	fd = open(argc > 1 ? argv[1] : "/etc/sns-reg.d/registry.conf", O_RDONLY);
+ 	if (fd < 0) {
+ 		fprintf(stderr, "Failed to open registry: %s\n", strerror(errno));
+ 		return 1;
+@@ -155,6 +228,7 @@ int main(int argc, const char **argv)
+ 		return 1;
+ 	}
+ 
++serve:
+ 	sock = socket(AF_QIPCRTR, SOCK_DGRAM, 0);
+ 	if (sock < 0) {
+ 		fprintf(stderr, "Failed to create QRTR socket: %s\n", strerror(errno));
+@@ -198,6 +272,16 @@ int main(int argc, const char **argv)
+ 
+ 		if (header->msg_id == SNS_REG_GROUP_MSG_ID)
+ 			handle_group_request(sock, &packet, registry);
++		else if (header->type == QMI_REQUEST &&
++			 header->msg_id == SNS_REG_GROUP_WRITE_MSG_ID)
++			handle_group_write_request(sock, &packet);
++		else {
++			printf("Unhandled message type %u id 0x%04x from node %u:",
++			       header->type, header->msg_id, packet.node);
++			for (i = 0; i < packet.data_len && i < sizeof(buffer); i++)
++				printf(" %02x", buffer[i]);
++			printf("\n");
++		}
+ 	}
+ 
+ 	return 0;
+diff --git a/qmi/sns_reg.c b/qmi/sns_reg.c
+index db801c8..423b977 100644
+--- a/qmi/sns_reg.c
++++ b/qmi/sns_reg.c
+@@ -55,3 +55,47 @@ struct qmi_elem_info sns_reg_group_resp_ei[] = {
+ 		.data_type = QMI_EOTI,
+ 	},
+ };
++
++struct qmi_elem_info sns_reg_group_write_req_ei[] = {
++	{
++		.data_type  = QMI_UNSIGNED_2_BYTE,
++		.elem_len   = 1,
++		.elem_size  = sizeof(unsigned short),
++		.array_type = NO_ARRAY,
++		.tlv_type   = 0x01,
++		.offset     = offsetof(struct sns_reg_group_write_req, id),
++	},
++	{
++		.data_type  = QMI_DATA_LEN,
++		.elem_len   = 1,
++		.elem_size  = sizeof(unsigned short),
++		.array_type = NO_ARRAY,
++		.tlv_type   = 0x02,
++		.offset     = offsetof(struct sns_reg_group_write_req, data_len),
++	},
++	{
++		.data_type  = QMI_UNSIGNED_1_BYTE,
++		.elem_len   = SNS_REG_GROUP_DATA_MAX_LEN,
++		.elem_size  = sizeof(unsigned char),
++		.array_type = VAR_LEN_ARRAY,
++		.tlv_type   = 0x02,
++		.offset     = offsetof(struct sns_reg_group_write_req, data),
++	},
++	{
++		.data_type = QMI_EOTI,
++	},
++};
++
++struct qmi_elem_info sns_reg_group_write_resp_ei[] = {
++	{
++		.data_type  = QMI_UNSIGNED_2_BYTE,
++		.elem_len   = 1,
++		.elem_size  = sizeof(unsigned short),
++		.array_type = NO_ARRAY,
++		.tlv_type   = 0x02,
++		.offset     = offsetof(struct sns_reg_group_write_resp, result),
++	},
++	{
++		.data_type = QMI_EOTI,
++	},
++};
+diff --git a/qmi/sns_reg.h b/qmi/sns_reg.h
+index 2c7926f..c307c6a 100644
+--- a/qmi/sns_reg.h
++++ b/qmi/sns_reg.h
+@@ -9,6 +9,7 @@
+ #define SNS_REG_QMI_INS_ID		0
+ 
+ #define SNS_REG_GROUP_MSG_ID		0x4
++#define SNS_REG_GROUP_WRITE_MSG_ID	0x5
+ #define SNS_REG_GROUP_DATA_MAX_LEN	0x100
+ 
+ struct sns_reg_group_req {
+@@ -22,5 +23,18 @@ struct sns_reg_group_resp {
+ 	unsigned char data[SNS_REG_GROUP_DATA_MAX_LEN];
+ };
+ 
++struct sns_reg_group_write_req {
++	unsigned short id;
++	/* The decoder stores array lengths as 32 bits */
++	unsigned int data_len;
++	unsigned char data[SNS_REG_GROUP_DATA_MAX_LEN];
++};
++
++struct sns_reg_group_write_resp {
++	unsigned short result;
++};
++
++extern struct qmi_elem_info sns_reg_group_write_req_ei[];
++extern struct qmi_elem_info sns_reg_group_write_resp_ei[];
+ extern struct qmi_elem_info sns_reg_group_req_ei[];
+ extern struct qmi_elem_info sns_reg_group_resp_ei[];
+diff --git a/raw.c b/raw.c
+new file mode 100644
+index 0000000..1e3169d
+--- /dev/null
++++ b/raw.c
+@@ -0,0 +1,163 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++/*
++ * Binary sensor registry (sns.reg), served as it is.
++ *
++ * Group offsets and sizes are those of the MSM8998 sensor daemon of the
++ * OnePlus 5/5T (Android 10); the last group ends at 25468, the size of
++ * the phone's sns.reg.
++ */
++
++#include <errno.h>
++#include <stdio.h>
++#include <string.h>
++
++#include "raw.h"
++
++#define RAW_MAX	0x8000
++
++static const struct {
++	unsigned short id;
++	unsigned short offset;
++	unsigned short size;
++} raw_groups[] = {
++	{ 0, 0x0000, 0x018 },
++	{ 10, 0x0800, 0x018 },
++	{ 20, 0x3000, 0x07e },
++	{ 50, 0x0900, 0x005 },
++	{ 1000, 0x0a00, 0x003 },
++	{ 1001, 0x0b00, 0x003 },
++	{ 1010, 0x0c00, 0x003 },
++	{ 1020, 0x0d00, 0x003 },
++	{ 1030, 0x4100, 0x018 },
++	{ 1040, 0x0100, 0x080 },
++	{ 1050, 0x3200, 0x100 },
++	{ 1080, 0x3600, 0x080 },
++	{ 1081, 0x3700, 0x080 },
++	{ 1090, 0x3300, 0x100 },
++	{ 1091, 0x3400, 0x100 },
++	{ 1110, 0x3800, 0x003 },
++	{ 1120, 0x3d00, 0x018 },
++	{ 1130, 0x3e00, 0x018 },
++	{ 1140, 0x4000, 0x018 },
++	{ 2000, 0x0200, 0x010 },
++	{ 2001, 0x0300, 0x00c },
++	{ 2002, 0x0400, 0x018 },
++	{ 2050, 0x1100, 0x00c },
++	{ 2500, 0x0500, 0x015 },
++	{ 2600, 0x0600, 0x0ea },
++	{ 2610, 0x0700, 0x018 },
++	{ 2620, 0x0e00, 0x024 },
++	{ 2630, 0x0f00, 0x018 },
++	{ 2640, 0x1000, 0x00a },
++	{ 2650, 0x1200, 0x0ac },
++	{ 2660, 0x1400, 0x005 },
++	{ 2670, 0x1500, 0x010 },
++	{ 2680, 0x1600, 0x00d },
++	{ 2690, 0x1700, 0x100 },
++	{ 2691, 0x2600, 0x100 },
++	{ 2692, 0x1800, 0x100 },
++	{ 2693, 0x1900, 0x100 },
++	{ 2694, 0x1a00, 0x100 },
++	{ 2695, 0x1b00, 0x100 },
++	{ 2696, 0x1c00, 0x100 },
++	{ 2697, 0x2f00, 0x100 },
++	{ 2698, 0x2700, 0x100 },
++	{ 2699, 0x2d00, 0x100 },
++	{ 2700, 0x1d00, 0x0e0 },
++	{ 2701, 0x1e00, 0x0e0 },
++	{ 2800, 0x1f00, 0x022 },
++	{ 2900, 0x2000, 0x004 },
++	{ 2910, 0x2100, 0x004 },
++	{ 2920, 0x2200, 0x004 },
++	{ 2930, 0x2300, 0x004 },
++	{ 2940, 0x2400, 0x024 },
++	{ 2950, 0x2500, 0x008 },
++	{ 2960, 0x2800, 0x004 },
++	{ 2970, 0x2900, 0x08f },
++	{ 2971, 0x2b00, 0x016 },
++	{ 2980, 0x2a00, 0x07e },
++	{ 2990, 0x2c00, 0x020 },
++	{ 3000, 0x2e00, 0x100 },
++	{ 3010, 0x3100, 0x100 },
++	{ 3020, 0x3500, 0x100 },
++	{ 3040, 0x3a00, 0x014 },
++	{ 3050, 0x3900, 0x100 },
++	{ 3060, 0x3b00, 0x100 },
++	{ 3070, 0x3c00, 0x00c },
++	{ 3080, 0x3f00, 0x05a },
++	{ 3090, 0x6000, 0x014 },
++	{ 3300, 0x4200, 0x00e },
++	{ 3301, 0x4300, 0x00e },
++	{ 3302, 0x4400, 0x00e },
++	{ 3303, 0x4500, 0x00e },
++	{ 3304, 0x4600, 0x00e },
++	{ 3305, 0x4700, 0x00e },
++	{ 3306, 0x4800, 0x00e },
++	{ 3307, 0x4900, 0x00e },
++	{ 3308, 0x4a00, 0x00e },
++	{ 3309, 0x4b00, 0x00e },
++	{ 3310, 0x4c00, 0x00e },
++	{ 3311, 0x4d00, 0x00e },
++	{ 3312, 0x4e00, 0x00e },
++	{ 3313, 0x4f00, 0x00e },
++	{ 3314, 0x5000, 0x00e },
++	{ 3315, 0x5100, 0x00e },
++	{ 3316, 0x5200, 0x00e },
++	{ 3317, 0x5300, 0x00e },
++	{ 3318, 0x5400, 0x00e },
++	{ 3319, 0x5500, 0x00e },
++	{ 3320, 0x5600, 0x00e },
++	{ 3321, 0x5700, 0x00e },
++	{ 3322, 0x5800, 0x00e },
++	{ 3323, 0x5900, 0x00e },
++	{ 3324, 0x5a00, 0x00e },
++	{ 3325, 0x5b00, 0x00e },
++	{ 3326, 0x5c00, 0x00e },
++	{ 3327, 0x5d00, 0x00e },
++	{ 3328, 0x5e00, 0x00e },
++	{ 3329, 0x5f00, 0x00e },
++	{ 3330, 0x6200, 0x0e9 },
++	{ 3331, 0x6300, 0x07c },
++	{ 3400, 0x6100, 0x01c },
++};
++
++static unsigned char raw[RAW_MAX];
++static size_t raw_len;
++
++bool raw_registry_load(const char *path)
++{
++	FILE *file = fopen(path, "rb");
++
++	if (!file) {
++		fprintf(stderr, "Failed to open %s: %s\n", path, strerror(errno));
++		return false;
++	}
++
++	raw_len = fread(raw, 1, sizeof(raw), file);
++	fclose(file);
++
++	printf("Loaded %zu bytes from %s\n", raw_len, path);
++
++	return raw_len > 0;
++}
++
++bool raw_registry_loaded(void)
++{
++	return raw_len > 0;
++}
++
++unsigned char *raw_group(unsigned short id, size_t *size)
++{
++	size_t i;
++
++	for (i = 0; i < sizeof(raw_groups) / sizeof(raw_groups[0]); i++) {
++		if (raw_groups[i].id != id)
++			continue;
++		if ((size_t)raw_groups[i].offset + raw_groups[i].size > raw_len)
++			return NULL;
++		*size = raw_groups[i].size;
++		return raw + raw_groups[i].offset;
++	}
++
++	return NULL;
++}
+diff --git a/raw.h b/raw.h
+new file mode 100644
+index 0000000..3bb70af
+--- /dev/null
++++ b/raw.h
+@@ -0,0 +1,12 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++
++#pragma once
++
++#include <stdbool.h>
++#include <stddef.h>
++
++bool raw_registry_load(const char *path);
++bool raw_registry_loaded(void);
++
++/* Points into the registry; NULL if the group is unknown */
++unsigned char *raw_group(unsigned short id, size_t *size);

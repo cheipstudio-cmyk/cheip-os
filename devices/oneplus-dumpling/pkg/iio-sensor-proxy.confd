@@ -1,0 +1,5 @@
+# The sensors appear a few seconds after sns-reg starts, and iio-sensor-proxy
+# quits when it finds none: try again for about a minute.
+rc_after="sns-reg"
+respawn_delay=3
+respawn_max=20
