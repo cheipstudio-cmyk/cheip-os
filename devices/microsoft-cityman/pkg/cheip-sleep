@@ -33,26 +33,8 @@ calling() { timeout 5 mmcli -m any --voice-list-calls 2>/dev/null | grep /Call/ 
 
 [ ! -e /var/lib/cheip/no-sleep ] || no "switched off (/var/lib/cheip/no-sleep)"
 
-frozen() { [ "$(lxc-info -P /var/lib/waydroid/lxc -n waydroid -sH 2>/dev/null)" = FROZEN ]; }
-# The count of wake-up events, once none is being handled. Android's timers
-# are such events: one that runs out while Android is frozen is never handled,
-# and the phone stayed awake for hours. Android runs for a moment then
+# The count of wake-up events, once none is being handled.
 events() {
-	timeout 2 cat /sys/power/wakeup_count 2>/dev/null && return 0
-	command -v lxc-info >/dev/null || return 1
-	for try in 1 2 3; do
-		[ -e /run/cheip-screen-off ] && frozen || break
-		lxc-unfreeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1
-		# until its timers are handled, and a little for those they start
-		timeout 5 cat /sys/power/wakeup_count >/dev/null 2>&1
-		sleep "$try"
-		# (somebody took the phone: the shell wants Android running)
-		[ -e /run/cheip-screen-off ] || break
-		# (it fails now and then, and works the second time)
-		lxc-freeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1
-		frozen || { sleep 0.5; lxc-freeze -P /var/lib/waydroid/lxc -n waydroid >/dev/null 2>&1; }
-		timeout 1 cat /sys/power/wakeup_count 2>/dev/null && return 0
-	done
 	timeout 3 cat /sys/power/wakeup_count 2>/dev/null
 }
 
