@@ -1,0 +1,32 @@
+{
+  "name": "Samsung Galaxy A50 (SM-A505F)",
+  "codename": "samsung-a50",
+  "arch": "aarch64",
+  "pmos_device": "samsung-a50",
+  "status": "port",
+  "maintainer": "ibralyam",
+  "works": [
+    "display",
+    "touch"
+  ],
+  "missing": [
+    "gpu",
+    "wifi",
+    "audio",
+    "bluetooth",
+    "charging",
+    "battery",
+    "usb",
+    "power-key",
+    "volume-keys",
+    "rotation",
+    "sensors",
+    "camera",
+    "vibration",
+    "modem",
+    "gps",
+    "suspend"
+  ],
+  "install": "emmc",
+  "notes": "Exynos 9610, 6 GB RAM (4 GB on some units), Mali-G72 MP3, 1080x2340 Super AMOLED (EA8076, command mode). NOT a mainline port: the kernel is the downstream Samsung/Mint 4.14.194 (no DRM/KMS), so the stock shell backends cannot run. Boot chain: s-boot -> stage0 -> EDK2 -> Linux, all inside the boot partition (repo ibralyam/A50-UEFI). Display: the shell is built with the extra `a50` feature (shell-overlay/), a Slint software renderer that draws into an ION buffer shown through the Samsung DECON window flip; touch is single-finger evdev. Wi-Fi (Samsung SLSI mx140) works at the OS level with the vendor firmware from /vendor, but it is not wired into the shell yet, so it is listed as missing. The shell binary needs glibc 2.39 or newer. Experimental: a base for others, not an official-quality port."
+}
