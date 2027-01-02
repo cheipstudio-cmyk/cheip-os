@@ -1,0 +1,16 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -265,6 +265,13 @@
+ 
+ 	mt6765_camsv_larb_bypass(cam_dev);
+ 
++	/* Clocks must run before the TG is configured, as in the working
++	 * MT6765 handset driver. */
++	mt6765_camsv_write(cam_dev, MT6765_CAMSV_CLK_EN,
++			   MT6765_CAMSV_CLK_EN_TG_DP |
++			   MT6765_CAMSV_CLK_EN_PAK_DP |
++			   MT6765_CAMSV_CLK_EN_DMA_DP);
++
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_TG_SEN_MODE, tg_sen_mode);
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_TG_SEN_GRAB_PXL,
+ 			   (w * fmtinfo->w_factor) << 16U);

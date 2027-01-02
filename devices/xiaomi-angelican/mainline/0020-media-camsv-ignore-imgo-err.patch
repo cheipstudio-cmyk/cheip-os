@@ -1,0 +1,17 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -112,8 +112,14 @@
+ #define MT6765_CAMSV_IRQ_ERR \
+ 	(MT6765_CAMSV_IRQ_TG_ERR | MT6765_CAMSV_IRQ_TG_GBERR | \
+-	 MT6765_CAMSV_IRQ_IMGO_ERR | MT6765_CAMSV_IRQ_IMGO_OVERR)
++	 MT6765_CAMSV_IRQ_IMGO_OVERR)
+ 
++/*
++ * The MT6765 IMGO_ERR bit (16) fires as soon as the TG is armed, before
++ * any line is written, and stays asserted through streams whose frames
++ * complete normally (measured on MT6765 handsets; MT8183 has the same
++ * bit). It is left masked out of the error interrupts.
++ */
+ #define MT6765_CAMSV_IRQ_MASK \
+ 	(MT6765_CAMSV_IRQ_SOF | MT6765_CAMSV_IRQ_HW_PASS1_DON | \
+ 	 MT6765_CAMSV_IRQ_SW_PASS1_DON | MT6765_CAMSV_IRQ_ERR)

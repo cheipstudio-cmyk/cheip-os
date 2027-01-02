@@ -823,3 +823,166 @@ ACM gadget console. Restore is the same with the Magisk-patched boot image.
   priority 100, compressor `lzo-rle`; cpu0 to cpu7 on `performance`;
   `cheip-shell` on the software renderer; Wi-Fi and Bluetooth work. See
   `../PROGRESS.md` section v37 and `../logs/README.md`.
+
+## v38 Cheip OS image (2026-12-31)
+
+- Kernel unchanged since v37 (`linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  `7.4.0-rc7-mt6765 #1-postmarketOS`); `vmlinuz`, initramfs and DTB are the
+  same files.
+- GPU userspace: `mesa-pvr-ge8320` 27.0.0_git135-r0 (7 138 174 B, sha256
+  `adcd40e0fb5967d5b4d250ffd30339baa62fbfc51b5358739229bdca503c64c5`),
+  full Mesa fork Linux-Mainline-on-MT6765/mesa-pvr-ge8320 (commit aec1576)
+  with the heap patch for `pco_data shader_data`, Gallium Zink and Vulkan
+  PowerVR ICD; replaces and provides `mesa*` with `provider_priority=999`.
+  Additional runtime packages: `libdisplay-info` 0.4.0, `llvm23-libs`,
+  `spirv-tools`, `libx11`, `libxcb`, `libxext`, `libxxf86vm`,
+  `libxshmfence`.
+- `cheip-device-xiaomi-angelican` 0.1-r4: `depends` adds
+  `mesa-pvr-ge8320`; `shell.env` sets `SLINT_BACKEND=linuxkms-femtovg`,
+  `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `GALLIUM_DRIVER=zink`, without
+  `MESA_LOADER_DRIVER_OVERRIDE` (it selects the kopper screen type and
+  `gbm_surface_lock_front_buffer` returns NULL).
+- Exported images flashed on 2026-12-31: `boot-cheip.img` 67 108 864 B,
+  sha256 `ae35cd165108f0a9759a8a63cbf7b0ec740231562fc4c59619f61b5d662f1e89`;
+  `xiaomi-angelican.img` 1 993 342 976 B, sha256
+  `8f11b8cda134b184e781a3b20215d82073d32e47f55c7ee41071f6c8cc618851`.
+  Flash times: boot 4.17 s, userdata 94.14 s; `fastboot reboot` at
+  16:39:04 UTC. Ping answered 20 s after reboot, SSH within 30 s.
+  `rc-status --all` has no failed service; `/var/log/cheip-shell.log`
+  shows "Using FemtoVG OpenGL renderer", "backend linuxkms-femtovg,
+  renderer GPU", "fps: fixed 60 (panel 60 Hz)"; dmesg has no powervr page
+  fault or guilty lockup. `/usr/bin/cheip-shell` uses 0 % CPU at idle,
+  RSS 111 776 kB. See `../PROGRESS.md` section v38.
+
+## v39 Cheip OS image (2027-01-01)
+
+- Kernel unchanged since v37 (`linux-xiaomi-angelican-mainline-7.4.0-r0.apk`,
+  `7.4.0-rc7-mt6765 #1-postmarketOS`); `vmlinuz`, initramfs and DTB are the
+  same files.
+- `cheip-device-xiaomi-angelican` 0.1-r6: `shell.env` sets
+  `SLINT_BACKEND=linuxkms-femtovg-wgpu` and `CHEIP_FRAME_STATS=1`.
+  `angelican-cpu-governor` also sets `/sys/class/devfreq/13000000.gpu/governor`
+  to `performance` (680 MHz). `cheip-shell` 0.6.46-r3 (75 414 384 B)
+  renders with FemtoVG on wgpu over the Mesa PowerVR Vulkan driver and
+  presents dma-bufs on a DRM plane; the OpenGL/Zink path can be selected
+  with `SLINT_BACKEND=linuxkms-femtovg`. The shell is built with the shared
+  `device-wgpu` cargo feature, selected for this port by `shell-features`;
+  the renderer lives in the shared shell, not in this device folder.
+- Exported images flashed on 2027-01-01: `boot-cheip.img` 67 108 864 B,
+  sha256 `97c0b7078e220359757ab1b2d7fe75d108d343e6db936f2e539369530b61cb90`;
+  `xiaomi-angelican.img` 2 040 528 896 B, sha256
+  `7ff3ab05cc3f67c6ba8604d914668f5a15d80ba361ff7607444b42d33a27abe3`.
+  Flash times: boot 4.553 s, userdata 112.589 s; `fastboot reboot` at
+  01:21:18 UTC. At uptime 47 s SSH worked and `/sys/class/devfreq/13000000.gpu/cur_freq`
+  read 680000000. `/var/log/cheip-shell.log` shows "Using FemtoVG wgpu
+  renderer, presenting dma-bufs on a DRM plane", "Rendering at 720x1600",
+  "backend linuxkms-femtovg-wgpu, renderer GPU" and "fps: fixed 60 (panel
+  60 Hz)", with no panic. Smoothness was not checked at v39; a later v40
+  frame-stage measurement with a debug shell (no new image) gave about
+  2.7 fps (first frame about 189 s, steady render 17-51 ms, release/wait
+  mostly about 345 ms). See `../PROGRESS.md` sections v39 and v40.
+
+## GPU performance update (post-v39, no new image) (2027-01-01)
+
+- The pipeline is the same kernel (`7.4.0-rc7-mt6765 #1-postmarketOS`) and
+  v39 rootfs plus a manually installed `mesa-pvr-ge8320`
+  27.0.0_git135-r1 (7 852 554 B, sha256
+  `45bc34415a1cb4adee9f0fa82a6af62a7b84450b999f95268a0b6b5badb5261fff4ea34331936a43b455d71569e6eb482d7c24c0bd49c54d0300168cf63c8fe2`)
+  built from the public `ge8320-performance` branch commit
+  `4461946b58a9eb1bad604b4ad364848d5ba7d57f` (native Gallium `powervr`
+  plus Imagination Vulkan and Zink). `/var/lib/cheip/shell.env` sets
+  `SLINT_BACKEND=linuxkms-femtovg`, `GALLIUM_DRIVER=powervr`,
+  `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and `CHEIP_FRAME_STATS=1`.
+- The standard `cheip-shell` 0.6.46-r4 loads `libgallium-27.0.0-devel.so`
+  (no `libvulkan_powervr`) and logs "Using FemtoVG OpenGL renderer",
+  "backend linuxkms-femtovg, renderer GPU", "Rendering at 720x1600" and
+  "fps: fixed 60 (panel 60 Hz)". Frame stats: 26 frames in 2018 ms
+  (12.9 fps), render 94.4 ms average (max 452.2 ms), present 0.8 ms during
+  the startup burst; the next idle window was 7 frames in 2592 ms
+  (2.7 fps) with render 89.1 ms (event-driven redraw); single idle frames
+  render in 5-18 ms. dmesg has no powervr faults; GPU governor is
+  `performance` at 680 MHz.
+- No new image was built or flashed; v39 remains the last flashed image.
+  The device package source is 0.1-r8 with the powervr `shell.env`,
+  `CHEIP_FEMTOVG_SCALE=0.6` and `shell-features` set to `device`; the
+  shared recipe `packaging/mesa-pvr-ge8320` pins commit `4461946b` as
+  27.0.0_git135-r1 and builds `powervr,zink` with release flags, no LTO.
+- Low-resolution FemtoVG test (no new image): the shared linuxkms FemtoVG
+  backend accepts `CHEIP_FEMTOVG_SCALE` (0.2 to below 1.0, default
+  disabled) and draws into an offscreen framebuffer at that fraction of
+  the display, upscaled to 720x1600 in `swap_buffers`; window size,
+  360x800 logical layout and touch mapping stay unchanged. With `0.6`
+  (432x960) the startup burst was 63 frames in 2018 ms (31.2 fps, render
+  36.8 ms) and home-screen swipes 106 frames in 2001 ms (53.0 fps, render
+  17.5 ms) and 106 frames in 2006 ms (52.8 fps, render 17.7 ms); `0.5`,
+  `0.65` and `0.75` were also measured (see `../PROGRESS.md` section
+  v42). The shared backend change is in PR #598.
+
+## On-grid low-resolution FemtoVG (post-v42, no new image) (2027-01-01)
+
+- Shared PR #598 commit `0ce3299a` vendors a patched
+  `i-slint-renderer-femtovg` 1.19.1 with `set_lowres_scale(factor)` so the
+  linuxkms FemtoVG backend lays out and rasterizes the screen on the
+  smaller pixel grid and upscales to 720x1600 in `swap_buffers`.
+  `CHEIP_FEMTOVG_FILTER` selects the GLES2 upscale filter: `bilinear`
+  (default), `bicubic` or `sharpen`.
+- On the phone with `mesa-pvr-ge8320` 27.0.0_git135-r1, `0.6` (432x960)
+  bilinear measured a 31.7 fps startup burst and 48.3-54.5 fps home-screen
+  swipes (render 17.5-19.3 ms), `0.5` gave 39.5 fps startup and 45.9-54.6
+  fps swipes, and bicubic/sharpen cost 7-14 ms per frame (27.7-38.9 fps
+  swipes). The device package source is 0.1-r9 with
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`; no new
+  image has been built or flashed.
+
+## v43 image with on-grid low-resolution FemtoVG (2027-01-01)
+
+- Built and flashed an image with `cheip-shell` 0.6.49-r1 (71 960 112 B,
+  sha256
+  `3c98483d004b7f6f729cc3cac3661c1c8a1c60bf379521512d90317a5a915800`,
+  built from the PR #598 branch source), `cheip-device-xiaomi-angelican`
+  0.1-r9 and `mesa-pvr-ge8320` 27.0.0_git135-r1. The exported images are
+  `boot-cheip.img` 67 108 864 B, sha256
+  `870ea07d823b1294f431f94fbfcfaf1e23a7747fe3379508f906937123893cf6`
+  (flash to boot 0.892 s) and `xiaomi-angelican.img` 2 022 703 104 B,
+  sha256
+  `675fda0092d56a73c6051a305498055a723b8d1ae70fa06217b44f10e5ee448e`
+  (flash to userdata 100.368 s); `fastboot reboot` at 17:51:38 UTC.
+  The kernel stays `7.4.0-rc7-mt6765`.
+- After boot SSH answered, `cheip-shell` ran, the GPU governor reported
+  `performance` at 680000000 Hz, and `/var/log/cheip-shell.log` shows
+  "femtovg lowres: rendering 432x960, upscaling to 720x1600 (bilinear)",
+  "Using FemtoVG OpenGL renderer", "Rendering at 720x1600" and
+  "backend linuxkms-femtovg, renderer GPU" with no error line. The image
+  shell comes from the PR #598 branch source, so it does not print the
+  2 s `CHEIP_FRAME_STATS` line of the test shell build; the frame
+  measurements in `../PROGRESS.md` section v43 use that test shell.
+- Local build note: the 0.6.49 `packaging/postmarketos-ui-cheip` APKBUILD
+  lists only `pmb:support-systemd`. Current pmbootstrap then picks the
+  `systemd-edge` channel and refuses the openrc `edge` chroot. The local
+  image build added `pmb:support-openrc pmb:default-openrc` to the copied
+  APKBUILD for that build only; the fork packaging is unchanged.
+
+## Network checks with the v43 image (2027-01-01)
+
+- Wi-Fi: after a reboot the phone joins the saved `Vic-Net-6` profile
+  alone (`192.168.10.113/24`, gateway `192.168.10.1`, DNS
+  `192.168.10.4`, ping `1.1.1.1` 5.2-8.7 ms) and logs
+  `WFWD: settle scan chan=1 ret=0`. A radio off/on cycle reconnects;
+  `nmcli dev wifi rescan` takes 0.05 s and lists 18 networks on
+  2.4 GHz channels 1-13 (no 5 GHz network was visible; `iw reg get`
+  shows country 00 and 5 GHz channels `no IR, PASSIVE-SCAN`).
+  Three 20 MiB downloads each took 13 s (about 1.5 MiB/s, 12 Mbps) at
+  -54 to -58 dBm (`tx bitrate: 11.0 MBit/s`), with the CPU 97 % idle and
+  zero dropped or error packets; channel 1 is shared with four other
+  access points. The association negotiates HT20
+  (`WFWD: assoc HT yes cap=0x09ad ampdu=0x17 mcs0=0xff`,
+  `WFWD: HT STA state=2 cap=0x002c`); the 11 Mbps value in `iw link`
+  comes from the legacy fallback in `wfwdl_get_station` after
+  `wfwdl_conn_finish` clears `conn.ht`.
+- Bluetooth: `hci0` (BlueZ 5.88) is up and `bluetooth` is started, but
+  BlueZ `AutoEnable` is false, so the adapter is `Powered: no` after a
+  reboot. Running `cheip-helper bt on` as root (the shell Settings
+  toggle) sets `Powered: yes`; an 8-12 s scan finds 6-8 devices with no
+  error in dmesg.

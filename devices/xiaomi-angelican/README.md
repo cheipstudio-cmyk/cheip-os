@@ -13,13 +13,153 @@ v36 the stock touch firmware is embedded in the kernel so the touchscreen
 works from the initramfs at cold boot, and Wi-Fi and Bluetooth work. Since
 v37 the postmarketOS zram service is no longer enabled, because
 `cheip-shell` sets up zram itself.
-`device.json` lists `display`, `touch`, `usb`, `wifi` and `bluetooth`
-in `works`; 16 subsystems remain in `missing` and there is no `tested`
+Since v38 the Slint shell renders on the PowerVR GE8320 GPU through Mesa's
+PowerVR drivers (`renderer GPU`). v38 used FemtoVG on OpenGL through Zink;
+v39 used FemtoVG on wgpu over the PowerVR Vulkan driver, with the GPU kept
+at 680 MHz. A v40 frame-stage measurement showed about 2.7 fps. Since the
+GPU performance update (test on the phone after v39, no new image) the
+shell uses FemtoVG on OpenGL through the native Gallium `powervr` driver
+(`SLINT_BACKEND=linuxkms-femtovg`, `GALLIUM_DRIVER=powervr`) with
+`mesa-pvr-ge8320` 27.0.0_git135-r1 from the public `ge8320-performance`
+branch; the startup burst measured 12.9 fps with average render 94 ms.
+With low-resolution FemtoVG rendering on the phone test shell
+(`CHEIP_FEMTOVG_SCALE=0.6`, 432x960 pixel grid upscaled to 720x1600 with
+the default `bilinear` filter) the startup burst measured 31.7 fps and
+home-screen swipes 48.3-54.5 fps across runs; `0.5` gave 39.5 fps startup
+and 45.9-54.6 fps swipes, and the `bicubic` and `sharpen` filters cost 7-14
+ms per frame (swipes 27.7-38.9 fps).
+Wi-Fi and Bluetooth work on the phone: with the v43 image `wlan0`
+joins the saved `Vic-Net-6` network by itself after a reboot (ping
+5-9 ms, about 1.5 MiB/s downloads at 12 Mbps; it is a shared 2.4 GHz
+channel) and `hci0` scans 6-8 Bluetooth devices once Bluetooth is turned
+on (BlueZ `AutoEnable` is false, so the adapter starts powered off).
+The v43 image (flashed 2027-01-01) now contains this setup:
+`cheip-shell` 0.6.49-r1, `cheip-device-xiaomi-angelican` 0.1-r9 and
+`mesa-pvr-ge8320` 27.0.0_git135-r1; after boot the shell logs the 432x960
+grid upscaled to 720x1600 with bilinear, the FemtoVG OpenGL renderer on
+the GPU, and the GPU governor at 680 MHz.
+The port selects the `device` cargo feature through `shell-features`.
+`device.json` lists `display`, `touch`, `usb`, `wifi`, `bluetooth` and
+`gpu` in `works`; 15 subsystems remain in `missing` and there is no `tested`
 release yet (`status` is `port`).
 
 ## Where the port stands
 
-- **v37 Cheip OS image (2026-12-31, current)**: built with pmbootstrap
+- **On-grid low-resolution FemtoVG and upscale filter (2027-01-01, test on the phone, then v43 image)**:
+  The shared backend (PR #598, commit `0ce3299a`) now lays out and
+  rasterizes the screen on the smaller pixel grid: a vendored, patched
+  `i-slint-renderer-femtovg` 1.19.1 accepts `set_lowres_scale(factor)`
+  and the linuxkms FemtoVG backend passes `CHEIP_FEMTOVG_SCALE` to it;
+  offscreen snapshots keep full resolution. `femtovg_lowres.rs` upscales
+  the grid to 720x1600 in `swap_buffers` with a selectable GLES2 filter:
+  `CHEIP_FEMTOVG_FILTER=bilinear` (default), `bicubic` (Catmull-Rom) or
+  `sharpen` (bilinear plus a contrast-adaptive sharpen,
+  `CHEIP_FEMTOVG_SHARP`, default 0.35). Test shell on the phone (sha256
+  `9f4548fa0ecc2071ade105da1cc3e0735486201b76d2c8f4346ff71ca4d21492`,
+  69 199 440 B): with `0.6` (432x960) bilinear the startup burst was
+  64 frames in 2018 ms (31.7 fps, render 36.2 ms, max 353.9 ms) and
+  home-screen swipes 97 frames in 2006 ms (48.3 fps, render 19.3 ms),
+  with other runs at 53.0-54.5 fps; bicubic gave 35.2-38.9 fps swipes
+  (render 23.8-26.7 ms) and sharpen 0.35 gave 27.7 fps (render 34.0 ms).
+  With `0.5` (360x800) bilinear the startup burst was 39.5 fps and
+  swipes were 45.9-54.6 fps (render 17.1-17.4 ms); `0.55` gave 36.0 fps
+  startup and 51.9 fps swipes. A swipe profile with `0.6` bilinear shows
+  the GPU busy about 98 % of the time (fragment 4816.5 ms, geometry
+  1621.4 ms in 6.58 s; main thread CPU 920 ms), and the CPU governor
+  `performance` against `schedutil` made no difference. Bilinear is the
+  default because the extra filter taps cost more than the sharpness
+  they add on this panel. The device package source is 0.1-r9 with
+  `CHEIP_FEMTOVG_SCALE=0.6` and `CHEIP_FEMTOVG_FILTER=bilinear`.
+  v43 image built and flashed on 2027-01-01 with `cheip-shell` 0.6.49-r1
+  (sha256
+  `3c98483d004b7f6f729cc3cac3661c1c8a1c60bf379521512d90317a5a915800`),
+  `cheip-device-xiaomi-angelican` 0.1-r9 and `mesa-pvr-ge8320`
+  27.0.0_git135-r1: `boot-cheip.img` 67 108 864 B, sha256
+  `870ea07d823b1294f431f94fbfcfaf1e23a7747fe3379508f906937123893cf6`;
+  `xiaomi-angelican.img` 2 022 703 104 B, sha256
+  `675fda0092d56a73c6051a305498055a723b8d1ae70fa06217b44f10e5ee448e`.
+  After boot the shell logs "femtovg lowres: rendering 432x960, upscaling
+  to 720x1600 (bilinear)", "Using FemtoVG OpenGL renderer" and "backend
+  linuxkms-femtovg, renderer GPU"; GPU governor is `performance` at
+  680 MHz. v39 is no longer the last flashed image.
+- **Low-resolution FemtoVG rendering (2027-01-01, test on the phone, no new image)**:
+  The test shell on the phone adds an optional path in the shared linuxkms
+  FemtoVG backend (`CHEIP_FEMTOVG_SCALE`, default disabled): FemtoVG
+  draws into an offscreen framebuffer at that fraction of the display and
+  `swap_buffers` upscales it to the scanout buffer. Window size, logical
+  360x800 layout and touch mapping are unchanged. With the device setting
+  `0.6` (432x960) the startup burst was 63 frames in 2018 ms (31.2 fps,
+  render 36.8 ms average, max 356.3 ms, present 0.3 ms) and home-screen
+  swipes were 106 frames in 2001 ms (53.0 fps, render 17.5 ms average,
+  max 41.4 ms) and 106 frames in 2006 ms (52.8 fps, render 17.7 ms
+  average). Other scales tested: `0.5` (360x800) gave 39.0 fps startup
+  (render 29.4 ms) and 52.5-54.5 fps swipes (render 16.1-16.3 ms); `0.65`
+  (468x1040) gave 27.5 fps startup and 41.8-49.0 fps home swipes; `0.75`
+  (540x1200) gave 22.1 fps startup and 34.3-38.1 fps home swipes (render
+  24.4-27.5 ms). `0.6` keeps the swipe rate of `0.5` with a sharper image.
+  Lock-screen and home-screen screenshots taken with the Power+Volume
+  Down key combo are correct at 720x1600, swipe-up unlock works, and the
+  log has no powervr errors; screenshots use the full-resolution snapshot
+  path, so they check layout, orientation and touch mapping, not the
+  sharpness of the upscaled scanout. The shared backend change is in PR
+  #598; the device package source is now 0.1-r8 with
+  `CHEIP_FEMTOVG_SCALE=0.6`. No new image has been built or flashed.
+- **GPU performance update (2027-01-01, test on the phone, no new image)**:
+  `mesa-pvr-ge8320` 27.0.0_git135-r1 (7 852 554 B, sha256
+  `45bc34415a1cb4adee9f0fa82a6af62a7b84450b999f95268a0b6b5badb5261fff4ea34331936a43b455d71569e6eb482d7c24c0bd49c54d0300168cf63c8fe2`)
+  was built from the public branch `ge8320-performance` (commit
+  `4461946b58a9eb1bad604b4ad364848d5ba7d57f`) with the native Gallium
+  `powervr` driver and installed over the v39 image. `shell.env` sets
+  `SLINT_BACKEND=linuxkms-femtovg` and `GALLIUM_DRIVER=powervr`; the
+  standard `cheip-shell` 0.6.46-r4 loads the Gallium driver (no
+  `libvulkan_powervr`), logs "Using FemtoVG OpenGL renderer", and frame
+  stats show 26 frames in 2018 ms (12.9 fps) in the startup burst with
+  average render 94.4 ms (max 452.2 ms) and present 0.8 ms, then 7 frames
+  in 2592 ms (2.7 fps) with render 89.1 ms in the next window (the
+  interval is idle/event-driven redraw). Idle single frames render in
+  5-18 ms; dmesg has no powervr faults. The device package source is
+  0.1-r7 with this `shell.env`; a new image has not been built or flashed
+  yet, so the last flashed image is still v39.
+- **v39 Cheip OS image (2027-01-01, last flashed image)**: built with pmbootstrap and
+  flashed with fastboot (`boot` and `userdata`); kernel unchanged
+  (`7.4.0-rc7-mt6765 #1-postmarketOS`). The shell renders with FemtoVG on
+  wgpu over the Mesa PowerVR Vulkan driver and presents dma-bufs on a DRM
+  plane (`SLINT_BACKEND=linuxkms-femtovg-wgpu`); the OpenGL/Zink path can
+  be selected with `SLINT_BACKEND=linuxkms-femtovg`. The shell is built
+  with the shared `device-wgpu` cargo feature, selected for this port by
+  `shell-features`; the renderer and frame stats live in the shared shell,
+  not in this device folder. `pkg/angelican-cpu-governor.initd`
+  also sets the GPU devfreq governor to `performance` (680 MHz;
+  `simple_ondemand` dropped to 400 MHz). `pkg/cheip-device-xiaomi-angelican`
+  is 0.1-r6, `cheip-shell` is 0.6.46-r3 (75 414 384 B), and `pkg/shell.env`
+  sets `CHEIP_FRAME_STATS=1`. The boot image `boot-cheip.img` is
+  67 108 864 B, sha256
+  `97c0b7078e220359757ab1b2d7fe75d108d343e6db936f2e539369530b61cb90`;
+  the root filesystem `xiaomi-angelican.img` is 2 040 528 896 B, sha256
+  `7ff3ab05cc3f67c6ba8604d914668f5a15d80ba361ff7607444b42d33a27abe3`.
+  Rootfs chroot verified: `cheip-device-xiaomi-angelican-0.1-r6`,
+  `cheip-shell-0.6.46-r3`, `mesa-pvr-ge8320-27.0.0_git135-r0`. The kernel,
+  `vmlinuz`, initramfs and DTB are unchanged since v37.
+- **v38 Cheip OS image (2026-12-31, history)**: built with pmbootstrap and
+  flashed with fastboot (`boot` and `userdata`); kernel unchanged
+  (`7.4.0-rc7-mt6765 #1-postmarketOS`). Adds GPU userspace:
+  `mesa-pvr-ge8320` 27.0.0_git135-r0 (7 138 174 B, sha256
+  `adcd40e0fb5967d5b4d250ffd30339baa62fbfc51b5358739229bdca503c64c5`,
+  Mesa PowerVR Vulkan driver + Zink, replaces and provides `mesa*`),
+  `libdisplay-info` 0.4.0 and the new runtime deps; `pkg/shell.env` uses
+  `SLINT_BACKEND=linuxkms-femtovg`, `CHEIP_RENDERER=gpu`,
+  `SLINT_SCALE_FACTOR=2.0`, `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1` and
+  `GALLIUM_DRIVER=zink`, without `MESA_LOADER_DRIVER_OVERRIDE` (it makes
+  Mesa use the kopper screen type and GBM front buffers stay empty).
+  `pkg/cheip-device-xiaomi-angelican` 0.1-r4 adds `mesa-pvr-ge8320` to
+  `depends`. The boot image `boot-cheip.img` is 67 108 864 B, sha256
+  `ae35cd165108f0a9759a8a63cbf7b0ec740231562fc4c59619f61b5d662f1e89`;
+  the root filesystem `xiaomi-angelican.img` is 1 993 342 976 B, sha256
+  `8f11b8cda134b184e781a3b20215d82073d32e47f55c7ee41071f6c8cc618851`.
+  Rootfs chroot verified: `mesa-pvr-ge8320-27.0.0_git135-r0`,
+  `libdisplay-info-0.4.0-r0`, no `mesa-26.3.3`. The kernel, `vmlinuz`,
+  initramfs and DTB are unchanged since v37.
+- **v37 Cheip OS image (2026-12-31, history)**: built with pmbootstrap
   (`pmbootstrap install --password cheip --add cheip-device-xiaomi-angelican`,
   kernel `7.4.0-rc7-mt6765 #1-postmarketOS`, built 13:04:09 UTC) and
   flashed with fastboot (`boot` and `userdata`). The only change since
@@ -135,26 +275,40 @@ release yet (`status` is `port`).
   earlier `angelican-touch-rebind` service and the rootfs copy of the
   firmware are no longer used; the post-install and post-upgrade scripts
   remove the old service from the default runlevel.
-- **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-software`,
-  `CHEIP_RENDERER=software` and `SLINT_SCALE_FACTOR=2.0`. There is no
-  Mesa PowerVR userspace for this GPU: the `pvr` driver in Mesa 26.3.3
-  and in current Mesa main has no device entry for the GE8320 BVNC
-  22.87.104.18, `pvr_device_info_init` returns `-ENODEV`, and no
-  usable `pvr_dri.so` is produced; the GPU is unsupported upstream. The
-  kernel `powervr` driver still loads the GE8320 rogue firmware
-  (`rogue_22.87.104.18_v1.fw`) and exposes `renderD129`, but GL falls
-  back to `llvmpipe`. A test with `mesa-vulkan-imagination`,
-  `vulkan-tools` and `libdisplay-info` was removed afterwards. On the
-  software renderer the shell log shows "Using Software renderer",
-  "backend linuxkms-software, renderer CPU", "fps: fixed 60 (panel
-  60 Hz)"; idle use is about 26 CPU ticks per 6 s (about 4 % of one
-  core), load average about 0.5.
+- **Renderer**: `pkg/shell.env` sets `SLINT_BACKEND=linuxkms-femtovg`,
+  `CHEIP_RENDERER=gpu`, `SLINT_SCALE_FACTOR=2.0`,
+  `PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1`, `GALLIUM_DRIVER=powervr`,
+  `CHEIP_FEMTOVG_SCALE=0.6`, `CHEIP_FEMTOVG_FILTER=bilinear` and
+  `CHEIP_FRAME_STATS=1`. Slint's FemtoVG renderer uses OpenGL through the
+  native Gallium `powervr` driver in `mesa-pvr-ge8320` (the v39 image
+  used 27.0.0_git135-r0 with Zink/wgpu; the performance update and the
+  shared recipe use public branch `ge8320-performance`, commit
+  `4461946b`, as 27.0.0_git135-r1). `CHEIP_FEMTOVG_SCALE=0.6` makes
+  FemtoVG lay out and rasterize the scene on a 432x960 pixel grid and
+  `swap_buffers` upscales it to 720x1600, with a bilinear filter by
+  default (bicubic and sharpen are optional and slower); window size,
+  logical 360x800 layout and touch input are unchanged (shared backend
+  change in PR #598; unset or `1.0` keeps full resolution). The process
+  loads `libgallium-27.0.0-devel.so` and
+  logs "Using FemtoVG OpenGL renderer", "backend linuxkms-femtovg,
+  renderer GPU", "Rendering at 720x1600" and "fps: fixed 60 (panel 60
+  Hz)". The kernel `powervr` driver loads `rogue_22.87.104.18_v1.fw` and
+  exposes `renderD129`. With wgpu on the Vulkan driver, the Vulkan surface
+  path failed with "Failed to find suitable drm device" and the shell fell
+  back to dma-buf presentation on a DRM plane; the OpenGL path through
+  Zink was also slower. Do not set `MESA_LOADER_DRIVER_OVERRIDE=zink`: it
+  makes Mesa select the kopper screen type for the GBM device and
+  `gbm_surface_lock_front_buffer` returns NULL ("Could not lock gbm front
+  buffer").
 - **CPU governor**: `pkg/angelican-cpu-governor.initd` runs from the
   default runlevel after `cheip-shell`, sets `performance` on all eight
   cores and re-applies it every 5 s for 24 rounds (120 s), because
   `cheip-shell` writes `schedutil` for the first 60 s after start. The
   post-install and post-upgrade scripts remove it from `boot` and add it
   to `default`. On v36 and v37 cpu0 to cpu7 report `performance` after boot.
+  Since v39 the same script sets `performance` on
+  `/sys/class/devfreq/13000000.gpu/governor` as well; after the v39 boot
+  `cur_freq` reads `680000000`.
 - **Reboot observations (v36)**: flashed `boot` (4.23 s) and `userdata`
   (91.56 s) and ran `fastboot reboot` at 12:41:31 UTC on 2026-12-31.
   The phone answered ping at 12:41:46 UTC (15 s after reboot) and SSH at
@@ -183,11 +337,53 @@ release yet (`status` is `port`).
   `user.cheip` shows `stopped` after the SSH session as in v36. The
   6-minute delay before SSH answered, seen once in v35, did not
   reproduce (21 s in v35b, 27 s in v36, 20 s in v37).
-- **Pending**: PowerVR GE8320 userspace (not available in Mesa; see
-  Renderer), boot time and performance tuning, and the subsystems still
-  in `missing`: gpu, storage, modem, calls, sms, mobile-data, camera,
-  microphone, audio, sensors, rotation, suspend, charging, battery,
-  fingerprint and waydroid.
+- **Reboot observations (v38)**: flashed `boot` (4.17 s) and `userdata`
+  (94.14 s) and ran `fastboot reboot` at 16:39:04 UTC on 2026-12-31. Ping
+  answered 20 s after reboot; SSH worked within 30 s (uptime 0 min). No
+  failed service in `rc-status --all`; `/usr/bin/cheip-shell` runs with
+  RSS 111 776 kB and 0 % CPU at idle; `/var/log/cheip-shell.log` shows the
+  GPU renderer at 720x1600 and "fps: fixed 60 (panel 60 Hz)" with no
+  crash; dmesg has no powervr page fault or guilty lockup.
+- **Reboot observations (v39)**: flashed `boot` (4.553 s) and `userdata`
+  (112.589 s) and ran `fastboot reboot` at 01:21:18 UTC on 2027-01-01. At
+  uptime 47 s SSH answered, the GPU governor reported `performance` with
+  `cur_freq` 680000000, and `/var/log/cheip-shell.log` showed the wgpu
+  renderer at 720x1600 with dma-buf presentation, "fps: fixed 60 (panel
+  60 Hz)", no panic and `cheip-shell` running. Smoothness on the screen
+  was not checked at v39; the v40 frame-stage measurement is below.
+- **Frame timing observation (v40 diagnostic)**: an instrumented debug
+  shell (not in the repository, no new image) measured stage times on the
+  phone: first frame render about 189 s, then steady render 17-51 ms,
+  release/wait 82-526 ms (mostly about 345 ms), submit 2.7-18 ms and
+  present 0.3-0.4 ms, about 2.7 fps. The release/wait stage dominated;
+  the post-v39 performance update below replaces this path.
+- **GPU performance observation (post-v39 update, no new image)**: with
+  `mesa-pvr-ge8320` 27.0.0_git135-r1 (native Gallium `powervr`) and
+  `SLINT_BACKEND=linuxkms-femtovg` + `GALLIUM_DRIVER=powervr`, the shell
+  logs "Using FemtoVG OpenGL renderer"; the startup burst was 26 frames in
+  2018 ms (12.9 fps, render 94.4 ms average, max 452.2 ms, present 0.8 ms)
+  and the next idle window 7 frames in 2592 ms (2.7 fps, render 89.1 ms;
+  the interval follows idle/event-driven redraw). Single idle frames
+  render in 5-18 ms; `/proc/<pid>/maps` shows `libgallium-27.0.0-devel.so`
+  and no `libvulkan_powervr`; dmesg has no powervr faults. With the new
+  Mesa the wgpu path still measured about 2.4 fps (release wait 360-515 ms,
+  first frame about 19 s), and the old OpenGL/Zink path 1.1-1.7 fps with
+  render 875-1463 ms.
+- **Network checks (v43 image, 2027-01-01)**: Wi-Fi connects
+  automatically to the saved `Vic-Net-6` profile after a reboot
+  (`192.168.10.113/24`, ping 5-9 ms, 20 MiB downloads in 13 s, no
+  dropped or error packets, CPU 97 % idle); the association negotiates
+  HT20, and the 11 Mbps rate shown by `iw link` is the driver's legacy
+  fallback in `get_station`. Only 2.4 GHz networks (channels 1-13) were
+  visible. Bluetooth `hci0` is up; BlueZ `AutoEnable` is false, so the
+  adapter is powered off after a reboot until the Settings toggle runs
+  `cheip-helper bt on`; a scan then finds 6-8 devices in 8-12 s. Details
+  in PROGRESS.md section v44.
+- **Pending**: boot time and performance tuning, and the subsystems
+  still in
+  `missing`: storage, modem, calls, sms, mobile-data, camera, microphone,
+  audio, sensors, rotation, suspend, charging, battery, fingerprint and
+  waydroid.
 - Mainline test images v15 to v34 reach a root shell on the phone (kernel
   bring-up before the Cheip OS image). The base is
   [Linux-Mainline-on-MT6765/linux-mt6765](https://github.com/Linux-Mainline-on-MT6765/linux-mt6765)
@@ -306,20 +502,23 @@ release yet (`status` is `port`).
 ## Files
 
 - `device.json`: status and what works. `works` is `display`,
-  `touch`, `usb`, `wifi` and `bluetooth`; 16 subsystems remain in
+  `touch`, `usb`, `wifi`, `bluetooth` and `gpu`; 15 subsystems remain in
   `missing` and there is no `tested` field yet.
 - `install.json`: install steps for the web installer (English, Spanish
   and Arabic).
-- `PROGRESS.md`: record of v1 to v37: what was tried, what happened, what
+- `shell-features`: cargo feature used to build the shell for port images
+  (`device`).
+- `PROGRESS.md`: record of v1 to v42: what was tried, what happened, what
   failed and what is left.
 - `kernel/`: downstream package `linux-xiaomi-angelican` (`APKBUILD`,
   config, patches 0001 to 0003, notes in `README.md`), kept as reference;
   `build.sh` does not build it.
 - `device/`: package `device-xiaomi-angelican` (`APKBUILD`,
   `deviceinfo`, `kernel-cmdline.conf`).
-- `pkg/`: package `cheip-device-xiaomi-angelican` 0.1-r3
-  (`APKBUILD`, `shell.env` with the software renderer, CPU governor
-  init script, post-install and post-upgrade).
+- `pkg/`: package `cheip-device-xiaomi-angelican` source 0.1-r8 (the v39
+  image shipped 0.1-r6) (`APKBUILD`, `shell.env` with the FemtoVG OpenGL
+  renderer on Gallium powervr and `CHEIP_FEMTOVG_SCALE=0.6`, CPU and GPU
+  governor init script, post-install and post-upgrade).
 - `mainline/`: mainline 7.4 files used by `build.sh`: DTS,
   `angelican_defconfig` and its alias
   `config-xiaomi-angelican-mainline.aarch64`, seventeen patches (`0000`
@@ -351,13 +550,27 @@ release yet (`status` is `port`).
 
 ## Known issues
 
-- GPU: PowerVR GE8320 userspace is missing. `gpu` stays in `missing`;
-  the shell uses the Slint software renderer. The kernel `powervr` driver
-  and rogue firmware load and expose `renderD129`, but Mesa `pvr`
-  (26.3.3 and current main) has no entry for BVNC 22.87.104.18
-  (`pvr_device_info_init` returns `-ENODEV`), so there is no usable
-  `pvr_dri.so`. This is an upstream Mesa limitation, not a device-tree or
-  kernel issue.
+- GPU: the PowerVR GE8320 runs with the out-of-tree `mesa-pvr-ge8320`
+  package (native Gallium `powervr` driver, PowerVR Vulkan driver and
+  Zink; shared recipe in `packaging/mesa-pvr-ge8320`, pinned to public
+  source commit `4461946b` of the `ge8320-performance` branch as
+  27.0.0_git135-r1). Upstream Mesa `pvr` has no entry for BVNC
+  22.87.104.18. The GPU renderer works, the shell logs `renderer GPU` and
+  "Using FemtoVG OpenGL renderer", and `angelican-cpu-governor` keeps the
+  GPU at 680 MHz. The post-v39 performance test measured 12.9 fps in the
+  startup burst with average render 94.4 ms (max 452.2 ms) and present
+  0.8 ms, and 5-18 ms for single idle frames; the next window was 2.7 fps
+  because redraws are event-driven. The old wgpu path measured about 2.7
+  fps with 82-526 ms release wait and the old OpenGL/Zink path 1.1-1.7 fps.
+  The low-resolution FemtoVG path (`CHEIP_FEMTOVG_SCALE=0.6`, shared
+  backend change in PR #598) measured 31.2 fps in the startup burst
+  (render 36.8 ms) and 52.8-53.0 fps on home-screen swipes (render
+  17.5-17.7 ms); it keeps the full window and touch mapping. The shared
+  recipe, the low-resolution backend and the updated `shell.env` (device
+  package source 0.1-r8) still need to be built into a new image; the
+  0.6.49 port in main keeps the software renderer until that image is
+  tested. `CHEIP_FRAME_STATS=1` prints frame timing every 2 s while
+  frames are drawn.
 - Touch firmware: the stock `chipone-tddi-truly.bin` (embedded in
   `vmlinuz` as `chipone_firmware.bin`) is proprietary and not in this
   repository; `build.sh` needs it in `$CNS_DIR` or
@@ -424,8 +637,9 @@ release yet (`status` is `port`).
 The full Cheip OS install was run on the test phone: `boot.img` to
 `boot` and `xiaomi-angelican.img` to `userdata`, as in `install.json`.
 That replaced Android with Cheip OS and the phone booted to the UI menu
-(v35, v36 and v37). It is a test build, not a release; `device.json` has no
-`tested` version.
+(v35, v36, v37, v38 and v39; v39 is the last flashed image, and the GPU
+performance update after it was tested on the phone without a new image).
+It is a test build, not a release; `device.json` has no `tested` version.
 
 Before flashing anything, save the official MIUI fastboot ROM for
 `angelican_eea` (V12.0.14.0.QCSEUXM) and check its MD5

@@ -1,0 +1,26 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -242,7 +242,7 @@
+ 		     const struct mtk_cam_format_info *fmtinfo)
+ {
+ 	u32 module_en = MT6765_CAMSV_MODULE_EN_PAK_EN;
+-	u32 tg_sen_mode = 0;
++	u32 tg_sen_mode = MT6765_CAMSV_TG_SEN_MODE_DBL_DATA_BUS;
+ 	unsigned long flags;
+ 	u32 fmt_sel, pak;
+ 	u32 tmp;
+@@ -310,12 +310,8 @@
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_IMGO_YSIZE, h - 1U);
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_IMGO_STRIDE,
+ 			   MT6765_CAMSV_IMGO_STRIDE_RAW | bpl);
+-	mt6765_camsv_write(cam_dev, MT6765_CAMSV_IMGO_CON,
+-			   MT6765_CAMSV_IMGO_CON_VAL);
+-	mt6765_camsv_write(cam_dev, MT6765_CAMSV_IMGO_CON2,
+-			   MT6765_CAMSV_IMGO_CON2_VAL);
+-	mt6765_camsv_write(cam_dev, MT6765_CAMSV_IMGO_CON3,
+-			   MT6765_CAMSV_IMGO_CON3_VAL);
++	/* Leave the IMGO FIFO/CON registers at their reset values; the
++	 * hardcoded values overran the write DMA on full-width frames. */
+ 
+ 	/* CMOS_EN first */
+ 	mt6765_camsv_set(cam_dev, MT6765_CAMSV_TG_SEN_MODE,
