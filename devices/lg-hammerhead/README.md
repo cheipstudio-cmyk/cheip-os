@@ -107,9 +107,9 @@ Missing:
 - **Headset jack auto-switching**: the UCM profile has `Headphones`,
   `Earpiece` and `HeadsetMic` devices, but nothing switches to them on
   jack insertion yet (the boot default is `Speaker` + `Mic`).
-- **Android apps limitations**: 32-bit ARM apps only (no Play services),
-  and AntennaPod playback/pause-resume and online search need the Cheip
-  Bridge fixes in PR #640. The old Waydroid install is no longer used.
+- **Android apps limitations**: 32-bit ARM apps only (no Play services);
+  AntennaPod playback/pause-resume and online search need the Cheip Bridge
+  fixes in PR #640.
 - Modem, camera, suspend.
 
 Audio: tested on the phone with the kernel from `kernel/` (6.16.12).
