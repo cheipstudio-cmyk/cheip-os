@@ -36,7 +36,7 @@ Qualcomm UEFI -> Windows Boot Manager -> BootShim.efi (32-bit)
 |---|---|---|
 | Screen | real display driver at 1440x2560; brightness | giannoccarol/linux, `kernel/0002-display-handover.patch` |
 | GPU (Adreno 430) | OpenGL ES with Mesa's freedreno; the shell and the pictures of apps go through it (web page scrolling 36 to 43 pictures a second, 12 before) | giannoccarol/linux |
-| Android apps (Waydroid) | start, with touch and internet, drawn by the GPU in its own tile memory: F-Droid scrolls at 44 to 56 pictures a second (the home screen at 60), shown at the screen's exact size. Both cameras work in them, photos and video (`pkg/cityman-android-camera`) | `pkg/device-android`, giannoccarol/linux |
+| Android apps (Cheip Bridge) | replaced Waydroid in 0.6.49; APKs run through `android-translation-layer` directly on Linux | Cheip OS |
 | Microphones, earpiece | work, checked with tones. Four digital microphones; apps get the one at the bottom, two may listen at once. Headphones and headset microphone are wired up but not tried | giannoccarol/linux, `pkg/60-cityman.conf` |
 | Loudspeaker | works, heard by the owner of the phone. Needs the DSP firmware, copied from the phone's own Windows | giannoccarol/linux |
 | Cameras | front 5 MP, rear 20 MP, through the image processor of the chip; video 960x1280 at 15 to 30 a second with sound, coded by the video chip. The rear camera focuses by itself and on a part of the picture an app asks for, checked indoors on a still scene; colours have not been checked in daylight | giannoccarol/linux, `libcamera/`, `kernel/0008-video-encoder-buffers.patch` |
@@ -181,11 +181,9 @@ of Wi-Fi and Bluetooth come from the DPP partition the same way.
 
 ## Open work
 
-1. Photos in Android apps are 1280x960 at most. Apps that turn a photo by the
-   motion sensor save it sideways: Android has no such sensor here.
-2. Headphones and headset microphone, GPS outside, Bluetooth sound.
-3. Camera: focus and colours in daylight.
-4. A first start from a freshly written card.
+1. Headphones and headset microphone, GPS outside, Bluetooth sound.
+2. Camera: focus and colours in daylight.
+3. A first start from a freshly written card.
 
 **For work on the audio DSP or the modem:** the secure firmware decides which
 memory they may read. The audio DSP may read the shared memory (SMEM) and
