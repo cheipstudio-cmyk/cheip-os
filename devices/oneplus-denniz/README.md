@@ -122,8 +122,9 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   service `denniz-modem` starts SCP (`pin 26m`, `runtime start`), seeds the
   private working copy from the stock `nvcfg`, `vendor/etc/mdota`,
   `protect1/md`, `protect2/md` and `nvdata/md` partitions (read-only), runs
-  the bring-up (`takeover`, `on`, `prepare`, `release`) and bridges the SIM1
-  AT/MUX channel (DLCI 3) to the legacy pty `/dev/ttyp5`. A udev rule tags
+  the bring-up (`takeover`, `on`, `prepare`, `release`) and bridges the
+  ready SIM's AT/MUX channel to the legacy pty `/dev/ttyp5`: it probes SIM1
+  (DLCI 3) and SIM2 (DLCI 8) and uses SIM1 first if both have cards. A udev rule tags
   `ttyp5` for ModemManager only after the bridge is ready and the radio has
   enabled and registered (`AT+CFUN=1`, `AT+CPIN? READY`, `AT+CREG`). With
   that, ModemManager sees the MTK modem and SIM and SMS sending/receiving
