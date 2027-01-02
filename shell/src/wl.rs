@@ -110,6 +110,8 @@ pub enum ToUi {
     Closed { id: u32 },
     /// The app wants text (a field got focus) or not any more
     Keyboard(bool),
+    /// Cursor rectangle (x, y, w, h) in logical coords for the active text field
+    CursorRect(Option<(i32, i32, i32, i32)>),
     /// The app on screen wants the whole of it (a video in full screen), or
     /// not any more
     Full(bool),
@@ -327,6 +329,7 @@ struct State {
     ti_seen: usize,
     ti_focus: Option<WlSurface>,
     kb_wanted: bool,
+    last_cursor_rect: Option<(i32, i32, i32, i32)>,
     /// the frame last handed to the shell: window, when, and whether the
     /// shell got anything to draw (frame callbacks wait for it)
     awaiting: Option<(u32, Instant, bool)>,
@@ -605,6 +608,12 @@ impl XdgShellHandler for State {
             self.grabbed.retain(|p| *p != surface);
             if let Some(w) = self.wins.iter_mut().find(|w| w.id == id) {
                 w.dirty = true;
+                let parent = w.top.wl_surface().clone();
+                if let Some(k) = self.seat.get_keyboard() {
+                    if k.current_focus().as_ref() == Some(surface.wl_surface()) {
+                        k.set_focus(self, Some(parent), SERIAL_COUNTER.next_serial());
+                    }
+                }
             }
         }
     }
@@ -1426,6 +1435,15 @@ impl State {
             self.kb_wanted = want;
             (self.ui)(ToUi::Keyboard(want));
         }
+        let rect = if want {
+            ti.cursor_rectangle().map(|r| (r.loc.x, r.loc.y, r.size.w, r.size.h))
+        } else {
+            None
+        };
+        if rect != self.last_cursor_rect {
+            self.last_cursor_rect = rect;
+            (self.ui)(ToUi::CursorRect(rect));
+        }
     }
 
     fn key(&mut self, code: u32, shift: bool, t: u32) {
@@ -1665,6 +1683,7 @@ pub fn start(ui: impl Fn(ToUi) + Send + 'static) -> Option<Handle> {
                 ti_seen: 0,
                 ti_focus: None,
                 kb_wanted: false,
+                last_cursor_rect: None,
                 awaiting: None,
                 last_layout: Vec::new(),
             };
