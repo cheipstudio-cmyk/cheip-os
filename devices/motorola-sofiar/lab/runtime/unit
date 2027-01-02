@@ -1,0 +1,10 @@
+[Unit]
+Description=Cheip desktop
+Wants=user@32011.service
+After=user@32011.service dbus.service NetworkManager.service codex-native-wifi.service
+[Service]
+ExecStart=/usr/bin/unshare -m --propagation private /bin/sh /run/rescue/desktop
+ExecStopPost=/bin/sh /run/rescue/backlight-stop
+TimeoutStopSec=10
+Restart=on-failure
+RestartSec=8

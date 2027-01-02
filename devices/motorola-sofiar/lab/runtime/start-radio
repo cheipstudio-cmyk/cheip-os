@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+exec >>/run/cheip-radio.log 2>&1
+mkdir -p /run/btfw
+test "$(readlink -f /dev/block/by-name/bluetooth_a)" = /dev/mmcblk0p67
+mountpoint -q /run/btfw || mount -o ro,nodev,nosuid,noexec /dev/block/by-name/bluetooth_a /run/btfw
+exec python3 -I -u /run/rescue/radio.py

@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+exec >>/run/cheip-launch.log 2>&1
+mount --make-rprivate /
+mkdir -p /run/sofiar-guest
+# Qualcomm uses loop2 for its Android runtime. Keep Cheip on loop4.
+mount -o loop=/dev/loop4,noatime /run/initramfs/store/sofiar-lab/cheip.ext4 /run/sofiar-guest
+cd /run/sofiar-guest
+test "$(cat etc/sofiar-review)" = sofiar-cheip-v1
+if [ ! -s etc/machine-id ]; then tr -d "-" </proc/sys/kernel/random/uuid >etc/machine-id; fi
+mount -t tmpfs tmpfs run
+mount -t tmpfs -o mode=1777 tmpfs tmp
+mkdir -p run/cheip run/udev run/dbus dev/dri dev/input dev/shm
+mkdir -p run/pulse
+runuser -u droidian -- /bin/sh /run/rescue/bt-audio || echo "PulseAudio not ready"
+if [ -d /run/user/32011/pulse ]; then mount --bind /run/user/32011/pulse run/pulse; fi
+chown 32011:32011 run/cheip
+chmod 700 run/cheip
+mount -t tmpfs -o mode=1777 tmpfs dev/shm
+for d in dev/input sys proc run/udev; do mount --bind /$d $d; done
+for n in full tty null zero random urandom; do touch dev/$n; mount --bind /dev/$n dev/$n; done
+for f in run/dbus/system_bus_socket etc/resolv.conf; do touch "$f"; mount --bind "/$f" "$f"; done
+for f in nmcli doas; do touch usr/local/bin/$f; mount --bind /run/rescue/$f usr/local/bin/$f; done
+ln -sfn /proc/self/fd dev/fd
+unshare -m --propagation private python3 -I /run/rescue/connect.py &
+unshare -m --propagation private python3 -I /run/rescue/power.py &
+unshare -m --propagation private python3 -I /run/rescue/btctl.py &
+sleep 1
+test -S run/cheip-power.sock && test -S run/cheip-wifi.sock || exit 1
+/bin/sh /run/rescue/graphics
+mount --bind /dev/dri dev/dri
+mount --bind /run/rescue/launch usr/local/sbin/cheip-desktop
+cd /run/sofiar-guest
+mkdir -p old
+pivot_root . old
+exec /bin/sh -ec '/bin/busybox umount -l /old; exec /bin/sh /usr/local/sbin/cheip-desktop'

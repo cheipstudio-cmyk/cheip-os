@@ -1,0 +1,28 @@
+Subject: [PATCH] msm: Match the GSI symbol version used by the WLAN module
+
+The union is already packed in its definition. Avoid repeating that
+attribute on the argument and give the 4.14 genksyms parser the
+declaration before export. Keep the original module signature checks.
+
+diff --git a/drivers/platform/msm/gsi/gsi.c b/drivers/platform/msm/gsi/gsi.c
+index c62aebc8e..3e6bd2929 100644
+--- a/drivers/platform/msm/gsi/gsi.c
++++ b/drivers/platform/msm/gsi/gsi.c
+@@ -2678,7 +2678,7 @@ static union __packed gsi_channel_scratch __gsi_update_mhi_channel_scratch(
+ }
+ 
+ int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	struct gsi_chan_ctx *ctx;
+ 
+@@ -2708,6 +2708,8 @@ int gsi_write_channel_scratch(unsigned long chan_hdl,
+ 
+ 	return GSI_STATUS_SUCCESS;
+ }
++/* Repeat without parameter attributes for the 4.14 genksyms parser. */
++extern int gsi_write_channel_scratch(unsigned long chan_hdl, union gsi_channel_scratch val);
+ EXPORT_SYMBOL(gsi_write_channel_scratch);
+ 
+ int gsi_write_wdi3_channel_scratch2_reg(unsigned long chan_hdl,

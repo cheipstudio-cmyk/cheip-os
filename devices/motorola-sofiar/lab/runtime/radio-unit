@@ -1,0 +1,11 @@
+[Unit]
+Description=Motorola sofiar Bluetooth
+After=systemd-udevd.service dbus.service codex-native-wifi.service
+Wants=bluetooth.service
+Before=bluetooth.service
+[Service]
+ExecStart=/bin/sh /run/rescue/start-radio
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
