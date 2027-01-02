@@ -1,0 +1,7 @@
+#!/bin/sh
+# Leave normal service restarts alone. Blank the panel only during system shutdown.
+[ "$(systemctl is-system-running 2>/dev/null)" = stopping ] || exit 0
+for panel in /sys/class/backlight/*; do
+    [ -w "$panel/brightness" ] || continue
+    echo 0 > "$panel/brightness"
+done

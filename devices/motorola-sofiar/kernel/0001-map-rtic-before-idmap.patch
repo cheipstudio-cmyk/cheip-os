@@ -1,0 +1,32 @@
+Subject: [PATCH] arm64: Keep RTIC data inside the mapped kernel on sofiar
+
+The donor kernel places the RTIC page before the identity map.
+With LLD 14 the downstream script placed it beyond _end and the
+phone restarted before reaching init. Match the working layout.
+
+diff --git a/arch/arm64/kernel/vmlinux.lds.S b/arch/arm64/kernel/vmlinux.lds.S
+index 796d8c55b..4d2e0a322 100644
+--- a/arch/arm64/kernel/vmlinux.lds.S
++++ b/arch/arm64/kernel/vmlinux.lds.S
+@@ -230,6 +230,10 @@ SECTIONS
+ 	_edata = .;
+ 
+ 	BSS_SECTION(0, 0, 0)
++	/* Keep the RTIC page inside the kernel mapping, before idmap_pg_dir. */
++	.bss : {			/* bss segment		*/
++         RTIC_BSS
++	}
+ 
+ 	. = ALIGN(PAGE_SIZE);
+ 	idmap_pg_dir = .;
+@@ -254,9 +258,7 @@ SECTIONS
+ 
+ 	HEAD_SYMBOLS
+ 
+-	.bss : {			/* bss segment		*/
+-         RTIC_BSS
+-	}
++
+ }
+ 
+ /*

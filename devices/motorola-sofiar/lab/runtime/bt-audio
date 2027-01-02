@@ -1,0 +1,13 @@
+#!/bin/sh
+# Load audio support in the existing Droidian user's PulseAudio instance.
+export XDG_RUNTIME_DIR=/run/user/32011
+for i in $(seq 1 15); do
+    if pactl info >/dev/null 2>&1; then
+        for mod in module-bluetooth-policy module-bluetooth-discover module-switch-on-connect; do
+            pactl list short modules | grep -qw "$mod" || pactl load-module "$mod"
+        done
+        exit 0
+    fi
+    sleep 1
+done
+exit 1

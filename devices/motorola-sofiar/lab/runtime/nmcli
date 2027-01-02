@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Refresh explicit settings lists without changing the signal polling path."""
+import os
+import socket
+import sys
+
+args = sys.argv[1:]
+if args in (['radio', 'wifi', 'on'], ['radio', 'wifi', 'off']):
+    action = args[-1]
+elif args[:-1] == ['-t','-f','IN-USE,SSID,SIGNAL,SECURITY','dev','wifi','list','--rescan'] and args[-1] in ('yes', 'no'):
+    action = 'scan'
+else:
+    os.execv('/usr/bin/nmcli', sys.argv)
+try:
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(12)
+        s.connect('/run/cheip-wifi.sock')
+        s.sendall(action.encode())
+        s.shutdown(socket.SHUT_WR)
+        result = s.recv(2)
+except OSError:
+    result = b''
+if action == 'scan':
+    # NetworkManager may rate-limit scans. Still return the last known list.
+    os.execv('/usr/bin/nmcli', ['nmcli'] + args[:-1] + ['no'])
+sys.exit(0 if result == b'OK' else 1)

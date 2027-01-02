@@ -1,0 +1,12 @@
+{
+  "name": "Motorola Moto G8 Power",
+  "codename": "motorola-sofiar",
+  "arch": "aarch64",
+  "soc": "Qualcomm Snapdragon 665 (SM6125, trinket)",
+  "status": "port",
+  "maintainer": "chunmingdrone",
+  "works": ["display", "touch", "backlight", "wifi", "audio"],
+  "missing": ["bluetooth", "gpu", "modem", "camera", "gps", "rotation", "suspend", "charging", "battery", "ota"],
+  "install": "fastboot",
+  "notes": "Experimental downstream 4.14 prototype on one sofiar. Software rendering, speaker playback only. Bluetooth is unreliable and the browser crashes. Requires a separate Droidian host and Alpine guest. No standalone installer. See README before testing."
+}

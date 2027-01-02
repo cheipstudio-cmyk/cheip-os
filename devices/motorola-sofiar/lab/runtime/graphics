@@ -1,0 +1,40 @@
+# Keep the physical KMS node as the sole output for the software renderer.
+if [ "$(cat /sys/class/drm/card0/dev)" = 226:0 ]; then
+    mount -t tmpfs -o mode=755,size=64k tmpfs /dev/dri && mknod /dev/dri/card0 c 226 0
+    chown root:44 /dev/dri/card0
+    chmod 660 /dev/dri/card0
+fi
+for b in /sys/class/backlight/*; do
+    [ -e "$b/brightness" ] || continue
+    echo $(($(cat "$b/max_brightness") / 3)) > "$b/brightness"
+done
+# Bind the internal display before Slint queries the current encoder.
+python3 -I -u <<'KMS'
+import ctypes as c, os, fcntl, struct, time
+u=c.c_uint
+p=c.POINTER(u)
+class Resources(c.Structure):
+    _fields_=[("nf",u),("fb",p),("nc",u),("crtcs",p),("nn",u),("ports",p),("ne",u),("enc",p),("bounds",u*4)]
+class Connector(c.Structure):
+    _fields_=[("id",u),("encoder",u),("kind",u),("num",u),("status",u),("w",u),("h",u),("sub",u),("count",u),("modes",c.c_void_p)]
+d=c.CDLL("libdrm.so.2",use_errno=True)
+fd=os.open("/dev/dri/card0",os.O_RDWR)
+d.drmModeGetResources.restype=c.POINTER(Resources)
+d.drmModeGetConnector.restype=c.POINTER(Connector)
+r=d.drmModeGetResources(fd).contents
+a=next(x for x in (d.drmModeGetConnector(fd,r.ports[i]).contents for i in range(r.nn)) if x.status==1 and x.count)
+buf=bytearray(struct.pack("6IQ",2300,1080,32,0,0,0,0))
+fcntl.ioctl(fd,0xc02064b2,buf)
+handle,pitch=struct.unpack_from("II",buf,16)
+fb=u()
+assert d.drmModeAddFB(fd,1080,2300,24,32,pitch,handle,c.byref(fb))==0,c.get_errno()
+for i in range(r.nc):
+    rc=d.drmModeSetCrtc(fd,r.crtcs[i],fb.value,0,0,c.byref(u(a.id)),1,c.c_void_p(a.modes))
+    print("KMS",a.id,r.crtcs[i],rc,c.get_errno())
+    if rc==0:
+        d.drmDropMaster(fd)
+        if os.fork()==0:
+            time.sleep(35)
+            os._exit(0)
+        break
+KMS

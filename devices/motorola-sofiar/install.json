@@ -1,0 +1,14 @@
+{
+  "methods": {
+    "fastboot": {
+      "name": {"en": "Developer RAM trial on a prepared sofiar"},
+      "summary": {"en": "Experimental. Requires an existing compatible Linux environment. No stock-phone installation or downloadable ROM is provided."},
+      "requirements": {"en": ["Unlocked Moto G8 Power with Fastboot product sofiar and slot a active", "Verified backups and recovery access", "Prepared host, guest and matching firmware as described in README.md"]},
+      "steps": [
+        {"title": {"en": "Check the target"}, "body": {"en": "Follow the Install section of the device README. Stop if the partition layout differs, the boot retry budget is low or either filesystem is missing."}},
+        {"title": {"en": "Test in RAM"}, "body": {"en": "With a single verified target attached, run `fastboot boot boot-sofiar.img`. The staged filesystems are writable. Do not flash partitions."}}
+      ],
+      "revert": {"en": "Reboot to the existing boot image. If stalled, hold Power and Volume Down to return to Fastboot, then select Start. Keep the original installation intact."}
+    }
+  }
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/python3 -I
+"""Implement only the Cheip menu actions available on this device."""
+import socket
+import sys,json
+
+helper = '/usr/libexec/cheip/cheip-helper'
+args = sys.argv[1:]
+if args == ['-n', helper, 'wifi-connect']:
+    path = '/run/cheip-wifi.sock'
+    request = sys.stdin.buffer.read(512)
+    timeout = 80
+elif args in ([helper, 'power', 'off'], [helper, 'power', 'reboot']):
+    path = '/run/cheip-power.sock'
+    request = args[-1].encode('ascii')
+    timeout = 12
+elif args[:3] == ['-n',helper,'btctl'] or args in ([helper,'bt','on'],[helper,'bt','off']):
+    path = '/run/cheip-bt.sock'
+    request = json.dumps(args[3:] if args[0]=='-n' else ['power',args[-1]]).encode()
+    timeout = 36
+else:
+    sys.exit(1)
+with socket.socket(socket.AF_UNIX) as s:
+    s.settimeout(timeout)
+    s.connect(path)
+    s.sendall(request)
+    s.shutdown(socket.SHUT_WR)
+    reply=s.makefile('rb')
+    if reply.read(2)!=b'OK':sys.exit(1)
+    if path.endswith('-bt.sock'):sys.stdout.buffer.write(reply.read(262144))
+sys.exit(0)

@@ -1,0 +1,239 @@
+#!/bin/busybox sh
+export PATH=/bin:/sbin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs -o mode=0755 devtmpfs /dev
+[ -e /dev/console ] || mknod /dev/console c 5 1
+[ -e /dev/null ] || mknod /dev/null c 1 3
+[ -e /dev/zero ] || mknod /dev/zero c 1 5
+[ -e /dev/kmsg ] || mknod /dev/kmsg c 1 11
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /tmp
+mount -t configfs configfs /config
+exec </dev/null >/dev/null 2>&1
+echo 'DROIDIAN_TRIAL_INIT: preparing the full native Linux system'
+bail() {
+    echo "DROIDIAN_TRIAL_FAILED: $*"
+    while true; do sleep 60; done
+}
+grep -qw 'androidboot.device=sofiar' /proc/cmdline || bail model
+grep -qx 'PARTNAME=userdata' /sys/class/block/mmcblk0p80/uevent || bail userdata
+grep -qx 'PARTNAME=bluetooth_a' /sys/class/block/mmcblk0p67/uevent || bail bluetooth
+grep -q 'androidboot.slot_suffix=_a' /proc/cmdline || bail 'Unexpected active slot; vendor layout is validated only for slot a'
+grep -q 'PARTNAME=super' /sys/class/block/mmcblk0p79/uevent || bail 'Unexpected super partition'
+mkdir -p /dev/block/by-name /dev/disk/by-partlabel /dev/block/bootdevice
+for entry in /sys/class/block/mmcblk0p*/uevent;do
+    name=$(sed -n 's/^PARTNAME=//p' "$entry")
+    node=$(sed -n 's/^DEVNAME=//p' "$entry")
+    [ -n "$name" ] && [ -n "$node" ] || continue
+    ln -s "/dev/$node" "/dev/block/by-name/$name"
+    ln -s "/dev/$node" "/dev/disk/by-partlabel/$name"
+done
+ln -s /dev/block/by-name /dev/block/bootdevice/by-name
+mkdir -p /store /vendor /newroot
+losetup -r -o $((2590920*512)) /dev/loop0 /dev/mmcblk0p79 || bail 'Cannot map read-only vendor'
+mount -t ext4 -o ro,noload /dev/loop0 /vendor || bail 'Cannot mount read-only vendor'
+mount -t ext4 -o ro,noload /dev/mmcblk0p35 /vendor/firmware_mnt || bail 'Cannot mount read-only hardware firmware'
+mount -t f2fs -o rw,noatime /dev/mmcblk0p80 /store || bail 'Cannot mount existing data filesystem'
+trial=/store/sofiar-lab/host
+[ ! -L /store/sofiar-lab ] && [ ! -L "$trial" ] || bail layout
+grep -qx 'sofiar-hybrid-v1' "$trial/.layout" || bail layout
+[ -f "$trial/rootfs.img" ] && [ ! -L "$trial/rootfs.img" ] || bail host
+[ -f /store/sofiar-lab/cheip.ext4 ] && [ ! -L /store/sofiar-lab/cheip.ext4 ] || bail guest
+[ "$(stat -c %s /store/sofiar-lab/cheip.ext4)" = 1879048192 ] || bail guest
+[ "$(stat -c %s "$trial/rootfs.img")" = 8589934592 ] || bail 'Unexpected trial image size'
+losetup /dev/loop1 "$trial/rootfs.img" || bail 'Cannot map trial image'
+mount -t ext4 -o rw /dev/loop1 /newroot || bail 'Cannot mount trial root filesystem'
+[ -x /newroot/sbin/init ] && [ -f /newroot/var/lib/lxc/android/android-rootfs.img ] || bail runtime
+grep -q '^droidian:[^:]*:32011:32011:' /newroot/etc/passwd || bail account
+if [ -f /modules/wlan.ko ];then
+    mkdir -p /newroot/usr/lib/modules/4.14.180-perf+/extra
+    cp /modules/wlan.ko /newroot/usr/lib/modules/4.14.180-perf+/extra/wlan.ko
+fi
+mkdir -p /newroot/etc/udev/rules.d
+cat > /newroot/etc/udev/rules.d/99-codex-motorola-linux.rules <<'EOF'
+KERNEL=="binder", GROUP="system", MODE="0660"
+KERNEL=="hwbinder", GROUP="system", MODE="0660"
+KERNEL=="vndbinder", GROUP="system", MODE="0660"
+KERNEL=="kgsl-3d0", GROUP="android_graphics", MODE="0660"
+KERNEL=="ion", GROUP="android_graphics", MODE="0660"
+SUBSYSTEM=="input", KERNEL=="event*", GROUP="input", MODE="0660"
+EOF
+mkdir -p /newroot/etc/systemd/system/phosh.service.d /newroot/etc/systemd/system/android-mount.service.d /newroot/etc/systemd/system/lxc@android.service.d /newroot/etc/systemd/system/lxc.service.d
+if grep -q 'codex.software_graphics=1' /proc/cmdline;then
+    mkdir -p /newroot/etc/phosh
+    cat > /newroot/etc/phosh/phoc.ini <<'EOF'
+[output:DSI-1]
+enable=true
+scale=2
+
+[output:Virtual-1]
+enable=false
+EOF
+    ln -sf /dev/null /newroot/etc/systemd/system/android-service@hwcomposer.service
+    ln -sf /dev/null /newroot/etc/systemd/system/phosh.service.d/20-wlroots-hwc-env.conf
+    ln -sf /dev/null /newroot/etc/systemd/system/phosh.service.d/40-droid-wait.conf
+    cat > /newroot/etc/systemd/system/phosh.service <<'EOF'
+[Unit]
+Description=Codex native software-rendered Phosh trial
+Wants=dbus.socket
+After=dbus.socket systemd-user-sessions.service
+Before=graphical.target
+Conflicts=getty@tty7.service
+ConditionPathExists=/dev/tty0
+[Service]
+User=droidian
+PAMName=phosh
+WorkingDirectory=~
+Environment=LANG=C.UTF-8
+Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
+Environment=XDG_SESSION_DESKTOP=phosh
+Environment=XDG_SESSION_TYPE=wayland
+ExecStartPre=+/bin/sh -c '/usr/bin/plymouth quit || true'
+ExecStart=capsh --noamb -- -c "exec /usr/bin/phosh-session"
+Restart=always
+RestartSec=5
+TTYPath=/dev/tty7
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+[Install]
+WantedBy=graphical.target
+EOF
+    cat > /newroot/etc/systemd/system/phosh.service.d/99-codex-software-graphics.conf <<'EOF'
+[Unit]
+BindsTo=
+Requires=
+After=
+After=systemd-user-sessions.service
+[Service]
+UnsetEnvironment=EGL_PLATFORM WLR_HWC_SKIP_VERSION_CHECK
+Environment=WLR_BACKENDS=drm,libinput
+Environment=WLR_RENDERER=pixman
+Environment=WLR_DRM_DEVICES=/dev/dri/card0
+Environment=WLR_NO_HARDWARE_CURSORS=1
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+Environment=GSK_RENDERER=cairo
+Environment=GDK_GL=disable
+EOF
+    cat > /newroot/etc/systemd/system/android-mount.service.d/99-codex-software-graphics.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=/bin/true
+ExecStartPost=
+EOF
+    touch /newroot/etc/codex-software-graphics
+    for unit in lxc@android lxc;do
+        cat > "/newroot/etc/systemd/system/$unit.service.d/99-codex-software-graphics.conf" <<'EOF'
+[Unit]
+ConditionPathExists=!/etc/codex-software-graphics
+EOF
+    done
+else
+    path=/newroot/etc/systemd/system/android-service@hwcomposer.service
+    if [ -L "$path" ] && [ "$(readlink "$path")" = /dev/null ];then rm -f "$path";fi
+    if grep -q 'Codex native software-rendered Phosh trial' /newroot/etc/systemd/system/phosh.service 2>/dev/null;then
+        rm -f /newroot/etc/systemd/system/phosh.service
+    fi
+    for conf in 20-wlroots-hwc-env.conf 40-droid-wait.conf;do
+        path="/newroot/etc/systemd/system/phosh.service.d/$conf"
+        if [ -L "$path" ] && [ "$(readlink "$path")" = /dev/null ];then rm -f "$path";fi
+    done
+    rm -f /newroot/etc/codex-software-graphics
+    for unit in phosh android-mount lxc@android lxc;do
+        rm -f "/newroot/etc/systemd/system/$unit.service.d/99-codex-software-graphics.conf"
+    done
+fi
+echo /vendor/firmware > /sys/module/firmware_class/parameters/path
+insmod /modules/sensors_class.ko || bail 'Matching sensor module rejected'
+insmod /modules/focaltech_0flash_mmi.ko || bail 'Matching touch module rejected'
+sleep 4
+echo 'DROIDIAN_TRIAL_MODULES_LOADED'
+mkdir -p /newroot/android/vendor /newroot/userdata /newroot/run /newroot/config
+mkdir -p /newroot/android/apex
+for part in system system_ext product odm;do
+    if [ ! -e "/newroot/android/$part" ] && [ ! -L "/newroot/android/$part" ];then
+        ln -s "/var/lib/lxc/android/rootfs/$part" "/newroot/android/$part"
+    fi
+done
+mount -t tmpfs -o mode=0755 tmpfs /newroot/run
+mkdir -p /newroot/run/initramfs/store
+mkdir -p /newroot/run/rescue
+cp /bin/busybox /newroot/run/rescue/busybox
+for tool in qrtr-ns qrtr-cfg qrtr-lookup pd-mapper rmtfs tqftpserv pm-unavailable.so;do
+    [ ! -f "/bin/$tool" ] || cp "/bin/$tool" "/newroot/run/rescue/$tool"
+done
+if [ -f /firmware-bridge.sh ];then
+    cp /firmware-bridge.sh /newroot/run/rescue/firmware-bridge.sh
+fi
+if [ -f /native-wifi-test.sh ];then
+    cp /native-wifi-test.sh /newroot/run/rescue/native-wifi-test.sh
+    mkdir -p /newroot/etc/systemd/system/multi-user.target.wants
+    cat > /newroot/etc/systemd/system/codex-firmware-bridge.service <<'EOF'
+[Unit]
+Description=Motorola read-only vendor firmware loader
+After=systemd-udevd.service
+ConditionKernelCommandLine=codex.software_graphics=1
+[Service]
+Type=simple
+ExecStart=/run/rescue/busybox sh /run/rescue/firmware-bridge.sh
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+EOF
+    cat > /newroot/etc/systemd/system/codex-native-wifi.service <<'EOF'
+[Unit]
+Description=Motorola native Wi-Fi firmware support
+Requires=codex-firmware-bridge.service
+After=codex-firmware-bridge.service systemd-udevd.service
+ConditionKernelCommandLine=codex.software_graphics=1
+[Service]
+Type=simple
+ExecStart=/run/rescue/busybox sh /run/rescue/native-wifi-test.sh
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
+EOF
+    ln -sf ../codex-firmware-bridge.service /newroot/etc/systemd/system/multi-user.target.wants/codex-firmware-bridge.service
+    ln -sf ../codex-native-wifi.service /newroot/etc/systemd/system/multi-user.target.wants/codex-native-wifi.service
+fi
+ln -s busybox /newroot/run/rescue/sh
+ln -sf /dev/null /newroot/etc/systemd/system/codex-trial-console.service
+mkdir -p /newroot/etc/systemd/system/codex-trial-return.timer.d
+cat > /newroot/etc/systemd/system/codex-trial-return.timer.d/10-debug-window.conf <<'EOF'
+[Unit]
+ConditionKernelCommandLine=!codex.permanent_install=1
+[Timer]
+OnBootSec=
+OnBootSec=1800
+EOF
+mount --bind "$trial" /newroot/userdata || bail 'Cannot bind task-owned trial directory'
+mount --move /store /newroot/run/initramfs/store || bail 'Cannot preserve image storage mount'
+mount --move /vendor /newroot/android/vendor || bail 'Cannot move read-only vendor mount'
+echo /android/vendor/firmware > /sys/module/firmware_class/parameters/path
+mount --move /config /newroot/config || bail 'Cannot preserve USB gadget configuration'
+echo 'DROIDIAN_TRIAL_SWITCH_ROOT: starting systemd'
+cp /cheip/* /newroot/run/rescue/
+mkdir -p /newroot/run/rescue/empty
+mkdir -p /newroot/run/systemd/system/multi-user.target.wants
+cp /cheip/unit /newroot/run/systemd/system/cheip.service
+cp /cheip/radio-unit /newroot/run/systemd/system/cheip-radio.service
+ln -sf ../cheip-radio.service /newroot/run/systemd/system/multi-user.target.wants/cheip-radio.service
+ln -sf /dev/null /newroot/run/systemd/system/bluebinder.service
+ln -sf ../cheip.service /newroot/run/systemd/system/multi-user.target.wants/cheip.service
+touch /newroot/run/rescue/mask
+mount --bind /newroot/run/rescue/mask /newroot/etc/systemd/system/phosh.service || bail unit
+mount --bind /newroot/run/rescue/empty /newroot/etc/systemd/system/phosh.service.d || bail dropins
+mount --move /dev /newroot/dev
+mount --move /sys /newroot/sys
+mount --move /proc /newroot/proc
+exec switch_root /newroot /sbin/init

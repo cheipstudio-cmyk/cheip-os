@@ -1,0 +1,14 @@
+#!/bin/sh
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+sleep 2
+exec /usr/bin/python3 -I -c '
+import os
+os.setgroups([44,995])
+os.setgid(32011)
+os.setuid(32011)
+os.chdir("/home/cheip")
+os.execve("/usr/bin/dbus-run-session",["dbus-run-session","--","/usr/bin/cheip-shell"],
+dict(HOME="/home/cheip",USER="cheip",PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+LANG="C.UTF-8",PULSE_SERVER="unix:/run/pulse/native",GDK_BACKEND="wayland",GSK_RENDERER="cairo",XDG_RUNTIME_DIR="/run/cheip",
+SLINT_BACKEND="linuxkms-software",SLINT_SCALE_FACTOR="3",LIBSEAT_BACKEND="noop"))
+'
