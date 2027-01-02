@@ -3197,6 +3197,14 @@ pub fn wire(ui: &AppWindow, store: Store, now: NaiveDateTime, live: bool) -> Sha
                     return;
                 }
                 use slint::platform::WindowEvent;
+                // a field takes away one code at a time: as many as the emoji has
+                #[cfg(feature = "native")]
+                if t == slint::SharedString::from(slint::platform::Key::Backspace) {
+                    for _ in 1..crate::ctl_keyboard::backspaces(ui.window()) {
+                        ui.window().dispatch_event(WindowEvent::KeyPressed { text: t.clone() });
+                        ui.window().dispatch_event(WindowEvent::KeyReleased { text: t.clone() });
+                    }
+                }
                 ui.window().dispatch_event(WindowEvent::KeyPressed { text: t.clone() });
                 ui.window().dispatch_event(WindowEvent::KeyReleased { text: t });
             }

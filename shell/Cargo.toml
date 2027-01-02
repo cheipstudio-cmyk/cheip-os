@@ -46,7 +46,7 @@ device = [
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
-native = ["dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte", "dep:roxmltree"]
+native = ["dep:i-slint-core", "dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte", "dep:roxmltree"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
 web = ["slint/backend-winit", "slint/renderer-femtovg", "dep:wasm-bindgen", "dep:web-sys", "chrono/wasmbind"]
 # Screenshot headless delle schermate
@@ -70,7 +70,7 @@ roxmltree = { version = "0.21.3", optional = true }
 scraper = { version = "0.20", default-features = false }
 url = "2"
 percent-encoding = "2"
-# Solo per gli screenshot headless: il backend del telefono abilita già i decoder
+# The text in the focused field (backspace over an emoji), and the headless pictures
 i-slint-core = { version = "=1.19.1", features = ["image-decoders"], optional = true }
 # Cheip OS patch (vendor/): turn the screen at runtime for auto-rotate
 i-slint-backend-linuxkms = { version = "=1.19.1", default-features = false, optional = true }
@@ -101,6 +101,7 @@ grammers-mtsender = { version = "0.12", optional = true }
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "net"], optional = true }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 once_cell = "1"
+unicode-segmentation = "1"
 material-colors = { version = "0.5.0", features = ["quantize"] }
 
 [build-dependencies]

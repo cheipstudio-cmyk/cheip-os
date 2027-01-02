@@ -57,6 +57,8 @@ pub mod ctl_pick;
 #[cfg(feature = "native")]
 pub mod mail;
 #[cfg(feature = "native")]
+pub mod ctl_keyboard;
+#[cfg(feature = "native")]
 pub mod ctl_mail;
 #[cfg(feature = "native")]
 pub mod ctl_novagram;
