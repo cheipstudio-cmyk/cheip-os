@@ -76,9 +76,15 @@ def normalize_reg_payload(data):
     def repl(match):
         prefix, body = match.group(1), match.group(2)
         fields = body.split(b',')
+        # MTK answers AT+CREG?/CGREG?/CEREG? with <n>=3; ModemManager's
+        # parser only knows 0..2 and otherwise ignores the reply, leaving the
+        # modem stuck in "enabled"/"searching" even when registered.  The
+        # fields are the n=3 layout, so present it as n=2.
+        if fields and fields[0].strip() == b'3':
+            fields[0] = b'2'
         if len(fields) > 5:
-            body = b','.join(fields[:5])
-        return prefix + body
+            fields = fields[:5]
+        return prefix + b','.join(fields)
 
     return REG_LINE.sub(repl, data)
 
