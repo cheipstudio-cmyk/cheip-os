@@ -1,0 +1,14 @@
+{
+  "method": "ssh-rootfs",
+  "before": [
+    "Unlock the Redmi Note 10 Pro bootloader (Mi Unlock) and check `fastboot getvar anti` first: Xiaomi anti-rollback can hard-brick if you flash older firmware",
+    "Install postmarketOS (systemd, aarch64) for the Redmi Note 10 Pro (xiaomi-sweet, SM7150 mainline kernel) and confirm display and touch work",
+    "Connect the phone over USB (user@172.16.42.1)"
+  ],
+  "deploy": "./devices/xiaomi-sweet/deploy.sh user@172.16.42.1",
+  "after": [
+    "sudo loginctl enable-linger user",
+    "sudo systemctl disable greetd.service",
+    "sudo systemctl enable --now cheip-shell.service"
+  ]
+}
