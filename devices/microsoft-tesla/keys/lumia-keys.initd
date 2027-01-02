@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-3.0-or-later
+# lumia-keys: the three keys under the screen: a lighter touch is enough. Remove: /usr/local/lib/lumia-keys/undo.sh
+description="Lumia 830 touch keys"
+depend() { after udev udev-settle; }
+start() {
+	ebegin "Setting the touch keys"
+	i=0; until O=$(/usr/local/lib/lumia-keys/lumia-keys $(cat /usr/local/lib/lumia-keys/levels) 2>&1) || [ $i -ge 10 ]; do sleep 1; i=$((i+1)); done
+	echo "$(date '+%F %T') $O" > /var/log/lumia-keys.log
+	# never holds up the start: without it the keys work as from the factory
+	eend 0
+}

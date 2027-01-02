@@ -1,0 +1,46 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""How clearly the three keys under the Lumia 830's screen must be touched.
+
+    lumia-keys                 shows the levels
+    lumia-keys LEFT MID RIGHT  sets them (40 to 130; lower = lighter touch)
+
+They are RMI4 function 1A of the Synaptics chip (PLG0329-04), with one level a
+key: 105 105 115 from the factory. The chip forgets them without power, so the
+service lumia-keys sets them at each start. Each access is one I2C transfer
+that puts the page back: the touch driver never sees another page.
+"""
+import ctypes, fcntl, glob, os, sys
+ADDR, PAGE = 0x4b, 2
+class Msg(ctypes.Structure): _fields_ = [("addr", ctypes.c_uint16), ("flags", ctypes.c_uint16), ("len", ctypes.c_uint16), ("buf", ctypes.c_void_p)]
+class Data(ctypes.Structure): _fields_ = [("msgs", ctypes.POINTER(Msg)), ("n", ctypes.c_uint32)]
+
+def transfer(fd, *parts):
+    """parts: bytes to write, or a number of bytes to read"""
+    bufs = [ctypes.create_string_buffer(p, len(p)) if isinstance(p, bytes) else ctypes.create_string_buffer(p) for p in parts]
+    msgs = (Msg * len(parts))(*[Msg(ADDR, 0 if isinstance(p, bytes) else 1, len(b), ctypes.addressof(b)) for p, b in zip(parts, bufs)])
+    fcntl.ioctl(fd, 0x0707, Data(msgs, len(parts)))
+    return [b.raw for p, b in zip(parts, bufs) if not isinstance(p, bytes)]
+
+def read(fd, reg, n): return transfer(fd, bytes([0xff, PAGE]), bytes([reg]), n, bytes([0xff, 0]))[0]
+
+def where(fd):
+    """the register of the first level; refuses any chip that looks different"""
+    q, _, ctrl, _, _, fn = read(fd, 0xe9, 6)
+    size, has = read(fd, q, 2)
+    if fn != 0x1a or size & 7 != 3 or has != 0xff: sys.exit("not the Lumia 830's touch keys")
+    return ctrl + 1 + 1 + 1 + 8	# general, interrupt enable, multi button, wires of 4 keys
+
+def main(a):
+    if os.path.exists("/proc/device-tree/compatible") and b"microsoft,tesla" not in open("/proc/device-tree/compatible", "rb").read(): sys.exit("not a Lumia 830")
+    bus = [p for p in glob.glob("/sys/bus/i2c/devices/*-004b") if "rmi4" in os.path.realpath(p + "/driver")]
+    if len(bus) != 1: sys.exit("no touch chip")
+    fd = os.open("/dev/i2c-" + os.path.basename(bus[0]).split("-")[0], os.O_RDWR); at = where(fd)
+    if a:
+        new = [int(x) for x in a]
+        if len(new) != 3 or not all(40 <= x <= 130 for x in new): sys.exit("three levels from 40 to 130")
+        transfer(fd, bytes([0xff, PAGE]), bytes([at] + new), bytes([0xff, 0]))
+        if list(read(fd, at, 3)) != new: sys.exit("the chip did not take them")
+    print("left %d, middle %d, right %d" % tuple(read(fd, at, 3)))
+
+if __name__ == "__main__": main(sys.argv[1:])
