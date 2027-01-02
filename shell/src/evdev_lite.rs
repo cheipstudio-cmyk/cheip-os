@@ -14,6 +14,8 @@ pub const EV_FF: u16 = 0x15;
 pub const ABS_MT_SLOT: u16 = 0x2f;
 pub const ABS_MT_POSITION_Y: u16 = 0x36;
 pub const ABS_MT_TRACKING_ID: u16 = 0x39;
+/// Hardware sound-profile switch (OnePlus alert slider)
+pub const ABS_SND_PROFILE: u16 = 0x22;
 pub const FF_RUMBLE: u16 = 0x50;
 pub const KEY_VOLUMEDOWN: u16 = 114;
 pub const KEY_VOLUMEUP: u16 = 115;
@@ -93,6 +95,27 @@ impl Device {
 
     pub fn has_rumble(&self) -> bool {
         Self::has(&self.bits(EV_FF), FF_RUMBLE)
+    }
+
+    pub fn has_abs(&self, code: u16) -> bool {
+        Self::has(&self.bits(EV_ABS), code)
+    }
+
+    /// Current value of an absolute axis (EVIOCGABS)
+    pub fn abs_value(&self, code: u16) -> Option<i32> {
+        #[repr(C)]
+        struct AbsInfo {
+            value: i32,
+            minimum: i32,
+            maximum: i32,
+            fuzz: i32,
+            flat: i32,
+            resolution: i32,
+        }
+        let mut info = AbsInfo { value: 0, minimum: 0, maximum: 0, fuzz: 0, flat: 0, resolution: 0 };
+        let req = ioc(2, 0x40 + code as u32, std::mem::size_of::<AbsInfo>());
+        let n = unsafe { libc::ioctl(self.file.as_raw_fd(), req as _, &mut info) };
+        (n >= 0).then_some(info.value)
     }
 
     /// Blocking read of the next batch of events.

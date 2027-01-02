@@ -792,6 +792,24 @@ thread_local! {
 
 /// Two volumes like Android: ring and system sounds, and media. The
 /// hardware is set to the louder one, each stream plays at its share of it
+/// Apply the hardware alert slider at startup, when the phone has one: the
+/// switch position is the sound profile, not the last one picked in the UI.
+pub fn sync_alert_slider() {
+    #[cfg(feature = "native")]
+    {
+        let Some(m) = crate::keys::alert_slider_ringer() else { return };
+        let (Some(ui), Some(st)) = (ui_handle(), shared()) else { return };
+        if let Ok(mut s) = st.try_borrow_mut() {
+            if s.live {
+                ui.global::<Sys>().set_ringer(m);
+                s.store.data.prefs.insert("ringer".into(), m.to_string());
+                s.store.save();
+            }
+        }
+        drop(st);
+    }
+}
+
 pub fn apply_volumes(ui: &AppWindow) {
     let sys = ui.global::<Sys>();
     // the hardware follows the media volume: the browser, Android and Linux
@@ -918,6 +936,10 @@ pub fn on_key(k: crate::keys::Key) {
         }
         crate::keys::Key::VolumeUp => volume_step(&ui, &mut s, 1),
         crate::keys::Key::VolumeDown => volume_step(&ui, &mut s, -1),
+        crate::keys::Key::Ringer(m) => {
+            drop(s);
+            ui.global::<Sys>().invoke_set_ringer(m);
+        }
         crate::keys::Key::Home => {
             // Screen off: wake it like a short press of power
             if s.screen_off {
