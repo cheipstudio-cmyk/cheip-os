@@ -39,5 +39,11 @@ LOG=/var/log/cheip-denniz-audio.log
 		head -c 9600 /dev/zero | aplay -q -t raw -f S16_LE -c 2 -r 48000 2>/dev/null || true
 	fi
 	amixer -q -M -c 0 sset Master 60% 2>/dev/null || true
+	# GNOME Sound Recorder talks to PulseAudio (not running here): point
+	# its desktop entry at the device's direct ALSA recorder.
+	D=/usr/share/applications/org.gnome.SoundRecorder.desktop
+	if [ -f "$D" ]; then
+		sed -i 's#^Exec=.*#Exec=/usr/bin/cheip-sound-recorder#' "$D"
+	fi
 } > "$LOG" 2>&1
 exit 0

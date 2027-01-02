@@ -3,12 +3,12 @@
 # linux-postmarketos-mediatek-mt6893 and device-oneplus-denniz packages.
 pkgname=cheip-device-oneplus-denniz
 pkgver=0.1
-pkgrel=6
+pkgrel=7
 pkgdesc="Cheip OS: OnePlus Nord 2 5G (oneplus-denniz) audio route, modem, display and session settings"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"
 license="MIT"
-depends="openrc cheip-shell device-oneplus-denniz alsa-utils python3 modemmanager"
+depends="openrc cheip-shell device-oneplus-denniz alsa-utils python3 modemmanager gnome-sound-recorder gst-plugins-base"
 options="!check"
 install="$pkgname.post-install $pkgname.post-upgrade"
 source="shell.env cheip-sleep denniz-audio.start denniz-asound.conf
@@ -19,7 +19,8 @@ source="shell.env cheip-sleep denniz-audio.start denniz-asound.conf
 	modem_at_mux.py modem_at_probe.py modem_data_session.py
 	modem_fs_backend.py modem_fs_wire.py modem_ipv6_probe.py
 	modem_rpc_backend.py modem_service_backend.py modem_slot_probe.py
-	modem_ttys.py"
+	modem_ttys.py
+	cheip-sound-recorder"
 
 package() {
 	install -Dm644 "$srcdir"/shell.env "$pkgdir"/var/lib/cheip/shell.env
@@ -37,6 +38,7 @@ package() {
 	install -Dm755 "$srcdir"/denniz-data "$pkgdir"/usr/libexec/cheip/denniz-data
 	install -Dm755 "$srcdir"/denniz-voice-hold "$pkgdir"/usr/libexec/cheip/voice-hold
 	install -Dm755 "$srcdir"/denniz-voice "$pkgdir"/usr/libexec/cheip/denniz-voice
+	install -Dm755 "$srcdir"/cheip-sound-recorder "$pkgdir"/usr/bin/cheip-sound-recorder
 	# The MT6893 I2C controller does not recover from a NACK, so skip the
 	# boot-time probe of unclaimed I2C addresses (system/cheip-helper i2cscan).
 	install -Dm644 "$srcdir"/no-i2cscan "$pkgdir"/usr/libexec/cheip/no-i2cscan
@@ -53,7 +55,7 @@ package() {
 sha512sums="
 b4560aefd58228cef0ba0cf01475b38558b3292fc08baf72a3b878a55a67d93ba0244bd279cffe15b505eee26b3bec78e05f78bbb0e1d52bc9f3a717ad4950bf  shell.env
 303ecb4352ce88ffb6ddd85c0c5f650c4b6e09beaf31b87ec44c2c2f6e7b0af6e84b257d4db6b85dcb19eca38964dcbfb7d287de746174fa65ddc064b5485e93  cheip-sleep
-9154a7e797f6aa0dbe5f9f779ad7ae1b9974bdcf765ede5016fd685995297baaae1fa7ce4ed0ed997febe3928c1492292bc94945bf5e7047fcbd37cfd7eeaadf  denniz-audio.start
+cd530d11f7195478377a4311a717794bcc6a534e929cdf68ac5255cb4dc2cd72348f905223067e5fd3e0bb2ff308b908fd111d0ed66fce1c88ded297f144efa0  denniz-audio.start
 5df74f54050e0cc72cbd0ee184e646f818f70711de16ff971f6058cbe78ea9ffc6064411a8f2f453af3b39cf62fccfbac4b73a775dff6d7842cd5b58dee44fb9  denniz-asound.conf
 4441b6ef4bd81f878ef82c30ba90799c89405ff9775ed777a1ae7c35919ec91abae2d2a3f8e26b5911436f67ffa825e044aa14e0a2e05362e854889cf122e878  mt6893-modem-bringup
 b44071d28a9e9c8e2408ff9bd54d03a9b75e7f2ca06442eb7c6d72c7498be42e99ff1dbc152c20d48792e530253323d991993adb87d8172dd7111434c0252bf8  mt6893-modem-fs-runner
@@ -65,6 +67,7 @@ ef0450d494740dbf0af5ce955589753419f54fccba7ab19359768a34b8c86ab87c464bbca4e2edd5
 505aad9f8578148389b6355ffc5360bd804c498d531ddff12d467c9de1f50eb4a8c4d05f528c92521338f98f063fed12f98e254b157ecec3b8e1858c847c7ad8  nmcli
 1e901f17cd646a867ef4db7f8d3fe7778af84e25167e41d8df3f9588419b70aeecc949db26e9f772d54099e7068937dd9029533dc3e76947b5420c238cb23714  denniz-voice-hold
 51ba5f17dd923f6a75c6c398fb8d9e8addf8cc2995604d21d69cf2ed806df85cefe436410fe835acd97e052de4f95d8f07624f27e7a9d4be80fad875c7816ed1  denniz-voice
+5e59e75f959f844c5c0ea8e4be6fd067e9a5c467f4d4fb397b060fd55fe39d2548f8d38ed102b7ad458eab4ab7e994a13a7599ce750c110b23cdde4c725a046b  cheip-sound-recorder
 b3052274d0c9e3714578a4d8f2622974cfba5c3b4d2938313670b30aee13952e40b3332858ae1f8415d25ebacb62a75eae08fde0fabe66214a71a7258a0acd50  no-i2cscan
 8c6e51fb27026febbb676f7664f3ab898b9c3f26b8d740ebf136fb7f3918fe9d69f5c5de46abea9da4284e9f019add1006e6534ae6142507736bbfe2a2d63a6e  Mobile-data.nmconnection
 12d5e9b49d25a8fd9901e7e7d1756447815dc02c2ffe4d9974224f580ea4e496d01307d7156982a343a4f3ebeee677724d20352fa58aaa04754e036b928cc2cb  modem_at_mux.py

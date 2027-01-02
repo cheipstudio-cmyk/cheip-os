@@ -110,7 +110,11 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   sliders move `Master`, and the PMIC home key is mapped to `KEY_VOLUMEUP`
   (patch 0024) because it is the physical volume-up button. The MT6359 PMIC
   codec is wired through MTKAIF; main
-  microphone capture (`UL1`/ADDA) is verified. Earpiece/TFA channel
+  microphone capture (`UL1`/ADDA, `hw:0,2`) is verified. Cheip OS runs no
+  PulseAudio/PipeWire server, so `gnome-sound-recorder` (which opens
+  `pulsesrc`) fails; the package installs `cheip-sound-recorder` (GTK4/GJS +
+  GStreamer `alsasrc device=hw:0,2` -> Ogg Opus in `~/Music`) and points the
+  Sound Recorder desktop entry at it. Earpiece/TFA channel
   selection and call downlink/uplink routing are still being finished.
 - Modem: MD1 through the mainline CCCI/CCIF/DPMAIF/SCP stack (patch 0022),
   with the stock R_11 SCP mailbox tables, MT6315 modem rails, a private
