@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "properties": {
+    "ro.build.version.ota": "DN2103_11_A.01",
+    "ro.build.display.id": "DN2103_11_A.01",
+    "ro.build.version.incremental": "1649864983659",
+    "ro.build.version.release": "11",
+    "ro.build.version.sdk": "30",
+    "ro.build.id": "RP1A.200720.011",
+    "ro.build.type": "user",
+    "ro.build.tags": "release-keys",
+    "ro.build.fingerprint": "OnePlus/DN2103/OP515BL1:11/RP1A.200720.011/1649864983659:user/release-keys",
+    "ro.product.brand": "OnePlus",
+    "ro.product.model": "DN2103",
+    "ro.product.device": "OP515BL1",
+    "ro.product.name": "DN2103",
+    "ro.product.manufacturer": "OnePlus",
+    "ro.build.version.oplusrom": "V11.3",
+    "ro.commonsoft.ota": "OP515BL1",
+    "ro.oplus.version.base": "20831.21.0.202204132325146776459",
+    "ro.vendor.build.version.release": "11",
+    "ro.vendor.build.security_patch": "2022-04-05",
+    "ro.vendor.mediatek.version.branch": "alps-mp-r0.mp2.tc16sp-pr9",
+    "ro.vendor.mediatek.version.release": "alps-mp-r0.mp2.tc16sp-pr9-V1",
+    "ro.oplus.operator": "",
+    "ro.telephony.default_network": "33,33,33,33",
+    "ro.telephony.sim.count": "2",
+    "ro.product.board": "oplus6893"
+  }
+}

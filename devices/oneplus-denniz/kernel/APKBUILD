@@ -5,7 +5,7 @@
 maintainer="dehnda <dehnda@users.noreply.github.com>"
 pkgname=linux-postmarketos-mediatek-mt6893
 pkgver=7.3.3
-pkgrel=6
+pkgrel=9
 pkgdesc="Mainline Linux 7.3.3 for MT6893 (OnePlus Nord 2 5G)"
 arch="aarch64"
 _carch="arm64"
@@ -54,6 +54,8 @@ source="
 	0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
 	0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 	0022-mediatek-mt6893-add-denniz-modem-voice-and-mic.patch
+	0023-mediatek-mt6893-TFA9874-call-rate-and-modem-speech-mode.patch
+	0024-arm64-dts-mediatek-denniz-map-pmic-home-key-to-volume-up.patch
 "
 builddir="$srcdir/linux-$_commit"
 
@@ -106,10 +108,12 @@ e317b990a163db238b5282193b02ba598e2df884cdf924f68aa2f3853b669339b636e9ac533c0cbb
 e2f13fe976abe2860b580c2c140dd3868ebba5005c59070c6c190ef21337b19e4c93046fd6357d6799bac70dbf007eec3e3beada47ad414941f6b50dff02a792  0014-arm64-dts-mediatek-denniz-fix-i2c0-clock-div.patch
 2380963b350719dfbc3b83e9258c45e7d2b6128fcb7303fa4fa4ff78151ab6791ab23fa4e5320f1d3ea87124c059ce97a2d607ebaab119b1bf2ab8ad911b79fb  0015-Input-edt-ft5x06-use-FT3518-vendor-report-protocol.patch
 30774ed798e0bab85b728691a630db2dae5b57a49b2f48166aad76dd6e59ff7180093abee1d7c11867c6376ff43ce370635bb55d24e0038842af2fdde61d1fd2  0016-drm-panfrost-expose-MT6893-G77-as-G57-product-id.patch
-f66d30c72ce1b6360d079f4c836810f71d04b934d3d0ae5a233f6d00a73c7ddaca8182065c01cb38550f2be20607088353a35d0fe4c6a030857f0fd495f2f3cc  0017-mediatek-connsys-extend-NVRAM-staging-retry-window.patch
+8a890ffe3c271743ef34af524b668563a741b4736036a5c7e900437568f5a4a0cfc81857c117c82bbaffed031001c5b7d009d9b5896e22c9bf9e2c916cdb2894  0017-mediatek-connsys-extend-NVRAM-staging-retry-window.patch
 d8f1affe10777bb81257e41dea99903d802cb2042525739df8effaa07dad2aa8fcae6ae4e35a3a45839c8886ff1fef12c1bcb0390166545c0ad2f2f9ebc1e1df  0018-mediatek-wlan-restore-TX-rings-after-deep-sleep.patch
 2b6c8d6d872b88031fa8ad86429b75620a0519c1ab01fb720f08624704ee891da8c1f164ae767e2a77b42ee9b3a73354647a12e9de08077f254b0ceff7cdc7a7  0019-Input-edt-ft5x06-guard-optional-regulators-in-suspend.patch
 ee8e2c2a1323a9fedbabb1ddc0a19598256cf8b06c4738c75dd3b042ada4d541acf5a2722c044e90038e9c99830c69f225a700d88bb761443f4230042dffa53f  0020-mediatek-wlan-do-not-arm-WiFi-IRQ-as-wakeup-source.patch
 76e80125252d217cbda6eaeb0b32a911f09b710556e5ea5db3da0fb4f755d23de742ade7f264e0fab81f13531ca7d22a728d0e2eee8ac18302d100e92bf3c36b  0021-Input-add-OnePlus-MXM1120-Hall-alert-slider-driver.patch
 f7fabc613861cc823d27ca1913aa35fe35ebb8602f7c1f111f5f88b23c1acea40b918538935ae2f2df93608bbe0681f6b76f6cd329c0288aab6f782aa1c12474  0022-mediatek-mt6893-add-denniz-modem-voice-and-mic.patch
+c9107a401253ce9a1d7be6605bbdecbb95fffb9c9d1b144ed5257017735e6560e34df7326b5687de1567de92b5ca47b57b099616a14f70d94fe2586d3b24e1fa  0023-mediatek-mt6893-TFA9874-call-rate-and-modem-speech-mode.patch
+ec9711473b59026f8d9e6c11ee96fc6f80e81003fcddaeb5c1b7fe4a1d428c80bf464e679742e2174f9a22c3653f0d81976bfa9179510dca62682518598236b3  0024-arm64-dts-mediatek-denniz-map-pmic-home-key-to-volume-up.patch
 "

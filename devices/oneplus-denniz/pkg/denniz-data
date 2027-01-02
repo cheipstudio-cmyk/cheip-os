@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Mobile data helper for the OnePlus Nord 2 5G (oneplus-denniz).
+
+Talks to the MT6893 modem through the root-only AT control socket of the
+denniz-modem bridge, activates CID 1, starts the DPMAIF downlink/uplink rings
+and configures wwan0 (the renamed DPMAIF netdev), default route and DNS
+for the Cheip OS browser.
+"""
+import fcntl
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+CTL = '/run/denniz-modem-ctl.sock'
+READY = '/run/denniz-modem-tty'
+DP = '/sys/devices/platform/10014000.dpmaif'
+MD_NET = '/sys/devices/platform/10209000.modem-platform/md_net'
+IFACE = 'wwan0' if os.path.exists('/sys/class/net/wwan0') else 'ccmnidp0'
+STATE_DIR = '/run/denniz-data'
+STATE = STATE_DIR + '/state'
+RESOLV = '/etc/resolv.conf'
+RESOLV_SAVE = STATE_DIR + '/resolv.conf.orig'
+LOG = '/var/log/cheip-denniz-data.log'
+PROVIDERS = '/usr/share/mobile-broadband-provider-info/serviceproviders.xml'
+
+
+def log(text):
+    try:
+        with open(LOG, 'a') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + text + '\n')
+    except OSError:
+        pass
+
+
+def run(args, check=False):
+    p = subprocess.run(args, capture_output=True, text=True)
+    out = (p.stdout + p.stderr).strip()
+    log('$ %s -> %d %s' % (' '.join(args), p.returncode, out[:400]))
+    if check and p.returncode != 0:
+        raise RuntimeError('%s failed' % args[0])
+    return out
+
+
+def wait_ready(timeout=150):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if os.path.exists(CTL) and os.path.exists(READY):
+            try:
+                if at('AT', 3).find('OK') >= 0:
+                    return
+            except Exception:
+                pass
+        time.sleep(0.5)
+    raise RuntimeError('modem AT bridge not ready')
+
+
+def at(cmd, timeout=10.0):
+    last = None
+    for _ in range(5):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        try:
+            s.connect(CTL)
+            s.sendall(cmd.encode('ascii') + b'\n')
+            chunks = []
+            while True:
+                b = s.recv(4096)
+                if not b:
+                    break
+                chunks.append(b)
+            s.close()
+            return b''.join(chunks).decode('ascii', 'replace')
+        except OSError as e:
+            last = e
+            try:
+                s.close()
+            except OSError:
+                pass
+            time.sleep(0.5)
+    raise RuntimeError('AT control socket failed: %s' % last)
+
+
+def at_ok(cmd, timeout=10.0):
+    response = at(cmd, timeout)
+    lines = [ln.strip() for ln in response.replace('\r', '\n').split('\n') if ln.strip()]
+    log('AT %s -> %s' % (cmd, ' | '.join(lines)[:400]))
+    if 'OK' not in lines:
+        raise RuntimeError('AT command rejected: %s' % cmd.split('=', 1)[0])
+    return lines
+
+
+def cid1_active():
+    try:
+        for line in at('AT+CGACT?', 10).splitlines():
+            if re.fullmatch(r'\+CGACT:\s*1,\s*1', line.strip()):
+                return True
+    except Exception as e:
+        log('CGACT? failed: %s' % e)
+    return False
+
+
+def apn_from_imsi(imsi):
+    mcc = imsi[:3]
+    rest = imsi[3:]
+    try:
+        tree = ET.parse(PROVIDERS)
+    except Exception as e:
+        log('provider xml failed: %s' % e)
+        return None
+    for prov in tree.findall('.//provider'):
+        for gsm in prov.findall('gsm'):
+            matched = False
+            for nid in gsm.findall('network-id'):
+                mnc = (nid.get('mnc') or '').strip()
+                if nid.get('mcc') == mcc and mnc and rest.startswith(mnc):
+                    matched = True
+                    break
+            if not matched:
+                continue
+            apns = [a for a in gsm.findall('apn') if (a.get('value') or '').strip()]
+            inet = [a for a in apns
+                    if any(u.get('type') == 'internet' for u in a.findall('usage'))]
+            pick = (inet or apns)
+            if pick:
+                return pick[0].get('value').strip()
+    return None
+
+
+def current_apn():
+    try:
+        p = subprocess.run(['nmcli', '-g', 'gsm.apn', 'con', 'show', 'Mobile data'],
+                           capture_output=True, text=True, timeout=5)
+        value = p.stdout.strip()
+        if value and p.returncode == 0:
+            return value
+    except Exception:
+        pass
+    return None
+
+
+def find_apn():
+    try:
+        lines = at_ok('AT+CIMI', 5)
+        imsi = next((re.fullmatch(r'\d{10,15}', x) for x in lines), None)
+    except Exception as e:
+        log('CIMI failed: %s' % e)
+        imsi = None
+    if imsi:
+        apn = apn_from_imsi(imsi.group(0))
+        if apn:
+            return apn
+    apn = current_apn()
+    if apn:
+        return apn
+    return 'internet'
+
+
+def read_sys(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ''
+
+
+def write_sys(path, data):
+    with open(path, 'w') as f:
+        f.write(data)
+
+
+def stop_dl():
+    try:
+        write_sys(DP + '/dl_stop', 'stop\n')
+    except OSError as e:
+        log('dl_stop: %s' % e)
+
+
+def ensure_dl():
+    # Restart the downlink ring for every session: the modem gives each new
+    # activation a fresh CCMNI mapping and the old ring must not be reused.
+    stop_dl()
+    time.sleep(0.2)
+    write_sys(DP + '/dl_start', '8192 16384\n')
+    dl = read_sys(DP + '/dl')
+    if 'ring_dma=0x0' in dl or 'ring_dma=0x00000000' in dl:
+        raise RuntimeError('DPMAIF downlink did not start')
+
+
+def lhif_rows():
+    rows = {}
+    pattern = r'lhif\d+ net_if=(\d+) lhif_q=\d+ queue=(\d+)(?: requests=(\d+))?'
+    for net_if, queue, requests in re.findall(pattern, read_sys(MD_NET)):
+        rows[int(net_if)] = (int(queue), int(requests or 0))
+    return rows
+
+
+def choose_channel(before, after):
+    if not after:
+        raise RuntimeError('no LHIF data channel mapping')
+    # DPMAIF netdev wwan0 uses CCMNI channel 0 for the data bearer; the
+    # modem's LHIF net_if counter changes on reactivation but the DRB channel
+    # stays 0. Queue comes from the latest mapping.
+    changed = [p for p, (q, req) in after.items()
+               if req != before.get(p, (None, 0))[1]]
+    p = changed[-1] if changed else list(after)[-1]
+    return 0, after[p][0]
+
+
+def start_ul(net_if, queue):
+    current_channel = read_sys(DP + '/net_channel').strip()
+    if current_channel != str(net_if):
+        write_sys(DP + '/net_channel', '%d\n' % net_if)
+    if 'started=1' in read_sys(DP + '/ul'):
+        write_sys(DP + '/ul_stop', 'stop\n')
+        time.sleep(0.2)
+    if 'started=1' in read_sys(DP + '/ul'):
+        raise RuntimeError('DPMAIF uplink did not stop')
+    write_sys(DP + '/ul_start', '%d 60 0\n' % queue)
+    ul = read_sys(DP + '/ul')
+    if 'started=1' not in ul:
+        raise RuntimeError('DPMAIF uplink did not start')
+    log('DPMAIF channel %d, UL queue %d' % (net_if, queue))
+
+
+def stop_ul():
+    if 'started=1' in read_sys(DP + '/ul'):
+        try:
+            write_sys(DP + '/ul_stop', 'stop\n')
+        except OSError as e:
+            log('ul_stop: %s' % e)
+
+
+def restore_resolv():
+    try:
+        with open(RESOLV_SAVE) as src, open(RESOLV, 'w') as dst:
+            dst.write(src.read())
+        os.unlink(RESOLV_SAVE)
+    except OSError as e:
+        log('resolv restore: %s' % e)
+
+def cleanup_net():
+    run(['ip', 'link', 'set', IFACE, 'down'])
+    run(['ip', '-4', 'addr', 'flush', 'dev', IFACE])
+    run(['ip', '-4', 'route', 'del', 'default', 'dev', IFACE, 'metric', '700'])
+    run(['ip', '-4', 'route', 'del', 'default', 'dev', IFACE])
+
+
+def start():
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    wait_ready()
+    if os.path.exists(STATE):
+        log('mobile data already active')
+        return 0
+    apn = None
+    v4 = None
+    try:
+        at_ok('AT')
+        apn = find_apn()
+        log('APN: %s' % apn)
+        # Wait for packet-switched attach before touching the PDP context.
+        for _ in range(40):
+            lines = at('AT+CGATT?', 5)
+            log('AT+CGATT? -> %s' % lines.replace('\r', '').replace('\n', ' | ')[:200])
+            if any(l.strip() == '+CGATT: 1' for l in lines.splitlines()):
+                break
+            time.sleep(1)
+        run(['ip', 'link', 'set', IFACE, 'down'])
+        active = cid1_active()
+        before = lhif_rows()
+        if active:
+            log('reusing active CID 1 context')
+        else:
+            ensure_dl()
+            at_ok('AT+CGDCONT=1,"IP","%s"' % apn)
+            # Activate the PDP context; the modem URC +EIF carries the address.
+            # Right after registration the network can reject the first attempt.
+            for attempt in range(4):
+                response = at('AT+CGACT=1,1', 20)
+                log('AT+CGACT=1,1 (try %d) -> %s' %
+                    (attempt + 1, response.replace('\r', '').replace('\n', ' | ')[:400]))
+                if 'OK' in response.splitlines():
+                    active = True
+                    break
+                time.sleep(3)
+        if not active:
+            raise RuntimeError('CID 1 is not active')
+        addr = at_ok('AT+CGPADDR=1')
+        m = re.search(r'\+CGPADDR:\s*1,"([0-9.]+)"', '\n'.join(addr))
+        if not m or m.group(1) == '0.0.0.0':
+            raise RuntimeError('no IPv4 address')
+        v4 = m.group(1)
+        after = lhif_rows()
+        net_if, queue = choose_channel(before, after)
+        if 'started=1' in read_sys(DP + '/ul'):
+            log('reusing active DPMAIF rings')
+        else:
+            if active:
+                ensure_dl()
+            start_ul(net_if, queue)
+        log('CID 1 IPv4 %s, channel %d, UL queue %d' % (v4, net_if, queue))
+        if not os.path.exists(RESOLV_SAVE):
+            try:
+                with open(RESOLV) as src, open(RESOLV_SAVE, 'w') as dst:
+                    dst.write(src.read())
+            except OSError:
+                pass
+        with open(RESOLV, 'w') as f:
+            f.write('nameserver 8.8.8.8\nnameserver 1.1.1.1\n')
+        run(['ip', 'link', 'set', IFACE, 'up'], check=True)
+        run(['ip', '-4', 'addr', 'add', v4 + '/32', 'dev', IFACE], check=True)
+        run(['ip', '-4', 'route', 'replace', 'default', 'dev', IFACE,
+             'src', v4, 'metric', '700'], check=True)
+        with open(STATE, 'w') as f:
+            f.write('%s %s %d %d\n' % (v4, apn, net_if, queue))
+        log('mobile data up: %s (%s)' % (v4, apn))
+        return 0
+    except Exception as e:
+        log('start failed: %s' % e)
+        try:
+            run(['ip', 'link', 'set', IFACE, 'down'])
+            stop_ul()
+            stop_dl()
+            cleanup_net()
+        except Exception:
+            pass
+        if os.path.exists(RESOLV_SAVE):
+            restore_resolv()
+        try:
+            os.unlink(STATE)
+        except OSError:
+            pass
+        return 1
+
+def stop():
+    log('stopping mobile data')
+    # Keep the PDP context and DPMAIF rings alive: stopping and restarting the
+    # rings in the same boot leaves the uplink with a modem-not-ready stall.
+    # Mobile data off only removes the IP, routes and DNS.
+    run(['ip', 'link', 'set', IFACE, 'down'])
+    cleanup_net()
+    if os.path.exists(RESOLV_SAVE):
+        restore_resolv()
+    try:
+        os.unlink(STATE)
+    except OSError:
+        pass
+    return 0
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ('start', 'stop'):
+        print('usage: denniz-data start|stop', file=sys.stderr)
+        return 2
+    lock = os.open('/run/denniz-data.lock', os.O_CREAT | os.O_CLOEXEC | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return start() if sys.argv[1] == 'start' else stop()
+    finally:
+        os.close(lock)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

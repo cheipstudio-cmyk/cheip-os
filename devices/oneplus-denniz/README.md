@@ -9,9 +9,9 @@ networking/SSH (`user@172.16.42.1`). Display, touch, the Panfrost GPU and
 Cheip shell, USB networking, charging, the BQ28Z610 battery fuel gauge,
 Wi-Fi, Bluetooth, speaker audio, microphone capture, haptics, the alert
 slider, s2idle suspend and the modem (SIM registration, IPv4 mobile data
-and SMS sending) work; calls, earpiece/headset audio, camera, ambient-light/
-proximity sensors and NFC are still missing. It is not yet installable
-through the Cheip OS installer.
+and SMS sending/receiving through ModemManager and Cheip Messages) work;
+headset audio, camera, ambient-light/proximity sensors and NFC are still
+missing. It is not yet installable through the Cheip OS installer.
 
 ## Hardware notes
 
@@ -103,19 +103,55 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   `0x0c74`) driven by AFE I2S3 through a `mediatek,mt6893-denniz-mt6359`
   sound card (`mt6893_mt6359`); 48 kHz S16_LE stereo playback works with
   the original TFA9874 driver (patch 0010). `denniz-audio.start` restores the
-  volatile I2S3 mixer routes after each boot, and `50-denniz.conf` provides
-  a 48 kHz S16_LE dmix default so the shell player, browser and system sounds
-  can share `hw:0,0`. The MT6359 PMIC codec is wired through MTKAIF; main
-  microphone capture (`UL1`/ADDA) is verified. Earpiece/TFA channel
+  volatile I2S3 mixer routes after each boot, creates the softvol `Master`
+  volume control (the TFA9874 amps expose no ALSA volume) and
+  `50-denniz.conf` provides a 48 kHz S16_LE dmix default so the shell player,
+  browser and system sounds can share `hw:0,0`; the shell's volume keys and
+  sliders move `Master`, and the PMIC home key is mapped to `KEY_VOLUMEUP`
+  (patch 0024) because it is the physical volume-up button. The MT6359 PMIC
+  codec is wired through MTKAIF; main
+  microphone capture (`UL1`/ADDA, `hw:0,2`) is verified. Cheip OS runs no
+  PulseAudio/PipeWire server, so `gnome-sound-recorder` (which opens
+  `pulsesrc`) fails; the package installs `cheip-sound-recorder` (GTK4/GJS +
+  GStreamer `alsasrc device=hw:0,2` -> Ogg Opus in `~/Music`) and points the
+  Sound Recorder desktop entry at it. Earpiece/TFA channel
   selection and call downlink/uplink routing are still being finished.
 - Modem: MD1 through the mainline CCCI/CCIF/DPMAIF/SCP stack (patch 0022),
   with the stock R_11 SCP mailbox tables, MT6315 modem rails, a private
-  modem filesystem working copy and the audited RPC policy. After the bring-up
-  helper starts SCP and MD (`takeover`, `on`, `release-with-dl`), the modem
-  reaches HS2/CCISM state 5, the SIM registers (`AT+CPIN? READY`,
-  `AT+CEREG: 3,1`), IPv4 mobile data passes DNS/TCP/ping and SMS sending
-  succeeds (`+CMGS`). ModemManager AT integration and boot-time automation
-  are not wired yet; voice calls are still under bring-up.
+  modem filesystem working copy and the audited RPC policy. The OpenRC
+  service `denniz-modem` starts SCP (`pin 26m`, `runtime start`), seeds the
+  private working copy from the stock `nvcfg`, `vendor/etc/mdota`,
+  `protect1/md`, `protect2/md` and `nvdata/md` partitions (read-only), runs
+  the bring-up (`takeover`, `on`, `prepare`, `release`) and bridges the
+  ready SIM's AT/MUX channel to the legacy pty `/dev/ttyp5`: it probes SIM1
+  (DLCI 3) and SIM2 (DLCI 8) and uses SIM1 first if both have cards. A udev rule tags
+  `ttyp5` for ModemManager only after the bridge is ready and the radio has
+  enabled and registered (`AT+CFUN=1`, `AT+CPIN? READY`, `AT+CREG`). With
+  that, ModemManager sees the MTK modem and SIM and SMS sending/receiving
+  works through `mmcli` and the Cheip Messages app (`+CMGS`, `+CMTI`).
+  IPv4 mobile data works through the kernel DPMAIF netdev `ccmnidp0`,
+  renamed to `wwan0` at boot for the shell's signal indicator:
+  `/usr/libexec/cheip/denniz-data` (driven by the `nmcli` wrapper and
+  `cheip-helper denniz-data` from the Cheip Mobile data toggle) activates
+  CID 1 with the SIM APN from `mobile-broadband-provider-info`, starts the
+  DPMAIF downlink/uplink rings and sets the address, default route and DNS.
+  A non-autoconnect `Mobile data` NetworkManager profile keeps
+  NetworkManager from auto-dialling the modem through ModemManager PPP.
+  Turning Mobile data off removes the address, routes and DNS but keeps the
+  PDP context and DPMAIF rings alive; they are released on reboot or modem
+  stop (restarting the rings in the same boot stalls the uplink). Voice calls
+  go through ModemManager (`ATD`/`ATH` and `+CLCC` polling) with call audio
+  routed in the MTK AFE: `/usr/libexec/cheip/voice-hold` keeps Playback_1 and
+  Capture_1 at 8 kHz while `cheip-shell` switches the AFE connection matrix
+  between the I2S3 TFA9874 top speaker (earpiece) and bottom loudspeaker, and
+  sends the MT6359 main microphone to modem PCM 2. `/usr/libexec/cheip/denniz-voice`
+  sends the MTK `MSG_A2M_SET_SPH_MODE` speech-mode command on CCCI channel 5 so
+  the modem starts its PCM 2 voice stream; kernel patch 0023 follows I2S3 into
+  the TFA9874 AUDFS 8 kHz call rate and re-arms manual sound config on each
+  stream (the amplifiers otherwise stay silent after the first playback). The
+  AT/MUX bridge drops MTK `+ECPI` call-progress URCs and normalises `+CIEV`
+  spacing that ModemManager 1.25's generic parser cannot handle. Headset
+  audio is still under bring-up.
 - Suspend/s2idle: automatic sleep via `cheip-sleep` (Cheip shell helper),
   wakes on RTC alarms and power/volume keys, WiFi reconnects and passes
   traffic after resume; screen stays on when woken by the power key
@@ -137,15 +173,17 @@ Works in mainline 7.3.3 + postmarketOS edge (console/openrc):
   The front ambient-light/proximity sensor is a **TCS3701** handled by the
   MTK SCP sensor hub/NanoHub firmware, and the MN29005 rear ALS node in the
   dtbo has `available_sensor = <0>` on this project, so no AP-I2C light
-  sensor is populated.
+  sensor is populated. Because the MTK I2C controller does not recover from
+  a NACK (a single probe of an unclaimed address leaves the bus timing out),
+  the package installs `/usr/libexec/cheip/no-i2cscan` so the Cheip boot-time
+  I2C scan is skipped instead of wedging the slider/haptics/amp buses.
 - Minimal bring-up initramfs with ACM serial console + RNDIS shell
 
 Missing / not ported yet:
 
-- calls and earpiece/headset/call audio, ModemManager/boot-time modem
-  automation, camera, ambient-light and proximity sensors (TCS3701 behind
-  the MTK SCP sensor hub/NanoHub), NFC, deep SoC suspend (s2idle works;
-  WiFi WoW/broad wakeup not implemented)
+- headset audio, camera, ambient-light and proximity sensors (TCS3701
+  behind the MTK SCP sensor hub/NanoHub), NFC, deep SoC suspend (s2idle
+  works; WiFi WoW/broad wakeup not implemented)
 - installer/release integration: the Cheip OS shell runs locally on the
   device, but the port is not yet built and tested as an official image
 
@@ -161,7 +199,12 @@ Missing / not ported yet:
   package: deviceinfo (mainline boot image layout, split gzip initramfs),
   kernel cmdline, and the initramfs NVRAM/firmware hooks.
 - [`pkg/`](pkg): `cheip-device-oneplus-denniz` package (shell display
-  settings and `cheip-sleep` automatic sleep helper).
+  settings, `cheip-sleep` automatic sleep helper, `denniz-audio.start`,
+  the `denniz-modem` service with the MT6893 modem bring-up tools and
+  AT/MUX to ttyp5 bridge, the `denniz-data` mobile-data helper and `nmcli`
+  wrapper, the `denniz-voice-hold` call-audio stream holder and `denniz-voice`
+  modem speech-mode helper, the non-autoconnect `Mobile data` NetworkManager
+  profile, the udev rule and the audited RPC policy).
 - [`install.json`](install.json): fastboot install steps (keep the stock
   dtbo; write only `boot` and `userdata`).
 - [`kernel/`](kernel): numbered kernel patches against

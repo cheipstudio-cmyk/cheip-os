@@ -1,0 +1,4 @@
+# Present on the OnePlus Nord 2 5G: the MT6893 I2C controller does not
+# recover from a NACK, and probing unclaimed addresses wedges the bus
+# (alert slider, haptics and speaker amps all sit on I2C8/I2C9).
+# system/cheip-helper i2cscan skips its boot-time probe when this exists.

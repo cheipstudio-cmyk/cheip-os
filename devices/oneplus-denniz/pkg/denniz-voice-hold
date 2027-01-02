@@ -1,0 +1,111 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+# Keeps the MediaTek MT6893/MT6359 call streams running for the length of a
+# voice call (OnePlus Nord 2 5G). The modem voice PCM (AFE PCM 2) talks to the
+# MT6359 codec microphone path and the I2S3 TFA9874 speaker/earpiece amps
+# through the AFE connection matrix; opening Playback_1 (hw:0,0) at 8 kHz
+# starts the I2S3 clocks (and the TFA9874 rate) while Capture_1 (hw:0,2)
+# starts the ADDA codec capture link. Both Playback_1 channels carry silence
+# so the unselected speaker hears silence. The downlink/uplink matrix routes
+# themselves are set by cheip-shell's voice module.
+#
+# Usage: voice-hold mtk <card>
+import ctypes
+import signal
+import sys
+import threading
+import time
+
+asound = ctypes.CDLL("libasound.so.2")
+SND_PCM_FORMAT_S16_LE = 2
+SND_PCM_ACCESS_RW_INTERLEAVED = 3
+SND_PCM_STREAM_PLAYBACK = 0
+SND_PCM_STREAM_CAPTURE = 1
+
+asound.snd_pcm_open.argtypes = [
+    ctypes.POINTER(ctypes.c_void_p), ctypes.c_char_p, ctypes.c_int, ctypes.c_int,
+]
+asound.snd_pcm_set_params.argtypes = [
+    ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint,
+    ctypes.c_uint, ctypes.c_int, ctypes.c_uint,
+]
+asound.snd_pcm_start.argtypes = [ctypes.c_void_p]
+asound.snd_pcm_writei.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+asound.snd_pcm_readi.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+asound.snd_pcm_recover.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+asound.snd_pcm_close.argtypes = [ctypes.c_void_p]
+
+RATE = 8000
+FRAMES = 512
+
+
+def open_pcm(name, stream, channels):
+    pcm = ctypes.c_void_p()
+    dev = ("hw:%s" % name).encode()
+    for _ in range(20):
+        if asound.snd_pcm_open(ctypes.byref(pcm), dev, stream, 0) == 0:
+            break
+        time.sleep(0.1)
+    else:
+        return None
+    if asound.snd_pcm_set_params(
+        pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
+        channels, RATE, 0, 500000,
+    ) != 0:
+        asound.snd_pcm_close(pcm)
+        return None
+    return pcm
+
+
+def playback_loop(pcm, stop):
+    silence = ctypes.create_string_buffer(FRAMES * 4)
+    for _ in range(8):
+        asound.snd_pcm_writei(pcm, silence, FRAMES)
+    asound.snd_pcm_start(pcm)
+    while not stop.is_set():
+        n = asound.snd_pcm_writei(pcm, silence, FRAMES)
+        if n < 0:
+            asound.snd_pcm_recover(pcm, n, 1)
+    asound.snd_pcm_close(pcm)
+
+
+def capture_loop(pcm, stop):
+    buf = ctypes.create_string_buffer(FRAMES * 2)
+    asound.snd_pcm_start(pcm)
+    while not stop.is_set():
+        n = asound.snd_pcm_readi(pcm, buf, FRAMES)
+        if n < 0:
+            asound.snd_pcm_recover(pcm, n, 1)
+    asound.snd_pcm_close(pcm)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] != "mtk":
+        sys.exit(2)
+    card = sys.argv[2]
+    out_pcm = open_pcm(card + ",0", SND_PCM_STREAM_PLAYBACK, 2)
+    in_pcm = open_pcm(card + ",2", SND_PCM_STREAM_CAPTURE, 1)
+    if out_pcm is None and in_pcm is None:
+        sys.exit(1)
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    signal.signal(signal.SIGINT, lambda *_: stop.set())
+    threads = []
+    if out_pcm is not None:
+        t = threading.Thread(target=playback_loop, args=(out_pcm, stop), daemon=True)
+        t.start()
+        threads.append(t)
+    if in_pcm is not None:
+        t = threading.Thread(target=capture_loop, args=(in_pcm, stop), daemon=True)
+        t.start()
+        threads.append(t)
+    while not stop.wait(1.0):
+        if not any(t.is_alive() for t in threads):
+            return 1
+    for t in threads:
+        t.join(timeout=1.0)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

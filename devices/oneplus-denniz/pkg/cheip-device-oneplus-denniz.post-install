@@ -1,0 +1,16 @@
+#!/bin/sh
+# Enable the MT6893 modem bring-up service at boot.
+if command -v rc-update >/dev/null 2>&1; then
+	rc-update add denniz-modem default >/dev/null 2>&1 || true
+else
+	mkdir -p /etc/runlevels/default
+	ln -sf /etc/init.d/denniz-modem /etc/runlevels/default/denniz-modem
+fi
+
+# GNOME Sound Recorder uses GStreamer's pulsesrc but Cheip OS runs no
+# PulseAudio server: point the Sound Recorder desktop entry at the
+# device's ALSA recorder (Capture_1, hw:0,2).
+D=/usr/share/applications/org.gnome.SoundRecorder.desktop
+if [ -f "$D" ]; then
+	sed -i 's#^Exec=.*#Exec=/usr/bin/cheip-sound-recorder#' "$D"
+fi
