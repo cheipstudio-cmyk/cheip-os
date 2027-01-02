@@ -99,9 +99,37 @@
  	.mas_rpm_id = 55,
  	.slv_rpm_id = -1,
  	.num_links = ARRAY_SIZE(mas_v_ocmem_gfx3d_links),
+--- a/arch/arm/mach-qcom/platsmp.c
++++ b/arch/arm/mach-qcom/platsmp.c
+@@ -396,11 +396,25 @@
+ };
+ CPU_METHOD_OF_DECLARE(qcom_smp_kpssv1, "qcom,kpss-acc-v1", &qcom_smp_kpssv1_ops);
+ 
++#ifdef CONFIG_HOTPLUG_CPU
++/*
++ * On MSM8974 Krait a secondary core parked by CPU hotplug does not come back
++ * online (msm8974 has no PSCI CPU_ON; waking it out of WFI never reaches
++ * secondary_start_kernel).  Keep the cores online: no online sysfs control,
++ * so userspace stays on all four cores and cpufreq scales them as one.
++ */
++static bool qcom_kpssv2_cpu_can_disable(unsigned int cpu)
++{
++	return false;
++}
++#endif
++
+ static const struct smp_operations qcom_smp_kpssv2_ops __initconst = {
+ 	.smp_prepare_cpus	= qcom_smp_prepare_cpus,
+ 	.smp_boot_secondary	= kpssv2_boot_secondary,
+ #ifdef CONFIG_HOTPLUG_CPU
+ 	.cpu_die		= qcom_cpu_die,
++	.cpu_can_disable	= qcom_kpssv2_cpu_can_disable,
+ #endif
+ };
+ CPU_METHOD_OF_DECLARE(qcom_smp_kpssv2, "qcom,kpss-acc-v2", &qcom_smp_kpssv2_ops);
 --- /dev/null
 +++ b/drivers/cpufreq/n5-cpufreq.c
-@@ -0,0 +1,706 @@
+@@ -0,0 +1,711 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * CPU frequency and voltage for the LG Nexus 5 (MSM8974 v2.2, speed bin 1, PVS bin 1).
@@ -599,10 +627,17 @@
 +	.resume = n5_resume,
 +};
 +
-+/* A core that goes away is parked at 300 MHz, so it can never come back too fast for the rail. */
++/*
++ * A core that goes away is parked at 422.4 MHz: the lowest HFPLL step, so it
++ * can never come back too fast for the rail (its voltage is the same as the
++ * 300 MHz one), and the HFPLL stays running for the wake-up.  Parked on the
++ * 300 MHz source (HFPLL off) the core did not come back online.
++ */
++#define PARK_IDX	1
++
 +static int n5_cpu_offline(unsigned int cpu)
 +{
-+	struct req r = { .idx = 0 };
++	struct req r = { .idx = PARK_IDX };
 +
 +	guard(mutex)(&lock);
 +	if (cur >= 0)
@@ -612,13 +647,11 @@
 +
 +static int n5_cpu_online(unsigned int cpu)
 +{
-+	struct req r = { };
++	struct req r = { .idx = cur };
 +
 +	guard(mutex)(&lock);
-+	if (cur > 0) {
-+		r.idx = cur;
++	if (cur >= 0)
 +		smp_call_function_single(cpu, set_core, &r, 1);
-+	}
 +	return 0;
 +}
 +
