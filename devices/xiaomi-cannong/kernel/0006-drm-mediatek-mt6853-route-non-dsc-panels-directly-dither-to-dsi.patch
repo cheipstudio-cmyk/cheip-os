@@ -1,0 +1,145 @@
+diff --git a/drivers/gpu/drm/mediatek/mtk_crtc.c b/drivers/gpu/drm/mediatek/mtk_crtc.c
+index 54b5f4c44..9b9debdf9 100644
+--- a/drivers/gpu/drm/mediatek/mtk_crtc.c
++++ b/drivers/gpu/drm/mediatek/mtk_crtc.c
+@@ -41,6 +41,7 @@
+ struct mtk_crtc {
+ 	struct drm_crtc			base;
+ 	bool				enabled;
++	bool				bypass_dsc;
+ 
+ 	bool				pending_needs_vblank;
+ 	struct drm_pending_vblank_event	*event;
+@@ -338,6 +339,23 @@ static void ddp_cmdq_cb(struct mbox_client *cl, void *mssg)
+ }
+ #endif
+ 
++/*
++ * MT6853 panels without DSC (like the J22 on cannong) must stay out of the
++ * DSC block: the vendor driver routes DITHER0 -> bypass SPR0 -> DSI0 directly.
++ * When the panel has no DSC config, drop DSC0 from the DDP path so DITHER0 is
++ * linked straight to DSI0.
++ */
++static bool mtk_crtc_bypass_dsc(struct mtk_crtc *mtk_crtc,
++				const struct drm_dsc_config *dsc)
++{
++	unsigned int n = mtk_crtc->ddp_comp_nr;
++
++	return !dsc && n >= 3 &&
++	       mtk_crtc->ddp_comp[n - 3]->id == DDP_COMPONENT_DITHER0 &&
++	       mtk_crtc->ddp_comp[n - 2]->id == DDP_COMPONENT_DSC0 &&
++	       mtk_crtc->ddp_comp[n - 1]->id == DDP_COMPONENT_DSI0;
++}
++
+ static int mtk_crtc_ddp_hw_init(struct mtk_crtc *mtk_crtc)
+ {
+ 	struct drm_crtc *crtc = &mtk_crtc->base;
+@@ -390,24 +408,35 @@ static int mtk_crtc_ddp_hw_init(struct mtk_crtc *mtk_crtc)
+ 		goto err_mutex_unprepare;
+ 	}
+ 
++	dsc = mtk_ddp_comp_get_dsc_config(mtk_crtc->ddp_comp[mtk_crtc->ddp_comp_nr - 1]);
++	mtk_crtc->bypass_dsc = mtk_crtc_bypass_dsc(mtk_crtc, dsc);
++
+ 	for (i = 0; i < mtk_crtc->ddp_comp_nr - 1; i++) {
+-		if (!mtk_ddp_comp_connect(mtk_crtc->ddp_comp[i], mtk_crtc->mmsys_dev,
+-					  mtk_crtc->ddp_comp[i + 1]->id))
+-			mtk_mmsys_ddp_connect(mtk_crtc->mmsys_dev,
+-					      mtk_crtc->ddp_comp[i]->id,
+-					      mtk_crtc->ddp_comp[i + 1]->id);
+-		if (!mtk_ddp_comp_add(mtk_crtc->ddp_comp[i], mtk_crtc->mutex))
+-			mtk_mutex_add_comp(mtk_crtc->mutex,
+-					   mtk_crtc->ddp_comp[i]->id);
++		struct mtk_ddp_comp *comp = mtk_crtc->ddp_comp[i];
++		struct mtk_ddp_comp *next = mtk_crtc->ddp_comp[i + 1];
++
++		if (mtk_crtc->bypass_dsc) {
++			if (comp->id == DDP_COMPONENT_DSC0)
++				continue;
++			if (next->id == DDP_COMPONENT_DSC0)
++				next = mtk_crtc->ddp_comp[i + 2];
++		}
++
++		if (!mtk_ddp_comp_connect(comp, mtk_crtc->mmsys_dev, next->id))
++			mtk_mmsys_ddp_connect(mtk_crtc->mmsys_dev, comp->id, next->id);
++		if (!mtk_ddp_comp_add(comp, mtk_crtc->mutex))
++			mtk_mutex_add_comp(mtk_crtc->mutex, comp->id);
+ 	}
+ 	if (!mtk_ddp_comp_add(mtk_crtc->ddp_comp[i], mtk_crtc->mutex))
+ 		mtk_mutex_add_comp(mtk_crtc->mutex, mtk_crtc->ddp_comp[i]->id);
+ 	mtk_mutex_enable(mtk_crtc->mutex);
+ 
+-	dsc = mtk_ddp_comp_get_dsc_config(mtk_crtc->ddp_comp[mtk_crtc->ddp_comp_nr - 1]);
+ 	for (i = 0; i < mtk_crtc->ddp_comp_nr; i++) {
+ 		struct mtk_ddp_comp *comp = mtk_crtc->ddp_comp[i];
+ 
++		if (mtk_crtc->bypass_dsc && comp->id == DDP_COMPONENT_DSC0)
++			continue;
++
+ 		if (i == 0)
+ 			mtk_ddp_comp_bgclr_in_off(comp);
+ 		else if (i == 1)
+@@ -452,25 +481,38 @@ static void mtk_crtc_ddp_hw_fini(struct mtk_crtc *mtk_crtc)
+ 	int i;
+ 
+ 	for (i = 0; i < mtk_crtc->ddp_comp_nr; i++) {
++		if (mtk_crtc->bypass_dsc &&
++		    mtk_crtc->ddp_comp[i]->id == DDP_COMPONENT_DSC0)
++			continue;
+ 		mtk_ddp_comp_stop(mtk_crtc->ddp_comp[i]);
+ 		if (i == 1)
+ 			mtk_ddp_comp_bgclr_in_off(mtk_crtc->ddp_comp[i]);
+ 	}
+ 
+-	for (i = 0; i < mtk_crtc->ddp_comp_nr; i++)
++	for (i = 0; i < mtk_crtc->ddp_comp_nr; i++) {
++		if (mtk_crtc->bypass_dsc &&
++		    mtk_crtc->ddp_comp[i]->id == DDP_COMPONENT_DSC0)
++			continue;
+ 		if (!mtk_ddp_comp_remove(mtk_crtc->ddp_comp[i], mtk_crtc->mutex))
+ 			mtk_mutex_remove_comp(mtk_crtc->mutex,
+ 					      mtk_crtc->ddp_comp[i]->id);
++	}
+ 	mtk_mutex_disable(mtk_crtc->mutex);
+ 	for (i = 0; i < mtk_crtc->ddp_comp_nr - 1; i++) {
+-		if (!mtk_ddp_comp_disconnect(mtk_crtc->ddp_comp[i], mtk_crtc->mmsys_dev,
+-					     mtk_crtc->ddp_comp[i + 1]->id))
+-			mtk_mmsys_ddp_disconnect(mtk_crtc->mmsys_dev,
+-						 mtk_crtc->ddp_comp[i]->id,
+-						 mtk_crtc->ddp_comp[i + 1]->id);
+-		if (!mtk_ddp_comp_remove(mtk_crtc->ddp_comp[i], mtk_crtc->mutex))
+-			mtk_mutex_remove_comp(mtk_crtc->mutex,
+-					      mtk_crtc->ddp_comp[i]->id);
++		struct mtk_ddp_comp *comp = mtk_crtc->ddp_comp[i];
++		struct mtk_ddp_comp *next = mtk_crtc->ddp_comp[i + 1];
++
++		if (mtk_crtc->bypass_dsc) {
++			if (comp->id == DDP_COMPONENT_DSC0)
++				continue;
++			if (next->id == DDP_COMPONENT_DSC0)
++				next = mtk_crtc->ddp_comp[i + 2];
++		}
++
++		if (!mtk_ddp_comp_disconnect(comp, mtk_crtc->mmsys_dev, next->id))
++			mtk_mmsys_ddp_disconnect(mtk_crtc->mmsys_dev, comp->id, next->id);
++		if (!mtk_ddp_comp_remove(comp, mtk_crtc->mutex))
++			mtk_mutex_remove_comp(mtk_crtc->mutex, comp->id);
+ 	}
+ 	if (!mtk_ddp_comp_remove(mtk_crtc->ddp_comp[i], mtk_crtc->mutex))
+ 		mtk_mutex_remove_comp(mtk_crtc->mutex, mtk_crtc->ddp_comp[i]->id);
+diff --git a/drivers/soc/mediatek/mt6853-mmsys.h b/drivers/soc/mediatek/mt6853-mmsys.h
+index 93b2b6238..48fab4847 100644
+--- a/drivers/soc/mediatek/mt6853-mmsys.h
++++ b/drivers/soc/mediatek/mt6853-mmsys.h
+@@ -19,6 +19,11 @@ static const struct mtk_mmsys_routes mt6853_mmsys_routing_table[] = {
+ 	MMSYS_ROUTE(DITHER, 0, DSC, 0, 0xf2c, BIT(0), 0),
+ 	MMSYS_ROUTE(DITHER, 0, DSC, 0, 0xf10, GENMASK(2, 0), BIT(2)),
+ 	MMSYS_ROUTE(DSC, 0, DSI, 0, 0xf30, GENMASK(1, 0), 2),
++	/* Panels without DSC: DITHER -> bypass SPR -> DSI without DSC. */
++	MMSYS_ROUTE(DITHER, 0, DSI, 0, 0xf20, BIT(0), BIT(0)),
++	MMSYS_ROUTE(DITHER, 0, DSI, 0, 0xf2c, BIT(0), 0),
++	MMSYS_ROUTE(DITHER, 0, DSI, 0, 0xf10, BIT(0), BIT(0)),
++	MMSYS_ROUTE(DITHER, 0, DSI, 0, 0xf30, GENMASK(1, 0), 1),
+ };
+ 
+ #endif
