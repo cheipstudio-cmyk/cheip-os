@@ -8,9 +8,11 @@ WiFi NVRAM deferred worker, the BT BT_Addr loader and the WiFi pre-cal wait
 all gave up after about 10-11 s. As a result WiFi never powered on and BT
 never received its address on a normal boot.
 
-Extend all three wait windows to 30 s and log the pre-cal wait every 5 s so
-it is visible during the wait. The blob is then loaded at ~15.6 s and WiFi
-powers on with the downloaded firmware.
+Extend all three wait windows to 180 s and log the pre-cal wait every 5 s so
+it is visible during the wait.  A slow initramfs udev settle can delay the
+nvdata staging to ~133 s; 30 s was not enough to cover that boot.  On a
+normal boot the blob still loads at ~15.6 s and WiFi powers on with the
+downloaded firmware.
 
 Tested on OnePlus Nord 2 5G (oneplus-denniz) with the stock signed dtbo:
 wlan0/wlan1/ap0 appear, NetworkManager scans access points on 2.4 and 5 GHz,
@@ -26,11 +28,11 @@ index 2f0c98fc3..158cb8ff4 100644
  }
 -/* Keep 10 retries, but space them 1s apart to cover a late nvdata mount. */
 +/* nvdata is staged by the initramfs hook only after initramfs setup, which
-+ * can take 15s or more.  Keep retrying for 30s to cover the late mount.
++ * can take 15s or more.  Keep retrying for 180s to cover the late mount.
 + */
  #define BT_ADDR_RETRY_MS 1000
 -#define BT_ADDR_MAX_RETRIES 10 /* ~10s at 1s */
-+#define BT_ADDR_MAX_RETRIES 30 /* ~30s at 1s */
++#define BT_ADDR_MAX_RETRIES 180 /* ~180s at 1s */
  
  static struct delayed_work bt_bdaddr_defer_work;
  
@@ -43,7 +45,7 @@ index f66f92349..51d4f3c92 100644
   * enough for the shell, and say so periodically instead of looking hung.
   */
 -#define MAX_NVRAM_READY_COUNT_PREON 10 /* ~10s at 1s */
-+#define MAX_NVRAM_READY_COUNT_PREON 30 /* ~30s at 1s */
++#define MAX_NVRAM_READY_COUNT_PREON 180 /* ~180s at 1s */
  
  	int retryCount = 0;
  	void *pvData = NULL;
@@ -72,7 +74,7 @@ index 32363ae86..34632c1b4 100644
   */
  #define CHOPIN_NVRAM_RETRY_MS 1000
 -#define CHOPIN_NVRAM_MAX_RETRIES 10 /* ~10s at 1s */
-+#define CHOPIN_NVRAM_MAX_RETRIES 30 /* ~30s at 1s */
++#define CHOPIN_NVRAM_MAX_RETRIES 180 /* ~180s at 1s */
  #define CHOPIN_PWRON_RETRY_MS 3000
  #define CHOPIN_PWRON_MAX_RETRIES 3
  
