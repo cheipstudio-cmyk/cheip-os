@@ -20,7 +20,7 @@
 maintainer="vicentolabs <vicentolabs@users.noreply.github.com>"
 pkgname=linux-xiaomi-angelican-mainline
 pkgver=7.4.0
-pkgrel=0
+pkgrel=10
 pkgdesc="Xiaomi Redmi 9C NFC mainline (Linux 7.4) kernel with panel and touch"
 arch="aarch64"
 _carch="arm64"
@@ -70,6 +70,16 @@ source="
 	0014-drm-imagination-flush-mips-page-tables.patch
 	0015-stp-firmware-assert-text.patch
 	0016-debug-earlycon-memcon.patch
+	0017-media-i2c-add-hi1337-sensor.patch
+	0018-arm64-dts-mediatek-angelican-cameras.patch
+	0019-media-seninf-clear-mux-lp-mode.patch
+	0020-media-camsv-ignore-imgo-err.patch
+	0021-media-camsv-mt6765-irq-stride-pak.patch
+	0022-media-camsv-direct-imgo-base.patch
+	0023-media-camsv-mt6765-tg-sen-mode.patch
+	0024-media-camsv-mt6765-larb-physical.patch
+	0025-media-camsv-mt6765-noimgocon-dbl.patch
+	0026-media-camsv-mt6765-clkenable-early.patch
 "
 builddir="$srcdir/linux-mt6765-$_commit"
 
@@ -132,7 +142,9 @@ prepare() {
 		"$srcdir"/0010-*.patch "$srcdir"/0011-*.patch \
 		"$srcdir"/0012-*.patch "$srcdir"/0013-*.patch \
 		"$srcdir"/0014-*.patch "$srcdir"/0015-*.patch \
-		"$srcdir"/0016-*.patch; do
+		"$srcdir"/0016-*.patch \
+		"$srcdir"/0017-*.patch "$srcdir"/0018-*.patch \
+		"$srcdir"/0019-*.patch "$srcdir"/0020-*.patch "$srcdir"/0021-*.patch "$srcdir"/0022-*.patch "$srcdir"/0023-*.patch "$srcdir"/0024-*.patch "$srcdir"/0025-*.patch "$srcdir"/0026-*.patch; do
 		patch -p1 -i "$p"
 	done
 }
@@ -164,11 +176,10 @@ package() {
 }
 
 sha512sums="
-8c9cdb25bd60416c211dc51ccf6cd8c5270abc5240c3f7266a3be15db35cf5cdd8c91ff9a6e77b8aa279f5586c3c9640227e434f2bf2ac07ebdaf741b9ec5ed3  linux-xiaomi-angelican-mainline-00bf501d5d6c2ba18a177b35226c5b0a870431f6.tar.gz
-5be3ecbfde03f2653c1656482a76c5681882489e9e030b4ce071066868f15217bf6afc75acb3038f1c97533e946dfaadb3d561542a7d97c6de97a147ccc80c73  config-xiaomi-angelican-mainline.aarch64
+3f231853817e73c2f5fcc1f1fca5442106d73af63c0a1d714251d6a3c2db55913b87b4e939c3070fa756e47343a567c0b022780f06efe1f5e6484da98fec3ca3  $_config
 cabd03e96860e7eb75f88c5178b07ab647844fc5aab17e14b3bc0ef33c1def6ed0f5baf5273d93345d810e96c3e519baf34f354fe83538861033bd2a6fca96db  wrap-mtk-dtb.py
 fe0f9da11163ee216a8eee0df6406aa9e156e11ccffa6547a5119495a8f627d98dc7a3093a96b0c1f6933bacd15e0540e0f8eb2e35b2239125e2f3eaf64d0368  0000-input-touchscreen-chipone-tddi-rocknix-base.patch
-a4d559af4ee8987637e588092f573f74f4556e1d7a817617e78650ad6706639fcf48317d0bb485aaa8b1baff70393924268d0340d51e63b4892741ece9ac687e  0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
+8aae4bfeb299cc4b655d50b5d952950ebdfde1bd644ed881fa5aa928b593e5fa709673cd231ee35264de3d90850b5aa5d9c955f6d4a4447592fe3804285f688a  0001-arm64-dts-mediatek-add-xiaomi-angelican.patch
 c3ce9729e59640109b625ad7a3077c80e3cd1bef04e7cad6d3979e05281f4fb89a8c13ef5b2079981fc930cef47f0962f75e4c681a4c717993362c957800a100  0002-powervr-ge8320-mt6765.patch
 7ed04b122022f40fda4cf9ee2935a84bd3b4e8ab9caa4c214cc908f322987e9b65503ffc00a362c8f7738687be165c795c87f6de6f40630b81be642f8d603a4d  0003-drm-panel-add-chipone-icnl9911c.patch
 d81b6b21f732c80f32fea5378cc2c29e5c37ec50200a4fdee2833e5fa0e54d11938f3e42813caa766f5524dfdc09f8705b82f2632d15329883d40ccb94c07938  0004-drm-mediatek-dsi-fix-dcs-readback-on-mt6765.patch
@@ -184,4 +195,14 @@ f595f7cafe88d4ac07778be39766c52526d8d846f663e751a1867f9ca0c288b7397cf5573cb28518
 68a684f1b368283d5a828a59a5201dd193fe6e3280c8915d0033d5975bc40f9fef0c5d9418d1e2ee43cbd659646c0f49c9690ba24653441556df78ae92650f64  0014-drm-imagination-flush-mips-page-tables.patch
 85f3b3dcd4dc22a408cbf4e21751e4d6f5e7029d91e249c4df21deeaeab2be62a02a1a7262d797b1a75923d0044573a12bf7fd647fa6fde4619896add3acf409  0015-stp-firmware-assert-text.patch
 ec3c3756810f06eeb4639fd04514e74f06de83ce1b94b49a46cd3510dfe3ffe2ad8ecc2b6cbc324b4ac1238b28908a92f49122794fbe43433f87dbefbf99d9a4  0016-debug-earlycon-memcon.patch
+75115a77803ac173751659933682f027ac7186f99a6e3b3426fff0ae901e0bbffd98411bab6681537387d766647528994db69c7d48a0eabc92809a9bb86d8ea1  0017-media-i2c-add-hi1337-sensor.patch
+1a2db2ef0c8d4daa763c9f7849abc88d2b06dfc80996edcf580ac9d40ca8321b283796ea8ff8d79d6436affb691b591b3f3bd455d35aa8229944dc1e44dc5b77  0018-arm64-dts-mediatek-angelican-cameras.patch
+dd62b6a73581756d7091ac329158be4e1160063f5d5728e5bceba4053f69b59a07aabb41492f008645d5f67fcd816e2488f93198ce90bbb1e6aab323de8723bd  0019-media-seninf-clear-mux-lp-mode.patch
+0b4809c945bc7eade1769d3a7682d80e1ea00e8a2e999c3f705e8e3b136625d6ce203dd5e390be6ed1650b5edecafa624e13655b4a5d7201e92a4f1a6bd65d35  0020-media-camsv-ignore-imgo-err.patch
+f578b858f91ef0822c1754ac7e3c6e0837f479d73dccdee0d5857e62ef2c69901825a7e19fa993c2fa58fc7653e56ec4cf3b852970e8df0bf4f4c04edd6e1447  0021-media-camsv-mt6765-irq-stride-pak.patch
+4eac2053dcdc175cb46f1b27bf596df4d74257e435adc8299c69b03bea1ae89c2a661d4deb52f55cc8684f705867a7014a5a861c98edbb98fb654c59f80bdeac  0022-media-camsv-direct-imgo-base.patch
+2b7e916922b5c48e51e6355dc3e42fe592ef802c5421298c601df3f3adcdc6bf24fddf6c190ad3897316e13553f099c30c31a2ca25ec3a1ca5bfe033e65f345c  0023-media-camsv-mt6765-tg-sen-mode.patch
+f205a614912cb2d33950c3f2edb2385ef1ee8097e1ab628c30345fc399bf6e6fd04e3ce124ed05ebd0d798d9254cea334f84c21785babd4c1b9b410b101410b0  0024-media-camsv-mt6765-larb-physical.patch
+5f6693722d65c88cd4f198efae71b0d4421078037deda7dc2f3c8161ad9562eab79eab30badd7be916d9ff84528290f338908c5f9a54f8d1f40f46c00c297d2c  0025-media-camsv-mt6765-noimgocon-dbl.patch
+45d413862a9cb9649064b870f2a29b747b1fe8fbb4ce98d179584d60d3fb2bbf902064267ea0a8e92c4cf3b1601c257020dfc7c9cb2595a9a71a1670d08fc5e0  0026-media-camsv-mt6765-clkenable-early.patch
 "

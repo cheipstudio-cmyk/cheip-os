@@ -1,0 +1,15 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_seninf.c
++++ b/drivers/media/platform/mediatek/isp/mtk_seninf.c
+@@ -1396,5 +1396,12 @@ static int seninf_pm_resume(struct device *dev)
+ 	}
+ 
++	/*
++	 * The MT6765 SENINF mux crossbar powers up with MUX_LP_MODE set
++	 * (SENINF_TOP_CTRL reads 0x80000000); with it set no data passes
++	 * the muxes. Clear it before configuring the CSI-2 PHYs.
++	 */
++	mtk_seninf_update(priv, SENINF_TOP_CTRL, MUX_LP_MODE, 0);
++
+ 	mtk_seninf_csi2_setup_phy(priv);
+ 
+ 	/*

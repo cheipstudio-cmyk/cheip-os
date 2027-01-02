@@ -1,0 +1,51 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -25,7 +25,9 @@
+ #include <linux/iopoll.h>
+ #include <linux/ktime.h>
+ #include <linux/module.h>
++#include <linux/io.h>
+ #include <linux/of.h>
++#include <linux/of_address.h>
+ #include <linux/of_platform.h>
+ #include <linux/of_reserved_mem.h>
+ #include <linux/platform_device.h>
+@@ -212,6 +214,29 @@
+ 	cam_dev->scratch = NULL;
+ }
+ 
++/*
++ * Make the SMI larb3 ports bypass the M4U (the MT6765 larb3 comes out of
++ * reset with the IOMMU enabled on all its ports). CAMSV then writes
++ * physical addresses, as in the MT6765 handset camera driver.
++ */
++static void mt6765_camsv_larb_bypass(struct mtk_cam_dev *cam_dev)
++{
++	struct device_node *larb = of_parse_phandle(cam_dev->dev->of_node,
++						"mediatek,larb", 0);
++	void __iomem *base;
++	int i;
++
++	if (!larb)
++		return;
++	base = of_iomap(larb, 0);
++	of_node_put(larb);
++	if (!base)
++		return;
++	for (i = 0; i < 21; i++)
++		writel(0, base + 0x380 + 4 * i);
++	iounmap(base);
++}
++
+ void mtk_camsv_setup(struct mtk_cam_dev *cam_dev, unsigned int count,
+ 		     u32 w, u32 h, u32 bpl,
+ 		     const struct mtk_cam_format_info *fmtinfo)
+@@ -238,6 +263,8 @@
+ 		break;
+ 	}
+ 
++	mt6765_camsv_larb_bypass(cam_dev);
++
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_TG_SEN_MODE, tg_sen_mode);
+ 	mt6765_camsv_write(cam_dev, MT6765_CAMSV_TG_SEN_GRAB_PXL,
+ 			   (w * fmtinfo->w_factor) << 16U);

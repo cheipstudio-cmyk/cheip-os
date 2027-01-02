@@ -1,0 +1,59 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -56,9 +56,9 @@
+ #define MT6765_CAMSV_CLK_EN_PAK_DP		BIT(2)
+ #define MT6765_CAMSV_CLK_EN_DMA_DP		BIT(15)
+ #define MT6765_CAMSV_PAK			0x004c
+-#define MT6765_CAMSV_PAK_RAW8			0x10
+-#define MT6765_CAMSV_PAK_RAW10			0x11
+-#define MT6765_CAMSV_PAK_RAW12			0x12
++#define MT6765_CAMSV_PAK_RAW8			0x0
++#define MT6765_CAMSV_PAK_RAW10			0x1
++#define MT6765_CAMSV_PAK_RAW12			0x2
+ 
+ /* Frame buffer controller */
+ #define MT6765_CAMSV_FBC_IMGO_CTL1		0x0110
+@@ -77,7 +77,7 @@
+ #define MT6765_CAMSV_IMGO_XSIZE			0x0230
+ #define MT6765_CAMSV_IMGO_YSIZE			0x0234
+ #define MT6765_CAMSV_IMGO_STRIDE		0x0238
+-#define MT6765_CAMSV_IMGO_STRIDE_RAW		0x01030000
++#define MT6765_CAMSV_IMGO_STRIDE_RAW		0x000b0000
+ #define MT6765_CAMSV_IMGO_CON			0x023c
+ #define MT6765_CAMSV_IMGO_CON2			0x0240
+ #define MT6765_CAMSV_IMGO_CON3			0x0244
+@@ -372,12 +372,15 @@
+ {
+ 	struct mtk_cam_dev *cam_dev = data;
+ 	struct mtk_cam_dev_buffer *buf = NULL;
+-	u32 status;
++	u32 status, pass1_done;
+ 
+ 	status = mt6765_camsv_read(cam_dev, MT6765_CAMSV_INT_STATUS);
+ 	if (!status)
+ 		return IRQ_NONE;
+ 
++	pass1_done = status & (MT6765_CAMSV_IRQ_SW_PASS1_DON |
++			       MT6765_CAMSV_IRQ_HW_PASS1_DON);
++
+ 	if (status & MT6765_CAMSV_IRQ_ERR) {
+ 		dev_err_ratelimited(cam_dev->dev,
+ 				    "irq error 0x%08x, frame size 0x%08x, IMGO err 0x%08x\n",
+@@ -393,7 +396,7 @@
+ 	 * that keep coming with no frame start between them are masked, and
+ 	 * the stream is restarted from a work item.
+ 	 */
+-	if (status & (MT6765_CAMSV_IRQ_SOF | MT6765_CAMSV_IRQ_SW_PASS1_DON)) {
++	if (status & MT6765_CAMSV_IRQ_SOF || pass1_done) {
+ 		cam_dev->err_burst = 0;
+ 	} else if ((status & MT6765_CAMSV_IRQ_ERR) &&
+ 		   ++cam_dev->err_burst == MT6765_CAMSV_ERR_BURST_MAX) {
+@@ -406,7 +409,7 @@
+ 	}
+ 
+ 	/* A frame was written to the buffer owned by the hardware. */
+-	if (status & MT6765_CAMSV_IRQ_SW_PASS1_DON) {
++	if (pass1_done) {
+ 		spin_lock(&cam_dev->buf_list_lock);
+ 		if (cam_dev->hw_active && cam_dev->hw_num_slots) {
+ 			/* NULL: the frame went to the scratch buffer. */

@@ -1,0 +1,22 @@
+--- a/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
++++ b/drivers/media/platform/mediatek/isp/mtk_camsv_hw.c
+@@ -217,8 +217,7 @@
+ 		     const struct mtk_cam_format_info *fmtinfo)
+ {
+ 	u32 module_en = MT6765_CAMSV_MODULE_EN_PAK_EN;
+-	u32 tg_sen_mode = MT6765_CAMSV_TG_SEN_MODE_TIME_STP_EN |
+-			  MT6765_CAMSV_TG_SEN_MODE_DBL_DATA_BUS;
++	u32 tg_sen_mode = 0;
+ 	unsigned long flags;
+ 	u32 fmt_sel, pak;
+ 	u32 tmp;
+@@ -387,7 +386,8 @@
+ 	if (!status)
+ 		return IRQ_NONE;
+ 
+-	dev_info_ratelimited(cam_dev->dev, "irq status 0x%08x\n", status);
++	if (status & ~MT6765_CAMSV_IRQ_SOF)
++		dev_info_ratelimited(cam_dev->dev, "irq status 0x%08x\n", status);
+ 
+ 	pass1_done = status & (MT6765_CAMSV_IRQ_SW_PASS1_DON |
+ 			       MT6765_CAMSV_IRQ_HW_PASS1_DON);

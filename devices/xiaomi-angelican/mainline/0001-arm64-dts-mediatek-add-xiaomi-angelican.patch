@@ -1002,7 +1002,7 @@ index 0000000..84478c9
 +};
 +
 +&iommu {
-+	status = "disabled";
++	status = "okay";
 +};
 +
 +&auxadc {

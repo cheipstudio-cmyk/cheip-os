@@ -1639,3 +1639,25 @@ version) to check what binds and what it reports.
   6-8 devices in 8-12 s with no error in dmesg. The kernel `stp-btif`
   traffic is normal. Scan results, Bluetooth settings page and the
   `cheip-helper` path are in the shared shell.
+## Camera bring-up (2027-01-02)
+
+Camera is not working yet and stays in `missing` in `device.json`.
+
+Hardware path: hi1337 2104x1560 SGRBG10 sensor on CSI1 (seninf pad 1, PHY 0x11c12000) through seninf pad 4 to camsv1. Media topology and formats are correct. The sensor streams and the timing generator reports complete frames.
+
+Kernel changes in this period (patches 0017 to 0026):
+
+- 0017 adds the hi1337 sensor driver.
+- 0018 enables the camera DTS nodes and CSI1 routing.
+- 0019 clears seninf MUX_LP_MODE.
+- 0020 masks the spurious IMGO_ERR bit 16.
+- 0021 reverses the PAK constants, updates stride and treats HW_PASS1_DON as frame done.
+- 0022 writes the IMGO base address directly instead of using the FBC queue.
+- 0023 sets TG_SEN_MODE to 0 initially.
+- 0024 makes SMI larb3 ports bypass the M4U.
+- 0025 restores the double data bus and drops the hard-coded IMGO CON values.
+- 0026 enables CAMSV clocks before TG setup.
+
+Tested images v46 to v52. The timing generator now reports full 2104x1561 frames and its frame counter increments, with no IMGO overrun. CAMSV still does not raise PASS1_DON, HW_PASS1_DON or SW_PASS1_DON, so v4l2 capture times out and produces an empty file. IMGO_ERR_STAT reads 0xffff8288. The last image flashed for this work is v52; v53 adds patch 0026 and is built but not flashed.
+
+Open work: find why CAMSV does not assert frame done. Candidates are PAK and stride settings, TG configuration, IOMMU versus physical DMA, and interrupt mapping.
