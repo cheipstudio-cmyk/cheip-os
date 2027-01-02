@@ -1065,20 +1065,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    // Shutting down or restarting: the screen goes dark, the wheel turns
-    // until the power goes, so it is clear the phone is on it
+    // Shutting down or restarting: the Cheip OS brand animation while the
+    // helper saves state and turns the power off
     if Shell.powering != "": Rectangle {
-        background: #000000;
+        background: #0a0d0c;
         opacity: 0;
         init => { self.opacity = 1; }
         animate opacity { duration: 260ms * Theme.pace; easing: Theme.ease; }
         TouchArea { }
-        CheipLoader { x: (parent.width - 64px) / 2; y: parent.height / 2 - 60px; size: 64px; tint: #9ef2e0; }
-        Text {
-            y: parent.height / 2 + 22px; width: parent.width; horizontal-alignment: center;
-            text: Shell.powering == "reboot" ? @tr("Restarting") : @tr("Powering off");
-            color: #e8efec; font-family: Theme.display; font-size: 22px; font-weight: 500;
-        }
+        BootSplash { width: parent.width; height: parent.height; go: true; }
     }
 
     // Update installed: restart to finish
@@ -1141,7 +1136,7 @@ export component AppWindow inherits Window {
     }
 
     // Boot animation on top of everything, removes itself when done
-    if Shell.show-splash: BootSplash { width: root.width; height: root.height; }
+    if Shell.show-splash: BootSplash { width: root.width; height: root.height; go: Shell.splash-go; }
     // Night Light: an amber layer over everything, touches go through
     if Sys.night-alpha > 0.001 && !Shell.capturing: Rectangle {
         background: #ffa64d.with-alpha(Sys.night-alpha);
