@@ -1,0 +1,33 @@
+{
+  "name": "Realme C25",
+  "codename": "realme-rmx3191",
+  "arch": "aarch64",
+  "chip": "MediaTek Helio G70 (MT6769V/CB)",
+  "ram": "4 GB or more",
+  "pmos_device": "realme-rmx3191",
+  "status": "port",
+  "maintainer": "itskuhaze",
+  "works": [],
+  "missing": [
+    "display",
+    "touch",
+    "backlight",
+    "gpu",
+    "storage",
+    "usb",
+    "charging",
+    "battery",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "modem",
+    "camera",
+    "sensors",
+    "rotation",
+    "vibration",
+    "buttons",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "notes": "Work in progress, nothing boots yet: mainline Linux has no MT6769/MT6768 device tree, only mt6765 clock/pinctrl drivers to use as reference, so the SoC has to be brought up before this can be a normal device port. Ground truth is the phone's firmware dump (cumaRull/RMX3191-DUMP-FW, kernel 4.14.186, build RMX3191_11.A.01_0010_202203182203, project 20761); Realme's Android 11 source drop (platform mt6768, project even) is a different project and only supplies driver source. Panel: 720x1600 3-lane DSI, three variants built into the firmware (Ilitek ILT7807S, Ilitek ILI9882N, Novatek NT36525B), bias SM5109/OCP2130. Touch: SPI2, IRQ GPIO 1, reset GPIO 23; the running firmware builds Ilitek ILI9882N, the DTBO also lists Novatek NT36525B, Focaltech FT8006S and Himax HX83102D. PMIC MT6358; charger SY6974 (no mainline driver, bq25890 is the closest), MT6370 provides backlight/flash/LDOs; no mainline fuel gauge. Wi-Fi/BT is the integrated MT6768 connsys and has no mainline driver; modem and camera are the same. Bootloader: Realme In-Depth Test, then fastboot; no lk2nd (Qualcomm only). GPU is a Mali-G52 2EEMC2, which Panfrost covers upstream but Cheip OS has not run on Mali yet. See README.md and kernel/README.md."
+}
