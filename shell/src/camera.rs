@@ -16,7 +16,12 @@
 //! read with v4l2src instead: the device names that node in its shell.env
 //! with CHEIP_CAMERA_DEV, for its rear camera (and CHEIP_CAMERA_ROTATE,
 //! degrees clockwise, when its frames do not come the way the device tree
-//! rotation says). CHEIP_CAMERA_TURN=90, 180 or 270 turns the pictures of
+//! rotation says). CHEIP_CAMERA_FRONT_DEV names one for the front camera the
+//! same way, with CHEIP_CAMERA_FRONT_ROTATE; a front camera the device tree
+//! does not have needs the size of its photos too, CHEIP_CAMERA_FRONT_SIZE
+//! ("720x960"). CHEIP_CAMERA_FRONT_MIRROR=1: its live picture comes as a mirror
+//! already, its photos do not.
+//! CHEIP_CAMERA_TURN=90, 180 or 270 turns the pictures of
 //! every camera that much more, clockwise.
 
 use std::path::{Path, PathBuf};
@@ -73,6 +78,9 @@ pub struct CamInfo {
     pub dev: Option<String>,
     /// The sensor subdevice when it exposes V4L2_CID_FOCUS_ABSOLUTE
     pub focus_dev: Option<PathBuf>,
+    /// The live picture comes left and right the other way round already
+    /// (CHEIP_CAMERA_FRONT_MIRROR); photos never do
+    pub mirrored: bool,
 }
 
 impl CamInfo {
@@ -113,7 +121,7 @@ pub fn list() -> Vec<CamInfo> {
         let subdev = Path::new("/dev").join(&name);
         let max = max_size(&subdev).unwrap_or((0, 0));
         let focus_dev = has_focus(&subdev).then_some(subdev);
-        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max, dev: None, focus_dev });
+        out.push(CamInfo { id, front: orient == 0, rotation: read_u32(&node.join("rotation")).unwrap_or(0) % 360, model, max, dev: None, focus_dev, mirrored: false });
     }
     // Where the pictures of every camera come out turned (#265: the device
     // tree's degrees are counter-clockwise, and some ports already make up for
@@ -136,7 +144,45 @@ pub fn list() -> Vec<CamInfo> {
             }
         }
     }
+    let var = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    if var("CHEIP_CAMERA_FRONT_DEV").is_some_and(|d| Path::new(&d).exists()) {
+        front_from(&mut out, var);
+    }
     out
+}
+
+/// The front camera as the device's shell.env describes it
+fn front_from(cams: &mut Vec<CamInfo>, var: impl Fn(&str) -> Option<String>) {
+    let Some(dev) = var("CHEIP_CAMERA_FRONT_DEV") else { return };
+    let at = cams.iter().position(|c| c.front).unwrap_or_else(|| {
+        cams.push(CamInfo { id: dev.clone(), front: true, rotation: 0, model: String::new(), max: (0, 0), dev: None, focus_dev: None, mirrored: false });
+        cams.len() - 1
+    });
+    let c = &mut cams[at];
+    c.dev = Some(dev);
+    // whoever makes the pictures of this device moves its lens too
+    c.focus_dev = None;
+    c.mirrored = var("CHEIP_CAMERA_FRONT_MIRROR").is_some_and(|v| v == "1");
+    if let Some(r) = var("CHEIP_CAMERA_FRONT_ROTATE").and_then(|v| v.parse::<u32>().ok()) {
+        c.rotation = r % 360 / 90 * 90;
+    }
+    if let Some(s) = var("CHEIP_CAMERA_FRONT_SIZE").and_then(|v| size(&v)) {
+        c.max = s;
+    }
+}
+
+/// "1440x1920"
+fn size(v: &str) -> Option<(u32, u32)> {
+    let (w, h) = v.trim().split_once('x')?;
+    let s = (w.parse().ok()?, h.parse().ok()?);
+    (s.0 > 0 && s.1 > 0).then_some(s)
+}
+
+/// What turns a live frame upright: degrees clockwise, then a mirror. `rot` is
+/// what the scene needs; `mirror`: shown as a mirror (the front camera)
+pub fn screen_turn(cam: &CamInfo, rot: u32, mirror: bool) -> (u32, bool) {
+    // a mirror's picture turns the other way round
+    if cam.mirrored { ((360 - rot % 360) % 360, !mirror) } else { (rot % 360, mirror) }
 }
 
 /// Whether the V4L2 subdevice has an absolute focus control
@@ -569,8 +615,9 @@ mod real {
             // a CHEIP_CAMERA_DEV node is scaled by its own pipeline
             let (w, h) = if cam.dev.is_some() { (1280, 960) } else { super::preview_size(cam.max) };
             caps.set_property("caps", rgba_caps(w, h));
+            let (deg, flip) = super::screen_turn(cam, rot, mirror);
             let sink = appsink(move |w, h, data| {
-                let (w, h, data) = turn(w, h, data, rot, mirror);
+                let (w, h, data) = turn(w, h, data, deg, flip);
                 let (zw, zh, zdata) = super::apply_zoom_rgba(w, h, data, super::zoom());
                 on_frame(zw, zh, zdata)
             });
@@ -586,7 +633,8 @@ mod real {
                 q2.set_property("max-size-buffers", 0u32);
                 q2.set_property("max-size-bytes", 0u32);
                 let vflip = make("videoflip")?;
-                vflip.set_property_from_str("method", flip_method(r.rot, false));
+                let (deg, flip) = super::screen_turn(cam, r.rot, false);
+                vflip.set_property_from_str("method", flip_method(deg, flip));
                 let conv = make("videoconvert")?;
                 if conv.find_property("n-threads").is_some() {
                     conv.set_property("n-threads", 4u32);
@@ -763,6 +811,57 @@ mod real {
 mod tests {
     use super::{preview_size, turn, turned};
     use image::imageops::{flip_horizontal, rotate180, rotate270, rotate90};
+
+    #[test]
+    fn the_front_camera_comes_from_the_environment() {
+        let var = |k: &str| match k {
+            "CHEIP_CAMERA_FRONT_DEV" => Some("/dev/video11".to_string()),
+            "CHEIP_CAMERA_FRONT_SIZE" => Some("720x960".into()),
+            "CHEIP_CAMERA_FRONT_MIRROR" => Some("1".into()),
+            _ => None,
+        };
+        // none in the device tree: added after the rear one
+        let rear = super::CamInfo { id: "a".into(), front: false, rotation: 90, model: "imx214".into(), max: (1440, 1920), dev: None, focus_dev: None, mirrored: false };
+        let mut cams = vec![rear.clone()];
+        super::front_from(&mut cams, var);
+        assert_eq!(cams[0], rear);
+        assert!(cams.len() == 2 && cams[1].front && cams[1].mirrored && cams[1].rotation == 0 && cams[1].max == (720, 960) && cams[1].mp() == 1);
+        assert_eq!(cams[1].dev.as_deref(), Some("/dev/video11"));
+        // one in the device tree: the same one, read from the node
+        let mut cams = vec![rear.clone(), super::CamInfo { id: "b".into(), front: true, rotation: 270, ..rear }];
+        super::front_from(&mut cams, var);
+        assert!(cams.len() == 2 && cams[1].id == "b" && cams[1].rotation == 270 && cams[1].dev.is_some());
+        let mut none = Vec::new();
+        super::front_from(&mut none, |_| None);
+        assert!(none.is_empty());
+    }
+
+    #[test]
+    fn a_size_is_two_numbers() {
+        assert_eq!(super::size(" 1440x1920\n"), Some((1440, 1920)));
+        for v in ["", "1440", "1440x", "x1920", "0x0", "ax1", "-1x5"] {
+            assert_eq!(super::size(v), None, "{v}");
+        }
+    }
+
+    #[test]
+    fn a_mirrored_camera_ends_up_the_same() {
+        // the scene as others see it, and the same through a camera that
+        // gives a mirror: screen and file must not differ
+        let (w, h) = (6u32, 4u32);
+        let scene: Vec<u8> = (0..w * h).flat_map(|i| [i as u8, 0, 0, 255]).collect();
+        let (_, _, seen) = turn(w, h, scene.clone(), 0, true);
+        let plain = super::CamInfo { id: String::new(), front: true, rotation: 0, model: String::new(), max: (0, 0), dev: None, focus_dev: None, mirrored: false };
+        let mirrored = super::CamInfo { mirrored: true, ..plain.clone() };
+        for rot in [0, 90, 180, 270] {
+            for mirror in [true, false] {
+                let (d, f) = super::screen_turn(&plain, rot, mirror);
+                let want = turn(w, h, scene.clone(), d, f);
+                let (d, f) = super::screen_turn(&mirrored, rot, mirror);
+                assert_eq!(turn(w, h, seen.clone(), d, f), want, "{rot} {mirror}");
+            }
+        }
+    }
 
     #[test]
     fn a_device_can_turn_its_cameras() {
