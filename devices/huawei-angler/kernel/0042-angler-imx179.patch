@@ -1,0 +1,596 @@
+From: Cheip OS angler port
+Subject: [PATCH] media: i2c: add Angler IMX179 RAW10 subdevice
+
+Register settings match both Angler Liteon and Sunny IMX179 module
+descriptors at 0x3ad0 (initial orientation), 0x3b9c (full), 0x3bb0 (binned),
+and 0x37a8/0x37bc (group hold).
+PLL multipliers 221 and 164 use the same 24 MHz input and divider 6.
+
+--- a/drivers/media/i2c/Makefile
++++ b/drivers/media/i2c/Makefile
+@@ -162,3 +162,4 @@
+ obj-$(CONFIG_VIDEO_VPX3220) += vpx3220.o
+ obj-$(CONFIG_VIDEO_WM8739) += wm8739.o
+ obj-$(CONFIG_VIDEO_WM8775) += wm8775.o
++obj-$(CONFIG_VIDEO_QCOM_CAMSS) += angler-imx179.o
+--- /dev/null
++++ b/drivers/media/i2c/angler-imx179.c
+@@ -0,0 +1,578 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Angler IMX179 modes from matching Liteon and Sunny module register settings. */
++#include <linux/clk.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/pm_runtime.h>
++#include <linux/regulator/consumer.h>
++#include <linux/unaligned.h>
++#include <media/v4l2-async.h>
++#include <media/v4l2-ctrls.h>
++#include <media/v4l2-device.h>
++#include <media/v4l2-fwnode.h>
++#include <media/v4l2-subdev.h>
++
++struct angler_mode {
++	u32 width, height, lines, rate;
++};
++
++/* 24 MHz PLL, two RAW10 lanes. Use actual PLL rates, not rounded fps. */
++static const struct angler_mode modes[] = {
++	{ 3264, 2448, 2570, 176800000 },
++	{ 1632, 1224, 1271, 131200000 },
++};
++
++static const s64 link[] = { 442000000, 328000000 };
++
++struct angler_sensor {
++	struct v4l2_subdev sd;
++	struct media_pad pad;
++	struct regulator_bulk_data *rails;
++	struct gpio_desc *reset;
++	struct clk *mclk;
++	struct v4l2_ctrl_handler ctrls;
++	struct mutex lock;
++	bool streaming;
++	const struct angler_mode *mode;
++	struct v4l2_ctrl *exposure, *gain, *vblank, *hblank, *rate, *freq;
++};
++
++static int angler_read(struct i2c_client *client, u16 reg, u8 *data, u16 len)
++{
++	u8 addr[] = { reg >> 8, reg };
++	struct i2c_msg msgs[] = {
++		{ .addr = client->addr, .len = sizeof(addr), .buf = addr },
++		{ .addr = client->addr, .flags = I2C_M_RD, .len = len, .buf = data },
++	};
++	int ret = i2c_transfer(client->adapter, msgs, ARRAY_SIZE(msgs));
++
++	if (ret != ARRAY_SIZE(msgs)) {
++		dev_err(&client->dev, "angler-sensor read %04x len=%u transferred=%d\n",
++			reg, len, ret);
++		return ret < 0 ? ret : -EIO;
++	}
++	return 0;
++}
++
++static int angler_write(struct i2c_client *client, u16 reg, u8 val)
++{
++	u8 data[] = { reg >> 8, reg, val };
++	int ret = i2c_master_send(client, data, sizeof(data));
++
++	return ret == sizeof(data) ? 0 : ret < 0 ? ret : -EIO;
++}
++
++static int angler_write16(struct i2c_client *client, u16 reg, u16 val)
++{
++	int ret = angler_write(client, reg, val >> 8);
++
++	return ret ?: angler_write(client, reg + 1, val);
++}
++
++static int angler_ctrl(struct v4l2_ctrl *ctrl)
++{
++	struct angler_sensor *s = container_of(ctrl->handler, struct angler_sensor, ctrls);
++	struct i2c_client *client = v4l2_get_subdevdata(&s->sd);
++	int ret, release;
++
++	if (ctrl->id == V4L2_CID_VBLANK) {
++		int max = s->mode->height + ctrl->val - 4;
++
++		__v4l2_ctrl_modify_range(s->exposure, 1, max, 1, s->mode->lines - 4);
++	}
++
++	if (pm_runtime_get_if_in_use(s->sd.dev) <= 0)
++		return 0;
++	ret = angler_write(client, 0x0104, 1);
++	if (ret)
++		goto out;
++	switch (ctrl->id) {
++	case V4L2_CID_VBLANK:
++		ret = angler_write16(client, 0x0340, s->mode->height + ctrl->val);
++		if (!ret)
++			ret = angler_write16(client, 0x0202, s->exposure->val);
++		break;
++	case V4L2_CID_EXPOSURE:
++		ret = angler_write16(client, 0x0202, ctrl->val);
++		break;
++	case V4L2_CID_ANALOGUE_GAIN:
++		/* Software ISP without a sensor helper expects linear multiples.
++		 * IMX179 gain = 256 / (256 - code), limited to 8x.
++		 */
++		ret = angler_write(client, 0x0205, 256 - DIV_ROUND_CLOSEST(256, ctrl->val));
++		break;
++	default:
++		ret = -EINVAL;
++	}
++	release = angler_write(client, 0x0104, 0);
++	if (!ret)
++		ret = release;
++out:
++	pm_runtime_put(s->sd.dev);
++	return ret;
++}
++
++static const struct v4l2_ctrl_ops ctrl_ops = {
++	.s_ctrl = angler_ctrl,
++};
++
++static void angler_fill_fmt(struct v4l2_mbus_framefmt *fmt,
++			    const struct angler_mode *mode)
++{
++	*fmt = (struct v4l2_mbus_framefmt) {
++		.width = mode->width, .height = mode->height,
++		.code = MEDIA_BUS_FMT_SRGGB10_1X10,
++		.field = V4L2_FIELD_NONE, .colorspace = V4L2_COLORSPACE_RAW,
++	};
++}
++
++static int angler_init_state(struct v4l2_subdev *sd, struct v4l2_subdev_state *state)
++{
++	angler_fill_fmt(v4l2_subdev_state_get_format(state, 0), modes);
++	return 0;
++}
++
++static const struct v4l2_subdev_internal_ops angler_internal_ops = {
++	.init_state = angler_init_state,
++};
++
++static int angler_enum_code(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			    struct v4l2_subdev_mbus_code_enum *code)
++{
++	if (code->pad || code->index)
++		return -EINVAL;
++	code->code = MEDIA_BUS_FMT_SRGGB10_1X10;
++	return 0;
++}
++
++static int angler_enum_size(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			    struct v4l2_subdev_frame_size_enum *fse)
++{
++	if (fse->pad || fse->index >= ARRAY_SIZE(modes) ||
++	    fse->code != MEDIA_BUS_FMT_SRGGB10_1X10)
++		return -EINVAL;
++	fse->min_width = fse->max_width = modes[fse->index].width;
++	fse->min_height = fse->max_height = modes[fse->index].height;
++	return 0;
++}
++
++static int angler_get_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			  struct v4l2_subdev_format *fmt)
++{
++	struct angler_sensor *s = container_of(sd, struct angler_sensor, sd);
++
++	if (fmt->pad)
++		return -EINVAL;
++	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
++		fmt->format = *v4l2_subdev_state_get_format(state, 0);
++		return 0;
++	}
++	mutex_lock(&s->lock);
++	angler_fill_fmt(&fmt->format, s->mode);
++	mutex_unlock(&s->lock);
++	return 0;
++}
++
++static int angler_set_fmt(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			  struct v4l2_subdev_format *fmt)
++{
++	struct angler_sensor *s = container_of(sd, struct angler_sensor, sd);
++	const struct angler_mode *mode;
++	int hblank, vblank;
++
++	if (fmt->pad)
++		return -EINVAL;
++	mode = v4l2_find_nearest_size(modes, ARRAY_SIZE(modes), width, height,
++				      fmt->format.width, fmt->format.height);
++	angler_fill_fmt(&fmt->format, mode);
++	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
++		*v4l2_subdev_state_get_format(state, 0) = fmt->format;
++		return 0;
++	}
++	mutex_lock(&s->lock);
++	if (s->streaming) {
++		mutex_unlock(&s->lock);
++		return -EBUSY;
++	}
++	if (s->mode != mode) {
++		s->mode = mode;
++		hblank = 3440 - mode->width;
++		vblank = mode->lines - mode->height;
++		__v4l2_ctrl_modify_range(s->hblank, hblank, hblank, 1, hblank);
++		__v4l2_ctrl_modify_range(s->rate, mode->rate, mode->rate, 1, mode->rate);
++		__v4l2_ctrl_s_ctrl(s->freq, mode - modes);
++		__v4l2_ctrl_modify_range(s->vblank, vblank, 65535 - mode->height, 1, vblank);
++		__v4l2_ctrl_s_ctrl(s->vblank, vblank);
++		__v4l2_ctrl_modify_range(s->exposure, 1, mode->lines - 4, 1, mode->lines - 4);
++		__v4l2_ctrl_s_ctrl(s->exposure, mode->lines - 4);
++	}
++	mutex_unlock(&s->lock);
++	return 0;
++}
++
++static int angler_selection(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
++			    struct v4l2_subdev_selection *sel)
++{
++	if (sel->pad)
++		return -EINVAL;
++	switch (sel->target) {
++	case V4L2_SEL_TGT_NATIVE_SIZE:
++		sel->r = (struct v4l2_rect){ 0, 0, 3280, 2464 };
++		return 0;
++	case V4L2_SEL_TGT_CROP_BOUNDS:
++	case V4L2_SEL_TGT_CROP_DEFAULT:
++	case V4L2_SEL_TGT_CROP:
++		/* Both modes use the same active rectangle before binning. */
++		sel->r = (struct v4l2_rect){ 8, 8, 3264, 2448 };
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
++static const struct v4l2_subdev_pad_ops angler_pad_ops = {
++	.enum_mbus_code = angler_enum_code,
++	.enum_frame_size = angler_enum_size,
++	.get_fmt = angler_get_fmt,
++	.set_fmt = angler_set_fmt,
++	.get_selection = angler_selection,
++};
++
++struct angler_reg {
++	u16 reg;
++	u8 val[2];
++};
++
++/* Columns follow the two resolution descriptors in their original order. */
++static const struct angler_reg settings[] = {
++	{ 0x0101, { 0x00, 0x00 } },
++	{ 0x0101, { 0x00, 0x00 } },
++	{ 0x0202, { 0x0a, 0x04 } },
++	{ 0x0203, { 0x06, 0xf3 } },
++	{ 0x0301, { 0x0a, 0x0a } },
++	{ 0x0303, { 0x01, 0x01 } },
++	{ 0x0305, { 0x06, 0x06 } },
++	{ 0x0309, { 0x0a, 0x0a } },
++	{ 0x030b, { 0x01, 0x01 } },
++	{ 0x030c, { 0x00, 0x00 } },
++	{ 0x030d, { 0xdd, 0xa4 } },
++	{ 0x0340, { 0x0a, 0x04 } },
++	{ 0x0341, { 0x0a, 0xf7 } },
++	{ 0x0342, { 0x0d, 0x0d } },
++	{ 0x0343, { 0x70, 0x70 } },
++	{ 0x0344, { 0x00, 0x00 } },
++	{ 0x0345, { 0x08, 0x08 } },
++	{ 0x0346, { 0x00, 0x00 } },
++	{ 0x0347, { 0x08, 0x08 } },
++	{ 0x0348, { 0x0c, 0x0c } },
++	{ 0x0349, { 0xc7, 0xc7 } },
++	{ 0x034a, { 0x09, 0x09 } },
++	{ 0x034b, { 0x97, 0x97 } },
++	{ 0x034c, { 0x0c, 0x06 } },
++	{ 0x034d, { 0xc0, 0x60 } },
++	{ 0x034e, { 0x09, 0x04 } },
++	{ 0x034f, { 0x90, 0xc8 } },
++	{ 0x0383, { 0x01, 0x01 } },
++	{ 0x0387, { 0x01, 0x01 } },
++	{ 0x0390, { 0x00, 0x01 } },
++	{ 0x0401, { 0x00, 0x00 } },
++	{ 0x0405, { 0x10, 0x10 } },
++	{ 0x3020, { 0x10, 0x10 } },
++	{ 0x3041, { 0x15, 0x15 } },
++	{ 0x3042, { 0x87, 0x87 } },
++	{ 0x3089, { 0x4f, 0x4f } },
++	{ 0x3309, { 0x9a, 0x9a } },
++	{ 0x3344, { 0x6f, 0x57 } },
++	{ 0x3345, { 0x1f, 0x1f } },
++	{ 0x3362, { 0x0a, 0x0a } },
++	{ 0x3363, { 0x0a, 0x0a } },
++	{ 0x3364, { 0x02, 0x02 } },
++	{ 0x3368, { 0x18, 0x18 } },
++	{ 0x3369, { 0x00, 0x00 } },
++	{ 0x3370, { 0x7f, 0x77 } },
++	{ 0x3371, { 0x37, 0x2f } },
++	{ 0x3372, { 0x67, 0x4f } },
++	{ 0x3373, { 0x3f, 0x2f } },
++	{ 0x3374, { 0x3f, 0x2f } },
++	{ 0x3375, { 0x47, 0x37 } },
++	{ 0x3376, { 0xcf, 0x9f } },
++	{ 0x3377, { 0x47, 0x37 } },
++	{ 0x33c8, { 0x00, 0x00 } },
++	{ 0x33d4, { 0x0c, 0x06 } },
++	{ 0x33d5, { 0xc0, 0x60 } },
++	{ 0x33d6, { 0x09, 0x04 } },
++	{ 0x33d7, { 0x90, 0xc8 } },
++	{ 0x4100, { 0x0e, 0x0e } },
++	{ 0x4108, { 0x01, 0x01 } },
++	{ 0x4109, { 0x7c, 0x7c } },
++};
++
++static int angler_program_mode(struct angler_sensor *s, struct i2c_client *client)
++{
++	unsigned int i, index = s->mode - modes;
++	int ret;
++
++	for (i = 0; i < ARRAY_SIZE(settings); i++) {
++		ret = angler_write(client, settings[i].reg, settings[i].val[index]);
++		if (ret)
++			return ret;
++	}
++	return __v4l2_ctrl_handler_setup(&s->ctrls);
++}
++
++static struct angler_sensor *angler_from_dev(struct device *dev)
++{
++	struct v4l2_subdev *sd = dev_get_drvdata(dev);
++
++	return container_of(sd, struct angler_sensor, sd);
++}
++
++static int angler_suspend(struct device *dev)
++{
++	struct angler_sensor *s = angler_from_dev(dev);
++	int i;
++
++	gpiod_set_value_cansleep(s->reset, 1);
++	clk_disable_unprepare(s->mclk);
++	for (i = 2; i >= 0; i--)
++		regulator_disable(s->rails[i].consumer);
++	pm_runtime_put_autosuspend(to_i2c_client(dev)->adapter->dev.parent);
++	return 0;
++}
++
++static int angler_resume(struct device *dev)
++{
++	struct angler_sensor *s = angler_from_dev(dev);
++	int i, ret;
++
++	/* MCLK shares CAMSS_TOP with the CCI controller. Keep that domain
++	 * active throughout streaming, including gaps between transfers.
++	 */
++	ret = pm_runtime_resume_and_get(to_i2c_client(dev)->adapter->dev.parent);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "CCI runtime resume failed\n");
++	for (i = 0; i < 3; i++) {
++		ret = regulator_enable(s->rails[i].consumer);
++		if (ret) {
++			dev_err(dev, "enable %s failed: %d\n", s->rails[i].supply, ret);
++			goto off;
++		}
++		usleep_range(1000, 1500);
++	}
++	msleep(30);
++	gpiod_set_value_cansleep(s->reset, 0);
++	msleep(30);
++	ret = clk_prepare_enable(s->mclk);
++	if (ret) {
++		dev_err(dev, "MCLK enable failed: %d\n", ret);
++		goto off;
++	}
++	msleep(6);
++	return 0;
++off:
++	gpiod_set_value_cansleep(s->reset, 1);
++	while (i--)
++		regulator_disable(s->rails[i].consumer);
++	pm_runtime_put_autosuspend(to_i2c_client(dev)->adapter->dev.parent);
++	return ret;
++}
++
++static int angler_identify(struct i2c_client *client)
++{
++	struct angler_sensor *s = angler_from_dev(&client->dev);
++	int i, ret;
++	u8 buf[6];
++
++	for (i = 0; i < 2; i++) {
++		if (i) {
++			gpiod_set_value_cansleep(s->reset, 1);
++			msleep(30);
++			gpiod_set_value_cansleep(s->reset, 0);
++			msleep(30);
++		}
++		ret = angler_read(client, 0, buf, sizeof(buf));
++		if (!ret && (get_unaligned_be16(buf + 2) & 0x7fff) == 0x0179)
++			return 0;
++	}
++	return ret ?: -ENODEV;
++}
++
++static int angler_stream(struct v4l2_subdev *sd, int on)
++{
++	struct angler_sensor *s = container_of(sd, struct angler_sensor, sd);
++	struct i2c_client *client = v4l2_get_subdevdata(sd);
++	u8 mode[] = { 1, 0, !!on };
++	int ret = 0;
++
++	mutex_lock(&s->lock);
++	if (s->streaming == !!on)
++		goto done;
++	if (on) {
++		ret = pm_runtime_resume_and_get(sd->dev);
++		if (ret < 0)
++			goto done;
++		ret = angler_identify(client);
++		if (!ret)
++			ret = angler_program_mode(s, client);
++		if (ret)
++			goto release;
++	}
++	ret = i2c_master_send(client, mode, sizeof(mode));
++	if (ret == sizeof(mode)) {
++		ret = 0;
++		if (on) {
++			s->streaming = true;
++			goto done;
++		}
++		msleep(55);
++	} else if (ret >= 0) {
++		ret = -EIO;
++	}
++release:
++	s->streaming = false;
++	pm_runtime_put_sync_suspend(sd->dev);
++done:
++	mutex_unlock(&s->lock);
++	return ret;
++}
++
++static DEFINE_RUNTIME_DEV_PM_OPS(angler_pm, angler_suspend, angler_resume, NULL);
++
++static const struct v4l2_subdev_video_ops stream_ops = {
++	.s_stream = angler_stream,
++};
++
++static const struct v4l2_subdev_ops angler_ops = {
++	.video = &stream_ops,
++	.pad = &angler_pad_ops,
++};
++
++static void angler_free_ctrls(void *data)
++{
++	v4l2_ctrl_handler_free(data);
++}
++
++static int angler_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	static const struct regulator_bulk_data supplies[] = {
++		{ .supply = "vdig" }, { .supply = "vana" }, { .supply = "vio" }
++	};
++	struct regulator_bulk_data *rails;
++	struct gpio_desc *reset;
++	struct clk *mclk;
++	struct angler_sensor *s;
++	struct v4l2_fwnode_device_properties props;
++	int ret;
++
++	s = devm_kzalloc(dev, sizeof(*s), GFP_KERNEL);
++	if (!s)
++		return dev_err_probe(dev, -ENOMEM, "sensor allocation failed\n");
++	reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(reset))
++		return dev_err_probe(dev, PTR_ERR(reset), "reset GPIO\n");
++	mclk = devm_clk_get(dev, NULL);
++	if (IS_ERR(mclk))
++		return dev_err_probe(dev, PTR_ERR(mclk), "MCLK\n");
++	/* Devres keeps the consumer array through failed probe or unbind. */
++	ret = devm_regulator_bulk_get_const(dev, ARRAY_SIZE(supplies),
++					    supplies, &rails);
++	if (ret)
++		return dev_err_probe(dev, ret, "camera supplies\n");
++
++	v4l2_i2c_subdev_init(&s->sd, client, &angler_ops);
++	s->reset = reset;
++	s->mclk = mclk;
++	s->rails = rails;
++	mutex_init(&s->lock);
++	s->mode = modes;
++	s->sd.internal_ops = &angler_internal_ops;
++	/* A failed runtime resume leaves runtime_error set across rebind.
++	 * Reset is asserted and none of our supplies are enabled yet.
++	 */
++	ret = pm_runtime_set_suspended(dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "initial runtime state failed\n");
++	ret = devm_pm_runtime_enable(dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "runtime PM enable failed\n");
++	ret = pm_runtime_resume_and_get(dev);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "sensor runtime resume failed\n");
++	ret = angler_identify(client);
++	pm_runtime_put_sync_suspend(dev);
++	if (ret)
++		return dev_err_probe(dev, ret, "IMX179 identification failed\n");
++
++	v4l2_ctrl_handler_init(&s->ctrls, 8);
++	s->ctrls.lock = &s->lock;
++	ret = devm_add_action_or_reset(dev, angler_free_ctrls, &s->ctrls);
++	if (ret)
++		return dev_err_probe(dev, ret, "control cleanup registration failed\n");
++	s->freq = v4l2_ctrl_new_int_menu(&s->ctrls, NULL, V4L2_CID_LINK_FREQ, 1, 0, link);
++	s->rate = v4l2_ctrl_new_std(&s->ctrls, NULL, V4L2_CID_PIXEL_RATE,
++				    176800000, 176800000, 1, 176800000);
++	s->hblank = v4l2_ctrl_new_std(&s->ctrls, NULL, V4L2_CID_HBLANK,
++				      176, 176, 1, 176);
++	s->vblank = v4l2_ctrl_new_std(&s->ctrls, &ctrl_ops, V4L2_CID_VBLANK,
++				      122, 65535 - 2448, 1, 122);
++	s->exposure = v4l2_ctrl_new_std(&s->ctrls, &ctrl_ops, V4L2_CID_EXPOSURE,
++					1, 2566, 1, 2566);
++	s->gain = v4l2_ctrl_new_std(&s->ctrls, &ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
++				    1, 8, 1, 1);
++	if (s->ctrls.error)
++		return dev_err_probe(dev, s->ctrls.error, "control setup failed\n");
++	s->freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
++	s->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
++	ret = v4l2_fwnode_device_parse(dev, &props);
++	if (ret)
++		return dev_err_probe(dev, ret, "sensor properties failed\n");
++	ret = v4l2_ctrl_new_fwnode_properties(&s->ctrls, NULL, &props);
++	if (ret)
++		return dev_err_probe(dev, ret, "orientation controls failed\n");
++	s->sd.ctrl_handler = &s->ctrls;
++	s->sd.flags = V4L2_SUBDEV_FL_HAS_DEVNODE;
++	s->sd.entity.function = MEDIA_ENT_F_CAM_SENSOR;
++	s->pad.flags = MEDIA_PAD_FL_SOURCE;
++	ret = media_entity_pads_init(&s->sd.entity, 1, &s->pad);
++	if (ret)
++		return dev_err_probe(dev, ret, "media pads failed\n");
++	ret = v4l2_async_register_subdev_sensor(&s->sd);
++	if (ret) {
++		media_entity_cleanup(&s->sd.entity);
++		return dev_err_probe(dev, ret, "async registration failed\n");
++	}
++	return 0;
++}
++
++static void angler_remove(struct i2c_client *client)
++{
++	struct v4l2_subdev *sd = i2c_get_clientdata(client);
++
++	if (sd) {
++		v4l2_async_unregister_subdev(sd);
++		angler_stream(sd, 0);
++		media_entity_cleanup(&sd->entity);
++	}
++}
++
++static const struct of_device_id angler_ids[] = {
++	{ .compatible = "sony,imx179" },
++	{}
++};
++MODULE_DEVICE_TABLE(of, angler_ids);
++
++static struct i2c_driver angler_driver = {
++	.driver = {
++		.name = "angler-imx179",
++		.of_match_table = angler_ids,
++		.pm = pm_ptr(&angler_pm),
++	},
++	.probe = angler_probe,
++	.remove = angler_remove,
++};
++module_i2c_driver(angler_driver);
++MODULE_DESCRIPTION("Sony IMX179 on Huawei Angler");
++MODULE_LICENSE("GPL");
