@@ -70,6 +70,9 @@ USB came up, with the very same files that sometimes booted fine.
     `swap failed (out of memory)`.
   - `cheip-device-lg-hammerhead.post-install`: sets the Cheip boot logo at
     install time and skips the first-boot reboot of `cheip-bootfix`.
+  - `10-fsck-root.sh`: initramfs `/hooks-extra` hook that runs `e2fsck -p`
+    (falling back to `-fy`) on the ext4 root before mounting it, so a power
+    loss repairs the journal/orphans automatically on the next boot.
 - [`kernel/`](kernel): `linux-postmarketos-qcom-msm8974` support:
   - `0001-ASoC-add-WCD9320-codec-and-MSM8974-sound-card.patch` adds the
     WCD9320 (Taiko) codec, the MSM8974 QDSP6 machine driver, the hammerhead
@@ -95,15 +98,18 @@ Works: display (72 Hz), touch, GPU (freedreno, Skia GL), CPU frequency
 scaling (300–2265.6 MHz, schedutil), Wi-Fi, Bluetooth, audio (speaker
 playback and handset microphone capture), battery and charging, USB
 networking and SSH, power and volume keys, sensors (light, proximity,
-accelerometer, gyroscope, compass, barometer).
+accelerometer, gyroscope, compass, barometer), Android apps through
+Cheip Bridge (armv7 engine; F-Droid and AntennaPod 3.13 open and play,
+with the Bridge media-session/AudioTrack fixes in PR #640).
 
 Missing:
 
 - **Headset jack auto-switching**: the UCM profile has `Headphones`,
   `Earpiece` and `HeadsetMic` devices, but nothing switches to them on
   jack insertion yet (the boot default is `Speaker` + `Mic`).
-- **Android apps**: Waydroid hung while installing Aurora Store. The
-  kernel has binder (`binder`, `hwbinder`, `vndbinder`); not investigated.
+- **Android apps limitations**: 32-bit ARM apps only (no Play services),
+  and AntennaPod playback/pause-resume and online search need the Cheip
+  Bridge fixes in PR #640. The old Waydroid install is no longer used.
 - Modem, camera, suspend.
 
 Audio: tested on the phone with the kernel from `kernel/` (6.16.12).
