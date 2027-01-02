@@ -1,0 +1,58 @@
+{
+  "_": "DRAFT: no Cheip OS image exists for the Xiaomi Redmi Note 9T (cannong) yet. Only the mainline kernel boot image (initramfs shell over USB serial and the kernel console on the screen) has been tried. These steps are the ones already run on the phone and are not shown in the installer while the device status is 'port'.",
+  "methods": {
+    "fastboot": {
+      "name": {
+        "en": "Test the mainline kernel boot image (fastboot) - draft"
+      },
+      "summary": {
+        "en": "Not usable yet: there is no Cheip OS rootfs for the Note 9T. This replaces the boot partition with the mainline kernel test image; back up the stock boot first."
+      },
+      "requirements": {
+        "en": [
+          "Xiaomi Redmi Note 9T (cannong, M2007J22G)",
+          "Bootloader unlocked (LK, verified boot orange)",
+          "A USB data cable and fastboot on the computer",
+          "The stock boot image saved somewhere safe, and a copy of your data"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Back up the stock boot image"
+          },
+          "body": {
+            "en": "With Android booted and Magisk root: `adb exec-out \"su -c 'dd if=/dev/block/by-name/boot'\" > stock-boot.img`. Keep the file: it is the way back to Android."
+          }
+        },
+        {
+          "title": {
+            "en": "Start fastboot"
+          },
+          "body": {
+            "en": "`adb reboot bootloader`. Check it is the right phone: `fastboot getvar product` must say `cannong`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the boot image"
+          },
+          "body": {
+            "en": "`fastboot flash boot boot-mainline.img`. Build it with `AVB_STOCK_BOOT=stock-boot.img` so it keeps the stock AVB footer and vbmeta; LK does not load an image without them."
+          }
+        },
+        {
+          "title": {
+            "en": "Start the phone"
+          },
+          "body": {
+            "en": "`fastboot reboot`. On v20 the kernel reaches the initramfs shell on the USB serial gadget (CDC ACM, 921600 8N1) and the screen shows the kernel console. There is no Cheip OS shell or rootfs yet."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Write the stock boot image back: `fastboot flash boot stock-boot.img`, then `fastboot reboot`."
+      }
+    }
+  }
+}

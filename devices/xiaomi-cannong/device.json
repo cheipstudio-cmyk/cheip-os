@@ -1,0 +1,30 @@
+{
+  "name": "Xiaomi Redmi Note 9T",
+  "codename": "xiaomi-cannong",
+  "arch": "aarch64",
+  "chip": "MediaTek MT6853T, MT6853 platform (Dimensity 700/720 family)",
+  "ram": "4 GB",
+  "pmos_device": "xiaomi-cannong",
+  "status": "port",
+  "maintainer": "vicentolabs",
+  "works": [
+    "display",
+    "touch"
+  ],
+  "missing": [
+    "boot",
+    "backlight",
+    "gpu",
+    "usb",
+    "charging",
+    "wifi",
+    "bluetooth",
+    "audio",
+    "modem",
+    "camera",
+    "sensors",
+    "suspend"
+  ],
+  "install": "fastboot",
+  "files": "Read from the phone itself on 2026-12-30 with ADB and root (Magisk 31.1): model M2007J22G, device cannong, build V14.0.4.0.SJEMIXM (Android 12, MIUI 14 Global), stock kernel 4.14.186, ro.board.platform mt6853, stock device tree model MT6853T with compatible mediatek,MT6853, bootloader unlocked (unlocked: yes, ro.boot.flash.locked=0, verifiedbootstate orange, anti-rollback 1), A-only partitions with dynamic super and a 64 MB boot partition. Display 1080x2340 at 60 Hz, panel LCM_name dsi_vdo_j22_43_03_0c_lcm_drv (J22); touch FocalTech fts on SPI4 11018000.spi4 (/dev/input/event2); keys mtk-kpd (event1); PMIC MT6359 (mt6359_snd, mt6359_gauge), charger MT6360 (mt6360_pmu_chg); Wi-Fi MT6631 (soc2_0) and Bluetooth connac1x; UFS (11270000.ufshci); sensors bmi220 and akm09918; 5 camera devices in the HAL. Stock bootargs put ramoops/pstore at 0x4d010000 size 0xe0000 (console 0x40000, pmsg 0x10000). Tested on mainline (boot v20, 2027-01-02): the kernel boots to the initramfs shell, the J22 panel driver (0003), LM36273 backlight driver (0004), MT6853 non-DSC VDO timing (0005) and the direct DITHER0->DSI0 route (0006) work, and the physical screen shows the kernel console with a white background when fb0 is filled white; the FocalTech FT8720M touch driver (0007) works with the firmware loaded into the initramfs as focaltech_ft8720m.fw (patch 0007): the firmware starts (chip id 0x87) and touch events arrive on /dev/input/event3; display and touch are in works. Wi-Fi, USB network, GPU, audio, sensors, charging, modem, camera, suspend and Cheip OS userspace are still missing."
+}

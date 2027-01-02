@@ -1,0 +1,793 @@
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 8d6034daa..b7a1fbe0f 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -818,6 +818,18 @@ config TOUCHSCREEN_EDT_FT5X06
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called edt-ft5x06.
+ 
++config TOUCHSCREEN_FOCALTECH_FT8720M
++	tristate "FocalTech FT8720M/FT8719 SPI touchscreen support"
++	depends on SPI_MASTER
++	help
++	  Say Y here if you have a FocalTech FT8720M or FT8719 touchscreen
++	  connected over SPI, as found on the Xiaomi Redmi Note 9T (cannong).
++	  The driver implements the FocalTech SPI v2 protocol and reports
++	  multi-touch protocol B events.  It does not update firmware.
++
++	  To compile this driver as a module, choose M here: the module will be
++	  called focaltech_ft8720m.
++
+ config TOUCHSCREEN_RASPBERRYPI_FW
+ 	tristate "Raspberry Pi's firmware base touch screen support"
+ 	depends on RASPBERRYPI_FIRMWARE || (RASPBERRYPI_FIRMWARE=n && COMPILE_TEST)
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index fcf811fba..69772b544 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -33,6 +33,7 @@ obj-$(CONFIG_TOUCHSCREEN_DA9034)	+= da9034-ts.o
+ obj-$(CONFIG_TOUCHSCREEN_DA9052)	+= da9052_tsi.o
+ obj-$(CONFIG_TOUCHSCREEN_DYNAPRO)	+= dynapro.o
+ obj-$(CONFIG_TOUCHSCREEN_EDT_FT5X06)	+= edt-ft5x06.o
++obj-$(CONFIG_TOUCHSCREEN_FOCALTECH_FT8720M)	+= focaltech_ft8720m.o
+ obj-$(CONFIG_TOUCHSCREEN_HAMPSHIRE)	+= hampshire.o
+ obj-$(CONFIG_TOUCHSCREEN_HYCON_HY46XX)	+= hycon-hy46xx.o
+ obj-$(CONFIG_TOUCHSCREEN_GUNZE)		+= gunze.o
+diff --git a/drivers/input/touchscreen/focaltech_ft8720m.c b/drivers/input/touchscreen/focaltech_ft8720m.c
+new file mode 100644
+--- /dev/null
++++ b/drivers/input/touchscreen/focaltech_ft8720m.c
+@@ -0,0 +1,753 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * FocalTech FT8720M / FT8719 SPI touchscreen driver.
++ *
++ * Minimal mainline driver for the FocalTech SPI v2 protocol used by the
++ * touch controller of the Xiaomi Redmi Note 9T (cannong).  The register
++ * layout and SPI framing follow the FocalTech vendor driver (Copyright (c)
++ * 2012-2020 FocalTech Systems, Ltd., Copyright (C) 2021 XiaoMi, Inc.,
++ * GPL-2.0), trimmed down to boot identification, RAM firmware upload through
++ * the ROM bootloader and multi-touch protocol B.  The FT8720M has no flash:
++ * its application firmware is uploaded to PRAM/DRAM on every boot.
++ */
++
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/gpio/consumer.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/interrupt.h>
++#include <linux/minmax.h>
++#include <linux/slab.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/firmware.h>
++#include <linux/regulator/consumer.h>
++#include <linux/spi/spi.h>
++#include <linux/string.h>
++#include <linux/vmalloc.h>
++
++#define FT_SPI_BUFSZ		256
++#define FT_SPI_RETRIES		3
++#define FT_SPI_DUMMY_BYTES	3
++#define FT_SPI_HEADER_LEN	4
++#define FT_CMD_WRITE		0x00
++#define FT_CMD_READ		(0x80 | 0x20)	/* read with CRC */
++#define FT_CS_HIGH_DELAY_US	150
++
++#define FT_CMD_START1		0x55
++#define FT_CMD_START2		0xaa
++#define FT_CMD_READ_ID		0x90
++#define FT_REG_TOUCH_DATA	0x01
++#define FT_REG_CHIP_ID		0xa3
++#define FT_REG_FW_VERSION	0xa6
++
++#define FT_CHIP_ID_H		0x87
++#define FT_BOOT_ID_L_ROM	0x20
++#define FT_BOOT_ID_L_PB		0xa0
++
++/* ROM bootloader firmware upload */
++#define FT_FW_NAME		"focaltech_ft8720m.fw"
++#define FT_FW_APP_INFO_OFFSET	0x100
++#define FT_FW_MIN_LEN		0x120
++#define FT_FW_PACKET_LEN	(32 * 1024 - 16)
++#define FT_FW_ECC_CHUNK		(128 * 1024)
++#define FT_FW_TRIES		3
++#define FT_FW_BOOT_TRIES	3
++#define FT_FW_BOOT_DELAY_MS	8
++#define FT_FW_START_DELAY_MS	50
++/* The upload runs after boot so a stuck transfer never hides the shell. */
++#define FT_FW_WORK_DELAY_MS	15000
++
++#define FT_ROMBOOT_CMD_SET_ADDR	0xad
++#define FT_ROMBOOT_CMD_WRITE	0xae
++#define FT_ROMBOOT_CMD_START_APP 0x08
++#define FT_ROMBOOT_CMD_ECC	0xcc
++#define FT_ROMBOOT_CMD_ECC_FINISH 0xce
++#define FT_ROMBOOT_CMD_ECC_READ	0xcd
++#define FT_ROMBOOT_ECC_OK	0xa5
++#define FT_ROMBOOT_ECC_TIMEOUT	100
++#define FT_DRAM_SADDR		0xd00000
++#define FT_ECC_COEF		0x8408	/* (1 << 15) + (1 << 10) + (1 << 3) */
++
++#define FT_MAX_TOUCHES		10
++#define FT_MAX_ID		0x0a
++#define FT_POINT_LEN		6
++#define FT_POINT_OFFSET		2	/* status byte + point count byte */
++#define FT_TOUCH_DATA_LEN	(FT_MAX_TOUCHES * FT_POINT_LEN + 3)
++#define FT_GESTURE_DATA_LEN	(6 * 4 + 4)
++#define FT_READ_LEN		(FT_TOUCH_DATA_LEN + FT_GESTURE_DATA_LEN - 1)
++
++#define FT_EVENT_UP		1
++
++struct ft8720m_ts {
++	struct spi_device *spi;
++	struct input_dev *input;
++	struct gpio_desc *reset;
++	struct mutex bus_lock;	/* protects txbuf/rxbuf and SPI transfers */
++	struct delayed_work fw_work;
++	u8 txbuf[FT_SPI_BUFSZ];
++	u8 rxbuf[FT_SPI_BUFSZ];
++	unsigned int max_touches;
++	unsigned int active;
++};
++
++static u16 ft_crc16(const u8 *data, size_t len)
++{
++	u16 crc = 0xffff;
++	size_t i;
++	int bit;
++
++	for (i = 0; i < len; i++) {
++		crc ^= data[i];
++		for (bit = 0; bit < 8; bit++) {
++			if (crc & 0x01)
++				crc = (crc >> 1) ^ 0x8408;
++			else
++				crc >>= 1;
++		}
++	}
++
++	return crc;
++}
++
++static bool ft_crc_ok(const u8 *data, size_t len)
++{
++	u16 got;
++
++	if (len < 2)
++		return false;
++	got = data[len - 2] | (data[len - 1] << 8);
++
++	return ft_crc16(data, len - 2) == got;
++}
++
++static int ft_spi_transfer(struct ft8720m_ts *ts, const u8 *txbuf,
++			   u8 *rxbuf, size_t len)
++{
++	struct spi_transfer xfer = {
++		.tx_buf = txbuf,
++		.rx_buf = rxbuf,
++		.len = len,
++	};
++	int ret;
++
++	ret = spi_sync_transfer(ts->spi, &xfer, 1);
++	udelay(FT_CS_HIGH_DELAY_US);
++
++	return ret;
++}
++
++/* FocalTech SPI v2 write: register, command, length, 3 dummy bytes, data. */
++static int ft_write(struct ft8720m_ts *ts, const u8 *buf, size_t len)
++{
++	size_t datalen = len - 1;
++	size_t txlen = FT_SPI_HEADER_LEN;
++	u8 *txbuf = ts->txbuf;
++	u8 *rxbuf = ts->rxbuf;
++	bool dynamic;
++	int ret = -EINVAL;
++	int i;
++
++	if (!len)
++		return -EINVAL;
++	if (datalen)
++		txlen += FT_SPI_DUMMY_BYTES + datalen;
++
++	dynamic = txlen > FT_SPI_BUFSZ;
++	if (dynamic) {
++		txbuf = kmalloc(txlen, GFP_KERNEL);
++		rxbuf = kmalloc(txlen, GFP_KERNEL);
++		if (!txbuf || !rxbuf) {
++			kfree(txbuf);
++			kfree(rxbuf);
++			return -ENOMEM;
++		}
++	}
++
++	mutex_lock(&ts->bus_lock);
++	for (i = 0; i < FT_SPI_RETRIES; i++) {
++		memset(txbuf, 0, txlen);
++		memset(rxbuf, 0, txlen);
++		txbuf[0] = buf[0];
++		txbuf[1] = FT_CMD_WRITE;
++		txbuf[2] = (datalen >> 8) & 0xff;
++		txbuf[3] = datalen & 0xff;
++		if (datalen)
++			memcpy(txbuf + FT_SPI_HEADER_LEN + FT_SPI_DUMMY_BYTES,
++			       buf + 1, datalen);
++
++		ret = ft_spi_transfer(ts, txbuf, rxbuf, txlen);
++		if (!ret && !(rxbuf[3] & 0xa0))
++			break;
++		ret = -EIO;
++		udelay(FT_CS_HIGH_DELAY_US);
++	}
++	mutex_unlock(&ts->bus_lock);
++
++	if (dynamic) {
++		kfree(txbuf);
++		kfree(rxbuf);
++	}
++
++	return ret;
++}
++
++/* FocalTech SPI v2 read: register, command, length, 3 dummy bytes, data, CRC. */
++static int ft_read(struct ft8720m_ts *ts, u8 reg, u8 *data, size_t len)
++{
++	size_t dp = FT_SPI_HEADER_LEN + FT_SPI_DUMMY_BYTES;
++	size_t txlen = dp + len + 2;
++	int ret = -EINVAL;
++	int i;
++
++	if (!len || txlen > FT_SPI_BUFSZ)
++		return -EINVAL;
++
++	mutex_lock(&ts->bus_lock);
++	for (i = 0; i < FT_SPI_RETRIES; i++) {
++		memset(ts->txbuf, 0, txlen);
++		memset(ts->rxbuf, 0, txlen);
++		ts->txbuf[0] = reg;
++		ts->txbuf[1] = FT_CMD_READ;
++		ts->txbuf[2] = (len >> 8) & 0xff;
++		ts->txbuf[3] = len & 0xff;
++
++		ret = ft_spi_transfer(ts, ts->txbuf, ts->rxbuf, txlen);
++		if (!ret && !(ts->rxbuf[3] & 0xa0) &&
++		    ft_crc_ok(ts->rxbuf + dp, len + 2))
++			break;
++		ret = -EIO;
++		udelay(FT_CS_HIGH_DELAY_US);
++	}
++	if (!ret)
++		memcpy(data, ts->rxbuf + dp, len);
++	mutex_unlock(&ts->bus_lock);
++
++	return ret;
++}
++
++static int ft_read_reg(struct ft8720m_ts *ts, u8 reg, u8 *value)
++{
++	return ft_read(ts, reg, value, 1);
++}
++
++static void ft_reset(struct ft8720m_ts *ts, unsigned int delay_ms)
++{
++	/* reset-gpios is active low: logical 1 asserts reset */
++	gpiod_set_value_cansleep(ts->reset, 1);
++	msleep(5);
++	gpiod_set_value_cansleep(ts->reset, 0);
++	msleep(delay_ms);
++}
++
++static int ft_enter_boot(struct ft8720m_ts *ts)
++{
++	u8 cmd = FT_CMD_START1;
++	u8 id[2] = { 0 };
++	int ret;
++
++	ft_reset(ts, FT_FW_BOOT_DELAY_MS);
++	ret = ft_write(ts, &cmd, 1);
++	if (ret)
++		return ret;
++	msleep(FT_FW_BOOT_DELAY_MS);
++	ret = ft_read(ts, FT_CMD_READ_ID, id, 2);
++	if (ret)
++		return ret;
++	if (id[0] != FT_CHIP_ID_H ||
++	    (id[1] != FT_BOOT_ID_L_ROM && id[1] != FT_BOOT_ID_L_PB))
++		return -EIO;
++
++	return 0;
++}
++
++static int ft_identify(struct ft8720m_ts *ts)
++{
++	struct device *dev = &ts->spi->dev;
++	int ret, i;
++
++	for (i = 0; i < FT_FW_BOOT_TRIES; i++) {
++		ret = ft_enter_boot(ts);
++		dev_info(dev, "identify try %d: boot ret %d\n", i, ret);
++		if (!ret)
++			return 0;
++		msleep(20);
++	}
++
++	return -ENODEV;
++}
++
++static u16 ft_be16(const u8 *p)
++{
++	return (p[0] << 8) | p[1];
++}
++
++static u16 ft_ecc_host(const u8 *data, size_t len)
++{
++	u16 ecc = 0;
++	size_t i;
++	int j;
++
++	for (i = 0; i + 1 < len; i += 2) {
++		ecc ^= (data[i] << 8) | data[i + 1];
++		for (j = 0; j < 16; j++) {
++			if (ecc & 0x01)
++				ecc = (ecc >> 1) ^ FT_ECC_COEF;
++			else
++				ecc >>= 1;
++		}
++	}
++
++	return ecc;
++}
++
++static int ft_ecc_tp(struct ft8720m_ts *ts, u32 addr, u32 len, u16 *value)
++{
++	u8 cmd[7] = {
++		FT_ROMBOOT_CMD_ECC,
++		(addr >> 16) & 0xff, (addr >> 8) & 0xff, addr & 0xff,
++		(len >> 16) & 0xff, (len >> 8) & 0xff, len & 0xff,
++	};
++	u8 v[2] = { 0 };
++	u8 status = 0;
++	int ret, i;
++
++	ret = ft_write(ts, cmd, sizeof(cmd));
++	if (ret)
++		return ret;
++	mdelay(2);
++
++	for (i = 0; i < FT_ROMBOOT_ECC_TIMEOUT; i++) {
++		ret = ft_read_reg(ts, FT_ROMBOOT_CMD_ECC_FINISH, &status);
++		if (ret)
++			return ret;
++		if (status == FT_ROMBOOT_ECC_OK)
++			break;
++		msleep(1);
++	}
++	if (i >= FT_ROMBOOT_ECC_TIMEOUT) {
++		dev_err(&ts->spi->dev, "ecc finish timeout, status %02x\n",
++			status);
++		return -EIO;
++	}
++
++	ret = ft_read(ts, FT_ROMBOOT_CMD_ECC_READ, v, 2);
++	if (ret)
++		return ret;
++	*value = (v[0] << 8) | v[1];
++
++	return 0;
++}
++
++static int ft_ecc_check(struct ft8720m_ts *ts, const u8 *buf, size_t len,
++			u32 addr, bool allow_zero_fallback)
++{
++	struct device *dev = &ts->spi->dev;
++	size_t offset = 0;
++	int ret;
++
++	while (offset < len) {
++		size_t chunk = min_t(size_t, len - offset, FT_FW_ECC_CHUNK);
++		u16 host = ft_ecc_host(buf + offset, chunk);
++		u16 tp = 0;
++
++		ret = ft_ecc_tp(ts, addr + offset, chunk, &tp);
++		if (ret)
++			return ret;
++		if (tp != host && allow_zero_fallback) {
++			u16 tp0 = 0;
++
++			ret = ft_ecc_tp(ts, offset, chunk, &tp0);
++			if (!ret && tp0 == host) {
++				dev_info(dev,
++					 "ecc addr %06zx: tp %04x != %04x, zero-addr matches\n",
++					 (size_t)addr + offset, tp, host);
++				tp = tp0;
++			}
++		}
++		if (tp != host) {
++			dev_err(dev,
++				"ecc mismatch at %06zx len %zu: host %04x tp %04x\n",
++				(size_t)addr + offset, chunk, host, tp);
++			return -EIO;
++		}
++		dev_info(dev, "ecc ok at %06zx len %zu: %04x\n",
++			 (size_t)addr + offset, chunk, host);
++		offset += chunk;
++	}
++
++	return 0;
++}
++
++static int ft_dpram_write(struct ft8720m_ts *ts, u32 base, const u8 *buf,
++			  size_t len)
++{
++	size_t offset = 0;
++
++	while (offset < len) {
++		size_t chunk = min_t(size_t, len - offset, FT_FW_PACKET_LEN);
++		u32 addr = base + offset;
++		u8 *cmd;
++		int ret;
++
++		cmd = kmalloc(1 + chunk, GFP_KERNEL);
++		if (!cmd)
++			return -ENOMEM;
++
++		{
++			u8 set_addr[4] = {
++				FT_ROMBOOT_CMD_SET_ADDR,
++				(addr >> 16) & 0xff, (addr >> 8) & 0xff,
++				addr & 0xff,
++			};
++
++			ret = ft_write(ts, set_addr, sizeof(set_addr));
++		}
++		if (!ret) {
++			cmd[0] = FT_ROMBOOT_CMD_WRITE;
++			memcpy(cmd + 1, buf + offset, chunk);
++			ret = ft_write(ts, cmd, 1 + chunk);
++		}
++		kfree(cmd);
++		if (ret) {
++			dev_err(&ts->spi->dev,
++				"dpram write failed at %06x len %zu: %d\n",
++				addr, chunk, ret);
++			return ret;
++		}
++		dev_info(&ts->spi->dev,
++			 "wrote %06x..%06x (%zu bytes)\n",
++			 addr, addr + (u32)chunk - 1, chunk);
++		offset += chunk;
++	}
++
++	return 0;
++}
++
++static int ft_fw_download(struct ft8720m_ts *ts, const u8 *buf, size_t len)
++{
++	struct device *dev = &ts->spi->dev;
++	u16 code_len, code_len_n, const_len, const_len_n;
++	size_t pram_size, dram_size;
++	u8 cmd = FT_ROMBOOT_CMD_START_APP;
++	int ret, i;
++
++	if (len < FT_FW_MIN_LEN) {
++		dev_err(dev, "firmware too small: %zu\n", len);
++		return -EINVAL;
++	}
++
++	code_len = ft_be16(buf + FT_FW_APP_INFO_OFFSET);
++	code_len_n = ft_be16(buf + FT_FW_APP_INFO_OFFSET + 2);
++	if (code_len + code_len_n != 0xffff) {
++		dev_err(dev, "bad pram length info %04x %04x\n",
++			code_len, code_len_n);
++		return -EINVAL;
++	}
++	const_len = ft_be16(buf + FT_FW_APP_INFO_OFFSET + 8);
++	const_len_n = ft_be16(buf + FT_FW_APP_INFO_OFFSET + 10);
++	if (const_len + const_len_n != 0xffff || !const_len) {
++		dev_warn(dev, "no dram section: %04x %04x\n",
++			 const_len, const_len_n);
++		const_len = 0;
++	}
++
++	pram_size = (size_t)code_len * 2;
++	dram_size = (size_t)const_len * 2;
++	if (pram_size < FT_FW_MIN_LEN || pram_size + dram_size > len) {
++		dev_err(dev, "invalid firmware layout: pram %zu dram %zu len %zu\n",
++			pram_size, dram_size, len);
++		return -EINVAL;
++	}
++	dev_info(dev, "firmware %zu bytes: pram %zu, dram %zu\n",
++		 len, pram_size, dram_size);
++
++	for (i = 0; i < FT_FW_TRIES; i++) {
++		u8 id = 0;
++
++		ret = ft_enter_boot(ts);
++		if (ret) {
++			dev_err(dev, "enter boot try %d failed: %d\n", i, ret);
++			continue;
++		}
++
++		ret = ft_dpram_write(ts, 0, buf, pram_size);
++		if (ret)
++			continue;
++		ret = ft_ecc_check(ts, buf, pram_size, 0, false);
++		if (ret)
++			continue;
++
++		ret = ft_dpram_write(ts, FT_DRAM_SADDR, buf + pram_size,
++				     dram_size);
++		if (ret)
++			continue;
++		ret = ft_ecc_check(ts, buf + pram_size, dram_size, 0, false);
++		if (ret)
++			continue;
++
++		ret = ft_write(ts, &cmd, 1);
++		if (ret) {
++			dev_err(dev, "start app write failed: %d\n", ret);
++			continue;
++		}
++		msleep(FT_FW_START_DELAY_MS);
++
++		ret = ft_read_reg(ts, FT_REG_CHIP_ID, &id);
++		if (!ret && id == FT_CHIP_ID_H) {
++			dev_info(dev, "firmware started, chip id %02x\n", id);
++			return 0;
++		}
++		dev_err(dev, "firmware start try %d: chip id %02x ret %d\n",
++			i, id, ret);
++	}
++
++	return -EIO;
++}
++
++static void ft_fw_work(struct work_struct *work)
++{
++	struct ft8720m_ts *ts = container_of(work, struct ft8720m_ts,
++					     fw_work.work);
++	struct device *dev = &ts->spi->dev;
++	const struct firmware *fw_file;
++	int ret;
++
++	dev_info(dev, "fw task start\n");
++	ret = request_firmware(&fw_file, FT_FW_NAME, dev);
++	if (ret) {
++		dev_warn(dev, "firmware %s not available: %d\n", FT_FW_NAME, ret);
++		return;
++	}
++	dev_info(dev, "fw loaded: %zu bytes\n", fw_file->size);
++	ret = ft_fw_download(ts, fw_file->data, fw_file->size);
++	release_firmware(fw_file);
++	if (ret)
++		dev_err(dev, "firmware upload failed: %d\n", ret);
++	else
++		dev_info(dev, "fw task done\n");
++}
++
++static irqreturn_t ft8720m_irq(int irq, void *dev_id)
++{
++	struct ft8720m_ts *ts = dev_id;
++	struct input_dev *input = ts->input;
++	struct device *dev = &ts->spi->dev;
++	u8 data[FT_READ_LEN];
++	unsigned int active = 0;
++	unsigned int npoints;
++	bool valid = false;
++	bool changed = false;
++	int i, ret;
++
++	ret = ft_read(ts, FT_REG_TOUCH_DATA, data, sizeof(data));
++	if (ret) {
++		dev_dbg_ratelimited(dev, "touch read failed: %d\n", ret);
++		return IRQ_HANDLED;
++	}
++	if ((data[0] & 0xf0) != 0x90) {
++		dev_dbg_ratelimited(dev, "unexpected status byte %02x\n", data[0]);
++		return IRQ_HANDLED;
++	}
++
++	npoints = data[1] & 0x0f;
++	if (npoints > ts->max_touches)
++		return IRQ_HANDLED;
++
++	for (i = 0; i < ts->max_touches; i++) {
++		const u8 *p = data + FT_POINT_OFFSET + i * FT_POINT_LEN;
++		unsigned int id = p[2] >> 4;
++		unsigned int event = p[0] >> 6;
++		unsigned int x, y, area;
++
++		if (id >= FT_MAX_ID)
++			break;
++		if (id >= ts->max_touches)
++			return IRQ_HANDLED;
++		valid = true;
++
++		if (event == FT_EVENT_UP) {
++			input_mt_slot(input, id);
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++			changed = true;
++			continue;
++		}
++		/* Ignore stale down/contact entries when firmware reports 0 points. */
++		if (!npoints)
++			continue;
++
++		x = ((p[0] & 0x0f) << 8) | p[1];
++		y = ((p[2] & 0x0f) << 8) | p[3];
++		area = p[5] >> 4;
++		if (!area)
++			area = 0x09;
++
++		input_mt_slot(input, id);
++		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
++		input_report_abs(input, ABS_MT_TOUCH_MAJOR, area);
++		input_report_abs(input, ABS_MT_POSITION_X, x);
++		input_report_abs(input, ABS_MT_POSITION_Y, y);
++		active |= BIT(id);
++		changed = true;
++	}
++
++	if (!valid)
++		return IRQ_HANDLED;
++
++	for (i = 0; i < ts->max_touches; i++) {
++		if ((ts->active & BIT(i)) && !(active & BIT(i))) {
++			input_mt_slot(input, i);
++			input_mt_report_slot_state(input, MT_TOOL_FINGER, false);
++			changed = true;
++		}
++	}
++	ts->active = active;
++
++	if (changed) {
++		input_report_key(input, BTN_TOUCH, active ? 1 : 0);
++		input_sync(input);
++	}
++
++	return IRQ_HANDLED;
++}
++
++static int ft8720m_probe(struct spi_device *spi)
++{
++	struct device *dev = &spi->dev;
++	struct ft8720m_ts *ts;
++	struct input_dev *input;
++	struct regulator *vdd;
++	u32 x_max, y_max, max_touches = FT_MAX_TOUCHES;
++	u8 fw = 0, chip = 0;
++	int ret;
++
++	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++
++	ts->spi = spi;
++	mutex_init(&ts->bus_lock);
++	spi_set_drvdata(spi, ts);
++
++	if (spi->irq <= 0)
++		return dev_err_probe(dev, -EINVAL, "missing touch IRQ\n");
++
++	ret = device_property_read_u32(dev, "touchscreen-size-x", &x_max);
++	if (ret)
++		return dev_err_probe(dev, ret, "missing touchscreen-size-x\n");
++	ret = device_property_read_u32(dev, "touchscreen-size-y", &y_max);
++	if (ret)
++		return dev_err_probe(dev, ret, "missing touchscreen-size-y\n");
++	if (!x_max || !y_max)
++		return dev_err_probe(dev, -EINVAL, "invalid touchscreen size\n");
++
++	if (!device_property_read_u32(dev, "focaltech,max-touch-number",
++				      &max_touches))
++		ts->max_touches = clamp(max_touches, 2, FT_MAX_TOUCHES);
++	else
++		ts->max_touches = FT_MAX_TOUCHES;
++
++	ts->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ts->reset))
++		return dev_err_probe(dev, PTR_ERR(ts->reset), "missing reset GPIO\n");
++
++	/* The panel VDD rail (stock "vtp", MT6360 LDO2) must be on first. */
++	vdd = devm_regulator_get_optional(dev, "vdd");
++	if (IS_ERR(vdd)) {
++		if (PTR_ERR(vdd) != -ENODEV)
++			return dev_err_probe(dev, PTR_ERR(vdd), "cannot get vdd supply\n");
++	} else {
++		ret = regulator_enable(vdd);
++		if (ret)
++			return dev_err_probe(dev, ret, "cannot enable vdd supply\n");
++		msleep(20);
++	}
++
++	ret = ft_identify(ts);
++	if (ret)
++		return dev_err_probe(dev, ret, "FocalTech FT8720M not found\n");
++
++	if (!ft_read_reg(ts, FT_REG_CHIP_ID, &chip))
++		dev_info(dev, "FocalTech FT8720M chip id 0x%02x\n", chip);
++	if (!ft_read_reg(ts, FT_REG_FW_VERSION, &fw))
++		dev_info(dev, "FocalTech FT8720M ready, firmware 0x%02x\n", fw);
++	else
++		dev_info(dev, "FocalTech FT8720M ready (firmware version read failed)\n");
++
++	{
++		u8 tdata[FT_READ_LEN];
++
++		ret = ft_read(ts, FT_REG_TOUCH_DATA, tdata, sizeof(tdata));
++		if (!ret)
++			dev_info(dev, "touch data probe: status %02x points %u\n",
++				 tdata[0], tdata[1] & 0x0f);
++		else
++			dev_info(dev, "touch data probe failed: %d\n", ret);
++	}
++
++	input = devm_input_allocate_device(dev);
++	if (!input)
++		return -ENOMEM;
++
++	ts->input = input;
++	input->name = "fts_ts";
++	input->id.bustype = BUS_SPI;
++	input->dev.parent = dev;
++
++	input_set_capability(input, EV_KEY, BTN_TOUCH);
++	input_set_abs_params(input, ABS_MT_POSITION_X, 0, x_max - 1, 0, 0);
++	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, y_max - 1, 0, 0);
++	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 0xff, 0, 0);
++
++	ret = input_mt_init_slots(input, ts->max_touches, INPUT_MT_DIRECT);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot init MT slots\n");
++
++	ret = input_register_device(input);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot register input device\n");
++
++	ret = devm_request_threaded_irq(dev, spi->irq, NULL, ft8720m_irq,
++					IRQF_ONESHOT, "fts_ts", ts);
++	if (ret)
++		return dev_err_probe(dev, ret, "cannot request IRQ\n");
++
++	INIT_DELAYED_WORK(&ts->fw_work, ft_fw_work);
++	schedule_delayed_work(&ts->fw_work,
++			      msecs_to_jiffies(FT_FW_WORK_DELAY_MS));
++	dev_info(dev, "firmware upload scheduled in %d ms\n",
++		 FT_FW_WORK_DELAY_MS);
++
++	return 0;
++}
++
++static const struct of_device_id ft8720m_of_match[] = {
++	{ .compatible = "focaltech,ft8719" },
++	{ .compatible = "focaltech,ft8720m" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ft8720m_of_match);
++
++static const struct spi_device_id ft8720m_spi_ids[] = {
++	{ "ft8719", 0 },
++	{ "ft8720m", 0 },
++	{ }
++};
++MODULE_DEVICE_TABLE(spi, ft8720m_spi_ids);
++
++static struct spi_driver ft8720m_driver = {
++	.driver = {
++		.name = "focaltech-ft8720m",
++		.of_match_table = ft8720m_of_match,
++	},
++	.probe = ft8720m_probe,
++	.id_table = ft8720m_spi_ids,
++};
++module_spi_driver(ft8720m_driver);
++
++MODULE_DESCRIPTION("FocalTech FT8720M/FT8719 SPI touchscreen driver");
++MODULE_LICENSE("GPL");

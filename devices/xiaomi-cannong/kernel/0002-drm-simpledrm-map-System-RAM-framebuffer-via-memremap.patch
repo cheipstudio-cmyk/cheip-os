@@ -1,0 +1,49 @@
+diff --git a/drivers/gpu/drm/sysfb/simpledrm.c b/drivers/gpu/drm/sysfb/simpledrm.c
+index 21ddf4502..6971d744c 100644
+--- a/drivers/gpu/drm/sysfb/simpledrm.c
++++ b/drivers/gpu/drm/sysfb/simpledrm.c
+@@ -2,7 +2,9 @@
+ 
+ #include <linux/aperture.h>
+ #include <linux/clk.h>
++#include <linux/ioport.h>
+ #include <linux/minmax.h>
++#include <linux/mm.h>
+ #include <linux/of_address.h>
+ #include <linux/of_clk.h>
+ #include <linux/of_reserved_mem.h>
+@@ -803,11 +805,30 @@ static struct simpledrm_device *simpledrm_device_create(struct drm_driver *drv,
+ 			return ERR_PTR(-EINVAL);
+ 		}
+ 
+-		screen_base = devm_ioremap_wc(&pdev->dev, mem->start, resource_size(mem));
+-		if (!screen_base)
+-			return ERR_PTR(-ENOMEM);
++		if (region_intersects(mem->start, resource_size(mem),
++				      IORESOURCE_SYSTEM_RAM,
++				      IORES_DESC_NONE) == REGION_INTERSECTS) {
++			void *vaddr;
+ 
+-		iosys_map_set_vaddr_iomem(&sysfb->fb_addr, screen_base);
++			/*
++			 * Framebuffer memory reserved without no-map is part
++			 * of the linear map. ioremap() refuses to map System
++			 * RAM, so take the direct map instead.
++			 */
++			vaddr = devm_memremap(&pdev->dev, mem->start,
++					      resource_size(mem), MEMREMAP_WB);
++			if (IS_ERR(vaddr))
++				return vaddr;
++
++			iosys_map_set_vaddr(&sysfb->fb_addr, vaddr);
++		} else {
++			screen_base = devm_ioremap_wc(&pdev->dev, mem->start,
++						      resource_size(mem));
++			if (!screen_base)
++				return ERR_PTR(-ENOMEM);
++
++			iosys_map_set_vaddr_iomem(&sysfb->fb_addr, screen_base);
++		}
+ 	}
+ 
+ 	/*
