@@ -2,7 +2,7 @@
 
 Snapdragon 400 (MSM8926), 1 GB of RAM, armv7. Tested on one RM-984 with Cheip OS 0.6.48.
 
-The system is the one all Lumias share: kernel patches in `kernel/`, the device tree in `scripts/dtb-lumia.py`. This folder adds the **cameras**. The tracking issue for the phone is #144.
+The system is the one all Lumias share: kernel patches in `kernel/`, the device tree in `scripts/dtb-lumia.py`. This folder adds the **cameras** and a lighter touch for the **three keys** under the screen. The tracking issue for the phone is #144.
 
 ## Install
 
@@ -60,7 +60,15 @@ The installer refuses any phone but the Lumia 830 and any kernel but 6.16.12.
 - The picture unit can write 16 bytes past a full buffer under heavy load. The service asks for 64 KB of spare room (`SPARE` in `camd.c`). Without it, other programs' memory gets damaged.
 - Not tried: a phone whose Windows was erased, and starting with the device tree compiled from patch 0019. The test phone has the same entries, added to its finished device tree.
 
-### Credits and licences
+## Touch keys
+
+The three keys under the screen missed light presses, most often the right one. The Synaptics chip (PLG0329-04, RMI4 function 1A) has a level for each key that a touch must reach. From the factory they are 105, 105 and 115; `keys` sets all three to 80.
+
+As root on the phone: `sh keys/install.sh`, or with your own levels from left to right: `sh keys/install.sh 80 80 90` (40 to 130, lower = lighter). It works at once and at every start, because the chip forgets the levels without power. To take it out again: `/usr/local/lib/lumia-keys/undo.sh`.
+
+The installer refuses any phone but the Lumia 830 and any chip that looks different.
+
+## Credits and licences
 
 - ozero: patch 0014 (camera subsystem on MSM8226) and `allow_cache_hints` in 0015, after work by Luca Weiss for MSM8974.
 - Linux: the IMX214 driver by Ricardo Ribalda (Qtechnology), camss and i2c-qcom-cci by their authors, the Lumia device tree by Jack Matthews, Ivaylo Ivanov, Dominik Kobinski and Rayyan Ansari.
