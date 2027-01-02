@@ -73,7 +73,7 @@ The Adreno 540 limited to one command queue, because switching between queues ne
 _Avoid_: GPU workaround (there is more than one)
 
 **GPU Always-on Rule**:
-The udev rule that stops the GPU from sleeping when idle. It is separate from the **Single-ring GPU** patch and stays until GPU sleep has had days of normal use.
+The udev rule that stopped the GPU from sleeping when idle. It was removed after GPU sleep passed a day of normal use with patches 0014 and 0015. It was separate from the **Single-ring GPU** patch, which stays.
 _Avoid_: GPU workaround, performance mode
 
 **Split Packet Bug**:

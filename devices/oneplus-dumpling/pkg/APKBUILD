@@ -1,7 +1,7 @@
 # Maintainer: jeffreylai-999 <jeffreylai-999@users.noreply.github.com>
 pkgname=cheip-device-oneplus-dumpling
 pkgver=0.1.0
-pkgrel=6
+pkgrel=7
 pkgdesc="Cheip OS on the OnePlus 5T: screen backend, permissions, service tweaks"
 url="https://github.com/cheipstudio-cmyk/cheip-os"
 arch="noarch"

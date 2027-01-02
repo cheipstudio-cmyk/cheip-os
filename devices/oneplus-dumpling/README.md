@@ -54,7 +54,7 @@ tools read.
 | Part | State | Notes |
 |---|---|---|
 | Display, touch, USB network | Works | |
-| GPU | Works | Fixed at 342 MHz, Single-ring GPU, GPU Always-on Rule |
+| GPU | Works | Fixed at 342 MHz, Single-ring GPU, sleeps when idle (patches 0014, 0015) |
 | Wi-Fi | Works | Switching it off no longer crashes the modem (patch 0016, 10 of 10 off/on rounds); idle pings lose ~10–20% regardless of `power_save` |
 | Battery | Works | bq27541 layout |
 | Bluetooth | Works | A headset pairs and connects |
@@ -103,8 +103,9 @@ was loaded.
 
 - Turning on `CONFIG_SUSPEND` needs the kernel and all modules from one build.
 - Patches 0014 (reset the GPU when it wakes) and 0015 (always reset it after a
-  hang) are in. GPU sleep passed two 5 minute tests; a one-day trial is running
-  on the phone.
+  hang) are in. GPU sleep passed two 5 minute tests and a day of normal use
+  with no lock-up, so the GPU now sleeps when idle (the always-on udev rule is
+  gone).
 - Whole-phone sleep (s2idle, tested without the GPU driver): the freezer,
   `devices` and `platform` steps pass, and so does a real 60 s sleep woken by
   the PMIC RTC alarm. Without patch 0019 the USB power domain goes off in the
