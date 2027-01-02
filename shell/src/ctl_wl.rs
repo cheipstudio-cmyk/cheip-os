@@ -1096,20 +1096,76 @@ pub fn app_pids() -> Vec<(String, u32)> {
     PIDS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+fn stat_is_alive(stat: &str) -> bool {
+    // state follows the final ')' of comm: 'Z' (zombie) means it already exited
+    stat.rsplit(')').next().and_then(|r| r.trim_start().bytes().next()).map(|s| s != b'Z').unwrap_or(true)
+}
+
+fn pid_alive(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/stat")).map(|s| stat_is_alive(&s)).unwrap_or(false)
+}
+
+fn term_pids(pids: &[u32]) {
+    for pid in pids {
+        let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
+    }
+}
+
 pub fn kill_app(app: &str) {
     pause_app(app, false);
-    let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
-    pids.retain(|(a, pid)| {
-        if a == app {
-            let _ = std::process::Command::new("kill").args(["-TERM", &format!("-{pid}"), &pid.to_string()]).status();
-            false
-        } else {
-            true
+    let close_id = WL.with(|w| w.borrow_mut().windows.remove(app));
+    let gone: Vec<u32> = {
+        let mut pids = PIDS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut out = Vec::new();
+        pids.retain(|(a, pid)| {
+            if a == app {
+                out.push(*pid);
+                false
+            } else {
+                true
+            }
+        });
+        out
+    };
+    if gone.is_empty() {
+        if let Some(id) = close_id {
+            send(ToWl::Close { id });
         }
-    });
-    WL.with(|w| {
-        w.borrow_mut().windows.remove(app);
-    });
+        return;
+    }
+    // Ask Store Linux apps to close politely first so apps using
+    // g_settings_delay() (such as Tuba) flush their settings on shutdown;
+    // fall back to SIGTERM if the process does not exit promptly.
+    if app.starts_with("linux.") && !crate::bridge::is(app) {
+        if let Some(id) = close_id {
+            send(ToWl::Close { id });
+            std::thread::spawn(move || {
+                for _ in 0..60 {
+                    if !gone.iter().any(|&p| pid_alive(p)) {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                let alive: Vec<u32> = gone.into_iter().filter(|&p| pid_alive(p)).collect();
+                if !alive.is_empty() {
+                    term_pids(&alive);
+                }
+            });
+            return;
+        }
+    }
+    term_pids(&gone);
+}
+
+#[cfg(test)]
+mod close_tests {
+    #[test]
+    fn proc_stat_state_distinguishes_zombie_and_parens_in_comm() {
+        assert!(super::stat_is_alive("123 (app) S 1 123 123"));
+        assert!(super::stat_is_alive("123 (my (weird) app) R 1 123 123"));
+        assert!(!super::stat_is_alive("123 (app) Z 1 123 123"));
+        assert!(!super::stat_is_alive("123 (my (weird) app) Z 1 123 123"));
+    }
 }
 
 /// The app on screen was left: paused, and closed three minutes later. An app
