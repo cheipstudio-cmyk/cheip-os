@@ -4,10 +4,17 @@
 #   bash devices/xiaomi-cannong/build.sh [output dir, default out]
 #
 # Fetches the pinned mt6853-mainline/linux commit, checks its sha512, applies
-# the board patches (DTS, simpledrm, J22 panel, LM36273 backlight) and the
-# cannong config, builds the kernel, builds the
+# the board patches (DTS, simpledrm, J22 panel, LM36273 backlight, FT8720M
+# touchscreen) and the cannong config, builds the kernel, builds the
 # initramfs from the pinned mt6853-mainline/initramfs commit, and packs
-# boot-mainline.img with tools/construir-boot.sh.
+# boot.img with tools/construir-boot.sh.
+#
+# The FT8720M has no flash and its firmware is not distributed here. Set
+# FIRMWARE_DIR to a host directory that contains focaltech_ft8720m.fw (the
+# driver requests it at runtime) to append it to the initramfs as
+# /usr/lib/firmware/postmarketos/focaltech_ft8720m.fw (the pmOS initramfs sets
+# firmware_class.path=/lib/firmware/postmarketos) and also as
+# /usr/lib/firmware/focaltech_ft8720m.fw. The file stays outside the repo.
 #
 # For an image the LK bootloader accepts, set AVB_STOCK_BOOT to a stock
 # boot.img of the phone (kept outside the repo): its AVB vbmeta blob and
@@ -75,6 +82,22 @@ echo "== build initramfs"
 INITRAMFS_CPIO="$IDIR/initramfs.cpio.gz"
 [ -s "$INITRAMFS_CPIO" ] || { echo "initramfs build produced no output" >&2; exit 1; }
 
+if [ -n "${FIRMWARE_DIR:-}" ]; then
+  FW="$FIRMWARE_DIR/focaltech_ft8720m.fw"
+  [ -s "$FW" ] || { echo "missing firmware: $FW" >&2; exit 1; }
+  echo "== initramfs firmware"
+  FWD="$WORK/fw-extra"; rm -rf "$FWD"; mkdir -p "$FWD/usr/lib/firmware/postmarketos"
+  cp "$FW" "$FWD/usr/lib/firmware/focaltech_ft8720m.fw"
+  cp "$FW" "$FWD/usr/lib/firmware/postmarketos/focaltech_ft8720m.fw"
+  (cd "$FWD" && printf 'usr/lib/firmware\nusr/lib/firmware/focaltech_ft8720m.fw\nusr/lib/firmware/postmarketos\nusr/lib/firmware/postmarketos/focaltech_ft8720m.fw\n' | \
+    cpio -o -H newc --quiet) > "$WORK/fw-extra.cpio"
+  gzip -dc "$INITRAMFS_CPIO" > "$WORK/initramfs-base.cpio"
+  cat "$WORK/initramfs-base.cpio" "$WORK/fw-extra.cpio" | gzip -9 > "$WORK/initramfs-fw.cpio.gz"
+  mv "$WORK/initramfs-fw.cpio.gz" "$INITRAMFS_CPIO"
+  rm -f "$WORK/initramfs-base.cpio" "$WORK/fw-extra.cpio"
+  echo "appended $FW as /usr/lib/firmware/postmarketos/focaltech_ft8720m.fw and /usr/lib/firmware/focaltech_ft8720m.fw"
+fi
+
 echo "== kernel build"
 B="$WORK/build"
 mkdir -p "$B"
@@ -90,7 +113,7 @@ KERNEL_IMG="$B/arch/arm64/boot/Image.gz"
 
 echo "== boot image"
 KERNEL_OUT="$B" DTB="$DTB" INITRAMFS="$INITRAMFS_CPIO" \
-  bash "$HERE/tools/construir-boot.sh" "$OUT/boot-mainline.img"
+  bash "$HERE/tools/construir-boot.sh" "$OUT/boot.img"
 
 cp "$KERNEL_IMG" "$OUT/Image.gz"
 cp "$DTB" "$OUT/mt6853-cannong.dtb"

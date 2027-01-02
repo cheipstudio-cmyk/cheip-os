@@ -1,8 +1,8 @@
 diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
-index 8d6034daa..b7a1fbe0f 100644
+index 8d6034daa..ebf6568a5 100644
 --- a/drivers/input/touchscreen/Kconfig
 +++ b/drivers/input/touchscreen/Kconfig
-@@ -818,6 +818,18 @@ config TOUCHSCREEN_EDT_FT5X06
+@@ -818,6 +818,19 @@ config TOUCHSCREEN_EDT_FT5X06
  	  To compile this driver as a module, choose M here: the
  	  module will be called edt-ft5x06.
  
@@ -13,7 +13,8 @@ index 8d6034daa..b7a1fbe0f 100644
 +	  Say Y here if you have a FocalTech FT8720M or FT8719 touchscreen
 +	  connected over SPI, as found on the Xiaomi Redmi Note 9T (cannong).
 +	  The driver implements the FocalTech SPI v2 protocol and reports
-+	  multi-touch protocol B events.  It does not update firmware.
++	  multi-touch protocol B events.  The controller has no flash, so the
++	  driver uploads the touch firmware to PRAM/DRAM at runtime.
 +
 +	  To compile this driver as a module, choose M here: the module will be
 +	  called focaltech_ft8720m.
@@ -34,10 +35,11 @@ index fcf811fba..69772b544 100644
  obj-$(CONFIG_TOUCHSCREEN_HYCON_HY46XX)	+= hycon-hy46xx.o
  obj-$(CONFIG_TOUCHSCREEN_GUNZE)		+= gunze.o
 diff --git a/drivers/input/touchscreen/focaltech_ft8720m.c b/drivers/input/touchscreen/focaltech_ft8720m.c
-new file mode 100644
+new file mode 100755
+index 000000000..a228d4bce
 --- /dev/null
 +++ b/drivers/input/touchscreen/focaltech_ft8720m.c
-@@ -0,0 +1,753 @@
+@@ -0,0 +1,723 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * FocalTech FT8720M / FT8719 SPI touchscreen driver.
@@ -68,7 +70,6 @@ new file mode 100644
 +#include <linux/regulator/consumer.h>
 +#include <linux/spi/spi.h>
 +#include <linux/string.h>
-+#include <linux/vmalloc.h>
 +
 +#define FT_SPI_BUFSZ		256
 +#define FT_SPI_RETRIES		3
@@ -312,7 +313,7 @@ new file mode 100644
 +
 +	for (i = 0; i < FT_FW_BOOT_TRIES; i++) {
 +		ret = ft_enter_boot(ts);
-+		dev_info(dev, "identify try %d: boot ret %d\n", i, ret);
++		dev_dbg(dev, "identify try %d: boot ret %d\n", i, ret);
 +		if (!ret)
 +			return 0;
 +		msleep(20);
@@ -384,7 +385,7 @@ new file mode 100644
 +}
 +
 +static int ft_ecc_check(struct ft8720m_ts *ts, const u8 *buf, size_t len,
-+			u32 addr, bool allow_zero_fallback)
++			u32 addr)
 +{
 +	struct device *dev = &ts->spi->dev;
 +	size_t offset = 0;
@@ -398,25 +399,14 @@ new file mode 100644
 +		ret = ft_ecc_tp(ts, addr + offset, chunk, &tp);
 +		if (ret)
 +			return ret;
-+		if (tp != host && allow_zero_fallback) {
-+			u16 tp0 = 0;
-+
-+			ret = ft_ecc_tp(ts, offset, chunk, &tp0);
-+			if (!ret && tp0 == host) {
-+				dev_info(dev,
-+					 "ecc addr %06zx: tp %04x != %04x, zero-addr matches\n",
-+					 (size_t)addr + offset, tp, host);
-+				tp = tp0;
-+			}
-+		}
 +		if (tp != host) {
 +			dev_err(dev,
 +				"ecc mismatch at %06zx len %zu: host %04x tp %04x\n",
 +				(size_t)addr + offset, chunk, host, tp);
 +			return -EIO;
 +		}
-+		dev_info(dev, "ecc ok at %06zx len %zu: %04x\n",
-+			 (size_t)addr + offset, chunk, host);
++		dev_dbg(dev, "ecc ok at %06zx len %zu: %04x\n",
++			(size_t)addr + offset, chunk, host);
 +		offset += chunk;
 +	}
 +
@@ -459,9 +449,8 @@ new file mode 100644
 +				addr, chunk, ret);
 +			return ret;
 +		}
-+		dev_info(&ts->spi->dev,
-+			 "wrote %06x..%06x (%zu bytes)\n",
-+			 addr, addr + (u32)chunk - 1, chunk);
++		dev_dbg(&ts->spi->dev, "wrote %06x..%06x (%zu bytes)\n",
++			addr, addr + (u32)chunk - 1, chunk);
 +		offset += chunk;
 +	}
 +
@@ -503,8 +492,8 @@ new file mode 100644
 +			pram_size, dram_size, len);
 +		return -EINVAL;
 +	}
-+	dev_info(dev, "firmware %zu bytes: pram %zu, dram %zu\n",
-+		 len, pram_size, dram_size);
++	dev_dbg(dev, "firmware %zu bytes: pram %zu, dram %zu\n",
++		len, pram_size, dram_size);
 +
 +	for (i = 0; i < FT_FW_TRIES; i++) {
 +		u8 id = 0;
@@ -518,7 +507,7 @@ new file mode 100644
 +		ret = ft_dpram_write(ts, 0, buf, pram_size);
 +		if (ret)
 +			continue;
-+		ret = ft_ecc_check(ts, buf, pram_size, 0, false);
++		ret = ft_ecc_check(ts, buf, pram_size, 0);
 +		if (ret)
 +			continue;
 +
@@ -526,7 +515,7 @@ new file mode 100644
 +				     dram_size);
 +		if (ret)
 +			continue;
-+		ret = ft_ecc_check(ts, buf + pram_size, dram_size, 0, false);
++		ret = ft_ecc_check(ts, buf + pram_size, dram_size, 0);
 +		if (ret)
 +			continue;
 +
@@ -557,19 +546,19 @@ new file mode 100644
 +	const struct firmware *fw_file;
 +	int ret;
 +
-+	dev_info(dev, "fw task start\n");
++	dev_dbg(dev, "fw task start\n");
 +	ret = request_firmware(&fw_file, FT_FW_NAME, dev);
 +	if (ret) {
 +		dev_warn(dev, "firmware %s not available: %d\n", FT_FW_NAME, ret);
 +		return;
 +	}
-+	dev_info(dev, "fw loaded: %zu bytes\n", fw_file->size);
++	dev_dbg(dev, "fw loaded: %zu bytes\n", fw_file->size);
 +	ret = ft_fw_download(ts, fw_file->data, fw_file->size);
 +	release_firmware(fw_file);
 +	if (ret)
 +		dev_err(dev, "firmware upload failed: %d\n", ret);
 +	else
-+		dev_info(dev, "fw task done\n");
++		dev_dbg(dev, "fw task done\n");
 +}
 +
 +static irqreturn_t ft8720m_irq(int irq, void *dev_id)
@@ -662,7 +651,6 @@ new file mode 100644
 +	struct input_dev *input;
 +	struct regulator *vdd;
 +	u32 x_max, y_max, max_touches = FT_MAX_TOUCHES;
-+	u8 fw = 0, chip = 0;
 +	int ret;
 +
 +	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
@@ -711,23 +699,7 @@ new file mode 100644
 +	if (ret)
 +		return dev_err_probe(dev, ret, "FocalTech FT8720M not found\n");
 +
-+	if (!ft_read_reg(ts, FT_REG_CHIP_ID, &chip))
-+		dev_info(dev, "FocalTech FT8720M chip id 0x%02x\n", chip);
-+	if (!ft_read_reg(ts, FT_REG_FW_VERSION, &fw))
-+		dev_info(dev, "FocalTech FT8720M ready, firmware 0x%02x\n", fw);
-+	else
-+		dev_info(dev, "FocalTech FT8720M ready (firmware version read failed)\n");
-+
-+	{
-+		u8 tdata[FT_READ_LEN];
-+
-+		ret = ft_read(ts, FT_REG_TOUCH_DATA, tdata, sizeof(tdata));
-+		if (!ret)
-+			dev_info(dev, "touch data probe: status %02x points %u\n",
-+				 tdata[0], tdata[1] & 0x0f);
-+		else
-+			dev_info(dev, "touch data probe failed: %d\n", ret);
-+	}
++	dev_info(dev, "FocalTech FT8720M touchscreen ready\n");
 +
 +	input = devm_input_allocate_device(dev);
 +	if (!input)
@@ -759,8 +731,8 @@ new file mode 100644
 +	INIT_DELAYED_WORK(&ts->fw_work, ft_fw_work);
 +	schedule_delayed_work(&ts->fw_work,
 +			      msecs_to_jiffies(FT_FW_WORK_DELAY_MS));
-+	dev_info(dev, "firmware upload scheduled in %d ms\n",
-+		 FT_FW_WORK_DELAY_MS);
++	dev_dbg(dev, "firmware upload scheduled in %d ms\n",
++		FT_FW_WORK_DELAY_MS);
 +
 +	return 0;
 +}
@@ -791,3 +763,4 @@ new file mode 100644
 +
 +MODULE_DESCRIPTION("FocalTech FT8720M/FT8719 SPI touchscreen driver");
 +MODULE_LICENSE("GPL");
+\ No newline at end of file

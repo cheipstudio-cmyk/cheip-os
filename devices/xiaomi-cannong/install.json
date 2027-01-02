@@ -1,19 +1,21 @@
 {
-  "_": "DRAFT: Cheip OS boots to the welcome screen on the Xiaomi Redmi Note 9T (cannong), confirmed on 2027-01-02, but touch and the other drivers do not work in Cheip OS yet, and the exact Cheip OS install steps, the version tested and a photo are still being written down. The steps below are the ones already run on the phone for the mainline kernel test image, and are not shown in the installer while the device status is 'port'.",
+  "_": "Install steps for the Xiaomi Redmi Note 9T (cannong, M2007J22G), tested on 2027-01-02 with Cheip OS 0.6.46 (cheip-shell 0.6.46, postmarketos-ui-cheip 0.6.46, cheip-device-xiaomi-cannong 0.1.0) on internal userdata and the mainline kernel from build.sh (boot v32). Touch works in Cheip OS; Wi-Fi, GPU, audio, sensors, charging, modem, camera, suspend and the remaining peripherals do not work yet. The steps are the ones already run on the phone; they are not shown in the installer while the device status is 'port'. The test boot image carries pmos.debug-shell in its cmdline, so the initramfs stops at a debug shell on the USB serial console and needs pmos_continue_boot.",
   "methods": {
     "fastboot": {
       "name": {
-        "en": "Test the mainline kernel boot image (fastboot) - draft"
+        "en": "Install to internal storage (fastboot)"
       },
       "summary": {
-        "en": "Draft: Cheip OS only reaches the welcome screen on the phone and touch does not work yet; the full install flow is not documented yet. These steps replace the boot partition with the mainline kernel test image; back up the stock boot first."
+        "en": "Replaces Android: writes the Cheip OS 0.6.46 root filesystem to userdata and the mainline kernel boot image to boot. Touch works in Cheip OS; Wi-Fi, GPU, audio, sensors, charging, modem, camera and suspend do not work yet. Do not write to preloader, lk, tee or dtbo, and do not re-lock the bootloader."
       },
       "requirements": {
         "en": [
-          "Xiaomi Redmi Note 9T (cannong, M2007J22G)",
-          "Bootloader unlocked (LK, verified boot orange)",
+          "Xiaomi Redmi Note 9T (cannong, M2007J22G) with the bootloader unlocked (anti-rollback 1: never re-lock it)",
           "A USB data cable and fastboot on the computer",
-          "The stock boot image saved somewhere safe, and a copy of your data"
+          "The stock boot image saved somewhere safe, and a copy of your data (writing userdata erases Android)",
+          "The Cheip OS 0.6.46 root filesystem image for xiaomi-cannong",
+          "The boot image boot.img built with devices/xiaomi-cannong/build.sh, with AVB_STOCK_BOOT set to the stock boot image and FIRMWARE_DIR set to a folder with focaltech_ft8720m.fw (the touch firmware is kept outside the repo)",
+          "Battery charged enough to finish the flash"
         ]
       },
       "steps": [
@@ -22,15 +24,23 @@
             "en": "Back up the stock boot image"
           },
           "body": {
-            "en": "With Android booted and Magisk root: `adb exec-out \"su -c 'dd if=/dev/block/by-name/boot'\" > stock-boot.img`. Keep the file: it is the way back to Android."
+            "en": "With Android booted and Magisk root: `adb exec-out \"su -c 'dd if=/dev/block/by-name/boot'\" > stock-boot.img`. Keep the file: it is the way back to Android, together with the stock MIUI 14 Global fastboot ROM (V14.0.4.0.SJEMIXM). Copy your data somewhere else too: writing userdata erases Android. I only wrote to boot and userdata, never to preloader, lk, tee or dtbo, and I did not re-lock the bootloader."
           }
         },
         {
           "title": {
-            "en": "Start fastboot"
+            "en": "Enter fastboot"
           },
           "body": {
-            "en": "`adb reboot bootloader`. Check it is the right phone: `fastboot getvar product` must say `cannong`."
+            "en": "Turn the phone off and hold Volume Down + Power until the fastboot screen shows. Connect the USB cable and check it is the right phone: `fastboot getvar product` must say `cannong`."
+          }
+        },
+        {
+          "title": {
+            "en": "Build the boot image"
+          },
+          "body": {
+            "en": "Run `AVB_STOCK_BOOT=stock-boot.img FIRMWARE_DIR=/path/to/firmware bash devices/xiaomi-cannong/build.sh out`. The result is `out/boot.img`. AVB_STOCK_BOOT copies the AVB footer and vbmeta of the stock boot, because the LK bootloader does not load an image without them. FIRMWARE_DIR adds focaltech_ft8720m.fw to the initramfs as /usr/lib/firmware/postmarketos/focaltech_ft8720m.fw and /usr/lib/firmware/focaltech_ft8720m.fw."
           }
         },
         {
@@ -38,7 +48,15 @@
             "en": "Write the boot image"
           },
           "body": {
-            "en": "`fastboot flash boot boot-mainline.img`. Build it with `AVB_STOCK_BOOT=stock-boot.img` so it keeps the stock AVB footer and vbmeta; LK does not load an image without them."
+            "en": "Run `fastboot flash boot boot.img`."
+          }
+        },
+        {
+          "title": {
+            "en": "Write the root filesystem"
+          },
+          "body": {
+            "en": "Run `fastboot flash userdata <rootfs image>` with the Cheip OS 0.6.46 root filesystem image for xiaomi-cannong. This replaces Android on userdata."
           }
         },
         {
@@ -46,12 +64,20 @@
             "en": "Start the phone"
           },
           "body": {
-            "en": "`fastboot reboot`. On v20 the kernel reaches the initramfs shell on the USB serial gadget (CDC ACM, 921600 8N1) and the screen shows the kernel console. There is no Cheip OS shell or rootfs yet."
+            "en": "Run `fastboot reboot`. The test boot image carries pmos.debug-shell in its command line, so the postmarketOS initramfs stops at a debug shell on the USB serial console (921600 8N1) and waits. Send `pmos_continue_boot` to continue booting."
+          }
+        },
+        {
+          "title": {
+            "en": "Wait for Cheip OS"
+          },
+          "body": {
+            "en": "The phone reaches graphical.target with cheip-shell.service active and SSH answers at `user@172.16.42.1`. Touch works inside Cheip OS on v32."
           }
         }
       ],
       "revert": {
-        "en": "Write the stock boot image back: `fastboot flash boot stock-boot.img`, then `fastboot reboot`."
+        "en": "Enter fastboot (Volume Down + Power) and write the stock boot image back: `fastboot flash boot stock-boot.img`. Writing the Cheip OS root filesystem replaced userdata, so restoring Android also needs the stock MIUI 14 Global fastboot ROM (V14.0.4.0.SJEMIXM). I restored the stock boot after every failed kernel test; I have not flashed the MIUI ROM back after installing Cheip OS."
       }
     }
   }

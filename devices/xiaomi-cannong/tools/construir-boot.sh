@@ -2,7 +2,7 @@
 # Empaqueta un boot.img Android v2 a partir del kernel mainline de cannong.
 # Uso:
 #   KERNEL_OUT=<dir O= del build> DTB=<ruta mt6853-cannong.dtb> INITRAMFS=<cpio.gz> \
-#     bash devices/xiaomi-cannong/tools/construir-boot.sh artefactos/boot-mainline.img
+#     bash devices/xiaomi-cannong/tools/construir-boot.sh artefactos/boot.img
 #
 # Direcciones de carga: LEIDAS de la boot stock de cannong
 # (cannong-dump/miui/rom/.../images/boot.img, cabecera v2, header_size 1660):

@@ -1,6 +1,6 @@
 # Kernel de xiaomi-cannong
 
-Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); v14 iguala la temporizacion VDO no-DSC de MT6853 al GPL; v17 probo el modo relay del DSC0 y salio gris uniforme (su parche 0006 quedo sustituido); v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 para paneles sin DSC, y la pantalla fisica muestra la terminal/consola con fondo blanco; v19 y v20 (kernel `#10`) anaden el driver tactil FocalTech FT8720M por SPI (parche 0007), y con el firmware `focaltech_ft8720m.fw` en el initramfs el firmware arranca y llegan eventos de toque por `/dev/input/event3`**. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
+Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs; drivers mainline del panel J22 y del backlight LM36273 enlazan, el panel responde DCS (`0x9c`) y `mediatek-drm` crea `fb0` (`mediatekdrmfb`) (boot v13, 2026-12-31); v14 iguala la temporizacion VDO no-DSC de MT6853 al GPL; v17 probo el modo relay del DSC0 y salio gris uniforme (su parche 0006 quedo sustituido); v18 (flasheado, kernel `#9`) salta DSC0 y enlaza DITHER0 directamente con DSI0 para paneles sin DSC, y la pantalla fisica muestra la terminal/consola con fondo blanco; v19 y v20 (kernel `#10`) anaden el driver tactil FocalTech FT8720M por SPI (parche 0007); v25-v28 anaden la subida de firmware a RAM por el ROM bootloader (PRAM/DRAM con ECC); v29 (kernel `#11`) sube el firmware real `focaltech_ft8720m.fw` (180.224 B, fuera del repo), pasa los dos ECC (`e656`, `e785`), arranca la aplicacion (`chip id 87`) y el tactil responde en la pantalla fisica sobre el teclado en pantalla; v30 mantiene lo mismo (tactil confirmado en la pantalla fisica) con los diagnosticos en `dev_dbg`; v32 usa el mismo kernel v30 en Cheip OS y el tactil funciona dentro de la interfaz (confirmado en la pantalla fisica)**. El rootfs de Cheip OS (H4) arranca desde `userdata` interno con `graphical.target`, `cheip-shell.service` activo y SSH en `user@172.16.42.1`. Antes de v8 solo se habia probado hasta LK (boot v1-v7); en v9 el framebuffer de LK se mapea con `memremap`, en v10 se confirma que el corte de polarizacion no era la unica causa, en v11-v13 se portan los drivers del panel J22 y del LM36273 y se prueba el modo video DSI.
 
 ## Base fijada
 
@@ -16,7 +16,7 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   `olddefconfig`) y `defconfig-xiaomi-cannong.base` (fragmento de defconfig).
   Cambios sobre PECM30:
   - `CONFIG_TOUCHSCREEN_EDT_FT5X06=y` (tactil FocalTech por SPI; antes `=m`).
-  - `CONFIG_TOUCHSCREEN_FOCALTECH_FT8720M=y` (driver tactil FT8720M, parche 0007, v19-v20).
+  - `CONFIG_TOUCHSCREEN_FOCALTECH_FT8720M=y` (driver tactil FT8720M, parche 0007, v19-v30).
   - `CONFIG_DRM_PANEL_BOE_NT36672C` deshabilitado (panel BOE de PECM30; el
     panel de cannong es J22).
   - `CONFIG_DRM_PANEL_J22_43_03_0C_VDO=y` y `CONFIG_BACKLIGHT_LM36273=y`
@@ -50,10 +50,11 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
 - Compilado con `dtc`/kbuild sin errores ni warnings: `mt6853-cannong.dtb`
   vigente en v11-v18 (42578 bytes, sha256
   `924e6f5a70d91b373375b0d39e73f7ccfaa22684ed95b02aa960cf5c221cd53c`); en v10
-  era de 42346 bytes (`dc81090f...`). En v19-v20 el DTS anade timings del CS,
+  era de 42346 bytes (`dc81090f...`). En v19 el DTS anade timings del CS,
   `vdd-supply = <&mt6360_ldo2>`, LDO2 `VTP` 2.8 V always-on y el comentario del
   tactil FT8720M: DTB 42749 bytes, sha256
-  `bd635ccd7978dbb6be81a4f5cf745aa805891473cd7a8988a49a0d9ed0df47fb`.
+  `bd635ccd7978dbb6be81a4f5cf745aa805891473cd7a8988a49a0d9ed0df47fb`; el DTS
+  no cambia en v20-v30.
 - Estado v8 (2026-12-31): el kernel mainline arranca en el telefono
   (`7.3.0-g8011896ca913-dirty`, consola `pecm30 # ` en COM13) hasta la shell
   del initramfs. La DTS deja en `/reserved-memory` solo
@@ -191,6 +192,90 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
   done`) y llegan eventos por `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X,
   0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH).
   Capturas en `capturas/v20-tactil/`; detalle en `reportes/2027-01-02-tactil.md`.
+- Estado v21 (2027-01-02): revision del driver con trazas de estado SPI. La
+  escritura a `0x55` devuelve estado `03` y todas las lecturas `0b`, boot id
+  `00 00`; el probe falla con `-ENODEV: FocalTech FT8720M not found` y
+  `spi4.0` queda sin driver. `boot-v21-touch.img` sha256
+  `4833fd2b49947bdc861568c4f2c3b7468c7f7e790a079ba78f5954283845d852`.
+  Captura en `capturas/v21-serial/`.
+- Estado v22 (2027-01-02): mas trazas de transferencia (velocidad, tx, rx);
+  mismas lecturas en blanco y mismo `-ENODEV`. `boot-v22-touch.img` sha256
+  `80aefca0d73ae2c5a5824c89fb6ce1b54a97ca98dce8d9205ac1a3304cd42117`.
+  Captura en `capturas/v22-serial/`.
+- Estado v23 (2027-01-02): el driver identifica el chip por el ROM bootloader
+  (`boot id 87 20`), pero los registros de aplicacion siguen en `0xef` y el
+  probe espera hasta `-ETIMEDOUT: touch firmware did not start` (probe -110).
+  `boot-v23-touch.img` sha256
+  `cf32d4d1791129d5799ac9f508ba443d92d773bacaa7f4e6c2f2629ebd1349bf`.
+  Captura en `capturas/v23-serial/`.
+- Estado v24 (2027-01-02): el probe ya no exige que el firmware arranque; el
+  driver enlaza y crea `fts_ts` en `/dev/input/event3` con `firmware 0xef`,
+  sin eventos. `boot-v24-touch.img` sha256
+  `10c6caf23daeb0ec0a0369657f733b5948388a371849045efa9fe0b67e73cdbe`.
+  Captura en `capturas/v24-serial/`.
+- Estado v25 (2027-01-02): el driver incorpora la subida de firmware a RAM por
+  el ROM bootloader (PRAM/DRAM con ECC) leyendo `focaltech_ft8720m.fw`, y la
+  config lleva `CONFIG_EXTRA_FIRMWARE="focaltech_ft8720m.fw"` con un archivo de
+  muestra. La captura solo muestra la shell de depuracion de postmarketOS con
+  pstore vacio. `boot-v25-touch.img` sha256
+  `ebfe6a424cd181db29522326edd62ddb2aa3e3cf96172d2b6553ab2973e226f4`.
+  Captura en `capturas/v25-pstore/`.
+- Estado v26 / v26b (2027-01-02): la tarea de firmware a los 15 s no encuentra
+  el archivo (`Direct firmware load for focaltech_ft8720m.fw failed with error
+  -2`). `boot-v26-touch.img` sha256
+  `feb38e33b89e9b33f8cd683cdda918b4a3969655214319e5fc825624fd671637`;
+  `boot-v26b-touch.img` sha256
+  `6fc372c552a9c9e51a91e28c17fa3b9db85a6730d2c3e6b8b6b4e5449196de83`.
+  Captura en `capturas/v26b-serial/`.
+- Estado v27 (2027-01-02): muestra de firmware (131.072 B) anadida al
+  initramfs: se sube (`fw loaded: 131072 bytes`, pram 123464, dram 16022),
+  pero el ECC no cuadra (`ecc mismatch at 000000 len 123464: host ffa9 tp
+  16ea`) y la subida falla con -5. `boot-v27-touch.img` sha256
+  `24ead548a4c4fb904f47a6ffd976c7a2943a012cffa701abec5acd092f0e8a77`.
+  Captura en `capturas/v27-serial/`.
+- Estado v28 (2027-01-02): sondas de ECC en bloques mas pequenos de la
+  muestra dan `DIFF` en casi todas (la ultima que cuadra es `00f124 len 61732
+  host 0941 tp 0941 ok`); la subida falla con -5. `boot-v28-touch.img` sha256
+  `a9441b918f546123ad9c85a2c4eecbd63678a916f9ecce52ce9574e3ef3d1863`.
+  Captura en `capturas/v28-serial/`.
+- Estado v29 (2027-01-02): firmware real `focaltech_ft8720m.fw` (180.224 B,
+  copia de `focaltech_ts_fw_xinli3th.bin`, fuera del repo): `fw loaded: 180224
+  bytes`, pram 63996, dram 4904, `ecc ok at 000000 len 63996: e656`, `ecc ok
+  at 000000 len 4904: e785`, `firmware started, chip id 87`, `fw task done`;
+  al tocar el teclado en pantalla el tactil responde en la
+  pantalla fisica. `boot-v29-touch.img` sha256
+  `c9aafe72a13b0f31f04ca105cbd08883defc3de3ae04442401c05cbe720047df`.
+  Capturas en `capturas/v29-serial/` y `capturas/v29-touch/`.
+- Estado v30 (2027-01-02): mismo comportamiento que v29; solo los diagnosticos
+  del driver pasan a `dev_dbg`, el probe ya no lee el chip ni el firmware y se
+  corrige el texto de Kconfig. El firmware se inyecta en el initramfs con
+  `FIRMWARE_DIR` (`usr/lib/firmware/focaltech_ft8720m.fw`, nunca como `lib`).
+  `Image-v30.gz` sha256
+  `c16a88bb8951082c5841f573a00694fd28ce1e42d7c536940e30d24fe3759f8c`;
+  `boot-v30-touch.img` sha256
+  `3657168584bf949c714d1daac83fc89c34da7fe37e13ced4274f4244b84faed6`.
+  Flasheado con fastboot (kernel `#11`): `FocalTech FT8720M touchscreen
+  ready`, `firmware started, chip id 87` a los 16,1 s, `fts_ts` en
+  `/dev/input/event3` e IRQ 28 `fts_ts`; tactil confirmado en la pantalla fisica. Captura en `capturas/v30-serial/`.
+- Estado v31 y v32 (2027-01-02): mismo kernel v30 (`Image.gz` sha256
+  `c16a88bb8951082c5841f573a00694fd28ce1e42d7c536940e30d24fe3759f8c`) y
+  mismo DTB (sha256 `bd635ccd7978dbb6be81a4f5cf745aa805891473cd7a8988a49a0d9ed0df47fb`)
+  en Cheip OS (H4). `boot-cheip-v31.img` sha256
+  `2b566b713d2b1893a8a732dde372b685f08e3f000035800dbfb27c8b2034856e`
+  (initramfs pmOS con `pmos.debug-shell`): el driver pide
+  `focaltech_ft8720m.fw` a los 15,8 s, antes de montar el rootfs, porque el
+  initramfs de pmOS fija `firmware_class.path=/lib/firmware/postmarketos` y la
+  espera de `pmos.debug-shell` retrasa el montaje; falla con -2.
+  `boot-cheip-v32.img` sha256
+  `7d282fa999db47f02a299c842edd74fe7839e7684f88a8d3022f1e42288c3b2d`: mismo
+  kernel y DTB; el initramfs (sha256
+  `d5f2a477758ead65fa7deaf793700d2569ef048ddd52438acdd223fea6a5d40d`, 10.894.477 B)
+  lleva `focaltech_ft8720m.fw` en `/lib/firmware/postmarketos/` y el rootfs
+  tambien lo tiene en `/usr/lib/firmware/postmarketos/`. Dentro de Cheip OS:
+  `FocalTech FT8720M touchscreen ready`, `firmware started, chip id 87` a los
+  16,1 s, `fts_ts` en `/dev/input/event3`, IRQ 28 `fts_ts`; tactil confirmado
+  dentro de Cheip OS en la pantalla fisica. Capturas en
+  `capturas/v31-cheip-serial/` y `capturas/v32-cheip-serial/`.
 
 ## Serie de parches (se numeran cuando existen: `0001-...patch`)
 
@@ -226,10 +311,16 @@ Estado: **el kernel mainline arranca en el telefono hasta la shell del initramfs
    DSC) y MT8195 no cambian.
 6. `0007-input-focaltech-add-ft8720m-spi-driver.patch` - driver FocalTech
    FT8720M/FT8719 por SPI (multi-touch B, firmware `focaltech_ft8720m.fw`,
-   pram 63996 B y dram 4904 B). Probado en v19 (identifica el chip y crea
-   `fts_ts` en `/dev/input/event3`, sin eventos sin firmware) y v20 (el
-   firmware se carga, chip id 0x87, y llegan eventos de toque). `edt-ft5x06`
-   no cubre este modelo.
+   pram 63996 B y dram 4904 B, subida de firmware a RAM por el ROM bootloader
+   con ECC; 766 lineas, sha256
+   `2c948d7ad6cace808f960fdb699c6362438f25d076b2e330fd34b51316821f66`, sha512
+   `852159334dfe3ace741ba545622f890e2c35d0039a22fea84405fa9f487e133467edba72744b8c4df90c9598a64c640c7884cba11e2d8ff33144559112538a6b`).
+   Probado en v19-v24 (identifica el chip, sube el firmware y crea `fts_ts`
+   en `/dev/input/event3`), v25-v28 (subida de firmware a RAM con ECC), v29-v30
+   (firmware real, chip id 0x87, el tactil funciona en la pantalla fisica) y
+   v31-v32 (mismo kernel dentro de Cheip OS; en v32 el tactil funciona en la
+   interfaz).
+   `edt-ft5x06` no cubre este modelo.
 7. Wi-Fi MT6631 / BT connac1x, audio MT6359, Panfrost, sensores (ver
    `docs/DRIVERS-cannong.md`).
 
