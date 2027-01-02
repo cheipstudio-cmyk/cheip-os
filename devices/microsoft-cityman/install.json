@@ -2,17 +2,18 @@
   "methods": {
     "lumia-sd": {
       "name": {
-        "en": "Install on a microSD card (experimental)"
+        "en": "Install on a microSD card"
       },
       "summary": {
-        "en": "Windows 10 Mobile stays on the phone. Tried on one phone (RM-1085): only for people who can restore it."
+        "en": "Windows 10 Mobile stays untouched on the phone. Cheip OS runs from a microSD card via BootShim and Lumia950XLPkg UEFI."
       },
       "requirements": {
         "en": [
           "A full backup of the eMMC made with WPInternals, and an FFU of your exact model",
           "The bootloader unlocked with WPInternals",
           "A microSD card of 16 GB or more that can be erased",
-          "`UEFI.elf` from Lumia950XLPkg 2.24b (MSM8994) and `BootShim.efi`",
+          "`UEFI.elf` from `MSM8994.UEFI.Lumia.950.XL.zip` (`github.com/WOA-Project/Lumia950XLPkg/releases/tag/2.24b`)",
+          "`BootShim.efi` (from `github.com/Mainline4Lumia/boot-shim` branch `msm8994-pcie`, build 174 in README)",
           "A Windows PC and a USB-C data cable"
         ]
       },
@@ -22,7 +23,7 @@
             "en": "Write the card"
           },
           "body": {
-            "en": "Write the Cheip OS image to the microSD card and put it in the phone."
+            "en": "Write the Cheip OS `microsoft-cityman.img.xz` image to the microSD card (Rufus or balenaEtcher) and put the card in the phone."
           }
         },
         {
@@ -30,7 +31,7 @@
             "en": "Open the EFIESP partition"
           },
           "body": {
-            "en": "Start the phone in Mass Storage mode from WPInternals and copy the whole EFIESP drive to a folder on the PC."
+            "en": "Start the phone in Mass Storage mode from WPInternals, note the drive letter of the small EFIESP partition (for example `E:`), and copy the entire drive to a backup folder on the PC."
           }
         },
         {
@@ -38,7 +39,7 @@
             "en": "Copy the boot files"
           },
           "body": {
-            "en": "Put `UEFI.elf` in the root of EFIESP and `BootShim.efi` in `EFI\\boot`."
+            "en": "Copy `UEFI.elf` to `E:\\UEFI.elf` and `BootShim.efi` to `E:\\EFI\\boot\\BootShim.efi` (replacing `E:` with your EFIESP drive letter)."
           }
         },
         {
@@ -46,7 +47,7 @@
             "en": "Add the boot entry"
           },
           "body": {
-            "en": "Run the `bcdedit` commands of the device's README, always with `/store` and the BCD of the phone."
+            "en": "In PowerShell as administrator (always use `/store $bcd` so you do not modify your PC): `$E = 'E:'; $bcd = \"$E\\EFI\\Microsoft\\Boot\\BCD\"; $id = '{7619dcca-fafe-11d9-b411-000476eba25f}'; bcdedit /store $bcd /create $id /d 'Cheip OS' /application BOOTAPP; bcdedit /store $bcd /set $id path '\\EFI\\boot\\BootShim.efi'; bcdedit /store $bcd /set $id device \"partition=$E\"; bcdedit /store $bcd /set $id nointegritychecks on; bcdedit /store $bcd /set '{bootmgr}' displaybootmenu on; bcdedit /store $bcd /displayorder $id /addlast; bcdedit /store $bcd /timeout 15` (if `$id` already exists from Windows on ARM, skip the `/create` command)."
           }
         },
         {
@@ -54,12 +55,12 @@
             "en": "Start Cheip OS"
           },
           "body": {
-            "en": "Restart the phone and choose Cheip OS in the menu."
+            "en": "Eject EFIESP safely, unplug the USB cable before shutting down (with the cable plugged in the phone restarts straight into Windows), restart the phone, and choose Cheip OS in the boot menu."
           }
         }
       ],
       "revert": {
-        "en": "Take the card out and choose Windows 10 Mobile. To remove everything, copy the saved EFIESP files back."
+        "en": "Take the microSD card out and choose Windows 10 Mobile. To remove the boot entry completely, copy your backed-up EFIESP folder back."
       }
     }
   }
