@@ -27,3 +27,8 @@ Clean standalone patches for **Google Pixel 6 Pro (`raven`, Tensor GS101)** on m
 - **Notifiche deep-link per app sorgente:** in `cheip-shell v5` + tutte le app `raven-*` (`Notes`, `Focus`, `Monitor`, `Updater`, ecc.), passare il proprio `app_id` (es. `linux.desktop.raven-notes`) invece di `"messages"` così il tap sul banner apre **l'app che ha generato la notifica** (e non Messaggi!).
 - **Browser di default → Firefox Mobile:** collegare l'icona `Browser` integrata in `cheip-shell v5` direttamente a `/usr/bin/firefox` (con `mobile-config-firefox` + `HOME=/tmp/ff-root`).
 - **Animazioni HyperOS 4 / Android 17 (`shell/ui/theme.slint`):** ridurre `app-in` (`680ms → 340ms`), `app-out` (`600ms → 280ms`), `shade` (`560ms → 300ms`), `slow` (`380ms → 240ms`), `spatial` (`460ms → 300ms`), sostituire `glide`/`settle` con `spring(0.35)` / `cubic-bezier(0.22, 1.0, 0.36, 1.0)` + indagare `interval 18.2ms` (`~55 fps`) in `cheip-frames.txt` per sbloccare i veri `8.3ms` (`120 fps`).
+
+## Verified Milestones (2027-01-02)
+- **boot_b p0-v2 FLASHED & AUTO-BOOT VERIFIED (`3bff4670...`, 2-line diff over `haptics-v2.img`):**
+  - Port `80` (`httpd`) permanently disabled.
+  - Non-blocking `raven-boot-fix.sh` runs automatically before `cheip-shell`: NTP sync + `Europe/Rome`, `GPU min_freq 455 MHz`, `UFS spm_lvl=5`, `11` `raven-*` apps, `15` wrappers (incl. `Firefox Mobile` 120 Hz + `Keysmith`/`Alligator`/`Kasts`), `raven-audio-setup`, `OOPS=0`.
