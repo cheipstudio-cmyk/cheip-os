@@ -111,7 +111,8 @@ def main():
     ap.add_argument('--at-device', default='/dev/ccci-at-10209000.modem-platform')
     ap.add_argument('--master', default='/dev/ptyp5')
     ap.add_argument('--slave', default='/dev/ttyp5')
-    ap.add_argument('--slot', type=int, choices=SLOTS, default=1)
+    ap.add_argument('--slot', choices=('auto', '1', '2'), default='auto',
+                    help='SIM slot to bridge (default: detect SIM1 or SIM2)')
     ap.add_argument('--enter-basic', action='store_true',
                     help='send the raw AT MUX startup chat on a fresh modem boot')
     ap.add_argument('--ready-file', default='/run/denniz-modem-tty')
@@ -140,12 +141,10 @@ def main():
     mux = BasicMux(FdReader(at_fd), lambda data: _write_retry(
         lambda d: os.write(at_fd, d), data))
 
-    def init_radio(mux_obj, dlci):
+    def enable_and_check_sim(mux_obj, dlci):
         # After MD release the modem starts with CFUN=0 (radio off); SIM is
         # busy until the radio is enabled. Do that, then wait until the SIM is
-        # ready and the network is registered before letting ModemManager probe
-        # (messaging setup fails if it probes while the radio is still off).
-        sim_ready = False
+        # ready (messaging setup fails if ModemManager probes while off).
         for _ in range(10):
             try:
                 lines = mux_obj.exchange(dlci, 'AT+CFUN?', 2.0, prefix='+CFUN:')
@@ -164,16 +163,16 @@ def main():
                 text = ' '.join(lines)
                 if '+CPIN: READY' in text:
                     log('radio ready:', text)
-                    sim_ready = True
-                    break
+                    return True
                 if '+CME ERROR: 14' not in text and ('ERROR' in lines or '+CPIN:' in text):
                     log('radio state:', text)
-                    break
+                    return False
             except AtError:
                 pass
             time.sleep(0.5)
-        if not sim_ready:
-            return False
+        return False
+
+    def wait_network(mux_obj, dlci):
         try:
             mux_obj.exchange(dlci, 'AT+ECPI=0', 2.0)
         except AtError:
@@ -202,10 +201,41 @@ def main():
             except OSError:
                 pass
         mux.open_channel(0, 4.0)
-        dlci = SLOTS[args.slot]
-        mux.open_channel(dlci, 4.0)
-        log('AT channel open dlci=%d' % dlci)
-        init_radio(mux, dlci)
+        if args.slot == 'auto':
+            # The Nord 2 tray has SIM1 (DLCI 3) and SIM2 (DLCI 8); probe both
+            # and bridge whichever has a ready card (SIM1 first if both do).
+            chosen = None
+            for slot in (1, 2):
+                dlci = SLOTS[slot]
+                try:
+                    mux.open_channel(dlci, 4.0)
+                except AtError as e:
+                    log('slot %d channel failed: %s' % (slot, e))
+                    continue
+                log('AT channel open dlci=%d slot=%d' % (dlci, slot))
+                if enable_and_check_sim(mux, dlci):
+                    chosen = slot
+                    break
+                log('slot %d: no ready SIM' % slot)
+            sim_ok = chosen is not None
+            if chosen is None:
+                # Keep SIM1 as the default so ModemManager still reports
+                # sim-missing until a card is inserted.
+                chosen = 1
+                dlci = SLOTS[chosen]
+                log('no SIM ready in either slot, defaulting to SIM1')
+            else:
+                dlci = SLOTS[chosen]
+                log('using SIM%d (dlci=%d)' % (chosen, dlci))
+            if sim_ok:
+                wait_network(mux, dlci)
+        else:
+            chosen = int(args.slot)
+            dlci = SLOTS[chosen]
+            mux.open_channel(dlci, 4.0)
+            log('AT channel open dlci=%d slot=%d' % (dlci, chosen))
+            if enable_and_check_sim(mux, dlci):
+                wait_network(mux, dlci)
     except Exception as e:
         log('startup failed:', type(e).__name__, str(e))
         return 1
