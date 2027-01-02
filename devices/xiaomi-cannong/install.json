@@ -1,12 +1,12 @@
 {
-  "_": "DRAFT: no Cheip OS image exists for the Xiaomi Redmi Note 9T (cannong) yet. Only the mainline kernel boot image (initramfs shell over USB serial and the kernel console on the screen) has been tried. These steps are the ones already run on the phone and are not shown in the installer while the device status is 'port'.",
+  "_": "DRAFT: Cheip OS boots to the welcome screen on the Xiaomi Redmi Note 9T (cannong), confirmed on 2027-01-02, but touch and the other drivers do not work in Cheip OS yet, and the exact Cheip OS install steps, the version tested and a photo are still being written down. The steps below are the ones already run on the phone for the mainline kernel test image, and are not shown in the installer while the device status is 'port'.",
   "methods": {
     "fastboot": {
       "name": {
         "en": "Test the mainline kernel boot image (fastboot) - draft"
       },
       "summary": {
-        "en": "Not usable yet: there is no Cheip OS rootfs for the Note 9T. This replaces the boot partition with the mainline kernel test image; back up the stock boot first."
+        "en": "Draft: Cheip OS only reaches the welcome screen on the phone and touch does not work yet; the full install flow is not documented yet. These steps replace the boot partition with the mainline kernel test image; back up the stock boot first."
       },
       "requirements": {
         "en": [

@@ -8,7 +8,7 @@ panel answers DCS and `mediatek-drm` creates `fb0` (boot v13, 2026-12-31).
 On v18 (flashed, kernel `#9`) MT6853 skips DSC0 and links DITHER0 directly to
 DSI0 for non-DSC panels: `FRAME_DONE` latches again, there is no `commit wait
 timed out`, and the captain sees the terminal/console with a white background
-on the physical screen. On v20 (2027-01-02) the FocalTech FT8720M touch driver (patch `0007`) loads `focaltech_ft8720m.fw` from the initramfs, starts the firmware (chip id 0x87) and touch events arrive on `/dev/input/event3`. Wi-Fi, USB network and Cheip OS itself are still pending.
+on the physical screen. On v20 (2027-01-02) the FocalTech FT8720M touch driver (patch `0007`) loads `focaltech_ft8720m.fw` from the initramfs, starts the firmware (chip id 0x87) and touch events arrive on `/dev/input/event3`. Cheip OS itself boots on the phone now (confirmed on 2027-01-02, no photo yet) but only reaches the welcome screen; touch and the rest of the drivers do not work in Cheip OS yet, which is what I am working on.
 
 - Cheip OS: https://github.com/cheipstudio-cmyk/cheip-os
 - Work notebook (all notes and history, README in five languages): https://github.com/vicentolabs/xiaomi-redmi-note-9T-port
@@ -49,7 +49,7 @@ evidence is in [docs/HARDWARE-cannong.md](docs/HARDWARE-cannong.md).
 | Mainline boot (v8) | **boots the mainline kernel** `7.3.0-g8011896ca913-dirty` up to the `pecm30 # ` shell of the initramfs; console over the USB serial gadget (CDC ACM, COM13), `ramoops`/pstore registered through bootargs |
 | Display (v18) | The J22 panel and LM36273 backlight drivers bind: `J22 prepare`, `J22 init sequence done, err=0`, DCS power mode `0x9c`; `mediatek-drm` creates `fb0` (`mediatekdrmfb`, 1080x2340, stride 4352) and `card1-DSI-1` is `connected`/`enabled`. v14 matched the MT6853 non-DSC VDO timing to the GPL; v15 and v16 read the LM36273 registers over I2C and tested `0x0c=0x26`; v17 (kernel `#8`) used DSC0 relay mode and stayed gray with `commit wait timed out`. v18 (flashed, kernel `#9`) skips DSC0 and links DITHER0 directly to DSI0 (bypassing SPR0): MMSYS `f10=1 f20=1 f2c=0 f30=1`, `DSC_CON=0x10` (BYPASS only), `DSI_INTSTA=0x80000790` without `BUFFER_UNDERRUN` or `INP_UNFINISH`, `FRAME_DONE` re-latches after clearing, and no `commit wait timed out`. With `fb0` filled white and brightness 2047, the captain sees **the terminal/console with a white background** on the physical screen |
 | Touch (v20) | The FocalTech FT8720M SPI driver (patch `0007`), added to the build in v19, binds and creates `fts_ts` on `/dev/input/event3`; in v19 the ROM bootloader answers (`0x87 0x20`) but without firmware the chip id is `0xef` and there are no events. v20 carries `lib/firmware/focaltech_ft8720m.fw` (180.224 B, copy of `focaltech_ts_fw_xinli3th.bin`, kept outside the repo) in the initramfs: `fw loaded: 180224 bytes`, pram 63996, dram 4904, ECC OK, `firmware started, chip id 87`, `fw task done`; touching and swiping produces events on `/dev/input/event3` (`EV_ABS` 0x2f slot, 0x35 X, 0x36 Y, 0x39 tracking id, 0x30 touch major; `EV_KEY` 0x14a BTN_TOUCH). Captures in `capturas/v20-tactil/` |
-| Rootfs, GPU, Wi-Fi, USB network, Cheip shell... | pending |
+| Cheip OS | **boots to the welcome screen only** (confirmed on 2027-01-02, no photo yet). Touch and the rest of the drivers do not work in Cheip OS yet; I am working on touch and the drivers now. The Cheip OS version tested and the full install steps are still to be written down |
 
 The log with one row per attempt is [experimentos.md](experimentos.md). In short:
 
@@ -78,10 +78,12 @@ local and kept out of the repository.
 
 ## Install
 
-There is no Cheip OS image for this phone yet, so there is nothing to
-install. These are the steps I actually ran on my phone to test the mainline
-kernel images (v1 to v20). They overwrite the `boot` partition: back up the
-stock `boot` image first, or there is no way back to Android.
+Cheip OS now boots to the welcome screen on the phone, but touch and the
+other drivers do not work in it yet, I have not written down the exact
+Cheip OS install steps yet and there is no photo yet. The steps below are
+the ones I actually ran on my phone to test the mainline kernel images
+(v1 to v20). They overwrite the `boot` partition: back up the stock `boot`
+image first, or there is no way back to Android.
 
 1. On Android, with Magisk root, read the stock boot partition and keep the
    file somewhere safe: `adb exec-out "su -c 'dd if=/dev/block/by-name/boot'" > stock-boot.img`.
@@ -96,8 +98,10 @@ stock `boot` image first, or there is no way back to Android.
 
 With v20 the kernel boots up to the initramfs shell, which answers on the
 USB serial gadget (CDC ACM, 921600 8N1), and the physical screen shows the
-kernel console with a white background. There is no Cheip OS shell, rootfs,
-Wi-Fi or USB network yet.
+kernel console with a white background. Cheip OS itself boots to the
+welcome screen on the phone after these kernel tests; touch and the rest
+of the drivers do not work in Cheip OS yet. Its install steps, the version
+tested and a photo are still pending.
 
 To go back to Android:
 
