@@ -199,27 +199,37 @@ mod imp {
     /// with no scan of /dev/input and no new thread each time (0.5.x felt
     /// the haptic after the animation)
     pub fn vibrate(ms: u16) {
+        buzz(ms, false);
+    }
+
+    /// One short knock, ended to the millisecond: for the touch keys, where
+    /// the finger feels a few ms more or less
+    pub fn knock(ms: u16) {
+        buzz(ms, true);
+    }
+
+    fn buzz(ms: u16, exact: bool) {
         use std::sync::mpsc::{channel, Sender};
         use std::sync::{Mutex, OnceLock};
-        static TX: OnceLock<Mutex<Sender<u16>>> = OnceLock::new();
+        static TX: OnceLock<Mutex<Sender<(u16, bool)>>> = OnceLock::new();
         let tx = TX.get_or_init(|| {
-            let (tx, rx) = channel::<u16>();
+            let (tx, rx) = channel::<(u16, bool)>();
             std::thread::Builder::new()
                 .name("haptic".into())
                 .spawn(move || {
                     let mut motor: Option<crate::evdev_lite::Device> = None;
                     // what this motor needs to get going (shell.env of the device package)
                     let floor = std::env::var("CHEIP_HAPTIC_MS").ok().and_then(|v| v.parse::<u16>().ok()).unwrap_or(0).min(60);
-                    while let Ok(mut ms) = rx.recv() {
+                    while let Ok((mut ms, mut exact)) = rx.recv() {
                         // taps in a burst: one buzz for the newest
                         while let Ok(m) = rx.try_recv() {
-                            ms = m;
+                            (ms, exact) = m;
                         }
                         if motor.is_none() {
                             motor = crate::evdev_lite::enumerate().into_iter().find(|d| d.has_rumble());
                         }
                         if let Some(d) = motor.as_mut() {
-                            if !d.rumble(ms.max(floor)) {
+                            if !d.rumble(ms.max(floor), exact) {
                                 motor = None;
                             }
                         }
@@ -229,7 +239,7 @@ mod imp {
             Mutex::new(tx)
         });
         if let Ok(tx) = tx.lock() {
-            let _ = tx.send(ms);
+            let _ = tx.send((ms, exact));
         }
     }
 }
@@ -289,6 +299,8 @@ mod imp {
 }
 
 pub use imp::{play, vibrate};
+#[cfg(feature = "native")]
+pub use imp::knock;
 
 #[cfg(test)]
 mod tests {

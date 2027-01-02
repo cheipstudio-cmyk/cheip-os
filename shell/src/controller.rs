@@ -2798,7 +2798,10 @@ fn set_pref_ui(ui: &AppWindow, k: &str, v: i32) {
         "snd_lowbat" => s.set_snd_lowbat(v != 0),
         "snd_lock" => s.set_snd_lock(v != 0),
         "kbd_vibrate" => s.set_kbd_vibrate(v != 0),
-        "touchvib" => s.set_touch_vib(v != 0),
+        "touchvib" => {
+            s.set_touch_vib(v != 0);
+            crate::keys::set_buzz(v != 0);
+        }
         "vibrate_ring" => s.set_vibrate_on_ring(v != 0),
         "kbd_preview" => ui.global::<Kbd>().set_preview(v != 0),
         "boost" => s.set_boost(v != 0),

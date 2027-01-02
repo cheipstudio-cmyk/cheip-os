@@ -36,6 +36,19 @@ pub static LAST_ACTIVITY: std::sync::atomic::AtomicU64 = std::sync::atomic::Atom
 /// navigation can then leave the screen
 static NAV_KEYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Settings > Sound & vibration > the buzz on every tap: the touch keys too
+static BUZZ: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn set_buzz(on: bool) {
+    BUZZ.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The touch keys have no edge and no travel: a knock says the press arrived.
+/// The shortest that felt clean on a Lumia 830: below it the motor only
+/// rattles. CHEIP_HAPTIC_MS raises it for a slower motor
+#[cfg(feature = "native")]
+const KNOCK_MS: u16 = 20;
+
 pub fn has_nav_keys() -> bool {
     NAV_KEYS.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -145,6 +158,12 @@ fn mouse_button(kind: u16, code: u16, value: i32) -> Option<Key> {
     }
 }
 
+/// Not with the screen off: a brush in the pocket
+#[cfg(any(feature = "native", test))]
+fn knocks(on: bool, screen_off: bool) -> bool {
+    on && !screen_off
+}
+
 #[cfg(feature = "native")]
 pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
     use crate::evdev_lite::{enumerate, EV_KEY, KEY_A, KEY_APPSELECT, KEY_BACK, KEY_HOME, KEY_HOMEPAGE, KEY_MENU, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
@@ -176,6 +195,9 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
             });
             continue;
         }
+        // keys that share a device with power or volume are pressed, not touched
+        // (Galaxy S4: Home), and a keyboard has its own feel
+        let touch_keys = ![KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_POWER, KEY_A].iter().any(|k| dev.has_key(*k));
         let on_key = on_key.clone();
         // Power: short press on release, long press after 600 ms held
         let held = &POWER_HELD;
@@ -235,6 +257,11 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(on_key: F) {
                 if ev.value == 0 {
                     continue;
                 }
+                // from here and not from on_key: the finger feels it at the
+                // press, not after the interface's next frame
+                if touch_keys && ev.value == 1 && matches!(ev.code, KEY_HOME | KEY_HOMEPAGE | KEY_BACK | KEY_MENU | KEY_APPSELECT) && knocks(BUZZ.load(std::sync::atomic::Ordering::Relaxed), crate::ctl_wl::standby()) {
+                    crate::feedback::knock(KNOCK_MS);
+                }
                 match ev.code {
                     KEY_VOLUMEUP => on_key(Key::VolumeUp),
                     KEY_VOLUMEDOWN => on_key(Key::VolumeDown),
@@ -254,7 +281,7 @@ pub fn listen<F: Fn(Key) + Send + Sync + Clone + 'static>(_on_key: F) {}
 
 #[cfg(test)]
 mod tests {
-    use super::{mouse_button, Key, ThreeFingerSwipe};
+    use super::{knocks, mouse_button, Key, ThreeFingerSwipe};
     const EV_SYN: u16 = 0x00;
     const EV_KEY: u16 = 0x01;
     const EV_ABS: u16 = 0x03;
@@ -279,6 +306,12 @@ mod tests {
             let _ = s.feed(EV_ABS, ABS_MT_POSITION_Y, y, now);
         }
         s.feed(EV_SYN, 0, 0, now)
+    }
+
+    #[test]
+    fn touch_keys_knock_only_with_the_screen_on() {
+        assert!(knocks(true, false));
+        assert!(!knocks(true, true) && !knocks(false, false) && !knocks(false, true));
     }
 
     #[test]
