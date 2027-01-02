@@ -1,0 +1,144 @@
+diff --git a/src/api-impl/android/atl/ATLLoadedApp.java b/src/api-impl/android/atl/ATLLoadedApp.java
+index 0ae2be8..d33b564 100644
+--- a/src/api-impl/android/atl/ATLLoadedApp.java
++++ b/src/api-impl/android/atl/ATLLoadedApp.java
+@@ -162,6 +162,9 @@ public final class ATLLoadedApp {
+ 		}
+ 		ATLLoadedApp app = new ATLLoadedApp(resources, classLoader, pkg);
+ 		app.asset_path = assetPath;
++		/* a stable uid per package, so that media sessions and the package manager
++		 * recognise the app's own package name (Android's app ids start at 10000) */
++		pkg.applicationInfo.uid = (pkg.packageName.hashCode() & 0x7fffffff) % 10000 + 10000;
+ 		return app;
+ 	}
+ 
+diff --git a/src/api-impl/android/content/pm/PackageManager.java b/src/api-impl/android/content/pm/PackageManager.java
+index 24687c0..99f1a96 100644
+--- a/src/api-impl/android/content/pm/PackageManager.java
++++ b/src/api-impl/android/content/pm/PackageManager.java
+@@ -1545,6 +1545,11 @@ public class PackageManager {
+ 	 */
+ 	public int getPackageUid(String packageName, int userHandle)
+ 	    throws NameNotFoundException {
++		ATLLoadedApp app = ATLLoadedApp.getPrimaryApplication();
++		if (app != null && app.pkg != null && app.pkg.applicationInfo != null
++		    && packageName != null && packageName.equals(app.pkg.packageName)) {
++			return app.pkg.applicationInfo.uid;
++		}
+ 		return -1;
+ 	}
+ 
+@@ -2163,6 +2168,14 @@ public class PackageManager {
+ 	 * id, or null if there are no known packages with the given id.
+ 	 */
+ 	public String[] getPackagesForUid(int uid) {
++		ATLLoadedApp app = ATLLoadedApp.getPrimaryApplication();
++		if (app != null && app.pkg != null && app.pkg.applicationInfo != null
++		    && app.pkg.applicationInfo.uid == uid) {
++			String name = app.pkg.packageName;
++			if (name != null) {
++				return new String[] { name };
++			}
++		}
+ 		return null;
+ 	}
+ 
+diff --git a/src/api-impl/android/media/AudioTrack.java b/src/api-impl/android/media/AudioTrack.java
+index 094432f..8d35693 100644
+--- a/src/api-impl/android/media/AudioTrack.java
++++ b/src/api-impl/android/media/AudioTrack.java
+@@ -37,6 +37,9 @@ public class AudioTrack implements AudioRouting {
+ 	private int sessionId;
+ 	private int playbackState = PLAYSTATE_STOPPED;
+ 	private int playbackHeadPosition = 0;
++	/* the first native_play() starts an empty ALSA buffer and leaves it in XRUN;
++	 * let the buffer auto-start instead once it has been filled once */
++	private boolean atlPrimed = false;
+ 	private float volume = 1.f;
+ 
+ 	// for native code's use
+@@ -59,6 +62,16 @@ public class AudioTrack implements AudioRouting {
+ 
+ 		if (DEBUG) System.out.println("\n\n\nAudioTrack(" + streamType + ", " + sampleRateInHz + ", " + channelConfig + ", " + audioFormat + ", " + bufferSizeInBytes + ", " + mode + "); called\n\n\n\n");
+ 		native_constructor(streamType, sampleRateInHz, channelConfig, audioFormat, bufferSizeInBytes, mode);
++		/* the previous AudioTrack is released on a background thread (ExoPlayer);
++		 * until it closes the PCM device, opening it fails with EBUSY */
++		for (int i = 0; pcm_handle == 0 && i < 50; i++) {
++			try {
++				Thread.sleep(5);
++			} catch (InterruptedException e) {
++				break;
++			}
++			native_constructor(streamType, sampleRateInHz, channelConfig, audioFormat, bufferSizeInBytes, mode);
++		}
+ 	}
+ 
+ 	public AudioTrack(int streamType, int sampleRateInHz, int channelConfig, int audioFormat, int bufferSizeInBytes, int mode, int sessionId) {
+@@ -88,7 +101,8 @@ public class AudioTrack implements AudioRouting {
+ 	public void play() {
+ 		if (DEBUG) System.out.println("calling AudioTrack.play()\n");
+ 		playbackState = PLAYSTATE_PLAYING;
+-		native_play();
++		if (atlPrimed)
++			native_play();
+ 	}
+ 
+ 	public void stop() {
+@@ -102,7 +116,10 @@ public class AudioTrack implements AudioRouting {
+ 
+ 	public void release() {
+ 		if (DEBUG) System.out.println("calling AudioTrack.release()\n");
++		if (pcm_handle == 0)
++			return;
+ 		native_release();
++		pcm_handle = 0;
+ 	}
+ 
+ 	public int getState() {
+@@ -122,11 +139,21 @@ public class AudioTrack implements AudioRouting {
+ 		int ret = native_write(audioData, offsetInBytes, framesToWrite, volume);
+ 		if (ret > 0) {
+ 			playbackHeadPosition += ret;
++			if (playbackHeadPosition >= getBufferSizeInFrames())
++				atlPrimed = true;
+ 		}
+ 		return ret * channels * 2; // 2 means PCM16
+ 	}
+ 
+ 	public int write(ByteBuffer audioData, int sizeInBytes, int writeMode) {
++		if (writeMode != 0) { // WRITE_NON_BLOCKING: write no more than the ALSA buffer has room for
++			int freeFrames = getBufferSizeInFrames() - native_getPlaybackHeadPosition();
++			if (freeFrames <= 0)
++				return 0;
++			int freeBytes = freeFrames * channels * 2; // 2 means PCM16
++			if (sizeInBytes > freeBytes)
++				sizeInBytes = freeBytes;
++		}
+ 		if (!audioData.hasArray()) { // direct buffers, as ExoPlayer uses
+ 			byte[] copy = new byte[sizeInBytes];
+ 			audioData.duplicate().get(copy);
+diff --git a/src/api-impl/android/view/CollapsibleActionView.java b/src/api-impl/android/view/CollapsibleActionView.java
+new file mode 100644
+index 0000000..f0ba9ef
+--- /dev/null
++++ b/src/api-impl/android/view/CollapsibleActionView.java
+@@ -0,0 +1,7 @@
++package android.view;
++
++/** An ActionView that can be expanded and collapsed by the action bar. */
++public interface CollapsibleActionView {
++	void onActionViewExpanded();
++	void onActionViewCollapsed();
++}
+diff --git a/src/api-impl/meson.build b/src/api-impl/meson.build
+index 5b4eb5d..91e6601 100644
+--- a/src/api-impl/meson.build
++++ b/src/api-impl/meson.build
+@@ -925,6 +925,7 @@ srcs = [
+ 	'android/view/WindowInsetsAnimationControlListener.java',
+ 	'android/view/WindowInsetsAnimationController.java',
+ 	'android/view/WindowInsetsController.java',
++	'android/view/CollapsibleActionView.java',
+ 	'android/view/WindowManager.java',
+ 	'android/view/WindowManagerGlobal.java',
+ 	'android/view/WindowManagerImpl.java',
