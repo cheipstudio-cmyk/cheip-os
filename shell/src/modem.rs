@@ -85,6 +85,8 @@ pub struct Status {
     pub sim: String,
     /// why the modem is "failed" ("sim-missing" with no SIM in)
     pub failed: String,
+    /// SIM's own phone number (MSISDN), when the SIM reports it
+    pub own_number: String,
 }
 
 /// Airplane mode on: the modem is never switched on by keep_up
@@ -149,6 +151,10 @@ pub fn status_from(kv: &HashMap<String, String>) -> Status {
             .unwrap_or(-1),
         sim: get("modem.generic.sim"),
         failed: get("modem.generic.state-failed-reason"),
+        own_number: (1..=4)
+            .filter_map(|i| kv.get(&format!("modem.generic.own-numbers.value[{i}]")).cloned())
+            .find(|v| !v.is_empty() && v != "--")
+            .unwrap_or_default(),
     }
 }
 
