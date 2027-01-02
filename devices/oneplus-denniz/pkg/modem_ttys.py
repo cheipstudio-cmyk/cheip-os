@@ -81,7 +81,8 @@ def normalize_reg_payload(data):
         # modem stuck in "enabled"/"searching" even when registered.  The
         # fields are the n=3 layout, so present it as n=2.
         if fields and fields[0].strip() == b'3':
-            fields[0] = b'2'
+            lead = fields[0][:len(fields[0]) - len(fields[0].lstrip())]
+            fields[0] = lead + b'2'
         if len(fields) > 5:
             fields = fields[:5]
         return prefix + b','.join(fields)
