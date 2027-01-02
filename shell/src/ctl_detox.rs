@@ -143,11 +143,11 @@ fn mins(m: u32) -> String {
 fn since_text(start: i64) -> String {
     let mins = ((Local::now().timestamp() - start).max(0) / 60) as i64;
     if mins < 1 {
-        "Detox just started".into()
+        crate::i18n::tr("Detox just started")
     } else if mins < 60 {
-        format!("Detox for {mins} min")
+        crate::i18n::trf("Detox for %1", &[&crate::i18n::hours(0, mins)])
     } else {
-        format!("Detox for {} h {} min", mins / 60, mins % 60)
+        crate::i18n::trf("Detox for %1", &[&crate::i18n::trf("%1 h %2 min", &[&(mins / 60).to_string(), &(mins % 60).to_string()])])
     }
 }
 
@@ -159,12 +159,12 @@ pub fn push(ui: &AppWindow) {
     let all: Vec<DetoxItem> = controller::catalog()
         .into_iter()
         .filter(|(id, _, _, _)| id != "detox" && id != "settings" && id != "store" && id != "phone" && id != "messages")
-        .map(|(id, name, _, _)| DetoxItem { glyph: controller::glyph(ui, &id), on: ids.contains(&id), id: id.into(), name: name.into() })
+        .map(|(id, name, _, _)| DetoxItem { glyph: controller::glyph(ui, &id), on: ids.contains(&id), name: if controller::SYSTEM_APPS.iter().any(|(a, _, _)| *a == id) { crate::i18n::tr(&name).into() } else { name.into() }, id: id.into() })
         .collect();
     let chosen: Vec<DetoxItem> = ids.iter().filter_map(|id| all.iter().find(|a| a.id.as_str() == id).cloned()).collect();
     let fixed: Vec<DetoxItem> = [("phone", "Phone"), ("messages", "Messages")]
         .iter()
-        .map(|(id, name)| DetoxItem { glyph: controller::glyph(ui, id), on: true, id: (*id).into(), name: (*name).into() })
+        .map(|(id, name)| DetoxItem { glyph: controller::glyph(ui, id), on: true, id: (*id).into(), name: crate::i18n::tr(name).into() })
         .collect();
     d.set_fixed(ModelRc::new(VecModel::from(fixed)));
     d.set_apps(ModelRc::new(VecModel::from(all)));
@@ -254,14 +254,14 @@ pub fn wire(ui: &AppWindow, _st: &Shared) {
     d.on_stop(|| {
         let Some(ui) = controller::ui_handle() else { return };
         let d = ui.global::<DetoxG>();
-        let since: SharedString = d.get_since();
+        let mins = pref("detox_since").and_then(|v| v.parse::<i64>().ok()).map_or(0, |s| (Local::now().timestamp() - s) / 60);
         d.set_active(false);
         d.set_night(false);
         repush(&ui);
         restore(&ui);
         save("detox_on", "0".into());
-        let t = since.replace("Detox for ", "");
-        controller::toast(&ui, &if t.is_empty() || t.contains("just") { crate::i18n::tr("Detox off") } else { crate::i18n::trf("Detox off after %1", &[&t]) });
+        let t = if mins < 60 { crate::i18n::hours(0, mins) } else { crate::i18n::trf("%1 h %2 min", &[&(mins / 60).to_string(), &(mins % 60).to_string()]) };
+        controller::toast(&ui, &if mins < 1 { crate::i18n::tr("Detox off") } else { crate::i18n::trf("Detox off after %1", &[&t]) });
     });
     d.on_open(|id| {
         let Some(ui) = controller::ui_handle() else { return };

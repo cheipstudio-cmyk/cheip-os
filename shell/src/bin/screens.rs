@@ -4,7 +4,11 @@
 use cheip_shell::controller;
 use cheip_shell::*;
 use chrono::NaiveDate;
-use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
+#[cfg(not(feature = "screens-skia"))]
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use slint::platform::software_renderer::{PremultipliedRgbaColor, RepaintBufferType};
+#[cfg(feature = "screens-skia")]
+use skia::Window as MinimalSoftwareWindow;
 use slint::platform::{Platform, WindowAdapter, WindowEvent};
 use slint::ComponentHandle;
 use slint::Model;
@@ -15,6 +19,70 @@ use std::time::Duration;
 // CHEIP_W / CHEIP_H: another screen size (pixels at scale 2)
 fn w_px() -> u32 { std::env::var("CHEIP_W").ok().and_then(|v| v.parse().ok()).unwrap_or(720) }
 fn h_px() -> u32 { std::env::var("CHEIP_H").ok().and_then(|v| v.parse().ok()).unwrap_or(1280) }
+
+/// The phone's renderer without a screen, with the calls of the CPU one used here
+#[cfg(feature = "screens-skia")]
+mod skia {
+    use super::*;
+    use i_slint_renderer_skia::{SkiaRenderer, SkiaSharedContext};
+    use slint::platform::Renderer;
+    pub struct Window {
+        window: slint::Window,
+        renderer: SkiaRenderer,
+        size: Cell<slint::PhysicalSize>,
+        dirty: Cell<bool>,
+    }
+    pub struct Picture(slint::SharedPixelBuffer<slint::Rgba8Pixel>);
+    impl Picture {
+        pub fn render(&self, buf: &mut [PremultipliedRgbaColor], _: usize) {
+            for (o, p) in buf.iter_mut().zip(self.0.as_slice()) {
+                *o = PremultipliedRgbaColor { red: p.r, green: p.g, blue: p.b, alpha: p.a };
+            }
+        }
+    }
+    impl Window {
+        pub fn new(_: RepaintBufferType) -> Rc<Self> {
+            Rc::new_cyclic(|w: &std::rc::Weak<Self>| Self {
+                window: slint::Window::new(w.clone()),
+                renderer: SkiaRenderer::default_opengl(&SkiaSharedContext::default()),
+                size: Cell::new(slint::PhysicalSize::new(720, 1280)),
+                dirty: Cell::new(true),
+            })
+        }
+        pub fn draw_if_needed(&self, f: impl FnOnce(&Picture)) -> bool {
+            if !self.dirty.replace(false) {
+                return false;
+            }
+            f(&Picture(self.window.take_snapshot().expect("picture")));
+            true
+        }
+    }
+    impl std::ops::Deref for Window {
+        type Target = slint::Window;
+        fn deref(&self) -> &slint::Window {
+            &self.window
+        }
+    }
+    impl WindowAdapter for Window {
+        fn window(&self) -> &slint::Window {
+            &self.window
+        }
+        fn size(&self) -> slint::PhysicalSize {
+            self.size.get()
+        }
+        fn set_size(&self, size: slint::WindowSize) {
+            let f = self.window.scale_factor();
+            self.size.set(size.to_physical(f));
+            self.window.dispatch_event(WindowEvent::Resized { size: size.to_logical(f) });
+        }
+        fn renderer(&self) -> &dyn Renderer {
+            &self.renderer
+        }
+        fn request_redraw(&self) {
+            self.dirty.set(true);
+        }
+    }
+}
 
 struct Headless {
     window: Rc<MinimalSoftwareWindow>,
@@ -354,12 +422,13 @@ fn main() {
     // CHEIP_LANG=it: the screens in another language
     if let Ok(l) = std::env::var("CHEIP_LANG") {
         cheip_shell::i18n::set(&l);
+        ui.global::<Theme>().set_rtl(cheip_shell::i18n::rtl());
     }
     let splash = std::env::var("CHEIP_SPLASH").is_ok();
     ui.global::<Shell>().set_show_splash(splash);
     ui.show().unwrap();
     window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
-    window.set_size(slint::PhysicalSize::new(w_px(), h_px()));
+    window.window().set_size(slint::PhysicalSize::new(w_px(), h_px()));
 
     let now = NaiveDate::from_ymd_opt(2026, 11, 25).unwrap().and_hms_opt(22, 51, 0).unwrap();
     // CHEIP_FIRST: the phone as it starts the very first time (no saved data)
@@ -418,6 +487,7 @@ fn main() {
         // CHEIP_LANG=it: the pages in another language (longer words)
         if let Ok(l) = std::env::var("CHEIP_LANG") {
             cheip_shell::i18n::set(&l);
+            ui.global::<Theme>().set_rtl(cheip_shell::i18n::rtl());
         }
         {
             // calendar accounts: one that works, one that does not

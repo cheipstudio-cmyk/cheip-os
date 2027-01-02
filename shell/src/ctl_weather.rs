@@ -110,7 +110,7 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
     w.set_temp(t(&c["temperature_2m"]).into());
     w.set_desc(crate::i18n::tr(desc).into());
     w.set_glyph(glyph);
-    w.set_feels(format!("Feels like {}", t(&c["apparent_temperature"])).into());
+    w.set_feels(crate::i18n::trf("Feels like %1", &[&t(&c["apparent_temperature"])]).into());
     w.set_humidity(c["relative_humidity_2m"].as_f64().map(|h| format!("{}%", h.round())).unwrap_or_default().into());
     w.set_wind(c["wind_speed_10m"].as_f64().map(|h| if f { format!("{} mph", (h / 1.609).round()) } else { format!("{} km/h", h.round()) }).unwrap_or_default().into());
     let d = &j["daily"];
@@ -128,7 +128,7 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
         let (_, g) = sky(ui, code, (7..20).contains(&hour));
         let rain = h["precipitation_probability"][k].as_i64().unwrap_or(0);
         hours.push(WxHour {
-            time: if k == start { "Now".into() } else { format!("{hour:02}").into() },
+            time: if k == start { crate::i18n::tr("Now").into() } else { format!("{hour:02}").into() },
             temp: t(&h["temperature_2m"][k]).into(),
             glyph: g,
             rain: if rain >= 20 { format!("{rain}%").into() } else { "".into() },
@@ -150,7 +150,7 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
         let (desc, g) = sky(ui, d["weather_code"][k].as_i64().unwrap_or(-1), true);
         let rain = d["precipitation_probability_max"][k].as_i64().unwrap_or(0);
         days.push(WxDay {
-            day: if k == 0 { crate::i18n::tr("Today").into() } else { wd.map(|i| crate::i18n::tr(crate::calendar::WEEKDAYS[(i + 6) % 7]).chars().take(3).collect::<String>()).unwrap_or_default().into() },
+            day: if k == 0 { crate::i18n::tr("Today").into() } else { wd.map(|i| crate::calendar::short_day((i + 6) % 7)).unwrap_or_default().into() },
             glyph: g,
             lo,
             hi,
@@ -164,13 +164,13 @@ fn apply(ui: &AppWindow, place: &str, j: &Value) {
     }
     w.set_days(ModelRc::new(VecModel::from(days)));
     let when = c["time"].as_str().and_then(|s| s.get(11..16)).unwrap_or("");
-    w.set_updated(format!("Updated at {when}").into());
+    w.set_updated(crate::i18n::trf("Updated at %1", &[&when.to_string()]).into());
 }
 
 #[cfg(feature = "native")]
 fn get(url: &str) -> Result<Value, String> {
     if !crate::perms::allowed("weather", "net") {
-        return Err("Network is turned off for Weather in Settings > Apps".into());
+        return Err(crate::i18n::tr("Network is turned off for Weather in Settings > Apps").into());
     }
     ureq::get(url).set("User-Agent", "CheipOS (weather)").timeout(std::time::Duration::from_secs(20)).call().map_err(|e| e.to_string())?.into_json::<Value>().map_err(|e| e.to_string())
 }

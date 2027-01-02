@@ -1,0 +1,6823 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ckb\n"
+
+#: shell/ui/appopts.slint:86 shell/ui/settings.slint:556
+msgid "Version "
+msgstr "وەشانی "
+
+#: shell/ui/appopts.slint:90 shell/ui/files.slint:751 shell/ui/screens.slint:2414
+msgid "Install"
+msgstr "دامەزراندن"
+
+#: shell/ui/appopts.slint:91 shell/ui/files.slint:751 shell/ui/store.slint:35
+msgid "Update"
+msgstr "نوێکردنەوە"
+
+#: shell/ui/appopts.slint:92
+msgid "Store page"
+msgstr "پەڕەی ئەپستۆر"
+
+#: shell/ui/appopts.slint:93 shell/ui/screens.slint:1703 shell/ui/settings.slint:966
+msgid "Remove"
+msgstr "لابردن"
+
+#: shell/ui/appopts.slint:95
+msgid "Options"
+msgstr "هەڵبژاردەکان"
+
+#: shell/ui/appopts.slint:98 shell/src/ctl_settings.rs:400
+msgid "Credits"
+msgstr "سوپاس و پێزانین"
+
+#: shell/ui/appopts.slint:103
+msgid "Made with the help of {} on GitHub. Thank you!"
+msgstr "بە یارمەتیی {} کەس لە GitHub دروست کراوە. سوپاس!"
+
+#: shell/ui/apps.slint:60 shell/ui/apps.slint:82 shell/ui/settings.slint:523
+msgid "Accounts"
+msgstr "هەژمارەکان"
+
+#: shell/ui/apps.slint:63
+msgid "Sign in to a calendar account to see and change its events here."
+msgstr "بچۆ ژوورەوەی هەژماری ڕۆژژمێرێک بۆ ئەوەی بۆنەکانی لێرە ببینیت و بیانگۆڕیت."
+
+#: shell/ui/apps.slint:75 shell/src/ctl_settings.rs:918
+msgid "Read only"
+msgstr "تەنها بۆ خوێندنەوە"
+
+#: shell/ui/apps.slint:132 apps/novagram/src/tg.rs:326 shell/src/controller.rs:2403
+msgid "Today"
+msgstr "ئەمڕۆ"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Monday"
+msgid "M"
+msgstr "د"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Tuesday"
+msgid "T"
+msgstr "س"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Wednesday"
+msgid "W"
+msgstr "چ"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Thursday"
+msgid "T"
+msgstr "پ"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Friday"
+msgid "F"
+msgstr "ه‍"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Saturday"
+msgid "S"
+msgstr "ش"
+
+#: shell/ui/apps.slint:139 shell/ui/clock.slint:52 shell/ui/setup.slint:172
+msgctxt "Sunday"
+msgid "S"
+msgstr "ی"
+
+#: shell/ui/apps.slint:186
+msgid " event"
+msgstr " بۆنە"
+
+#: shell/ui/apps.slint:186
+msgid " events"
+msgstr " بۆنە"
+
+#: shell/ui/apps.slint:196
+msgid "Nothing planned. Tap + to add an event"
+msgstr "هیچ پلانێک نییە. بۆ زیادکردنی بۆنە دەست لە + بدە"
+
+#: shell/ui/apps.slint:200
+msgid "Coming up"
+msgstr "بەم زووانە"
+
+#: shell/ui/apps.slint:230
+msgid "New event"
+msgstr "بۆنەی نوێ"
+
+#: shell/ui/apps.slint:230
+msgid "Edit event"
+msgstr "دەستکاریکردنی بۆنە"
+
+#: shell/ui/apps.slint:236 shell/ui/apps.slint:675 shell/ui/apps.slint:699
+msgid "Title"
+msgstr "ناونیشان"
+
+#: shell/ui/apps.slint:241 shell/ui/setup.slint:206
+msgid "Time"
+msgstr "کات"
+
+#: shell/ui/apps.slint:253 shell/ui/apps.slint:296 shell/ui/screens.slint:755
+msgid "Calendar"
+msgstr "ڕۆژژمێر"
+
+#: shell/ui/apps.slint:269
+msgid "Reminder"
+msgstr "بیرخستنەوە"
+
+#: shell/ui/apps.slint:273 shell/src/calendar.rs
+msgid "None"
+msgstr "هیچ"
+
+#: shell/ui/apps.slint:273
+msgid "30 min"
+msgstr "٣٠ خولەک"
+
+#: shell/ui/apps.slint:273
+msgid "1 hour"
+msgstr "١ کاتژمێر"
+
+#: shell/ui/apps.slint:273
+msgid "2 hours"
+msgstr "٢ کاتژمێر"
+
+#: shell/ui/apps.slint:278 shell/ui/apps.slint:450 shell/ui/clock.slint:167
+msgid "Cancel"
+msgstr "هەڵوەشاندنەوە"
+
+#: shell/ui/apps.slint:280 shell/ui/phone.slint:497 shell/ui/remote.slint:116
+msgid "Save"
+msgstr "پاشەکەوتکردن"
+
+#: shell/ui/apps.slint:351
+msgid "From {}"
+msgstr "لە {}"
+
+#: shell/ui/apps.slint:356
+msgid "Change repeating events on the server"
+msgstr "بۆنە دووبارەبووەکان لەسەر سێرڤەر بگۆڕە"
+
+#: shell/ui/apps.slint:361 shell/ui/audio.slint:228
+msgid "Close"
+msgstr "داخستن"
+
+#: shell/ui/apps.slint:371
+msgid "Other calendars"
+msgstr "ڕۆژژمێرەکانی تر"
+
+#: shell/ui/apps.slint:383
+msgid "Add a calendar by its link. Its events come again by themselves and stay read only."
+msgstr "ڕۆژژمێرێک بە بەستەرەکەی زیاد بکە. بۆنەکانی خۆیان نوێ دەبنەوە و تەنها بۆ خوێندنەوەن."
+
+#: shell/ui/apps.slint:386
+msgid "Link (https:// or webcal://)"
+msgstr "بەستەر (‎https://‎ یان ‎webcal://‎)"
+
+#: shell/ui/apps.slint:387
+msgid "Name (optional)"
+msgstr "ناو (ئارەزوومەندانە)"
+
+#: shell/ui/apps.slint:389
+msgid "Google Calendar: the calendar's settings, Secret address in iCal format"
+msgstr "ڕۆژژمێری گووگڵ: ڕێکخستنەکانی ڕۆژژمێرەکە، ناونیشانی نهێنی بە شێوازی iCal"
+
+#: shell/ui/apps.slint:395 shell/src/ctl_cal.rs:434
+msgid "Import an .ics file"
+msgstr "هێنانی پەڕگەیەکی ‎.ics"
+
+#: shell/ui/apps.slint:399 shell/ui/apps.slint:451 shell/ui/screens.slint:1603
+msgid "Add"
+msgstr "زیادکردن"
+
+#: shell/ui/apps.slint:407
+msgid "Your calendars"
+msgstr "ڕۆژژمێرەکانت"
+
+#: shell/ui/apps.slint:436
+msgid "Add 1 event to your calendar?"
+msgstr "١ بۆنە بۆ ڕۆژژمێرەکەت زیاد بکرێت؟"
+
+#: shell/ui/apps.slint:436
+msgid "Add {} events to your calendar?"
+msgstr "‏{} بۆنە بۆ ڕۆژژمێرەکەت زیاد بکرێن؟"
+
+#: shell/ui/apps.slint:564 shell/ui/screens.slint:756 shell/ui/screens.slint:1571
+msgid "Notes"
+msgstr "تێبینییەکان"
+
+#: shell/ui/apps.slint:572 shell/ui/mail.slint:327 apps/code/ui/app.slint:544
+msgid "All"
+msgstr "هەموو"
+
+#: shell/ui/apps.slint:573
+msgid "Pinned"
+msgstr "هەڵواسراو"
+
+#: shell/ui/apps.slint:606 shell/ui/phone.slint:247 shell/ui/store.slint:323
+msgid " more"
+msgstr " زیاتر"
+
+#: shell/ui/apps.slint:607
+msgid "Empty list"
+msgstr "لیستی بەتاڵ"
+
+#: shell/ui/apps.slint:615
+msgid "No notes yet"
+msgstr "هێشتا هیچ تێبینییەک نییە"
+
+#: shell/ui/apps.slint:615
+msgid "Tap New to write a note or a checklist"
+msgstr "بۆ نووسینی تێبینی یان لیستی کارەکان دەست لە «نوێ» بدە"
+
+#: shell/ui/apps.slint:623
+msgid "Checklist"
+msgstr "لیستی کارەکان"
+
+#: shell/ui/apps.slint:623
+msgid "Text"
+msgstr "دەق"
+
+#: shell/ui/apps.slint:650
+msgid "New"
+msgstr "نوێ"
+
+#: shell/ui/apps.slint:686
+msgid "Note"
+msgstr "تێبینی"
+
+#: shell/ui/apps.slint:721
+msgid "Add item"
+msgstr "زیادکردنی بڕگە"
+
+#: shell/ui/apps.slint:740
+msgid "1 ticked item"
+msgstr "١ بڕگەی نیشانکراو"
+
+#: shell/ui/apps.slint:740
+msgid " ticked items"
+msgstr " بڕگەی نیشانکراو"
+
+#: shell/ui/apps.slint:844
+msgid "Starting camera…"
+msgstr "کامێرا دەکرێتەوە…"
+
+#: shell/ui/audio.slint:32 shell/ui/phone.slint:406
+msgid "Favorite"
+msgstr "دڵخواز"
+
+#: shell/ui/audio.slint:53 apps/novagram/ui/app.slint:1315 apps/novagram/ui/app.slint:1393
+msgid "Connecting…"
+msgstr "پەیوەست دەبێت…"
+
+#: shell/ui/audio.slint:81 shell/ui/audio.slint:134 shell/ui/screens.slint:177
+msgid "Music"
+msgstr "مۆسیقا"
+
+#: shell/ui/audio.slint:111
+msgid "LIVE"
+msgstr "ڕاستەوخۆ"
+
+#: shell/ui/audio.slint:136
+msgid "Looking for your songs…"
+msgstr "بەدوای گۆرانییەکانتدا دەگەڕێت…"
+
+#: shell/ui/audio.slint:142
+msgid "Shuffle"
+msgstr "تێکەڵ"
+
+#: shell/ui/audio.slint:168
+msgid "Your music lives here"
+msgstr "مۆسیقاکەت لێرەیە"
+
+#: shell/ui/audio.slint:169
+msgid "Put songs in the Music folder: from a computer over the cable, or download them."
+msgstr "گۆرانی بخەرە بوخچەی مۆسیقا: لە کۆمپیوتەرەوە بە کێبڵ، یان دایانبگرە."
+
+#: shell/ui/audio.slint:176
+msgid "Look again"
+msgstr "دووبارە بگەڕێ"
+
+#: shell/ui/audio.slint:210 shell/ui/audio.slint:214
+msgid "Radio"
+msgstr "ڕادیۆ"
+
+#: shell/ui/audio.slint:210 shell/src/controller.rs:162
+msgid "Radio & Podcasts"
+msgstr "ڕادیۆ و پۆدکاست"
+
+#: shell/ui/audio.slint:215 shell/ui/audio.slint:218
+msgid "Podcasts"
+msgstr "پۆدکاستەکان"
+
+#: shell/ui/audio.slint:217
+msgid "Radio stations"
+msgstr "وێستگەکانی ڕادیۆ"
+
+#: shell/ui/audio.slint:221
+msgid "Search stations"
+msgstr "گەڕان بۆ وێستگە"
+
+#: shell/ui/audio.slint:221
+msgid "Search podcasts"
+msgstr "گەڕان بۆ پۆدکاست"
+
+#: shell/ui/browser.slint:25 shell/ui/browser.slint:121
+msgid "Search or type a URL"
+msgstr "بگەڕێ یان ناونیشانی ماڵپەڕ بنووسە"
+
+#: shell/ui/browser.slint:114
+msgid "Browse the web"
+msgstr "گەڕان لە وێبدا"
+
+#: shell/ui/browser.slint:125 shell/src/ctl_settings.rs:887
+msgid "Shortcuts"
+msgstr "قەدبڕەکان"
+
+#: shell/ui/browser.slint:162
+msgid " tab"
+msgstr " تاب"
+
+#: shell/ui/browser.slint:162 shell/ui/webchrome.slint:183
+msgid " tabs"
+msgstr " تاب"
+
+#: shell/ui/browser.slint:176 shell/ui/webchrome.slint:75 shell/ui/webchrome.slint:216
+msgid "New tab"
+msgstr "تابی نوێ"
+
+#: shell/ui/clock.slint:30 shell/ui/clock.slint:498 shell/ui/clock.slint:522
+msgid "Alarm"
+msgstr "زەنگ"
+
+#: shell/ui/clock.slint:83
+msgid "Select time"
+msgstr "کات هەڵبژێرە"
+
+#: shell/ui/clock.slint:168 apps/novagram/ui/app.slint:1239 apps/code/ui/app.slint:586
+msgid "OK"
+msgstr "باشە"
+
+#: shell/ui/clock.slint:181
+msgid "No alarms"
+msgstr "هیچ زەنگێک نییە"
+
+#: shell/ui/clock.slint:298 shell/ui/clock.slint:455
+msgid "Add a city"
+msgstr "زیادکردنی شار"
+
+#: shell/ui/clock.slint:332
+msgctxt "hours"
+msgid "h"
+msgstr "ک"
+
+#: shell/ui/clock.slint:332
+msgctxt "minutes"
+msgid "m"
+msgstr "خ"
+
+#: shell/ui/clock.slint:332
+msgctxt "seconds"
+msgid "s"
+msgstr "چ"
+
+#: shell/ui/clock.slint:455 shell/ui/setup.slint:113 shell/src/ctl_settings.rs:1038
+msgid "Time zone"
+msgstr "ناوچەی کاتی"
+
+#: shell/ui/clock.slint:460
+msgid "Search a city or a zone"
+msgstr "گەڕان بۆ شار یان ناوچە"
+
+#: shell/ui/clock.slint:460
+msgid "Search cities"
+msgstr "گەڕان بۆ شارەکان"
+
+#: shell/ui/clock.slint:482
+msgid "No city with that name"
+msgstr "هیچ شارێک بەو ناوە نییە"
+
+#: shell/ui/clock.slint:498 shell/ui/clock.slint:523 shell/ui/detox.slint:210
+msgid "Clock"
+msgstr "کاتژمێر"
+
+#: shell/ui/clock.slint:498 shell/ui/clock.slint:524 shell/ui/screens.slint:2363
+msgid "Timer"
+msgstr "کاتپێو"
+
+#: shell/ui/clock.slint:498 shell/ui/clock.slint:525
+msgid "Stopwatch"
+msgstr "وەستێنەر"
+
+#: shell/ui/clock.slint:559
+msgid "Stop"
+msgstr "وەستاندن"
+
+#: shell/ui/clock.slint:564
+msgid "Snooze"
+msgstr "دواخستن"
+
+#: shell/ui/data.slint:632 shell/src/ctl_comm.rs:1109
+msgid "Home"
+msgstr "ماڵ"
+
+#: shell/ui/data.slint:633 shell/src/ctl_comm.rs:1110
+msgid "Work"
+msgstr "کار"
+
+#: shell/ui/data.slint:634 shell/src/ctl_comm.rs:1111
+msgid "Other"
+msgstr "هی تر"
+
+#: shell/ui/data.slint:635 shell/src/ctl_comm.rs:1112
+msgid "Mobile"
+msgstr "مۆبایل"
+
+#: shell/ui/data.slint:1045 shell/ui/files.slint:142 apps/code/ui/app.slint:282
+msgid "Files"
+msgstr "پەڕگەکان"
+
+#: shell/ui/data.slint:1212 shell/ui/settings.slint:475 shell/ui/webchrome.slint:277
+msgid "Settings"
+msgstr "ڕێکخستنەکان"
+
+#: shell/ui/detox.slint:194 shell/ui/detox.slint:389 shell/src/controller.rs:343
+msgid "Detox"
+msgstr "دیتۆکس"
+
+#: shell/ui/detox.slint:198
+msgid "A quiet tablet. One big clock, the apps you choose, calls and messages. Nothing else."
+msgstr "تابلێتێکی بێدەنگ. یەک کاتژمێری گەورە، ئەو ئەپانەی خۆت هەڵیاندەبژێریت، پەیوەندی و نامە. هیچی تر."
+
+#: shell/ui/detox.slint:198
+msgid "A quiet phone. One big clock, the apps you choose, calls and messages. Nothing else."
+msgstr "مۆبایلێکی بێدەنگ. یەک کاتژمێری گەورە، ئەو ئەپانەی خۆت هەڵیاندەبژێریت، پەیوەندی و نامە. هیچی تر."
+
+#: shell/ui/detox.slint:232 shell/ui/settings.slint:512 shell/src/ctl_settings.rs:827
+msgid "Apps"
+msgstr "ئەپەکان"
+
+#: shell/ui/detox.slint:233 shell/ui/detox.slint:323
+msgid " of 3"
+msgstr " لە ٣"
+
+#: shell/ui/detox.slint:236
+msgid "Phone and Messages are always there. Add up to three more apps."
+msgstr "تەلەفۆن و نامەکان هەمیشە لەوێن. تا سێ ئەپی تر زیاد بکە."
+
+#: shell/ui/detox.slint:265
+msgid "Choose apps"
+msgstr "هەڵبژاردنی ئەپ"
+
+#: shell/ui/detox.slint:278
+msgid "Night clock"
+msgstr "کاتژمێری شەو"
+
+#: shell/ui/detox.slint:279
+msgid "Dim and moving on black, after a minute untouched"
+msgstr "کز و جووڵاو لەسەر ڕەش، دوای خولەکێک بەبێ دەستلێدان"
+
+#: shell/ui/detox.slint:292
+msgid "Bedside clock"
+msgstr "کاتژمێری تەنیشت جێگا"
+
+#: shell/ui/detox.slint:293
+msgid "The night clock sideways, for the tablet lying on its charger"
+msgstr "کاتژمێری شەو بە لاکەوتوویی، بۆ کاتێک تابلێتەکە لەسەر بارگاویکەرەکەیەتی"
+
+#: shell/ui/detox.slint:293
+msgid "The night clock sideways, for the phone lying on its charger"
+msgstr "کاتژمێری شەو بە لاکەوتوویی، بۆ کاتێک مۆبایلەکە لەسەر بارگاویکەرەکەیەتی"
+
+#: shell/ui/detox.slint:306
+msgid "Start Detox"
+msgstr "دەستپێکردنی دیتۆکس"
+
+#: shell/ui/detox.slint:322
+msgid "Apps in Detox"
+msgstr "ئەپەکانی دیتۆکس"
+
+#: shell/ui/detox.slint:352 shell/ui/files.slint:745 shell/ui/screens.slint:1053
+msgid "Done"
+msgstr "تەواو"
+
+#: shell/ui/detox.slint:439
+msgid "Keep holding to leave"
+msgstr "بۆ چوونەدەرەوە دەستت لەسەری ڕابگرە"
+
+#: shell/ui/detox.slint:439
+msgid "Tap for the night clock, hold to leave"
+msgstr "دەستی لێ بدە بۆ کاتژمێری شەو، دەستت ڕابگرە بۆ چوونەدەرەوە"
+
+#: shell/ui/files.slint:87 shell/ui/phone.slint:519 shell/ui/settings.slint:1365
+msgid "Name"
+msgstr "ناو"
+
+#: shell/ui/files.slint:151 shell/src/ctl_files.rs:220
+msgid "Internal storage"
+msgstr "بیرگەی ناوەکی"
+
+#: shell/ui/files.slint:159
+msgid "Categories"
+msgstr "پۆلەکان"
+
+#: shell/ui/files.slint:176
+msgid "Indexing files…"
+msgstr "پەڕگەکان پۆلێن دەکرێن…"
+
+#: shell/ui/files.slint:187
+msgid "Pick a category"
+msgstr "پۆلێک هەڵبژێرە"
+
+#: shell/ui/files.slint:188
+msgid "Or open Internal storage to browse the folders"
+msgstr "یان بیرگەی ناوەکی بکەرەوە بۆ بینینی بوخچەکان"
+
+#: shell/ui/files.slint:219 shell/ui/messages.slint:115 shell/ui/messages.slint:227
+msgid " selected"
+msgstr " هەڵبژێردراو"
+
+#: shell/ui/files.slint:224 shell/ui/keyboard.slint:214 shell/ui/messages.slint:120
+msgid "Select all"
+msgstr "هەڵبژاردنی هەموو"
+
+#: shell/ui/files.slint:315
+msgid "Empty folder. Paste here, or open another one"
+msgstr "بوخچەکە بەتاڵە. لێرە بیلکێنە، یان یەکێکی تر بکەرەوە"
+
+#: shell/ui/files.slint:315 shell/ui/mail.slint:249
+msgid "Nothing here"
+msgstr "هیچ لێرە نییە"
+
+#: shell/ui/files.slint:349 shell/ui/keyboard.slint:215 shell/ui/messages.slint:450
+msgid "Copy"
+msgstr "لەبەرگرتنەوە"
+
+#: shell/ui/files.slint:350
+msgid "Move"
+msgstr "گواستنەوە"
+
+#: shell/ui/files.slint:351 shell/ui/files.slint:445 apps/code/ui/app.slint:557
+msgid "Rename"
+msgstr "گۆڕینی ناو"
+
+#: shell/ui/files.slint:352 shell/ui/share.slint:20 shell/ui/webchrome.slint:273
+msgid "Share"
+msgstr "هاوبەشکردن"
+
+#: shell/ui/files.slint:353 shell/ui/files.slint:435 shell/ui/messages.slint:177
+msgid "Delete"
+msgstr "سڕینەوە"
+
+#: shell/ui/files.slint:387
+msgid "Move "
+msgstr "گواستنەوەی "
+
+#: shell/ui/files.slint:387
+msgid "Copy "
+msgstr "لەبەرگرتنەوەی "
+
+#: shell/ui/files.slint:387
+msgid " item"
+msgstr " بڕگە"
+
+#: shell/ui/files.slint:387
+msgid " items"
+msgstr " بڕگە"
+
+#: shell/ui/files.slint:392
+msgid "Pick a folder"
+msgstr "بوخچەیەک هەڵبژێرە"
+
+#: shell/ui/files.slint:392
+msgid "Open a folder first"
+msgstr "سەرەتا بوخچەیەک بکەرەوە"
+
+#: shell/ui/files.slint:406
+msgid "Paste here"
+msgstr "لێرە بیلکێنە"
+
+#: shell/ui/files.slint:424 shell/ui/files.slint:424 shell/ui/messages.slint:511
+msgid "Delete "
+msgstr "سڕینەوەی "
+
+#: shell/ui/files.slint:424 shell/ui/messages.slint:482 shell/ui/messages.slint:512
+msgid "?"
+msgstr "؟"
+
+#: shell/ui/files.slint:424
+msgid " items?"
+msgstr " بڕگە؟"
+
+#: shell/ui/files.slint:430 shell/ui/messages.slint:517
+msgid "This can't be undone"
+msgstr "ئەمە ناگەڕێتەوە"
+
+#: shell/ui/files.slint:440 apps/code/ui/app.slint:448 apps/code/ui/app.slint:582
+msgid "New folder"
+msgstr "بوخچەی نوێ"
+
+#: shell/ui/files.slint:576 shell/ui/mail.slint:304
+msgid "Add to contacts"
+msgstr "زیادکردن بۆ پەیوەندییەکان"
+
+#: shell/ui/files.slint:581
+msgid "No preview for this file type"
+msgstr "ئەم جۆرە پەڕگەیە پێشبینینی نییە"
+
+#: shell/ui/files.slint:748 shell/ui/settings.slint:1028 shell/ui/store.slint:35
+msgid "Open"
+msgstr "کردنەوە"
+
+#: shell/ui/files.slint:751 shell/src/ctl_files.rs:960 shell/src/ctl_store.rs:716
+msgid "Updating…"
+msgstr "نوێ دەکرێتەوە…"
+
+#: shell/ui/files.slint:751 shell/ui/settings.slint:526 shell/ui/settings.slint:950
+msgid "Installing…"
+msgstr "دادەمەزرێت…"
+
+#: shell/ui/files.slint:751
+msgid "Try again"
+msgstr "دووبارە هەوڵ بدەرەوە"
+
+#: shell/ui/games.slint:121
+msgid "New game"
+msgstr "یاریی نوێ"
+
+#: shell/ui/games.slint:127
+msgid "2048! Keep going"
+msgstr "2048! بەردەوام بە"
+
+#: shell/ui/games.slint:129
+msgid "No moves left"
+msgstr "هیچ جووڵەیەک نەماوە"
+
+#: shell/ui/games.slint:129
+msgid "Score "
+msgstr "خاڵ "
+
+#: shell/ui/games.slint:129
+msgid ", your best!"
+msgstr "، باشترینت!"
+
+#: shell/ui/games.slint:192
+msgid "Perfect x"
+msgstr "تەواو x"
+
+#: shell/ui/games.slint:196 shell/src/controller.rs:159
+msgid "Tower"
+msgstr "بورج"
+
+#: shell/ui/games.slint:197
+msgid "Best "
+msgstr "باشترین "
+
+#: shell/ui/games.slint:199
+msgid "Tap to drop the block"
+msgstr "بۆ بەردانەوەی بلۆکەکە دەستی لێ بدە"
+
+#: shell/ui/games.slint:202
+msgid "New best!"
+msgstr "باشترینی نوێ!"
+
+#: shell/ui/games.slint:202
+msgid "The tower fell"
+msgstr "بورجەکە ڕووخا"
+
+#: shell/ui/games.slint:203
+msgid "Height "
+msgstr "بەرزی "
+
+#: shell/ui/games.slint:203
+msgid "  ·  Best "
+msgstr "  ·  باشترین "
+
+#: shell/ui/games.slint:204
+msgid "Play again"
+msgstr "دووبارە یاری بکەرەوە"
+
+#: shell/ui/keyboard.slint:216
+msgid "Cut"
+msgstr "بڕین"
+
+#: shell/ui/keyboard.slint:217
+msgid "Paste"
+msgstr "لکاندن"
+
+#: shell/ui/keyboard.slint:219
+msgid "Clipboard"
+msgstr "تەختەی لەبەرگرتنەوە"
+
+#: shell/ui/keyboard.slint:262
+msgid "ABC"
+msgstr "ABC"
+
+#: shell/ui/keyboard.slint:264
+msgid "space"
+msgstr "بۆشایی"
+
+#: shell/ui/mail.slint:35 shell/ui/mail.slint:280
+msgid "(no subject)"
+msgstr "(بێ بابەت)"
+
+#: shell/ui/mail.slint:76 shell/src/controller.rs:163
+msgid "Mail"
+msgstr "ئیمەیڵ"
+
+#: shell/ui/mail.slint:78
+msgid "Gmail, iCloud, Libero, Yahoo, Aruba and any mailbox with IMAP."
+msgstr "‏Gmail، iCloud، Libero، Yahoo، Aruba و هەر سندوقێکی ئیمەیڵ بە IMAP."
+
+#: shell/ui/mail.slint:83
+msgid "Email address"
+msgstr "ناونیشانی ئیمەیڵ"
+
+#: shell/ui/mail.slint:87 shell/ui/settings.slint:387 shell/ui/settings.slint:623
+msgid "Password"
+msgstr "وشەی نهێنی"
+
+#: shell/ui/mail.slint:99
+msgid "Your name (shown to who you write to)"
+msgstr "ناوەکەت (بۆ ئەو کەسانە دەردەکەوێت کە بۆیان دەنووسیت)"
+
+#: shell/ui/mail.slint:105
+msgid "Hide server settings"
+msgstr "شاردنەوەی ڕێکخستنەکانی سێرڤەر"
+
+#: shell/ui/mail.slint:105
+msgid "Server settings"
+msgstr "ڕێکخستنەکانی سێرڤەر"
+
+#: shell/ui/mail.slint:111
+msgid "Incoming (IMAP) server:993"
+msgstr "هاتوو (IMAP) سێرڤەر:993"
+
+#: shell/ui/mail.slint:115
+msgid "Outgoing (SMTP) server:465"
+msgstr "ڕۆیشتوو (SMTP) سێرڤەر:465"
+
+#: shell/ui/mail.slint:125
+msgid "Sign in"
+msgstr "چوونەژوورەوە"
+
+#: shell/ui/mail.slint:131
+msgid "The password stays on this tablet. Mail talks only to your mail server, and only while the app is open."
+msgstr "وشەی نهێنی لەسەر ئەم تابلێتە دەمێنێتەوە. ئیمەیڵ تەنها لەگەڵ سێرڤەری ئیمەیڵەکەت قسە دەکات، ئەویش تەنها کاتێک ئەپەکە کراوەیە."
+
+#: shell/ui/mail.slint:131
+msgid "The password stays on this phone. Mail talks only to your mail server, and only while the app is open."
+msgstr "وشەی نهێنی لەسەر ئەم مۆبایلە دەمێنێتەوە. ئیمەیڵ تەنها لەگەڵ سێرڤەری ئیمەیڵەکەت قسە دەکات، ئەویش تەنها کاتێک ئەپەکە کراوەیە."
+
+#: shell/ui/mail.slint:160
+msgid "New mail"
+msgstr "ئیمەیڵی نوێ"
+
+#: shell/ui/mail.slint:164 shell/ui/picker.slint:89
+msgid "Send"
+msgstr "ناردن"
+
+#: shell/ui/mail.slint:168
+msgid "To"
+msgstr "بۆ"
+
+#: shell/ui/mail.slint:172 shell/ui/mail.slint:176
+msgid "Cc"
+msgstr "Cc"
+
+#: shell/ui/mail.slint:177
+msgid "Bcc (hidden copy)"
+msgstr "‏Bcc (کۆپیی شاراوە)"
+
+#: shell/ui/mail.slint:178
+msgid "Subject"
+msgstr "بابەت"
+
+#: shell/ui/mail.slint:181
+msgid "Write here"
+msgstr "لێرە بنووسە"
+
+#: shell/ui/mail.slint:218
+msgid "Search in "
+msgstr "گەڕان لە "
+
+#: shell/ui/mail.slint:241
+msgid "Loading..."
+msgstr "بار دەبێت..."
+
+#: shell/ui/mail.slint:241
+msgid "Older mail"
+msgstr "ئیمەیڵە کۆنەکان"
+
+#: shell/ui/mail.slint:249
+msgid "Search this folder"
+msgstr "گەڕان لەم بوخچەیەدا"
+
+#: shell/ui/mail.slint:249
+msgid "No mail found"
+msgstr "هیچ ئیمەیڵێک نەدۆزرایەوە"
+
+#: shell/ui/mail.slint:250
+msgid "Write a name, an address or some words, then Enter"
+msgstr "ناوێک، ناونیشانێک یان چەند وشەیەک بنووسە، پاشان Enter"
+
+#: shell/ui/mail.slint:250
+msgid "Nothing with “"
+msgstr "هیچ بە «"
+
+#: shell/ui/mail.slint:250
+msgid "” in "
+msgstr "» نییە لە "
+
+#: shell/ui/mail.slint:250
+msgid "New mail shows up here"
+msgstr "ئیمەیڵە نوێیەکان لێرە دەردەکەون"
+
+#: shell/ui/mail.slint:254
+msgid "Write"
+msgstr "نووسین"
+
+#: shell/ui/mail.slint:288
+msgid "  to "
+msgstr "  بۆ "
+
+#: shell/ui/mail.slint:317
+msgid "Show as web page"
+msgstr "وەک پەڕەی وێب پیشانی بدە"
+
+#: shell/ui/mail.slint:326 shell/ui/screens.slint:139 apps/novagram/src/ui.rs:207
+msgid "Reply"
+msgstr "وەڵامدانەوە"
+
+#: shell/ui/mail.slint:328
+msgid "Forward"
+msgstr "ناردنەوە"
+
+#: shell/ui/mail.slint:343
+msgid "      Move to"
+msgstr "      گواستنەوە بۆ"
+
+#: shell/ui/mail.slint:367
+msgid "Sign out of "
+msgstr "چوونەدەرەوە لە "
+
+#: shell/ui/main.slint:47
+msgid "Log"
+msgstr "تۆمار"
+
+#: shell/ui/main.slint:48
+msgid "What the tablet is doing, updated every few seconds"
+msgstr "ئەوەی تابلێتەکە دەیکات، هەر چەند چرکەیەک نوێ دەبێتەوە"
+
+#: shell/ui/main.slint:48
+msgid "What the phone is doing, updated every few seconds"
+msgstr "ئەوەی مۆبایلەکە دەیکات، هەر چەند چرکەیەک نوێ دەبێتەوە"
+
+#: shell/ui/main.slint:126 shell/ui/settings.slint:552 shell/ui/splash.slint:74
+msgid "Cheip OS"
+msgstr "Cheip OS"
+
+#: shell/ui/main.slint:847
+msgid "Write an answer"
+msgstr "وەڵامێک بنووسە"
+
+#: shell/ui/main.slint:1057
+msgid "Power off"
+msgstr "کوژاندنەوە"
+
+#: shell/ui/main.slint:1058 shell/ui/screens.slint:2414
+msgid "Restart"
+msgstr "دەستپێکردنەوە"
+
+#: shell/ui/main.slint:1059
+msgid "Lock"
+msgstr "قوفڵکردن"
+
+#: shell/ui/main.slint:1060
+msgid "Screenshot"
+msgstr "وێنەی شاشە"
+
+#: shell/ui/main.slint:1087
+msgid "Restarting"
+msgstr "دەست پێ دەکاتەوە"
+
+#: shell/ui/main.slint:1087
+msgid "Powering off"
+msgstr "دەکوژێتەوە"
+
+#: shell/ui/main.slint:1106 shell/ui/screens.slint:2404 shell/ui/settings.slint:528
+msgid "Cheip OS "
+msgstr "‏Cheip OS "
+
+#: shell/ui/main.slint:1106
+msgid " is ready"
+msgstr " ئامادەیە"
+
+#: shell/ui/main.slint:1111
+msgid "Restart the tablet to finish the update. Your apps and data stay as they are."
+msgstr "تابلێتەکە دەستپێبکەرەوە بۆ تەواوکردنی نوێکردنەوەکە. ئەپ و داتاکانت وەک خۆیان دەمێننەوە."
+
+#: shell/ui/main.slint:1111
+msgid "Restart the phone to finish the update. Your apps and data stay as they are."
+msgstr "مۆبایلەکە دەستپێبکەرەوە بۆ تەواوکردنی نوێکردنەوەکە. ئەپ و داتاکانت وەک خۆیان دەمێننەوە."
+
+#: shell/ui/main.slint:1116
+msgid "Later"
+msgstr "دواتر"
+
+#: shell/ui/main.slint:1117 shell/ui/settings.slint:993
+msgid "Restart now"
+msgstr "ئێستا دەستپێبکەرەوە"
+
+#: shell/ui/main.slint:1139 shell/ui/screens.slint:1011
+msgid "Charging · "
+msgstr "بارگاوی دەبێت · "
+
+#: shell/ui/main.slint:1139 shell/ui/screens.slint:752 shell/ui/screens.slint:1011
+msgid "Charging"
+msgstr "بارگاوی دەبێت"
+
+#: shell/ui/messages.slint:88
+msgid "Pick a conversation"
+msgstr "گفتوگۆیەک هەڵبژێرە"
+
+#: shell/ui/messages.slint:101 shell/src/controller.rs:147
+msgid "Messages"
+msgstr "نامەکان"
+
+#: shell/ui/messages.slint:131
+msgid "Search conversations"
+msgstr "گەڕان لە گفتوگۆکاندا"
+
+#: shell/ui/messages.slint:159 shell/ui/messages.slint:205
+msgid "Start chat"
+msgstr "دەستپێکردنی گفتوگۆ"
+
+#: shell/ui/messages.slint:164
+msgid "No conversations yet"
+msgstr "هێشتا هیچ گفتوگۆیەک نییە"
+
+#: shell/ui/messages.slint:164
+msgid "Tap Start chat to write a message"
+msgstr "بۆ نووسینی نامە دەست لە «دەستپێکردنی گفتوگۆ» بدە"
+
+#: shell/ui/messages.slint:175
+msgid "Read"
+msgstr "خوێندراوە"
+
+#: shell/ui/messages.slint:176
+msgid "Unread"
+msgstr "نەخوێندراوە"
+
+#: shell/ui/messages.slint:198
+msgid "Search your messages"
+msgstr "گەڕان لە نامەکانتدا"
+
+#: shell/ui/messages.slint:198
+msgid "No results"
+msgstr "هیچ ئەنجامێک نییە"
+
+#: shell/ui/messages.slint:198
+msgid "Names, numbers and words in texts"
+msgstr "ناو و ژمارە و وشەکانی ناو نامەکان"
+
+#: shell/ui/messages.slint:198
+msgid "Nothing matches "
+msgstr "هیچ ناگونجێت لەگەڵ "
+
+#: shell/ui/messages.slint:244 apps/novagram/src/tg.rs:1888 shell/src/ctl_comm.rs:103
+msgid "Blocked"
+msgstr "بلۆککراو"
+
+#: shell/ui/messages.slint:260
+msgid "To: name or number"
+msgstr "بۆ: ناو یان ژمارە"
+
+#: shell/ui/messages.slint:343
+msgid "No messages yet. Say hello"
+msgstr "هێشتا هیچ نامەیەک نییە. سڵاوێک بکە"
+
+#: shell/ui/messages.slint:360
+msgid "Send to "
+msgstr "ناردن بۆ "
+
+#: shell/ui/messages.slint:383 shell/ui/phone.slint:353
+msgid "No contacts yet"
+msgstr "هێشتا هیچ ناوێک نییە"
+
+#: shell/ui/messages.slint:383
+msgid "Type a number in To"
+msgstr "ژمارەیەک لە «بۆ» بنووسە"
+
+#: shell/ui/messages.slint:410 shell/ui/phone.slint:404 shell/ui/phone.slint:432
+msgid "Message"
+msgstr "نامە"
+
+#: shell/ui/messages.slint:482 shell/ui/messages.slint:512
+msgid "Delete the conversation with "
+msgstr "سڕینەوەی گفتوگۆ لەگەڵ "
+
+#: shell/ui/messages.slint:487
+msgid "All its messages go. This can't be undone"
+msgstr "هەموو نامەکانی دەسڕێنەوە. ئەمە ناگەڕێتەوە"
+
+#: shell/ui/messages.slint:511 apps/novagram/ui/app.slint:1014
+msgid "Delete this message?"
+msgstr "ئەم نامەیە بسڕدرێتەوە؟"
+
+#: shell/ui/messages.slint:511 apps/novagram/ui/app.slint:1014
+msgid " messages?"
+msgstr " نامە؟"
+
+#: shell/ui/messages.slint:512
+msgid " conversations?"
+msgstr " گفتوگۆ؟"
+
+#: shell/ui/messages.slint:517
+msgid "All their messages go. This can't be undone"
+msgstr "هەموو نامەکانیان دەسڕێنەوە. ئەمە ناگەڕێتەوە"
+
+#: shell/ui/phone.slint:165 shell/src/controller.rs:146
+msgid "Phone"
+msgstr "تەلەفۆن"
+
+#: shell/ui/phone.slint:165 shell/ui/phone.slint:371
+msgid "Recents"
+msgstr "دواییەکان"
+
+#: shell/ui/phone.slint:165 shell/ui/phone.slint:372 shell/ui/phone.slint:476
+msgid "Contacts"
+msgstr "پەیوەندییەکان"
+
+#: shell/ui/phone.slint:171 shell/src/ctl_settings.rs:1000
+msgid "More"
+msgstr "زیاتر"
+
+#: shell/ui/phone.slint:205
+msgid "Enter a number"
+msgstr "ژمارەیەک بنووسە"
+
+#: shell/ui/phone.slint:276 shell/ui/phone.slint:403 shell/ui/phone.slint:437
+msgid "Call"
+msgstr "پەیوەندی"
+
+#: shell/ui/phone.slint:316
+msgid "No calls yet"
+msgstr "هێشتا هیچ پەیوەندییەک نییە"
+
+#: shell/ui/phone.slint:316
+msgid "Calls you make and receive show up here"
+msgstr "ئەو پەیوەندییانەی دەیانکەیت و بۆت دێن لێرە دەردەکەون"
+
+#: shell/ui/phone.slint:353
+msgid "Tap Contact to add one"
+msgstr "بۆ زیادکردنی یەکێک دەست لە «ناو» بدە"
+
+#: shell/ui/phone.slint:357 apps/novagram/src/tg.rs:360
+msgid "Contact"
+msgstr "ناو"
+
+#: shell/ui/phone.slint:370 shell/ui/phone.slint:734
+msgid "Keypad"
+msgstr "تەختەی ژمارە"
+
+#: shell/ui/phone.slint:396
+msgid "Not in your contacts"
+msgstr "لە پەیوەندییەکانتدا نییە"
+
+#: shell/ui/phone.slint:409
+msgid "Edit"
+msgstr "دەستکاریکردن"
+
+#: shell/ui/phone.slint:410
+msgid "Add contact"
+msgstr "زیادکردنی ناو"
+
+#: shell/ui/phone.slint:412 apps/novagram/ui/app.slint:974
+msgid "Unblock"
+msgstr "لابردنی بلۆک"
+
+#: shell/ui/phone.slint:412 apps/novagram/ui/app.slint:974
+msgid "Block"
+msgstr "بلۆککردن"
+
+#: shell/ui/phone.slint:449
+msgid "Delete contact"
+msgstr "سڕینەوەی ناو"
+
+#: shell/ui/phone.slint:457 shell/ui/settings.slint:964
+msgid "Keep"
+msgstr "هێشتنەوە"
+
+#: shell/ui/phone.slint:480
+msgid "Import from file"
+msgstr "هێنان لە پەڕگەوە"
+
+#: shell/ui/phone.slint:481
+msgid "Export to file"
+msgstr "ناردن بۆ پەڕگە"
+
+#: shell/ui/phone.slint:493
+msgid "New contact"
+msgstr "ناوی نوێ"
+
+#: shell/ui/phone.slint:493
+msgid "Edit contact"
+msgstr "دەستکاریکردنی ناو"
+
+#: shell/ui/phone.slint:533
+msgid "Numbers starting with + or 00 keep their own country code"
+msgstr "ئەو ژمارانەی بە + یان 00 دەست پێ دەکەن کۆدی وڵاتی خۆیان دەهێڵنەوە"
+
+#: shell/ui/phone.slint:544
+msgid "Kind of number"
+msgstr "جۆری ژمارە"
+
+#: shell/ui/phone.slint:553
+msgid "Number"
+msgstr "ژمارە"
+
+#: shell/ui/phone.slint:560
+msgid "Remove number"
+msgstr "لابردنی ژمارە"
+
+#: shell/ui/phone.slint:567
+msgid "Add number"
+msgstr "زیادکردنی ژمارە"
+
+#: shell/ui/phone.slint:575
+msgid "Country code"
+msgstr "کۆدی وڵات"
+
+#: shell/ui/phone.slint:578
+msgid "Search country or code"
+msgstr "گەڕان بۆ وڵات یان کۆد"
+
+#: shell/ui/phone.slint:657
+msgid "Incoming call, silent"
+msgstr "پەیوەندیی هاتوو، بێدەنگ"
+
+#: shell/ui/phone.slint:657
+msgid "Incoming call"
+msgstr "پەیوەندیی هاتوو"
+
+#: shell/ui/phone.slint:658
+msgid "On hold"
+msgstr "ڕاگیراوە"
+
+#: shell/ui/phone.slint:673 shell/ui/phone.slint:679 apps/novagram/ui/app.slint:1336
+msgid "Decline"
+msgstr "ڕەتکردنەوە"
+
+#: shell/ui/phone.slint:692 shell/ui/phone.slint:698 apps/novagram/ui/app.slint:1337
+msgid "Answer"
+msgstr "وەڵامدانەوە"
+
+#: shell/ui/phone.slint:733
+msgid "Unmute"
+msgstr "کردنەوەی دەنگ"
+
+#: shell/ui/phone.slint:733 shell/ui/remote.slint:25 apps/novagram/ui/app.slint:1355
+msgid "Mute"
+msgstr "بێدەنگکردن"
+
+#: shell/ui/phone.slint:735 apps/novagram/ui/app.slint:1356
+msgid "Speaker"
+msgstr "بڵندگۆ"
+
+#: shell/ui/phone.slint:736
+msgid "Resume"
+msgstr "بەردەوامبوون"
+
+#: shell/ui/phone.slint:736
+msgid "Hold"
+msgstr "ڕاگرتن"
+
+#: shell/ui/phone.slint:746
+msgid "End call"
+msgstr "کۆتاییهێنان بە پەیوەندی"
+
+#: shell/ui/phone.slint:754
+msgid "Hide keypad"
+msgstr "شاردنەوەی تەختەی ژمارە"
+
+#: shell/ui/picker.slint:73
+msgid "No folders in here"
+msgstr "هیچ بوخچەیەک لێرە نییە"
+
+#: shell/ui/picker.slint:73
+msgid "Nothing in this folder"
+msgstr "هیچ لەم بوخچەیەدا نییە"
+
+#: shell/ui/picker.slint:89
+msgid "Save here"
+msgstr "لێرە پاشەکەوتی بکە"
+
+#: shell/ui/picker.slint:89
+msgid "Send "
+msgstr "ناردنی "
+
+#: shell/ui/remote.slint:25
+msgid "Power"
+msgstr "توانا"
+
+#: shell/ui/remote.slint:25
+msgid "Volume +"
+msgstr "دەنگ +"
+
+#: shell/ui/remote.slint:25
+msgid "Volume −"
+msgstr "دەنگ −"
+
+#: shell/ui/remote.slint:25
+msgid "Channel +"
+msgstr "کەناڵ +"
+
+#: shell/ui/remote.slint:25
+msgid "Channel −"
+msgstr "کەناڵ −"
+
+#: shell/ui/remote.slint:36
+msgid "Find my TV"
+msgstr "تەلەڤیزیۆنەکەم بدۆزەرەوە"
+
+#: shell/ui/remote.slint:45
+msgid "Which brand is your TV? The codes of that brand are tried first."
+msgstr "تەلەڤیزیۆنەکەت چ مارکەیەکە؟ سەرەتا کۆدەکانی ئەو مارکەیە تاقی دەکرێنەوە."
+
+#: shell/ui/remote.slint:53
+msgid "I don't know"
+msgstr "نازانم"
+
+#: shell/ui/remote.slint:53
+msgid "Try the most common codes first"
+msgstr "سەرەتا باوترین کۆدەکان تاقی بکەرەوە"
+
+#: shell/ui/remote.slint:67
+msgid "Step {} of 6"
+msgstr "هەنگاوی {} لە ٦"
+
+#: shell/ui/remote.slint:78
+msgid "Point the top of the phone at the TV. The phone has just sent a code. Did the TV turn on or off?\n\nIf it turned off, turn it on again with its own remote before you answer."
+msgstr "سەرەوەی مۆبایلەکە ڕووەو تەلەڤیزیۆنەکە بکە. مۆبایلەکە هەر ئێستا کۆدێکی نارد. تەلەڤیزیۆنەکە هەڵبوو یان کوژایەوە؟\n\nئەگەر کوژایەوە، پێش وەڵامدانەوە بە کۆنترۆڵەکەی خۆی هەڵیبکەرەوە."
+
+#: shell/ui/remote.slint:79
+msgid "The phone has just sent this key. Did the TV react (volume, mute or channel)?"
+msgstr "مۆبایلەکە هەر ئێستا ئەم دوگمەیەی نارد. تەلەڤیزیۆنەکە کاردانەوەی هەبوو (دەنگ، بێدەنگی یان کەناڵ)؟"
+
+#: shell/ui/remote.slint:84
+msgid "Code {} of {}"
+msgstr "کۆدی {} لە {}"
+
+#: shell/ui/remote.slint:92
+msgid "Yes, it worked"
+msgstr "بەڵێ، کاری کرد"
+
+#: shell/ui/remote.slint:94
+msgid "No, try the next code"
+msgstr "نەخێر، کۆدی دواتر تاقی بکەرەوە"
+
+#: shell/ui/remote.slint:94
+msgid "No, skip this key"
+msgstr "نەخێر، ئەم دوگمەیە بپەڕێنە"
+
+#: shell/ui/remote.slint:95
+msgid "Send it again"
+msgstr "دووبارە بینێرەوە"
+
+#: shell/ui/remote.slint:103
+msgid "Found it"
+msgstr "دۆزرایەوە"
+
+#: shell/ui/remote.slint:107
+msgid "These keys work: {}.\nGive your TV a name to keep it."
+msgstr "ئەم دوگمانە کار دەکەن: {}.\nبۆ هێشتنەوەی، ناوێک لە تەلەڤیزیۆنەکەت بنێ."
+
+#: shell/ui/remote.slint:110
+msgid "Name of the TV (Living room)"
+msgstr "ناوی تەلەڤیزیۆن (ژووری دانیشتن)"
+
+#: shell/ui/remote.slint:124
+msgid "No code worked"
+msgstr "هیچ کۆدێک کاری نەکرد"
+
+#: shell/ui/remote.slint:128
+msgid "All the codes we know were tried. Check that the phone points at the TV (the infrared window is on its top edge), that the TV is on, and try again from the brand list."
+msgstr "هەموو ئەو کۆدانەی دەیانزانین تاقی کرانەوە. دڵنیا ببەوە مۆبایلەکە ڕووی لە تەلەڤیزیۆنەکەیە (پەنجەرەی ژێرسوور لە لێواری سەرەوەیەتی) و تەلەڤیزیۆنەکە هەڵکراوە، پاشان لە لیستی مارکەکانەوە هەوڵ بدەرەوە."
+
+#: shell/ui/remote.slint:131
+msgid "Start again"
+msgstr "لە سەرەتاوە دەست پێ بکەرەوە"
+
+#: shell/ui/remote.slint:203
+msgid "TV remote"
+msgstr "کۆنترۆڵی تەلەڤیزیۆن"
+
+#: shell/ui/remote.slint:237
+msgid "Delete this TV"
+msgstr "سڕینەوەی ئەم تەلەڤیزیۆنە"
+
+#: shell/ui/remote.slint:266 shell/ui/settings.slint:656
+msgid "Volume"
+msgstr "ئاستی دەنگ"
+
+#: shell/ui/remote.slint:277 apps/novagram/src/tg.rs:1999
+msgid "Channel"
+msgstr "کەناڵ"
+
+#: shell/ui/remote.slint:284
+msgid "Choose your TV"
+msgstr "تەلەڤیزیۆنەکەت هەڵبژێرە"
+
+#: shell/ui/screens.slint:147
+msgid "Play"
+msgstr "لێدان"
+
+#: shell/ui/screens.slint:304
+msgid "They don't match, try again"
+msgstr "وەک یەک نین، دووبارە هەوڵ بدەرەوە"
+
+#: shell/ui/screens.slint:304
+msgid "Wrong PIN"
+msgstr "‏PINـی هەڵە"
+
+#: shell/ui/screens.slint:304
+msgid "Wrong pattern"
+msgstr "نەخشی هەڵە"
+
+#: shell/ui/screens.slint:305
+msgid "Choose a PIN (4 to 8 digits)"
+msgstr "‏PINـێک هەڵبژێرە (٤ تا ٨ ژمارە)"
+
+#: shell/ui/screens.slint:305
+msgid "Draw a pattern (4 dots or more)"
+msgstr "نەخشێک بکێشە (٤ خاڵ یان زیاتر)"
+
+#: shell/ui/screens.slint:305
+msgid "Type it again"
+msgstr "دووبارە بینووسەرەوە"
+
+#: shell/ui/screens.slint:305
+msgid "Draw it again"
+msgstr "دووبارە بیکێشەرەوە"
+
+#: shell/ui/screens.slint:306
+msgid "Enter your PIN"
+msgstr "‏PINـەکەت بنووسە"
+
+#: shell/ui/screens.slint:306
+msgid "Draw your pattern"
+msgstr "نەخشەکەت بکێشە"
+
+#: shell/ui/screens.slint:488
+msgid "Detox on"
+msgstr "دیتۆکس چالاکە"
+
+#: shell/ui/screens.slint:505
+msgid "Unlock to see it"
+msgstr "بۆ بینینی قوفڵەکە بکەرەوە"
+
+#: shell/ui/screens.slint:539
+msgid "Unlock to open it"
+msgstr "بۆ کردنەوەی قوفڵی شاشە بکەرەوە"
+
+#: shell/ui/screens.slint:539
+msgid "Swipe up to unlock"
+msgstr "بۆ کردنەوەی قوفڵ بۆ سەرەوە ڕایبکێشە"
+
+#: shell/ui/screens.slint:602 shell/ui/screens.slint:762 shell/ui/tiles.slint:230
+msgid "No events"
+msgstr "هیچ بۆنەیەک نییە"
+
+#: shell/ui/screens.slint:603 shell/ui/screens.slint:761
+msgid "Nothing playing"
+msgstr "هیچ لێنادرێت"
+
+#: shell/ui/screens.slint:604
+msgid "of "
+msgstr "لە "
+
+#: shell/ui/screens.slint:752
+msgid "Memory and swap"
+msgstr "میمۆری و سواپ"
+
+#: shell/ui/screens.slint:752 shell/ui/screens.slint:1573 shell/ui/screens.slint:1634
+msgid "Memory"
+msgstr "میمۆری"
+
+#: shell/ui/screens.slint:752 shell/ui/screens.slint:1572 shell/ui/screens.slint:1635
+msgid "Battery"
+msgstr "پاتری"
+
+#: shell/ui/screens.slint:753 shell/ui/screens.slint:1574 shell/ui/settings.slint:515
+msgid "Storage"
+msgstr "بیرگە"
+
+#: shell/ui/screens.slint:753 shell/ui/screens.slint:1567 shell/ui/screens.slint:1632
+msgid "Weather"
+msgstr "کەشوهەوا"
+
+#: shell/ui/screens.slint:754
+msgid "Playing"
+msgstr "لێدەدرێت"
+
+#: shell/ui/screens.slint:754
+msgid "Paused"
+msgstr "ڕاگیراوە"
+
+#: shell/ui/screens.slint:763
+msgid "None set"
+msgstr "هیچ دانەنراوە"
+
+#: shell/ui/screens.slint:764
+msgid "No notes"
+msgstr "هیچ تێبینییەک نییە"
+
+#: shell/ui/screens.slint:766
+msgid "System "
+msgstr "سیستەم "
+
+#: shell/ui/screens.slint:766
+msgid ", swap "
+msgstr "، سواپ "
+
+#: shell/ui/screens.slint:1011
+msgid "Alarm "
+msgstr "زەنگ "
+
+#: shell/ui/screens.slint:1011
+msgid "Battery level not available"
+msgstr "ئاستی پاتری بەردەست نییە"
+
+#: shell/ui/screens.slint:1011
+msgid "% battery"
+msgstr "‏% پاتری"
+
+#: shell/ui/screens.slint:1046
+msgid "Widget"
+msgstr "ویجێت"
+
+#: shell/ui/screens.slint:1059
+msgid "Hold and drag to rearrange"
+msgstr "بۆ ڕێکخستنەوە دەستت ڕابگرە و ڕایبکێشە"
+
+#: shell/ui/screens.slint:1568 shell/ui/screens.slint:1637
+msgid "Now playing"
+msgstr "ئێستا لێدەدرێت"
+
+#: shell/ui/screens.slint:1569 shell/ui/screens.slint:1636
+msgid "Next event"
+msgstr "بۆنەی دواتر"
+
+#: shell/ui/screens.slint:1583
+msgid "Widgets"
+msgstr "ویجێتەکان"
+
+#: shell/ui/screens.slint:1586
+msgid "Four at most: remove one first"
+msgstr "زۆرترین چوارە: سەرەتا یەکێک لابە"
+
+#: shell/ui/screens.slint:1586
+msgid "Tap + to add, hold to move"
+msgstr "بۆ زیادکردن دەست لە + بدە، بۆ جووڵاندن دەستت ڕابگرە"
+
+#: shell/ui/screens.slint:1598
+msgid "Big clock"
+msgstr "کاتژمێری گەورە"
+
+#: shell/ui/screens.slint:1599
+msgid "Clock and three readings"
+msgstr "کاتژمێر و سێ زانیاری"
+
+#: shell/ui/screens.slint:1603 shell/ui/screens.slint:1615
+msgid "On home"
+msgstr "لە شاشەی سەرەکی"
+
+#: shell/ui/screens.slint:1633 shell/ui/tiles.slint:151
+msgid "Next alarm"
+msgstr "زەنگی دواتر"
+
+#: shell/ui/screens.slint:1644
+msgid "Customize big clock"
+msgstr "ڕێکخستنی کاتژمێری گەورە"
+
+#: shell/ui/screens.slint:1655 shell/ui/screens.slint:1743
+msgid "Background"
+msgstr "پاشبنەما"
+
+#: shell/ui/screens.slint:1656 shell/ui/screens.slint:1744
+msgid "Glass"
+msgstr "شووشەیی"
+
+#: shell/ui/screens.slint:1657 shell/ui/screens.slint:1745 shell/ui/settings.slint:1189
+msgid "Solid"
+msgstr "پڕ"
+
+#: shell/ui/screens.slint:1664 shell/ui/screens.slint:1752
+msgid "Colour"
+msgstr "ڕەنگ"
+
+#: shell/ui/screens.slint:1676
+msgid "Clock size"
+msgstr "قەبارەی کاتژمێر"
+
+#: shell/ui/screens.slint:1679 shell/ui/screens.slint:1766 shell/ui/settings.slint:738
+msgid "Small"
+msgstr "بچووک"
+
+#: shell/ui/screens.slint:1679 shell/ui/screens.slint:1766
+msgid "Medium"
+msgstr "مامناوەند"
+
+#: shell/ui/screens.slint:1679 shell/ui/screens.slint:1766 shell/ui/settings.slint:738
+msgid "Large"
+msgstr "گەورە"
+
+#: shell/ui/screens.slint:1683
+msgid "Shows (up to three)"
+msgstr "پیشاندان (تا سێ)"
+
+#: shell/ui/screens.slint:1716
+msgid "Show the description"
+msgstr "پیشاندانی وەسف"
+
+#: shell/ui/screens.slint:1717
+msgid "Show the time of the event"
+msgstr "پیشاندانی کاتی بۆنەکە"
+
+#: shell/ui/screens.slint:1718
+msgid "Show the artist"
+msgstr "پیشاندانی هونەرمەند"
+
+#: shell/ui/screens.slint:1719
+msgid "Show system and swap"
+msgstr "پیشاندانی سیستەم و سواپ"
+
+#: shell/ui/screens.slint:1719 shell/ui/screens.slint:1720 shell/ui/screens.slint:1721
+msgid "Show the bar"
+msgstr "پیشاندانی هێڵەکە"
+
+#: shell/ui/screens.slint:1732
+msgid "Customize "
+msgstr "ڕێکخستنی "
+
+#: shell/ui/screens.slint:1763 apps/code/ui/app.slint:560
+msgid "Text size"
+msgstr "قەبارەی دەق"
+
+#: shell/ui/screens.slint:1770
+msgid "Shows"
+msgstr "پیشاندان"
+
+#: shell/ui/screens.slint:1821 shell/ui/screens.slint:1837
+msgid "Edit home screen"
+msgstr "دەستکاریکردنی شاشەی سەرەکی"
+
+#: shell/ui/screens.slint:1825
+msgid "Delete folder"
+msgstr "سڕینەوەی بوخچە"
+
+#: shell/ui/screens.slint:1829
+msgid "Dock is full"
+msgstr "دۆک پڕە"
+
+#: shell/ui/screens.slint:1829
+msgid "Add to dock"
+msgstr "زیادکردن بۆ دۆک"
+
+#: shell/ui/screens.slint:1833
+msgid "Remove from dock"
+msgstr "لابردن لە دۆک"
+
+#: shell/ui/screens.slint:1841 shell/ui/settings.slint:1014 shell/ui/tiles.slint:722
+msgid "App info"
+msgstr "زانیاریی ئەپ"
+
+#: shell/ui/screens.slint:1845 shell/ui/screens.slint:1883 shell/ui/settings.slint:1029
+msgid "Uninstall"
+msgstr "سڕینەوەی ئەپ"
+
+#: shell/ui/screens.slint:1872
+msgid "Uninstall "
+msgstr "سڕینەوەی "
+
+#: shell/ui/screens.slint:1873 shell/ui/tiles.slint:734
+msgid "The app and all its data are removed from the tablet. You can install it again from the Store."
+msgstr "ئەپەکە و هەموو داتاکانی لە تابلێتەکە لادەبرێن. دەتوانیت لە ئەپستۆرەوە دووبارە دایبمەزرێنیتەوە."
+
+#: shell/ui/screens.slint:1873 shell/ui/tiles.slint:734
+msgid "The app and all its data are removed from the phone. You can install it again from the Store."
+msgstr "ئەپەکە و هەموو داتاکانی لە مۆبایلەکە لادەبرێن. دەتوانیت لە ئەپستۆرەوە دووبارە دایبمەزرێنیتەوە."
+
+#: shell/ui/screens.slint:2018
+msgid "Let go to put it on the home"
+msgstr "بۆ دانانی لە شاشەی سەرەکی بەری بدە"
+
+#: shell/ui/screens.slint:2018
+msgid "Hold an app and drag it out"
+msgstr "دەستت لەسەر ئەپێک ڕابگرە و ڕایبکێشە دەرەوە"
+
+#: shell/ui/screens.slint:2055 shell/src/calendar.rs
+msgid "On"
+msgstr "چالاک"
+
+#: shell/ui/screens.slint:2055 shell/ui/settings.slint:882 shell/src/calendar.rs
+msgid "Off"
+msgstr "ناچالاک"
+
+#: shell/ui/screens.slint:2076
+msgid "Edit tiles"
+msgstr "خشتەکان"
+
+#: shell/ui/screens.slint:2078
+msgid "Reset"
+msgstr "ڕێکخستنەوە"
+
+#: shell/ui/screens.slint:2087
+msgid "Hold and drag to move · tap − to remove"
+msgstr "بۆ جووڵاندن دەستت ڕابگرە و ڕایبکێشە · بۆ لابردن دەست لە − بدە"
+
+#: shell/ui/screens.slint:2137
+msgid "Add tiles"
+msgstr "زیادکردنی خشتە"
+
+#: shell/ui/screens.slint:2140
+msgid "Every tile is in use"
+msgstr "هەموو خشتەکان بەکارهاتوون"
+
+#: shell/ui/screens.slint:2350
+msgid "No notifications"
+msgstr "هیچ ئاگادارکردنەوەیەک نییە"
+
+#: shell/ui/screens.slint:2350 shell/ui/settings.slint:513 shell/src/ctl_settings.rs:890
+msgid "Notifications"
+msgstr "ئاگادارکردنەوەکان"
+
+#: shell/ui/screens.slint:2353 shell/ui/screens.slint:2782
+msgid "Clear all"
+msgstr "سڕینەوەی هەموو"
+
+#: shell/ui/screens.slint:2363
+msgid "Timer paused"
+msgstr "کاتپێو ڕاگیراوە"
+
+#: shell/ui/screens.slint:2376
+msgid "Stopwatch  "
+msgstr "وەستێنەر  "
+
+#: shell/ui/screens.slint:2381
+msgid "Next alarm  "
+msgstr "زەنگی دواتر  "
+
+#: shell/ui/screens.slint:2414
+msgid "Check"
+msgstr "پشکنین"
+
+#: shell/ui/screens.slint:2523 shell/ui/screens.slint:2776
+msgid " MB"
+msgstr " مێگابایت"
+
+#: shell/ui/screens.slint:2523
+msgid "Killed"
+msgstr "داخرا"
+
+#: shell/ui/screens.slint:2523
+msgid "Built in"
+msgstr "ناوەکی"
+
+#: shell/ui/screens.slint:2719
+msgid "No recent apps"
+msgstr "هیچ ئەپێکی دوایی نییە"
+
+#: shell/ui/screens.slint:2734
+msgid " MB freed"
+msgstr " مێگابایت ئازاد کرا"
+
+#: shell/ui/screens.slint:2734
+msgid " MB used"
+msgstr " مێگابایت بەکارهاتووە"
+
+#: shell/ui/screens.slint:2740
+msgid " MB free"
+msgstr " مێگابایت بەتاڵە"
+
+#: shell/ui/screens.slint:2776
+msgid "Swap "
+msgstr "سواپ "
+
+#: shell/ui/settings.slint:355 shell/ui/settings.slint:990 shell/ui/settings.slint:991
+msgid "Checking…"
+msgstr "دەپشکنێت…"
+
+#: shell/ui/settings.slint:368 shell/src/ctl_settings.rs:899
+msgid "Add account"
+msgstr "زیادکردنی هەژمار"
+
+#: shell/ui/settings.slint:374
+msgid "Email or username"
+msgstr "ئیمەیڵ یان ناوی بەکارهێنەر"
+
+#: shell/ui/settings.slint:380
+msgid "Server address"
+msgstr "ناونیشانی سێرڤەر"
+
+#: shell/ui/settings.slint:398 shell/src/ctl_settings.rs:924
+msgid "Change password"
+msgstr "گۆڕینی وشەی نهێنی"
+
+#: shell/ui/settings.slint:404
+msgid "New password"
+msgstr "وشەی نهێنیی نوێ"
+
+#: shell/ui/settings.slint:414
+msgid "Account added"
+msgstr "هەژمارەکە زیاد کرا"
+
+#: shell/ui/settings.slint:415
+msgid "Its events show in the Calendar app after the first sync. Calendars found:"
+msgstr "بۆنەکانی دوای یەکەم هاوکاتکردن لە ئەپی ڕۆژژمێردا دەردەکەون. ڕۆژژمێرە دۆزراوەکان:"
+
+#: shell/ui/settings.slint:456
+msgid "Pick a setting on the left"
+msgstr "لە لای تەنیشتەوە ڕێکخستنێک هەڵبژێرە"
+
+#: shell/ui/settings.slint:483
+msgid "Search settings"
+msgstr "گەڕان لە ڕێکخستنەکاندا"
+
+#: shell/ui/settings.slint:501
+msgid "No settings match \""
+msgstr "هیچ ڕێکخستنێک ناگونجێت لەگەڵ \""
+
+#: shell/ui/settings.slint:509
+msgid "Network & internet"
+msgstr "تۆڕ و ئینتەرنێت"
+
+#: shell/ui/settings.slint:509
+msgid "No Wi-Fi hardware found"
+msgstr "پارچەی Wi-Fi نەدۆزرایەوە"
+
+#: shell/ui/settings.slint:509
+msgid "Wi-Fi, mobile data"
+msgstr "‏Wi-Fi، داتای مۆبایل"
+
+#: shell/ui/settings.slint:509 shell/src/ctl_settings.rs:739
+msgid "Wi-Fi off"
+msgstr "‏Wi-Fi کوژاوەیە"
+
+#: shell/ui/settings.slint:510
+msgid "Connected devices"
+msgstr "ئامێرە پەیوەستکراوەکان"
+
+#: shell/ui/settings.slint:510
+msgid "Bluetooth, USB file transfer"
+msgstr "بلوتووس، گواستنەوەی پەڕگە بە USB"
+
+#: shell/ui/settings.slint:512
+msgid "Recent apps, all apps, Android"
+msgstr "ئەپە دواییەکان، هەموو ئەپەکان، ئەندرۆید"
+
+#: shell/ui/settings.slint:513 shell/src/controller.rs:335 shell/src/ctl_settings.rs:821
+msgid "Do Not Disturb"
+msgstr "بێزارم مەکە"
+
+#: shell/ui/settings.slint:514
+msgid "Level not available"
+msgstr "ئاستەکە بەردەست نییە"
+
+#: shell/ui/settings.slint:514
+msgid " · Charging"
+msgstr " · بارگاوی دەبێت"
+
+#: shell/ui/settings.slint:515
+msgid " used of "
+msgstr " بەکارهاتووە لە "
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:635
+msgid "Sound & vibration"
+msgstr "دەنگ و لەرینەوە"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640
+msgid "Ring"
+msgstr "زەنگ"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640 shell/ui/settings.slint:660
+msgid "Vibrate"
+msgstr "لەرینەوە"
+
+#: shell/ui/settings.slint:517 shell/ui/settings.slint:640 shell/ui/settings.slint:660
+msgid "Silent"
+msgstr "بێدەنگ"
+
+#: shell/ui/settings.slint:517
+msgid " · Volume "
+msgstr " · ئاستی دەنگ "
+
+#: shell/ui/settings.slint:518 shell/ui/settings.slint:713 shell/src/ctl_settings.rs:843
+msgid "Display & touch"
+msgstr "شاشە و دەستلێدان"
+
+#: shell/ui/settings.slint:518
+msgid "Brightness, navigation, screen timeout"
+msgstr "ڕووناکی، ڕێدۆزی، کاتی کوژانەوەی شاشە"
+
+#: shell/ui/settings.slint:519 shell/ui/settings.slint:1062
+msgid "Wallpaper & home"
+msgstr "وێنەی پاشبنەما و شاشەی سەرەکی"
+
+#: shell/ui/settings.slint:519
+msgid "Style, app names, widget, icons"
+msgstr "شێواز، ناوی ئەپەکان، ویجێت، ئایکۆنەکان"
+
+#: shell/ui/settings.slint:520 shell/src/ctl_settings.rs:872
+msgid "Accessibility"
+msgstr "دەستگەیشتن"
+
+#: shell/ui/settings.slint:520 shell/src/ctl_settings.rs:873
+msgid "Reduce animations"
+msgstr "کەمکردنەوەی جووڵەکان"
+
+#: shell/ui/settings.slint:522
+msgid "Security & lock screen"
+msgstr "ئاسایش و شاشەی قوفڵ"
+
+#: shell/ui/settings.slint:522
+msgid "PIN, pattern, lock screen shortcuts"
+msgstr "‏PIN، نەخش، قەدبڕەکانی شاشەی قوفڵ"
+
+#: shell/ui/settings.slint:523
+msgid "Calendars on a server"
+msgstr "ڕۆژژمێرەکان لەسەر سێرڤەرێک"
+
+#: shell/ui/settings.slint:524 apps/novagram/src/tg.rs:362 shell/src/controller.rs:346
+msgid "Location"
+msgstr "شوێن"
+
+#: shell/ui/settings.slint:524
+msgid "GPS"
+msgstr "GPS"
+
+#: shell/ui/settings.slint:526 shell/ui/settings.slint:944 shell/src/calendar.rs
+msgid "Android apps"
+msgstr "ئەپەکانی ئەندرۆید"
+
+#: shell/ui/settings.slint:526
+msgid "Ready"
+msgstr "ئامادەیە"
+
+#: shell/ui/settings.slint:526
+msgid "Added with the first app"
+msgstr "لەگەڵ یەکەم ئەپ زیاد دەکرێت"
+
+#: shell/ui/settings.slint:527 shell/ui/store.slint:204 shell/ui/store.slint:254
+msgid "System"
+msgstr "سیستەم"
+
+#: shell/ui/settings.slint:527
+msgid "Languages, time, reset"
+msgstr "زمان، کات، ڕێکخستنەوە"
+
+#: shell/ui/settings.slint:528 shell/ui/settings.slint:977 shell/src/controller.rs:2693
+msgid "System update"
+msgstr "نوێکردنەوەی سیستەم"
+
+#: shell/ui/settings.slint:528
+msgid "Update available: "
+msgstr "نوێکردنەوە بەردەستە: "
+
+#: shell/ui/settings.slint:529
+msgid "About tablet"
+msgstr "دەربارەی تابلێت"
+
+#: shell/ui/settings.slint:529 shell/src/ctl_settings.rs:1059 shell/src/system.rs:1872
+msgid "About phone"
+msgstr "دەربارەی مۆبایل"
+
+#: shell/ui/settings.slint:531
+msgid "Try it (demo only)"
+msgstr "تاقی بکەرەوە (تەنها بۆ نمایش)"
+
+#: shell/ui/settings.slint:532
+msgid "Simulate incoming call"
+msgstr "پەیوەندییەکی هاتووی نموونەیی"
+
+#: shell/ui/settings.slint:532
+msgid "Rings in 2 seconds"
+msgstr "دوای ٢ چرکە زەنگ لێ دەدات"
+
+#: shell/ui/settings.slint:533
+msgid "Simulate new message"
+msgstr "نامەیەکی نوێی نموونەیی"
+
+#: shell/ui/settings.slint:533
+msgid "Arrives in 2 seconds"
+msgstr "دوای ٢ چرکە دەگات"
+
+#: shell/ui/settings.slint:534
+msgid "Show volume panel"
+msgstr "پیشاندانی پانێڵی دەنگ"
+
+#: shell/ui/settings.slint:534
+msgid "Like pressing a volume key"
+msgstr "وەک دەستنان بە دوگمەی دەنگدا"
+
+#: shell/ui/settings.slint:576 shell/src/controller.rs:333 shell/src/ctl_settings.rs:739
+msgid "Internet"
+msgstr "ئینتەرنێت"
+
+#: shell/ui/settings.slint:580
+msgid "Use Wi-Fi"
+msgstr "بەکارهێنانی Wi-Fi"
+
+#: shell/ui/settings.slint:588
+msgid "Wi-Fi is off"
+msgstr "‏Wi-Fi کوژاوەیە"
+
+#: shell/ui/settings.slint:588
+msgid "Looking for networks"
+msgstr "بەدوای تۆڕدا دەگەڕێت"
+
+#: shell/ui/settings.slint:589
+msgid "Available networks"
+msgstr "تۆڕە بەردەستەکان"
+
+#: shell/ui/settings.slint:610
+msgid "Connected"
+msgstr "پەیوەستە"
+
+#: shell/ui/settings.slint:626
+msgid "Connect"
+msgstr "پەیوەستکردن"
+
+#: shell/ui/settings.slint:659
+msgid "Ring and notifications"
+msgstr "زەنگ و ئاگادارکردنەوەکان"
+
+#: shell/ui/settings.slint:665
+msgid "Music, videos and apps"
+msgstr "مۆسیقا، ڤیدیۆ و ئەپەکان"
+
+#: shell/ui/settings.slint:671
+msgid "Alarms and timers"
+msgstr "زەنگ و کاتپێوەکان"
+
+#: shell/ui/settings.slint:675
+msgid "Alarm sound"
+msgstr "دەنگی زەنگ"
+
+#: shell/ui/settings.slint:676
+msgid "Sunrise"
+msgstr "خۆرهەڵاتن"
+
+#: shell/ui/settings.slint:676
+msgid "Bells"
+msgstr "زەنگۆڵەکان"
+
+#: shell/ui/settings.slint:676
+msgid "Wake up"
+msgstr "هەستە"
+
+#: shell/ui/settings.slint:681
+msgid "Phone ringtone"
+msgstr "زەنگی تەلەفۆن"
+
+#: shell/ui/settings.slint:682
+msgid "Lakeside"
+msgstr "کەناری دەریاچە"
+
+#: shell/ui/settings.slint:682
+msgid "Overtake"
+msgstr "پێشبڕی"
+
+#: shell/ui/settings.slint:682
+msgid "Lumen"
+msgstr "لومێن"
+
+#: shell/ui/settings.slint:687
+msgid "Notification sound"
+msgstr "دەنگی ئاگادارکردنەوە"
+
+#: shell/ui/settings.slint:688
+msgid "Pop"
+msgstr "تەقە"
+
+#: shell/ui/settings.slint:688
+msgid "Chime"
+msgstr "زرنگە"
+
+#: shell/ui/settings.slint:688
+msgid "Drop"
+msgstr "دڵۆپ"
+
+#: shell/ui/settings.slint:694
+msgid "Vibrate when ringing"
+msgstr "لەرینەوە لە کاتی زەنگلێداندا"
+
+#: shell/ui/settings.slint:694
+msgid "Also vibrate for calls"
+msgstr "بۆ پەیوەندیی هاتوویش بلەرێتەوە"
+
+#: shell/ui/settings.slint:695
+msgid "Charging sound"
+msgstr "دەنگی بارگاویکردن"
+
+#: shell/ui/settings.slint:695
+msgid "When you plug in the charger"
+msgstr "کاتێک بارگاویکەرەکە دەخەیتە ناوی"
+
+#: shell/ui/settings.slint:696
+msgid "Low battery alert"
+msgstr "ئاگاداریی کەمیی پاتری"
+
+#: shell/ui/settings.slint:696
+msgid "A sound with the low battery warning"
+msgstr "دەنگێک لەگەڵ ئاگاداریی کەمیی پاتری"
+
+#: shell/ui/settings.slint:697
+msgid "Screen lock sound"
+msgstr "دەنگی قوفڵکردنی شاشە"
+
+#: shell/ui/settings.slint:697
+msgid "Power key on and off"
+msgstr "دوگمەی کارپێکردن، هەڵکردن و کوژاندنەوە"
+
+#: shell/ui/settings.slint:698
+msgid "Touch vibration"
+msgstr "لەرینەوەی دەستلێدان"
+
+#: shell/ui/settings.slint:698
+msgid "A light buzz on buttons and switches"
+msgstr "لەرینەوەیەکی سووک لەسەر دوگمە و سویچەکان"
+
+#: shell/ui/settings.slint:704 shell/src/ctl_settings.rs:939
+msgid "Keyboard"
+msgstr "تەختەکلیل"
+
+#: shell/ui/settings.slint:705
+msgid "Typing"
+msgstr "نووسین"
+
+#: shell/ui/settings.slint:706
+msgid "Vibrate on keypress"
+msgstr "لەرینەوە لە کاتی نووسیندا"
+
+#: shell/ui/settings.slint:706
+msgid "A light tick on every key"
+msgstr "لەرینەوەیەکی سووک لەگەڵ هەر دوگمەیەک"
+
+#: shell/ui/settings.slint:707
+msgid "Popup on keypress"
+msgstr "دەرکەوتنی پیت لە کاتی نووسیندا"
+
+#: shell/ui/settings.slint:707
+msgid "Show the letter above your finger"
+msgstr "پیتەکە لە سەرووی پەنجەتەوە پیشان دەدات"
+
+#: shell/ui/settings.slint:714 shell/src/ctl_settings.rs:844
+msgid "Brightness"
+msgstr "ڕووناکی"
+
+#: shell/ui/settings.slint:719 shell/src/controller.rs:342 shell/src/ctl_settings.rs:845
+msgid "Adaptive brightness"
+msgstr "ڕووناکیی خۆگونجێن"
+
+#: shell/ui/settings.slint:719 shell/src/ctl_settings.rs:845
+msgid "Follows the light around you"
+msgstr "بەپێی ڕووناکیی دەوروبەرت دەگۆڕێت"
+
+#: shell/ui/settings.slint:719 shell/src/ctl_settings.rs:845
+msgid "Bright by day, dim at night"
+msgstr "بە ڕۆژ ڕووناک، بە شەو کز"
+
+#: shell/ui/settings.slint:720
+msgid "Rotation"
+msgstr "سوڕانەوە"
+
+#: shell/ui/settings.slint:722 shell/src/ctl_settings.rs:846 shell/src/ctl_settings.rs:846
+msgid "Auto-rotate screen"
+msgstr "سوڕانەوەی خۆکاری شاشە"
+
+#: shell/ui/settings.slint:724
+msgid "Apps turn with the tablet, the home stays upright"
+msgstr "ئەپەکان لەگەڵ تابلێتەکەدا دەسوڕێنەوە، شاشەی سەرەکی بە ڕێکی دەمێنێتەوە"
+
+#: shell/ui/settings.slint:724 shell/src/ctl_settings.rs:846 shell/src/ctl_settings.rs:846
+msgid "Apps turn with the phone, the home stays upright"
+msgstr "ئەپەکان لەگەڵ مۆبایلەکەدا دەسوڕێنەوە، شاشەی سەرەکی بە ڕێکی دەمێنێتەوە"
+
+#: shell/ui/settings.slint:724 shell/src/ctl_settings.rs:846
+msgid "Needs a sensor driver"
+msgstr "پێویستی بە درایڤەری هەستەوەر هەیە"
+
+#: shell/ui/settings.slint:727 shell/ui/settings.slint:728 shell/src/controller.rs:340
+msgid "Night Light"
+msgstr "ڕووناکیی شەو"
+
+#: shell/ui/settings.slint:728
+msgid "Tints the screen amber, easier on the eyes"
+msgstr "شاشەکە زەردباو دەکات، بۆ چاو ئاسوودەترە"
+
+#: shell/ui/settings.slint:729
+msgid "Night Light settings"
+msgstr "ڕێکخستنەکانی ڕووناکیی شەو"
+
+#: shell/ui/settings.slint:729
+msgid "Intensity and schedule"
+msgstr "چڕی و خشتەی کات"
+
+#: shell/ui/settings.slint:730 shell/src/ctl_settings.rs:848 shell/src/ctl_settings.rs:1017
+msgid "System navigation"
+msgstr "ڕێدۆزیی سیستەم"
+
+#: shell/ui/settings.slint:731 shell/src/ctl_settings.rs:1018
+msgid "3-button navigation"
+msgstr "ڕێدۆزی بە ٣ دوگمە"
+
+#: shell/ui/settings.slint:732 shell/src/ctl_settings.rs:1019
+msgid "Gesture navigation"
+msgstr "ڕێدۆزی بە جووڵەی دەست"
+
+#: shell/ui/settings.slint:734 shell/src/ctl_settings.rs:1023
+msgid "Hardware keys"
+msgstr "دوگمەکانی مۆبایلەکە"
+
+#: shell/ui/settings.slint:735 shell/src/ctl_settings.rs:849 shell/src/ctl_settings.rs:938
+msgid "Gestures"
+msgstr "جووڵەکانی دەست"
+
+#: shell/ui/settings.slint:735 shell/src/ctl_settings.rs:849
+msgid "What pressing power twice opens"
+msgstr "ئەوەی بە دوو جار دەستنان بە دوگمەی کارپێکردندا دەکرێتەوە"
+
+#: shell/ui/settings.slint:736
+msgid "Display size"
+msgstr "قەبارەی پیشاندان"
+
+#: shell/ui/settings.slint:738 shell/src/ctl_settings.rs:852
+msgid "Default"
+msgstr "بنەڕەتی"
+
+#: shell/ui/settings.slint:743 shell/src/ctl_settings.rs:855
+msgid "Screen timeout"
+msgstr "کاتی کوژانەوەی شاشە"
+
+#: shell/ui/settings.slint:744
+msgid "15 seconds"
+msgstr "١٥ چرکە"
+
+#: shell/ui/settings.slint:744
+msgid "30 seconds"
+msgstr "٣٠ چرکە"
+
+#: shell/ui/settings.slint:744
+msgid "1 minute"
+msgstr "١ خولەک"
+
+#: shell/ui/settings.slint:744
+msgid "2 minutes"
+msgstr "٢ خولەک"
+
+#: shell/ui/settings.slint:744
+msgid "5 minutes"
+msgstr "٥ خولەک"
+
+#: shell/ui/settings.slint:744 shell/ui/settings.slint:825
+msgid "Never"
+msgstr "هەرگیز"
+
+#: shell/ui/settings.slint:749 shell/src/ctl_settings.rs:856
+msgid "Frame rate"
+msgstr "ڕێژەی فرەیم"
+
+#: shell/ui/settings.slint:776 shell/src/ctl_battery.rs:157
+msgid "Not charging"
+msgstr "بارگاوی نابێت"
+
+#: shell/ui/settings.slint:776 shell/src/ctl_settings.rs:956
+msgid "Battery Saver on"
+msgstr "پاشەکەوتی پاتری چالاکە"
+
+#: shell/ui/settings.slint:776
+msgid "On battery"
+msgstr "بە پاتری کار دەکات"
+
+#: shell/ui/settings.slint:788
+msgid "Since last charge"
+msgstr "لە دوایین بارگاویکردنەوە"
+
+#: shell/ui/settings.slint:797
+msgid "Use the tablet on battery for a while to see the apps here"
+msgstr "بۆ بینینی ئەپەکان لێرە، ماوەیەک تابلێتەکە بە پاتری بەکار بهێنە"
+
+#: shell/ui/settings.slint:797
+msgid "Use the phone on battery for a while to see the apps here"
+msgstr "بۆ بینینی ئەپەکان لێرە، ماوەیەک مۆبایلەکە بە پاتری بەکار بهێنە"
+
+#: shell/ui/settings.slint:814 shell/ui/settings.slint:816 shell/src/controller.rs:339
+msgid "Battery Saver"
+msgstr "پاشەکەوتی پاتری"
+
+#: shell/ui/settings.slint:817
+msgid "slower graphics"
+msgstr "گرافیکی خاوتر"
+
+#: shell/ui/settings.slint:822
+msgid "Turn on automatically"
+msgstr "چالاکبوونی خۆکار"
+
+#: shell/ui/settings.slint:825
+msgid "At "
+msgstr "لە "
+
+#: shell/ui/settings.slint:825
+msgid "%, off again on the charger"
+msgstr "%‎، لەسەر بارگاویکەر دووبارە ناچالاک دەبێت"
+
+#: shell/ui/settings.slint:834
+msgid "Alerts"
+msgstr "ئاگادارییەکان"
+
+#: shell/ui/settings.slint:837
+msgid "Low battery warning"
+msgstr "ئاگاداریی کەمیی پاتری"
+
+#: shell/ui/settings.slint:840
+msgid "A notification at "
+msgstr "ئاگادارکردنەوەیەک لە "
+
+#: shell/ui/settings.slint:849
+msgid "Standby"
+msgstr "چاوەڕوانی"
+
+#: shell/ui/settings.slint:851
+msgid "Close apps in standby"
+msgstr "داخستنی ئەپەکان لە چاوەڕوانیدا"
+
+#: shell/ui/settings.slint:852
+msgid "A minute after the screen goes off"
+msgstr "خولەکێک دوای کوژانەوەی شاشە"
+
+#: shell/ui/settings.slint:857
+msgid "Keep running"
+msgstr "بەردەوام کار بکات"
+
+#: shell/ui/settings.slint:865
+msgid "Battery health"
+msgstr "تەندروستیی پاتری"
+
+#: shell/ui/settings.slint:866
+msgid "Health"
+msgstr "تەندروستی"
+
+#: shell/ui/settings.slint:867
+msgid "Charge cycles"
+msgstr "خولەکانی بارگاویکردن"
+
+#: shell/ui/settings.slint:874
+msgid "Protect battery"
+msgstr "پاراستنی پاتری"
+
+#: shell/ui/settings.slint:877
+msgid "Charges to 100%"
+msgstr "تا ١٠٠٪ بارگاوی دەبێت"
+
+#: shell/ui/settings.slint:877
+msgid "Stops charging at {}%"
+msgstr "لە {}٪ بارگاویکردن دەوەستێت"
+
+#: shell/ui/settings.slint:907
+msgid "used of "
+msgstr "بەکارهاتووە لە "
+
+#: shell/ui/settings.slint:924
+msgid "What uses the space"
+msgstr "چی شوێنی گرتووە"
+
+#: shell/ui/settings.slint:930
+msgid "Measuring apps and files"
+msgstr "ئەپ و پەڕگەکان دەپێورێن"
+
+#: shell/ui/settings.slint:938
+msgid "Memory (RAM)"
+msgstr "میمۆری (RAM)"
+
+#: shell/ui/settings.slint:938
+msgid "{} of {} MB in use"
+msgstr "‏{} لە {} مێگابایت بەکارهاتووە"
+
+#: shell/ui/settings.slint:949 shell/src/ctl_settings.rs:805
+msgid "Cheip Bridge"
+msgstr "Cheip Bridge"
+
+#: shell/ui/settings.slint:950 shell/src/ctl_store.rs:577
+msgid "Removing…"
+msgstr "لادەبرێت…"
+
+#: shell/ui/settings.slint:950
+msgid "Opens Android apps like any other app, with nothing running when none is open. It is added by itself with the first app, from the Store or an APK in Files. An app gets ready at its first start, about half a minute. Apps that need Google's services may not work"
+msgstr "ئەپەکانی ئەندرۆید وەک هەر ئەپێکی تر دەکاتەوە، و کاتێک هیچیان کراوە نەبن هیچ شتێک کار ناکات. لەگەڵ یەکەم ئەپ خۆی زیاد دەبێت، لە ئەپستۆرەوە یان لە APKـیەک لە پەڕگەکاندا. ئەپ لە یەکەم کردنەوەیدا ئامادە دەبێت، نزیکەی نیو خولەک. ئەو ئەپانەی پێویستیان بە خزمەتگوزارییەکانی Googleـە لەوانەیە کار نەکەن"
+
+#: shell/ui/settings.slint:959
+msgid "The Android of before"
+msgstr "ئەندرۆیدەکەی پێشوو"
+
+#: shell/ui/settings.slint:960
+msgid "Up to 0.6.48 Android ran as a second system. It is not used any more: its files, with what its apps kept, still take {} MB. Apps and data do not move over by themselves"
+msgstr "تا وەشانی 0.6.48 ئەندرۆید وەک سیستەمێکی دووەم کاری دەکرد. ئیتر بەکارناهێنرێت: پەڕگەکانی، لەگەڵ ئەوەی ئەپەکانی هەڵیانگرتووە، هێشتا {} مێگابایت دەگرن. ئەپ و داتاکان خۆیان ناگوازرێنەوە"
+
+#: shell/ui/settings.slint:966
+msgid "Remove for good"
+msgstr "لابردنی یەکجاری"
+
+#: shell/ui/settings.slint:993
+msgid "Download and install"
+msgstr "داگرتن و دامەزراندن"
+
+#: shell/ui/settings.slint:993
+msgid "Check for update"
+msgstr "پشکنین بۆ نوێکردنەوە"
+
+#: shell/ui/settings.slint:1024
+msgid "Linux app"
+msgstr "ئەپی لینوکس"
+
+#: shell/ui/settings.slint:1024 shell/src/ctl_settings.rs:798
+msgid "Android app"
+msgstr "ئەپی ئەندرۆید"
+
+#: shell/ui/settings.slint:1024 shell/src/ctl_settings.rs:798 shell/src/ctl_store.rs:371
+msgid "System app"
+msgstr "ئەپی سیستەم"
+
+#: shell/ui/settings.slint:1031
+msgid "Its own folder, removed with it"
+msgstr "بوخچەی خۆی، لەگەڵیدا لادەبرێت"
+
+#: shell/ui/settings.slint:1031
+msgid "Managed by Android"
+msgstr "ئەندرۆید بەڕێوەی دەبات"
+
+#: shell/ui/settings.slint:1031
+msgid "Installed from the Linux repositories"
+msgstr "لە کۆگاکانی لینوکسەوە دامەزراوە"
+
+#: shell/ui/settings.slint:1031
+msgid "Part of Cheip OS"
+msgstr "بەشێکە لە Cheip OS"
+
+#: shell/ui/settings.slint:1032
+msgid "Version"
+msgstr "وەشان"
+
+#: shell/ui/settings.slint:1032
+msgid "From Android"
+msgstr "لە ئەندرۆیدەوە"
+
+#: shell/ui/settings.slint:1032
+msgid "Updated with the system"
+msgstr "لەگەڵ سیستەمەکەدا نوێ دەبێتەوە"
+
+#: shell/ui/settings.slint:1035 shell/ui/store.slint:138
+msgid "Permissions"
+msgstr "ڕێپێدانەکان"
+
+#: shell/ui/settings.slint:1185
+msgid "Home screen"
+msgstr "شاشەی سەرەکی"
+
+#: shell/ui/settings.slint:1186
+msgid "Icons and widgets"
+msgstr "ئایکۆن و ویجێتەکان"
+
+#: shell/ui/settings.slint:1187
+msgid "Live tiles"
+msgstr "خشتە زیندووەکان"
+
+#: shell/ui/settings.slint:1189
+msgid "See-through"
+msgstr "ڕوون"
+
+#: shell/ui/settings.slint:1192
+msgid "Tile color over the wallpaper"
+msgstr "ڕەنگی خشتەکان لەسەر وێنەی پاشبنەما"
+
+#: shell/ui/settings.slint:1195
+msgid "More tiles"
+msgstr "خشتەی زیاتر"
+
+#: shell/ui/settings.slint:1195
+msgid "Six small columns instead of four"
+msgstr "شەش ستوونی بچووک لە جیاتی چوار"
+
+#: shell/ui/settings.slint:1196
+msgid "App names"
+msgstr "ناوی ئەپەکان"
+
+#: shell/ui/settings.slint:1196
+msgid "Show the name under each app"
+msgstr "پیشاندانی ناو لەژێر هەر ئەپێکدا"
+
+#: shell/ui/settings.slint:1197
+msgid "Home widgets"
+msgstr "ویجێتەکانی شاشەی سەرەکی"
+
+#: shell/ui/settings.slint:1197
+msgid "Hold an empty spot on the home to add or move them"
+msgstr "بۆ زیادکردن یان جووڵاندنیان دەستت لەسەر شوێنێکی بەتاڵی شاشەی سەرەکی ڕابگرە"
+
+#: shell/ui/settings.slint:1198 shell/ui/settings.slint:1199 shell/src/ctl_settings.rs:857
+msgid "Home grid"
+msgstr "تۆڕی شاشەی سەرەکی"
+
+#: shell/ui/settings.slint:1198
+msgid " (columns x rows)"
+msgstr " (ستوون x ڕیز)"
+
+#: shell/ui/settings.slint:1198 shell/ui/settings.slint:1199
+msgid " columns"
+msgstr " ستوون"
+
+#: shell/ui/settings.slint:1199 shell/src/calendar.rs
+msgid "As many columns as fit"
+msgstr "چەند ستوون جێی ببێتەوە"
+
+#: shell/ui/settings.slint:1199
+msgid ", next to the big clock"
+msgstr "، لە تەنیشت کاتژمێرە گەورەکە"
+
+#: shell/ui/settings.slint:1200 shell/src/ctl_settings.rs:858
+msgid "Icon size"
+msgstr "قەبارەی ئایکۆن"
+
+#: shell/ui/settings.slint:1200
+msgid "Normal"
+msgstr "ئاسایی"
+
+#: shell/ui/settings.slint:1201
+msgid "Wallpaper"
+msgstr "وێنەی پاشبنەما"
+
+#: shell/ui/settings.slint:1214
+msgid "Color palette"
+msgstr "تەختەی ڕەنگەکان"
+
+#: shell/ui/settings.slint:1235
+msgid "Color style"
+msgstr "شێوازی ڕەنگ"
+
+#: shell/ui/settings.slint:1236
+msgid "Tonal"
+msgstr "تۆنی"
+
+#: shell/ui/settings.slint:1236
+msgid "Vibrant"
+msgstr "گەش"
+
+#: shell/ui/settings.slint:1236
+msgid "Expressive"
+msgstr "دەربڕ"
+
+#: shell/ui/settings.slint:1236
+msgid "Neutral"
+msgstr "بێلایەن"
+
+#: shell/ui/settings.slint:1236
+msgid "Mono"
+msgstr "تاکڕەنگ"
+
+#: shell/ui/settings.slint:1241
+msgid "AMOLED black"
+msgstr "ڕەشی AMOLED"
+
+#: shell/ui/settings.slint:1241
+msgid "Black everywhere, wallpaper included, with Lumia colours"
+msgstr "ڕەش لە هەموو شوێنێک، وێنەی پاشبنەماش، لەگەڵ ڕەنگەکانی لومیا"
+
+#: shell/ui/settings.slint:1249
+msgid "Wallpaper black"
+msgstr "ڕەشی وێنەی پاشبنەما"
+
+#: shell/ui/settings.slint:1249
+msgid "Black everywhere, with the colours of your wallpaper"
+msgstr "ڕەش لە هەموو شوێنێک، لەگەڵ ڕەنگەکانی وێنەی پاشبنەماکەت"
+
+#: shell/ui/settings.slint:1256
+msgid "Theme"
+msgstr "ڕووکار"
+
+#: shell/ui/settings.slint:1257
+msgid "Dark"
+msgstr "تاریک"
+
+#: shell/ui/settings.slint:1257
+msgid "Light"
+msgstr "ڕووناک"
+
+#: shell/ui/settings.slint:1257
+msgid "Auto"
+msgstr "خۆکار"
+
+#: shell/ui/settings.slint:1258
+msgid "Icon shape"
+msgstr "شێوەی ئایکۆن"
+
+#: shell/ui/settings.slint:1274
+msgid "Icon pack"
+msgstr "کۆمەڵەی ئایکۆن"
+
+#: shell/ui/settings.slint:1275
+msgid "Themed"
+msgstr "بەپێی ڕووکار"
+
+#: shell/ui/settings.slint:1275
+msgid "Icons follow your wallpaper colors"
+msgstr "ئایکۆنەکان ڕەنگی وێنەی پاشبنەماکەت وەردەگرن"
+
+#: shell/ui/settings.slint:1275
+msgid "Colorful"
+msgstr "ڕەنگاوڕەنگ"
+
+#: shell/ui/settings.slint:1275
+msgid "Each app with its own color"
+msgstr "هەر ئەپێک بە ڕەنگی خۆی"
+
+#: shell/ui/settings.slint:1275
+msgid "Monochrome"
+msgstr "تاکڕەنگ"
+
+#: shell/ui/settings.slint:1275
+msgid "Neutral icons, no color"
+msgstr "ئایکۆنی بێلایەن، بێ ڕەنگ"
+
+#: shell/ui/settings.slint:1275
+msgid "Outline"
+msgstr "هێڵکاری"
+
+#: shell/ui/settings.slint:1275
+msgid "Thin outline, transparent"
+msgstr "هێڵی باریک، ڕوون"
+
+#: shell/ui/settings.slint:1315
+msgid "Keep running in standby"
+msgstr "لە چاوەڕوانیدا بەردەوام کار بکات"
+
+#: shell/ui/settings.slint:1316
+msgid "The others close a minute after the screen goes off"
+msgstr "ئەوانی تر خولەکێک دوای کوژانەوەی شاشە دادەخرێن"
+
+#: shell/ui/settings.slint:1329
+msgid "  ·  always"
+msgstr "  ·  هەمیشە"
+
+#: shell/ui/settings.slint:1427
+msgid "Changing language…"
+msgstr "زمان دەگۆڕدرێت…"
+
+#: shell/ui/setup.slint:98
+msgid "Welcome to Cheip OS"
+msgstr "بەخێربێیت بۆ Cheip OS"
+
+#: shell/ui/setup.slint:104
+msgid "Let's set your time zone, the date and the time. It takes ten seconds."
+msgstr "با ناوچەی کاتی، بەروار و کاتەکەت ڕێک بخەین. دە چرکە دەخایەنێت."
+
+#: shell/ui/setup.slint:108
+msgid "Get started"
+msgstr "دەستپێکردن"
+
+#: shell/ui/setup.slint:116
+msgid "The clock follows it, summer time included."
+msgstr "کاتژمێرەکە بەپێی ئەوە دەبێت، کاتی هاوینیشەوە."
+
+#: shell/ui/setup.slint:131 shell/ui/setup.slint:200 shell/ui/setup.slint:215
+msgid "Back"
+msgstr "گەڕانەوە"
+
+#: shell/ui/setup.slint:132 shell/ui/setup.slint:201 apps/novagram/ui/app.slint:368
+msgid "Next"
+msgstr "دواتر"
+
+#: shell/ui/setup.slint:139
+msgid "Date"
+msgstr "بەروار"
+
+#: shell/ui/setup.slint:239
+msgid "Getting things ready"
+msgstr "شتەکان ئامادە دەکرێن"
+
+#: shell/ui/setup.slint:244
+msgid "Your home is almost here"
+msgstr "شاشەی سەرەکیت خەریکە ئامادە دەبێت"
+
+#: shell/ui/sim.slint:24
+msgid "Enter SIM PIN"
+msgstr "‏PINـی سیمکارت بنووسە"
+
+#: shell/ui/sim.slint:24
+msgid "Enter the PUK"
+msgstr "‏PUK بنووسە"
+
+#: shell/ui/sim.slint:24
+msgid "Choose a new SIM PIN"
+msgstr "‏PINـێکی نوێ بۆ سیمکارت هەڵبژێرە"
+
+#: shell/ui/sim.slint:29
+msgid "Checking..."
+msgstr "دەپشکنێت..."
+
+#: shell/ui/sim.slint:30
+msgid "Wrong code, "
+msgstr "کۆدی هەڵە، "
+
+#: shell/ui/sim.slint:30 shell/ui/sim.slint:31
+msgid " try left"
+msgstr " هەوڵ ماوە"
+
+#: shell/ui/sim.slint:30 shell/ui/sim.slint:31
+msgid " tries left"
+msgstr " هەوڵ ماوە"
+
+#: shell/ui/sim.slint:30
+msgid "Wrong code"
+msgstr "کۆدی هەڵە"
+
+#: shell/ui/sim.slint:32
+msgid "The SIM is locked. The PUK is on the card it came in"
+msgstr "سیمکارتەکە قوفڵ کراوە. PUK لەسەر ئەو کارتەیە کە سیمکارتەکەی لەگەڵ هات"
+
+#: shell/ui/sim.slint:75
+msgid "Skip"
+msgstr "پەڕاندن"
+
+#: shell/ui/store.slint:142 shell/src/controller.rs:149
+msgid "Camera"
+msgstr "کامێرا"
+
+#: shell/ui/store.slint:145
+msgid "Microphone"
+msgstr "مایکرۆفۆن"
+
+#: shell/ui/store.slint:148
+msgid "Off until you allow them. A change counts the next time the app starts"
+msgstr "ناچالاکە تا ڕێگەیان پێ دەدەیت. گۆڕانکارییەکە جاری داهاتوو کە ئەپەکە دەکرێتەوە کار دەکات"
+
+#: shell/ui/store.slint:149
+msgid "About this app"
+msgstr "دەربارەی ئەم ئەپە"
+
+#: shell/ui/store.slint:166 shell/ui/store.slint:215
+msgid "Updates"
+msgstr "نوێکردنەوەکان"
+
+#: shell/ui/store.slint:169
+msgid "All your apps are up to date"
+msgstr "هەموو ئەپەکانت نوێن"
+
+#: shell/ui/store.slint:169
+msgid "1 app can be updated"
+msgstr "١ ئەپ دەتوانرێت نوێ بکرێتەوە"
+
+#: shell/ui/store.slint:169
+msgid " apps can be updated"
+msgstr " ئەپ دەتوانرێت نوێ بکرێنەوە"
+
+#: shell/ui/store.slint:173
+msgid "Update all"
+msgstr "نوێکردنەوەی هەموو"
+
+#: shell/ui/store.slint:179
+msgid "Up to date"
+msgstr "نوێیە"
+
+#: shell/ui/store.slint:180
+msgid "Cheip OS checks for app updates every few hours"
+msgstr "‏Cheip OS هەر چەند کاتژمێرێک جارێک بۆ نوێکردنەوەی ئەپەکان دەپشکنێت"
+
+#: shell/ui/store.slint:198 shell/src/controller.rs:156
+msgid "Store"
+msgstr "ئەپستۆر"
+
+#: shell/ui/store.slint:204 shell/ui/store.slint:254
+msgid "Android"
+msgstr "ئەندرۆید"
+
+#: shell/ui/store.slint:204 shell/ui/store.slint:254
+msgid "Linux"
+msgstr "لینوکس"
+
+#: shell/ui/store.slint:215
+msgid "Updates ("
+msgstr "نوێکردنەوەکان ("
+
+#: shell/ui/store.slint:241
+msgid "Search apps"
+msgstr "گەڕان بۆ ئەپ"
+
+#: shell/ui/store.slint:277
+msgid "No apps yet"
+msgstr "هێشتا هیچ ئەپێک نییە"
+
+#: shell/ui/store.slint:278
+msgid "Connect to Wi-Fi and open the Store again"
+msgstr "بە Wi-Fi پەیوەست ببە و ئەپستۆر دووبارە بکەرەوە"
+
+#: shell/ui/store.slint:287
+msgid "Nothing found"
+msgstr "هیچ نەدۆزرایەوە"
+
+#: shell/ui/store.slint:288
+msgid "Try another name or a category"
+msgstr "ناوێکی تر یان پۆلێکی تر تاقی بکەرەوە"
+
+#: shell/ui/store.slint:318
+msgid "1 update available"
+msgstr "١ نوێکردنەوە بەردەستە"
+
+#: shell/ui/store.slint:318
+msgid " updates available"
+msgstr " نوێکردنەوە بەردەستن"
+
+#: shell/ui/store.slint:323
+msgid " and "
+msgstr " و "
+
+#: shell/ui/tiles.slint:552 shell/src/calendar.rs
+msgid "All apps"
+msgstr "هەموو ئەپەکان"
+
+#: shell/ui/tiles.slint:714
+msgid "Unpin from Start"
+msgstr "لابردن لە Start"
+
+#: shell/ui/tiles.slint:714
+msgid "Pin to Start"
+msgstr "چەسپاندن لە Start"
+
+#: shell/ui/weather.slint:82
+msgid "Humidity"
+msgstr "شێ"
+
+#: shell/ui/weather.slint:82
+msgid "Wind"
+msgstr "با"
+
+#: shell/ui/weather.slint:82
+msgid "Sun"
+msgstr "خۆر"
+
+#: shell/ui/weather.slint:91
+msgid "Next hours"
+msgstr "کاتژمێرەکانی داهاتوو"
+
+#: shell/ui/weather.slint:109
+msgid "This week"
+msgstr "ئەم هەفتەیە"
+
+#: shell/ui/weather.slint:130
+msgid "Data: open-meteo.com"
+msgstr "داتا: open-meteo.com"
+
+#: shell/ui/weather.slint:146
+msgid "City or town"
+msgstr "شار یان شارۆچکە"
+
+#: shell/ui/weather.slint:156
+msgid "Finding where you are…"
+msgstr "شوێنەکەت دەدۆزرێتەوە…"
+
+#: shell/ui/weather.slint:156
+msgid "Use my location"
+msgstr "شوێنی من بەکار بهێنە"
+
+#: shell/ui/weather.slint:157
+msgid "Outside or near a window it takes less"
+msgstr "لە دەرەوە یان لە نزیک پەنجەرە کەمتر دەخایەنێت"
+
+#: shell/ui/weather.slint:157
+msgid "With the GPS"
+msgstr "بە GPS"
+
+#: shell/ui/weather.slint:166
+msgid "   Your places"
+msgstr "   شوێنەکانت"
+
+#: shell/ui/weather.slint:196 apps/maps/ui/app.slint:542
+msgid "Turn on location?"
+msgstr "شوێن چالاک بکرێت؟"
+
+#: shell/ui/weather.slint:197
+msgid "Weather uses the GPS to find where you are. You can turn it off again from the quick settings."
+msgstr "کەشوهەوا بۆ دۆزینەوەی شوێنەکەت GPS بەکار دەهێنێت. دەتوانیت لە ڕێکخستنە خێراکانەوە ناچالاکی بکەیتەوە."
+
+#: shell/ui/weather.slint:198 apps/maps/ui/app.slint:544
+msgid "Turn on"
+msgstr "چالاککردن"
+
+#: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107
+msgid "Loading…"
+msgstr "بار دەبێت…"
+
+#: shell/ui/webchrome.slint:38 shell/ui/webchrome.slint:107 shell/ui/webchrome.slint:136
+msgid "Search or type an address"
+msgstr "بگەڕێ یان ناونیشانێک بنووسە"
+
+#: shell/ui/webchrome.slint:183
+msgid "1 tab"
+msgstr "١ تاب"
+
+#: shell/ui/webchrome.slint:267
+msgid "Lite"
+msgstr "سووک"
+
+#: shell/ui/webchrome.slint:268
+msgid "No ads, no trackers, faster pages"
+msgstr "بێ ڕیکلام، بێ چاودێر، پەڕەی خێراتر"
+
+#: shell/ui/webchrome.slint:272
+msgid "Remove bookmark"
+msgstr "لابردنی نیشانەکراو"
+
+#: shell/ui/webchrome.slint:272
+msgid "Add to bookmarks"
+msgstr "زیادکردن بۆ نیشانەکراوەکان"
+
+#: shell/ui/webchrome.slint:274 shell/ui/webchrome.slint:294
+msgid "Add to home screen"
+msgstr "زیادکردن بۆ شاشەی سەرەکی"
+
+#: shell/ui/webchrome.slint:275
+msgid "Start page"
+msgstr "پەڕەی دەستپێک"
+
+#: shell/ui/webchrome.slint:276
+msgid "Tabs"
+msgstr "تابەکان"
+
+#: shell/ui/webchrome.slint:296
+msgid "Icon"
+msgstr "ئایکۆن"
+
+#: shell/ui/webchrome.slint:304
+msgid "Site"
+msgstr "ماڵپەڕ"
+
+#: shell/ui/webchrome.slint:331
+msgid "Search"
+msgstr "گەڕان"
+
+#: apps/novagram/ui/app.slint:346 apps/novagram/ui/app.slint:1283 shell/src/controller.rs:164
+msgid "Novagram"
+msgstr "Novagram"
+
+#: apps/novagram/ui/app.slint:348
+msgid "To get started you need API credentials. Go to my.telegram.org, sign in, create an application and paste your api_id and api_hash here."
+msgstr "بۆ دەستپێکردن پێویستت بە زانیاریی API هەیە. بڕۆ بۆ my.telegram.org، بچۆ ژوورەوە، ئەپێک دروست بکە و api_id و api_hashـەکەت لێرە بلکێنە."
+
+#: apps/novagram/ui/app.slint:349
+msgid "Enter your phone number to receive the code."
+msgstr "بۆ وەرگرتنی کۆدەکە ژمارەی مۆبایلەکەت بنووسە."
+
+#: apps/novagram/ui/app.slint:350
+msgid "Check the Telegram app or your SMS. Sent to "
+msgstr "ئەپی تێلێگرام یان نامەکانت بپشکنە. نێردرا بۆ "
+
+#: apps/novagram/ui/app.slint:351
+msgid "Enter your 2FA password."
+msgstr "وشەی نهێنیی دوو هەنگاویت بنووسە."
+
+#: apps/novagram/ui/app.slint:351
+msgid " Hint: "
+msgstr " ئاماژە: "
+
+#: apps/novagram/ui/app.slint:352
+msgid "Connecting."
+msgstr "پەیوەست دەبێت."
+
+#: apps/novagram/ui/app.slint:357
+msgid "API ID"
+msgstr "API ID"
+
+#: apps/novagram/ui/app.slint:357
+msgid "Phone number (with country code)"
+msgstr "ژمارەی مۆبایل (لەگەڵ کۆدی وڵات)"
+
+#: apps/novagram/ui/app.slint:357
+msgid "Code received"
+msgstr "کۆدی وەرگیراو"
+
+#: apps/novagram/ui/app.slint:357
+msgid "2FA password"
+msgstr "وشەی نهێنیی دوو هەنگاوی"
+
+#: apps/novagram/ui/app.slint:362
+msgid "API Hash"
+msgstr "API Hash"
+
+#: apps/novagram/ui/app.slint:365
+msgid "Change number"
+msgstr "گۆڕینی ژمارە"
+
+#: apps/novagram/ui/app.slint:365
+msgid "Start over"
+msgstr "دەستپێکردن لە سەرەتاوە"
+
+#: apps/novagram/ui/app.slint:368
+msgid "Continue"
+msgstr "بەردەوامبوون"
+
+#: apps/novagram/ui/app.slint:368
+msgid "Sending…"
+msgstr "دەنێردرێت…"
+
+#: apps/novagram/ui/app.slint:368
+msgid "Send code"
+msgstr "ناردنی کۆد"
+
+#: apps/novagram/ui/app.slint:368
+msgid "Verifying…"
+msgstr "پشتڕاست دەکرێتەوە…"
+
+#: apps/novagram/ui/app.slint:375
+msgid "Novagram talks only to Telegram's servers. The account key stays on this device."
+msgstr "‏Novagram تەنها لەگەڵ سێرڤەرەکانی تێلێگرام قسە دەکات. کلیلی هەژمارەکە لەسەر ئەم ئامێرە دەمێنێتەوە."
+
+#: apps/novagram/ui/app.slint:402
+msgid "You: "
+msgstr "تۆ: "
+
+#: apps/novagram/ui/app.slint:447
+msgid "Chats"
+msgstr "گفتوگۆکان"
+
+#: apps/novagram/ui/app.slint:447
+msgid "Groups"
+msgstr "گرووپەکان"
+
+#: apps/novagram/ui/app.slint:447
+msgid "Channels"
+msgstr "کەناڵەکان"
+
+#: apps/novagram/ui/app.slint:466 apps/novagram/ui/app.slint:1028
+msgid "Search chats"
+msgstr "گەڕان لە گفتوگۆکاندا"
+
+#: apps/novagram/ui/app.slint:501
+msgid "No results for “"
+msgstr "هیچ ئەنجامێک نییە بۆ «"
+
+#: apps/novagram/ui/app.slint:501
+msgid "No chats yet."
+msgstr "هێشتا هیچ گفتوگۆیەک نییە."
+
+#: apps/novagram/ui/app.slint:501
+msgid "No groups."
+msgstr "هیچ گرووپێک نییە."
+
+#: apps/novagram/ui/app.slint:501
+msgid "No channels."
+msgstr "هیچ کەناڵێک نییە."
+
+#: apps/novagram/ui/app.slint:708
+msgid "edited "
+msgstr "دەستکاریکراو "
+
+#: apps/novagram/ui/app.slint:793
+msgid "Earlier messages"
+msgstr "نامەکانی پێشتر"
+
+#: apps/novagram/ui/app.slint:806
+msgid "No messages here yet"
+msgstr "هێشتا هیچ نامەیەک لێرە نییە"
+
+#: apps/novagram/ui/app.slint:846
+msgid "Only admins can write here"
+msgstr "تەنها بەڕێوەبەران دەتوانن لێرە بنووسن"
+
+#: apps/novagram/ui/app.slint:883
+msgid "‹  Slide to cancel"
+msgstr "‹  بۆ هەڵوەشاندنەوە ڕایبکێشە"
+
+#: apps/novagram/ui/app.slint:962
+msgid "Turn notifications on"
+msgstr "چالاککردنی ئاگادارکردنەوەکان"
+
+#: apps/novagram/ui/app.slint:962
+msgid "Mute notifications"
+msgstr "بێدەنگکردنی ئاگادارکردنەوەکان"
+
+#: apps/novagram/ui/app.slint:968
+msgid "View profile"
+msgstr "بینینی پرۆفایل"
+
+#: apps/novagram/ui/app.slint:968
+msgid "Info"
+msgstr "زانیاری"
+
+#: apps/novagram/ui/app.slint:980
+msgid "Clear chat"
+msgstr "پاککردنەوەی گفتوگۆ"
+
+#: apps/novagram/ui/app.slint:986
+msgid "Leave group"
+msgstr "بەجێهێشتنی گرووپ"
+
+#: apps/novagram/ui/app.slint:986
+msgid "Leave channel"
+msgstr "بەجێهێشتنی کەناڵ"
+
+#: apps/novagram/ui/app.slint:986
+msgid "Delete chat"
+msgstr "سڕینەوەی گفتوگۆ"
+
+#: apps/novagram/ui/app.slint:1000
+msgid "Clear all the messages of this chat? Only for you, the others keep them."
+msgstr "هەموو نامەکانی ئەم گفتوگۆیە پاک بکرێنەوە؟ تەنها بۆ تۆ، ئەوانی تر دەیانهێڵنەوە."
+
+#: apps/novagram/ui/app.slint:1001
+msgid "Leave this group?"
+msgstr "ئەم گرووپە بەجێ بهێڵیت؟"
+
+#: apps/novagram/ui/app.slint:1001
+msgid "Leave this channel?"
+msgstr "ئەم کەناڵە بەجێ بهێڵیت؟"
+
+#: apps/novagram/ui/app.slint:1001
+msgid "Delete this chat? Only for you."
+msgstr "ئەم گفتوگۆیە بسڕدرێتەوە؟ تەنها بۆ تۆ."
+
+#: apps/novagram/ui/app.slint:1003 shell/src/calendar.rs
+msgid "Clear"
+msgstr "پاککردنەوە"
+
+#: apps/novagram/ui/app.slint:1003
+msgid "Leave"
+msgstr "بەجێهێشتن"
+
+#: apps/novagram/ui/app.slint:1015
+msgid "They go away for everyone in the chat."
+msgstr "بۆ هەمووان لە گفتوگۆکەدا دەسڕێنەوە."
+
+#: apps/novagram/ui/app.slint:1015
+msgid "Your own go away for everyone; the others only here, where Telegram allows it."
+msgstr "هی خۆت بۆ هەمووان دەسڕێنەوە؛ ئەوانی تر تەنها لێرە، لەو شوێنانەی تێلێگرام ڕێگەی پێ بدات."
+
+#: apps/novagram/ui/app.slint:1027
+msgid "Forward to"
+msgstr "ناردنەوە بۆ"
+
+#: apps/novagram/ui/app.slint:1027
+msgid "Send to"
+msgstr "ناردن بۆ"
+
+#: apps/novagram/ui/app.slint:1051
+msgid "New message"
+msgstr "نامەی نوێ"
+
+#: apps/novagram/ui/app.slint:1053
+msgid "Name or @username"
+msgstr "ناو یان @username"
+
+#: apps/novagram/ui/app.slint:1062
+msgid "Look for @"
+msgstr "گەڕان بۆ @"
+
+#: apps/novagram/ui/app.slint:1062
+msgid " on Telegram"
+msgstr " لە تێلێگرام"
+
+#: apps/novagram/ui/app.slint:1081
+msgid "No contact with this name. Look for the @name above."
+msgstr "هیچ ناوێک بەم ناوە نییە. لە سەرەوە بەدوای ‎@ناوەکەدا بگەڕێ."
+
+#: apps/novagram/ui/app.slint:1081
+msgid "No contacts in this account yet."
+msgstr "هێشتا هیچ ناوێک لەم هەژمارەدا نییە."
+
+#: apps/novagram/ui/app.slint:1177
+msgid "Pick a chat"
+msgstr "گفتوگۆیەک هەڵبژێرە"
+
+#: apps/novagram/ui/app.slint:1211
+msgid "Bio"
+msgstr "دەربارەم"
+
+#: apps/novagram/ui/app.slint:1218
+msgid "Change profile photo"
+msgstr "گۆڕینی وێنەی پرۆفایل"
+
+#: apps/novagram/ui/app.slint:1260
+msgid "Signed in on this device"
+msgstr "لەسەر ئەم ئامێرە چوویتەتە ژوورەوە"
+
+#: apps/novagram/ui/app.slint:1264
+msgid "My profile and photo"
+msgstr "پرۆفایل و وێنەکەم"
+
+#: apps/novagram/ui/app.slint:1269
+msgid "Refresh chats"
+msgstr "نوێکردنەوەی گفتوگۆکان"
+
+#: apps/novagram/ui/app.slint:1274
+msgid "Sign out"
+msgstr "چوونەدەرەوە"
+
+#: apps/novagram/ui/app.slint:1314
+msgid "Telegram call"
+msgstr "پەیوەندیی تێلێگرام"
+
+#: apps/novagram/ui/app.slint:1314
+msgid "Ringing…"
+msgstr "زەنگ لێ دەدات…"
+
+#: apps/novagram/ui/app.slint:1314
+msgid "Exchanging keys…"
+msgstr "کلیلەکان ئاڵوگۆڕ دەکرێن…"
+
+#: apps/novagram/ui/app.slint:1315
+msgid "Reconnecting…"
+msgstr "دووبارە پەیوەست دەبێتەوە…"
+
+#: apps/novagram/ui/app.slint:1319
+msgid "End-to-end encrypted"
+msgstr "سەرتاپا شفرەکراوە"
+
+#: apps/novagram/ui/app.slint:1373
+msgid "Novagram call"
+msgstr "پەیوەندیی Novagram"
+
+#: apps/maps/ui/app.slint:312
+msgid "Restaurants"
+msgstr "چێشتخانەکان"
+
+#: apps/maps/ui/app.slint:313
+msgid "Cafés"
+msgstr "کافێکان"
+
+#: apps/maps/ui/app.slint:314
+msgid "Supermarkets"
+msgstr "سوپەرمارکێتەکان"
+
+#: apps/maps/ui/app.slint:315
+msgid "Fuel"
+msgstr "بەنزینخانە"
+
+#: apps/maps/ui/app.slint:316
+msgid "Pharmacies"
+msgstr "دەرمانخانەکان"
+
+#: apps/maps/ui/app.slint:317
+msgid "Parking"
+msgstr "وەستانی ئۆتۆمبێل"
+
+#: apps/maps/ui/app.slint:318
+msgid "Hotels"
+msgstr "هوتێلەکان"
+
+#: apps/maps/ui/app.slint:364
+msgid "Search here"
+msgstr "لێرە بگەڕێ"
+
+#: apps/maps/ui/app.slint:401
+msgid "© OpenStreetMap · OpenFreeMap"
+msgstr "© OpenStreetMap · OpenFreeMap"
+
+#: apps/maps/ui/app.slint:405
+msgid "The map needs the network the first time. The places you see stay on the phone for later."
+msgstr "نەخشەکە یەکەم جار پێویستی بە تۆڕە. ئەو شوێنانەی دەیانبینیت بۆ دواتر لەسەر مۆبایلەکە دەمێننەوە."
+
+#: apps/maps/ui/app.slint:416 apps/maps/ui/app.slint:433
+msgid "Finding the way…"
+msgstr "ڕێگاکە دەدۆزرێتەوە…"
+
+#: apps/maps/ui/app.slint:416
+msgid "Directions"
+msgstr "ڕێگا"
+
+#: apps/maps/ui/app.slint:439
+msgid "arrival "
+msgstr "گەیشتن "
+
+#: apps/maps/ui/app.slint:444
+msgid "Start"
+msgstr "دەستپێکردن"
+
+#: apps/maps/ui/app.slint:445
+msgid "Hide steps"
+msgstr "شاردنەوەی هەنگاوەکان"
+
+#: apps/maps/ui/app.slint:445
+msgid "Steps"
+msgstr "هەنگاوەکان"
+
+#: apps/maps/ui/app.slint:468
+msgid "Then: "
+msgstr "پاشان: "
+
+#: apps/maps/ui/app.slint:502
+msgid "Places, addresses, streets"
+msgstr "شوێن، ناونیشان، شەقام"
+
+#: apps/maps/ui/app.slint:519
+msgid "Nothing found. Try with the town too"
+msgstr "هیچ نەدۆزرایەوە. لەگەڵ ناوی شارەکەش هەوڵ بدە"
+
+#: apps/maps/ui/app.slint:543
+msgid "Maps shows where you are and guides you from there. The position stays on the phone."
+msgstr "نەخشەکان پیشانت دەدات لە کوێیت و لەوێوە ڕێنماییت دەکات. شوێنەکەت لەسەر مۆبایلەکە دەمێنێتەوە."
+
+#: apps/maps/ui/app.slint:545
+msgid "Not now"
+msgstr "ئێستا نا"
+
+#: apps/code/ui/app.slint:280
+msgid "Open a file from the folder, or make a new one"
+msgstr "پەڕگەیەک لە بوخچەکەوە بکەرەوە، یان یەکێکی نوێ دروست بکە"
+
+#: apps/code/ui/app.slint:283 apps/code/ui/app.slint:447 apps/code/ui/app.slint:582
+msgid "New file"
+msgstr "پەڕگەی نوێ"
+
+#: apps/code/ui/app.slint:284
+msgid "Terminal"
+msgstr "تێرمیناڵ"
+
+#: apps/code/ui/app.slint:428
+msgid "error"
+msgstr "هەڵە"
+
+#: apps/code/ui/app.slint:428
+msgid "errors"
+msgstr "هەڵە"
+
+#: apps/code/ui/app.slint:428
+msgid "warning"
+msgstr "ئاگاداری"
+
+#: apps/code/ui/app.slint:428
+msgid "warnings"
+msgstr "ئاگاداری"
+
+#: apps/code/ui/app.slint:449
+msgid "Open folder"
+msgstr "کردنەوەی بوخچە"
+
+#: apps/code/ui/app.slint:463
+msgid "Problems"
+msgstr "کێشەکان"
+
+#: apps/code/ui/app.slint:466
+msgid "Check again"
+msgstr "دووبارە بیپشکنە"
+
+#: apps/code/ui/app.slint:467
+msgid "Fix with the assistant"
+msgstr "چاککردن بە یاریدەدەر"
+
+#: apps/code/ui/app.slint:469
+msgid "No problems found"
+msgstr "هیچ کێشەیەک نەدۆزرایەوە"
+
+#: apps/code/ui/app.slint:476
+msgid "Line "
+msgstr "دێڕی "
+
+#: apps/code/ui/app.slint:483 apps/code/ui/app.slint:566
+msgid "Assistant"
+msgstr "یاریدەدەر"
+
+#: apps/code/ui/app.slint:487
+msgid "The assistant uses your own key of an AI service (Anthropic, or one that speaks the OpenAI API). It stays on this phone and goes only to that service, only when you ask."
+msgstr "یاریدەدەرەکە کلیلی خۆت بەکار دەهێنێت بۆ خزمەتگوزارییەکی زیرەکیی دەستکرد (Anthropic، یان یەکێک کە بە OpenAI API کار بکات). لەسەر ئەم مۆبایلە دەمێنێتەوە و تەنها بۆ ئەو خزمەتگوزارییە دەچێت، ئەویش تەنها کاتێک داوای بکەیت."
+
+#: apps/code/ui/app.slint:488
+msgid "Add my key"
+msgstr "کلیلەکەم زیاد بکە"
+
+#: apps/code/ui/app.slint:496
+msgid "Fix the problems"
+msgstr "چاککردنی کێشەکان"
+
+#: apps/code/ui/app.slint:497
+msgid "Explain"
+msgstr "ڕوونکردنەوە"
+
+#: apps/code/ui/app.slint:498
+msgid "Improve"
+msgstr "باشترکردن"
+
+#: apps/code/ui/app.slint:499
+msgid "Write tests"
+msgstr "نووسینی تاقیکردنەوە"
+
+#: apps/code/ui/app.slint:502
+msgid "Ask about this file"
+msgstr "پرسیار دەربارەی ئەم پەڕگەیە بکە"
+
+#: apps/code/ui/app.slint:509
+msgid "Thinking…"
+msgstr "بیر دەکاتەوە…"
+
+#: apps/code/ui/app.slint:529
+msgid "Replace the selection"
+msgstr "جێگرتنەوەی هەڵبژێردراوەکە"
+
+#: apps/code/ui/app.slint:529
+msgid "Put it at the cursor"
+msgstr "لە شوێنی نیشاندەرەکە دایبنێ"
+
+#: apps/code/ui/app.slint:530
+msgid "New file with it"
+msgstr "پەڕگەیەکی نوێ بەمەوە"
+
+#: apps/code/ui/app.slint:535
+msgid "Find and replace"
+msgstr "دۆزینەوە و جێگرتنەوە"
+
+#: apps/code/ui/app.slint:537
+msgid "Find"
+msgstr "دۆزینەوە"
+
+#: apps/code/ui/app.slint:541
+msgid "Replace with"
+msgstr "جێگرتنەوە بە"
+
+#: apps/code/ui/app.slint:543
+msgid "Replace"
+msgstr "جێگرتنەوە"
+
+#: apps/code/ui/app.slint:548 shell/src/controller.rs:166
+msgid "Code"
+msgstr "کۆد"
+
+#: apps/code/ui/app.slint:556 apps/code/ui/app.slint:582
+msgid "Save as"
+msgstr "پاشەکەوتکردن بە ناوی"
+
+#: apps/code/ui/app.slint:567
+msgid "Service: write anthropic, or the address of a service with the OpenAI API (https://…/v1)."
+msgstr "خزمەتگوزاری: anthropic بنووسە، یان ناونیشانی خزمەتگوزارییەک بە OpenAI API (‎https://…/v1‎)."
+
+#: apps/code/ui/app.slint:569
+msgid "Model (empty: the service's default)"
+msgstr "مۆدێل (بەتاڵ: بنەڕەتیی خزمەتگوزارییەکە)"
+
+#: apps/code/ui/app.slint:570
+msgid "Your API key"
+msgstr "کلیلی APIـەکەت"
+
+#: apps/code/ui/app.slint:597
+msgid "This file has changes that are not saved."
+msgstr "ئەم پەڕگەیە گۆڕانکاریی هەیە کە پاشەکەوت نەکراوە."
+
+#: apps/code/ui/app.slint:599
+msgid "Discard"
+msgstr "فڕێدان"
+
+#: shell/src/calendar.rs
+msgid "January"
+msgstr "جەنیوەری"
+
+#: shell/src/calendar.rs
+msgid "February"
+msgstr "فێبریوەری"
+
+#: shell/src/calendar.rs
+msgid "March"
+msgstr "مارس"
+
+#: shell/src/calendar.rs
+msgid "April"
+msgstr "ئەپریل"
+
+#: shell/src/calendar.rs
+msgid "May"
+msgstr "مەی"
+
+#: shell/src/calendar.rs
+msgid "June"
+msgstr "جون"
+
+#: shell/src/calendar.rs
+msgid "July"
+msgstr "جولای"
+
+#: shell/src/calendar.rs
+msgid "August"
+msgstr "ئۆگەست"
+
+#: shell/src/calendar.rs
+msgid "September"
+msgstr "سێپتەمبەر"
+
+#: shell/src/calendar.rs
+msgid "October"
+msgstr "ئۆکتۆبەر"
+
+#: shell/src/calendar.rs
+msgid "November"
+msgstr "نۆڤەمبەر"
+
+#: shell/src/calendar.rs
+msgid "December"
+msgstr "دیسەمبەر"
+
+#: shell/src/calendar.rs
+msgid "Monday"
+msgstr "دووشەممە"
+
+#: shell/src/calendar.rs
+msgid "Tuesday"
+msgstr "سێشەممە"
+
+#: shell/src/calendar.rs
+msgid "Wednesday"
+msgstr "چوارشەممە"
+
+#: shell/src/calendar.rs
+msgid "Thursday"
+msgstr "پێنجشەممە"
+
+#: shell/src/calendar.rs
+msgid "Friday"
+msgstr "هەینی"
+
+#: shell/src/calendar.rs
+msgid "Saturday"
+msgstr "شەممە"
+
+#: shell/src/calendar.rs
+msgid "Sunday"
+msgstr "یەکشەممە"
+
+#: shell/src/calendar.rs
+msgid "Linux apps"
+msgstr "ئەپەکانی لینوکس"
+
+#: shell/src/calendar.rs
+msgid "Photos and videos"
+msgstr "وێنە و ڤیدیۆکان"
+
+#: shell/src/calendar.rs
+msgid "Documents"
+msgstr "بەڵگەنامەکان"
+
+#: shell/src/calendar.rs
+msgid "Downloads"
+msgstr "داگیراوەکان"
+
+#: shell/src/calendar.rs
+msgid "Erase all data"
+msgstr "سڕینەوەی هەموو داتا"
+
+#: shell/src/calendar.rs
+msgid "Show all notifications"
+msgstr "پیشاندانی هەموو ئاگادارکردنەوەکان"
+
+#: shell/src/calendar.rs
+msgid "Don't show notifications"
+msgstr "ئاگادارکردنەوەکان پیشان مەدە"
+
+#: shell/src/calendar.rs
+msgid "4 columns, rows that fit"
+msgstr "٤ ستوون، ڕیز بەپێی جێگا"
+
+#: shell/src/calendar.rs
+msgid "4 x 4 (columns x rows)"
+msgstr "٤ x ٤ (ستوون x ڕیز)"
+
+#: shell/src/calendar.rs
+msgid "2 columns, big icons"
+msgstr "٢ ستوون، ئایکۆنی گەورە"
+
+#: shell/src/calendar.rs
+msgid "7 columns"
+msgstr "٧ ستوون"
+
+#: shell/src/calendar.rs
+msgid "6 columns"
+msgstr "٦ ستوون"
+
+#: shell/src/calendar.rs
+msgid "5 columns"
+msgstr "٥ ستوون"
+
+#: shell/src/calendar.rs
+msgid "4 columns"
+msgstr "٤ ستوون"
+
+#: shell/src/calendar.rs
+msgid "3 columns"
+msgstr "٣ ستوون"
+
+#: shell/src/calendar.rs
+msgid "Sunset to sunrise"
+msgstr "لە خۆرئاوابوونەوە تا خۆرهەڵاتن"
+
+#: shell/src/calendar.rs shell/src/ctl_settings.rs:1063
+msgid "Not reported"
+msgstr "ڕانەگەیەنراوە"
+
+#: shell/src/calendar.rs
+msgid "Not reported by the driver"
+msgstr "درایڤەرەکە ڕاینەگەیاندووە"
+
+#: shell/src/calendar.rs
+msgid "System and updates"
+msgstr "سیستەم و نوێکردنەوەکان"
+
+#: shell/src/calendar.rs
+msgid "Updates of Cheip OS, Android"
+msgstr "نوێکردنەوەکانی Cheip OS، ئەندرۆید"
+
+#: shell/src/calendar.rs shell/src/controller.rs:3614 shell/src/ctl_store.rs:1063
+msgid "App updates"
+msgstr "نوێکردنەوەی ئەپەکان"
+
+#: shell/src/calendar.rs apps/maps/src/ui.rs:751 shell/src/ctl_clock.rs:202
+msgid "In"
+msgstr "هاتوو"
+
+#: shell/src/calendar.rs
+msgid "nothing"
+msgstr "هیچ"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:153
+msgid "Once"
+msgstr "یەک جار"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:154
+msgid "Every day"
+msgstr "هەموو ڕۆژێک"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:155
+msgid "Weekdays"
+msgstr "ڕۆژانی کار"
+
+#: shell/src/calendar.rs shell/src/ctl_clock.rs:156
+msgid "Weekends"
+msgstr "کۆتایی هەفتە"
+
+#: shell/src/calendar.rs
+msgid "Mostly clear"
+msgstr "زۆربەی ساماڵ"
+
+#: shell/src/calendar.rs
+msgid "Partly cloudy"
+msgstr "کەمێک هەور"
+
+#: shell/src/calendar.rs
+msgid "Cloudy"
+msgstr "هەوراوی"
+
+#: shell/src/calendar.rs
+msgid "Fog"
+msgstr "تەم"
+
+#: shell/src/calendar.rs
+msgid "Drizzle"
+msgstr "نمەباران"
+
+#: shell/src/calendar.rs
+msgid "Rain"
+msgstr "باران"
+
+#: shell/src/calendar.rs
+msgid "Heavy rain"
+msgstr "بارانی بەلێزمە"
+
+#: shell/src/calendar.rs
+msgid "Snow"
+msgstr "بەفر"
+
+#: shell/src/calendar.rs
+msgid "Showers"
+msgstr "ڕەهێڵە"
+
+#: shell/src/calendar.rs
+msgid "Heavy showers"
+msgstr "ڕەهێڵەی بەهێز"
+
+#: shell/src/calendar.rs
+msgid "Snow showers"
+msgstr "ڕەهێڵەی بەفر"
+
+#: shell/src/calendar.rs
+msgid "Thunderstorm"
+msgstr "هەورەبروسکە"
+
+#: shell/src/i18n_words.txt:1
+msgid "%1 h"
+msgstr "‏%1 کاتژمێر"
+
+#: shell/src/i18n_words.txt:2
+msgid "%1 s"
+msgstr "‏%1 چرکە"
+
+#: shell/src/i18n_words.txt:3
+msgid "Copying %1"
+msgstr "لەبەرگرتنەوەی %1"
+
+#: shell/src/i18n_words.txt:4
+msgid "Moving %1"
+msgstr "گواستنەوەی %1"
+
+#: shell/src/i18n_words.txt:5
+msgid "Deleting %1"
+msgstr "سڕینەوەی %1"
+
+#: shell/src/i18n_words.txt:6
+msgid "The modem on this phone is not active yet. Texts will arrive once it is."
+msgstr "مۆدێمی ئەم مۆبایلە هێشتا چالاک نییە. کە چالاک بوو نامەکان دەگەن."
+
+#: shell/src/i18n_words.txt:7
+msgid "Missed call notifications"
+msgstr "ئاگادارکردنەوەی پەیوەندیی لەدەستچوو"
+
+#: shell/src/i18n_words.txt:8
+msgid "New messages in the shade and on the lock screen"
+msgstr "نامە نوێیەکان لە پانێڵی ئاگادارکردنەوە و لەسەر شاشەی قوفڵ"
+
+#: shell/src/i18n_words.txt:9
+msgid "Lite mode"
+msgstr "دۆخی سووک"
+
+#: shell/src/i18n_words.txt:10
+msgid "No ads or trackers, pages open faster"
+msgstr "بێ ڕیکلام و چاودێر، پەڕەکان خێراتر دەکرێنەوە"
+
+#: shell/src/i18n_words.txt:11
+msgid "Faster scrolling (GPU)"
+msgstr "گەڕانی خێراتر (GPU)"
+
+#: shell/src/i18n_words.txt:12
+msgid "Pages drawn by the graphics chip. If pages look wrong, turn it off"
+msgstr "پەڕەکان بە چیپی گرافیک دەکێشرێن. ئەگەر پەڕەکان بە هەڵە دەرکەوتن، بیکوژێنەوە"
+
+#: shell/src/i18n_words.txt:13
+msgid "Faster pages"
+msgstr "پەڕەی خێراتر"
+
+#: shell/src/i18n_words.txt:14
+msgid "Pages drawn at half the resolution: much less work for the processor, softer text"
+msgstr "پەڕەکان بە نیوەی وردی دەکێشرێن: کارێکی زۆر کەمتر بۆ پرۆسێسەر، دەقی نەرمتر"
+
+#: shell/src/i18n_words.txt:15
+msgid "Clear history"
+msgstr "سڕینەوەی مێژوو"
+
+#: shell/src/i18n_words.txt:16
+msgid "Forget every visited page"
+msgstr "هەموو پەڕە سەردانکراوەکان لەبیر بکە"
+
+#: shell/src/i18n_words.txt:17
+msgid "Show hidden files"
+msgstr "پیشاندانی پەڕگە شاراوەکان"
+
+#: shell/src/i18n_words.txt:18
+msgid "System files, to look at only: they can't be deleted or changed"
+msgstr "پەڕگەکانی سیستەم، تەنها بۆ بینین: ناکرێت بسڕێنەوە یان بگۆڕدرێن"
+
+#: shell/src/i18n_words.txt:19
+msgid "Update notifications"
+msgstr "ئاگادارکردنەوەی نوێکردنەوە"
+
+#: shell/src/i18n_words.txt:20
+msgid "Tell me when apps can be updated"
+msgstr "کاتێک ئەپەکان دەکرێت نوێ بکرێنەوە پێم بڵێ"
+
+#: shell/src/i18n_words.txt:21
+msgid "Check for updates"
+msgstr "پشکنین بۆ نوێکردنەوە"
+
+#: shell/src/i18n_words.txt:22
+msgid "Android, Linux and System apps"
+msgstr "ئەپەکانی ئەندرۆید، لینوکس و سیستەم"
+
+#: shell/src/i18n_words.txt:23
+msgid "While charging at night, the screen stays on with a dim clock"
+msgstr "لە کاتی بارگاویکردن لە شەودا، شاشەکە بە کاتژمێرێکی کزەوە داگیرساو دەمێنێتەوە"
+
+#: shell/src/i18n_words.txt:24
+msgid "Reset best score"
+msgstr "سفرکردنەوەی باشترین خاڵ"
+
+#: shell/src/i18n_words.txt:25
+msgid "Reset best height"
+msgstr "سفرکردنەوەی باشترین بەرزی"
+
+#: shell/src/i18n_words.txt:26
+msgid "Temperature"
+msgstr "پلەی گەرما"
+
+#: shell/src/i18n_words.txt:27
+msgid "Celsius"
+msgstr "سیلیزی"
+
+#: shell/src/i18n_words.txt:28
+msgid "Fahrenheit"
+msgstr "فەهرەنهایت"
+
+#: shell/src/i18n_words.txt:29
+msgid "Event reminders"
+msgstr "بیرخستنەوەی بۆنەکان"
+
+#: shell/src/i18n_words.txt:30
+msgid "A notification before each event"
+msgstr "ئاگادارکردنەوەیەک پێش هەر بۆنەیەک"
+
+#: shell/src/i18n_words.txt:31
+msgid "Reminder for new events"
+msgstr "بیرخستنەوە بۆ بۆنە نوێیەکان"
+
+#: shell/src/i18n_words.txt:32
+msgid "Add a calendar by its link, or import an .ics file"
+msgstr "ڕۆژژمێرێک بە بەستەرەکەی زیاد بکە، یان پەڕگەیەکی ‎.ics‎ هاوردە بکە"
+
+#: shell/src/i18n_words.txt:33
+msgid "How long an alarm waits before ringing again"
+msgstr "زەنگەکە چەند چاوەڕێ بکات پێش ئەوەی دووبارە لێبداتەوە"
+
+#: shell/src/i18n_words.txt:34
+msgid "10 minutes"
+msgstr "١٠ خولەک"
+
+#: shell/src/i18n_words.txt:35
+msgid "15 minutes"
+msgstr "١٥ خولەک"
+
+#: shell/src/i18n_words.txt:36
+msgid "Signature"
+msgstr "واژۆ"
+
+#: shell/src/i18n_words.txt:37
+msgid "Adds \"Sent from Cheip OS\" under what you write"
+msgstr "«Sent from Cheip OS» لە ژێر نووسینەکەت زیاد دەکات"
+
+#: shell/src/i18n_words.txt:38
+msgid "Check for new mail"
+msgstr "پشکنین بۆ ئیمەیڵی نوێ"
+
+#: shell/src/i18n_words.txt:39
+msgid "A notification when mail arrives. It uses a little battery and data"
+msgstr "ئاگادارکردنەوەیەک کاتێک ئیمەیڵ دەگات. کەمێک پاتری و داتا بەکاردەهێنێت"
+
+#: shell/src/i18n_words.txt:40
+msgid "Every 15 minutes"
+msgstr "هەر ١٥ خولەک"
+
+#: shell/src/i18n_words.txt:41
+msgid "Every hour"
+msgstr "هەر کاتژمێرێک"
+
+#: shell/src/i18n_words.txt:42
+msgid "Messages to load"
+msgstr "ژمارەی نامەکان بۆ هێنان"
+
+#: shell/src/i18n_words.txt:43
+msgid "More takes longer to open a folder"
+msgstr "زیاتر، کردنەوەی بوخچە درێژتر دەکاتەوە"
+
+#: shell/src/i18n_words.txt:44
+msgid "Removes the account and its password from this device"
+msgstr "هەژمارەکە و وشەی نهێنییەکەی لەم ئامێرە لادەبات"
+
+#: shell/src/i18n_words.txt:45
+msgid "Level"
+msgstr "تەرازوو"
+
+#: shell/src/i18n_words.txt:46
+msgid "A line over the picture that turns with the phone and lights up when it is straight"
+msgstr "هێڵێک لەسەر وێنەکە کە لەگەڵ مۆبایلەکە دەسوڕێت و کاتێک ڕاستە دەدرەوشێتەوە"
+
+#: shell/src/i18n_words.txt:47
+msgid "Grid"
+msgstr "تۆڕی هێڵ"
+
+#: shell/src/i18n_words.txt:48
+msgid "Lines at the thirds of the picture"
+msgstr "هێڵەکان لە سێیەکەکانی وێنەکەدا"
+
+#: shell/src/i18n_words.txt:49
+msgid "For new messages in chats that are not muted"
+msgstr "بۆ نامە نوێیەکان لەو گفتوگۆیانەی بێدەنگ نەکراون"
+
+#: shell/src/i18n_words.txt:50
+msgid "Removes the account from this device"
+msgstr "هەژمارەکە لەم ئامێرە لادەبات"
+
+#: shell/src/i18n_words.txt:51
+msgid "Sort notes by"
+msgstr "ڕیزکردنی تێبینییەکان بەپێی"
+
+#: shell/src/i18n_words.txt:52
+msgid "Pinned notes always stay first"
+msgstr "تێبینییە هەڵواسراوەکان هەمیشە لە سەرەتادا دەمێننەوە"
+
+#: shell/src/i18n_words.txt:53
+msgid "Last changed"
+msgstr "دوایین گۆڕانکاری"
+
+#: shell/src/i18n_words.txt:54
+msgid "Look for new songs"
+msgstr "گەڕان بەدوای گۆرانیی نوێدا"
+
+#: shell/src/i18n_words.txt:55
+msgid "Music, Downloads and Documents"
+msgstr "مۆسیقا، داگیراوەکان و بەڵگەنامەکان"
+
+#: shell/src/i18n_words.txt:56
+msgid "Voice guidance"
+msgstr "ڕێنمایی دەنگی"
+
+#: shell/src/i18n_words.txt:57
+msgid "Each turn said out loud while you are guided"
+msgstr "هەر پێچێک بە دەنگ دەوترێت لە کاتی ڕێنماییکردندا"
+
+#: shell/src/i18n_words.txt:58
+msgid "Way of travel"
+msgstr "شێوازی گەشت"
+
+#: shell/src/i18n_words.txt:59
+msgid "What Directions uses first"
+msgstr "ئەوەی ڕێنیشاندان سەرەتا بەکاری دەهێنێت"
+
+#: shell/src/i18n_words.txt:60
+msgid "Car"
+msgstr "ئۆتۆمبێل"
+
+#: shell/src/i18n_words.txt:61
+msgid "On foot"
+msgstr "بە پێ"
+
+#: shell/src/i18n_words.txt:62
+msgid "Bike"
+msgstr "پاسکیل"
+
+#: shell/src/i18n_words.txt:63
+msgid "Map colours"
+msgstr "ڕەنگەکانی نەخشە"
+
+#: shell/src/i18n_words.txt:64
+msgid "Like the system"
+msgstr "وەک سیستەم"
+
+#: shell/src/i18n_words.txt:65
+msgid "Delete the saved map"
+msgstr "سڕینەوەی نەخشەی پاشەکەوتکراو"
+
+#: shell/src/i18n_words.txt:66
+msgid "Take photos and videos"
+msgstr "گرتنی وێنە و ڤیدیۆ"
+
+#: shell/src/i18n_words.txt:67
+msgid "Record sound"
+msgstr "تۆمارکردنی دەنگ"
+
+#: shell/src/i18n_words.txt:68
+msgid "Wi-Fi and mobile data"
+msgstr "‏Wi-Fi و داتای مۆبایل"
+
+#: shell/src/i18n_words.txt:69
+msgid "Show in the shade and on the lock screen"
+msgstr "پیشاندان لە پانێڵی ئاگادارکردنەوە و لەسەر شاشەی قوفڵ"
+
+#: shell/src/i18n_words.txt:70
+msgid "Charged"
+msgstr "پڕ بوو"
+
+#: shell/src/i18n_words.txt:71
+msgid "Full in about %1"
+msgstr "دوای نزیکەی %1 پڕ دەبێت"
+
+#: shell/src/i18n_words.txt:72
+msgid "About %1 left"
+msgstr "نزیکەی %1 ماوە"
+
+#: shell/src/i18n_words.txt:73
+msgid "Estimating, it takes a few minutes"
+msgstr "خەمڵاندن، چەند خولەکێک دەخایەنێت"
+
+#: shell/src/i18n_words.txt:74
+msgid "Dynamic (%1 to %2 fps)"
+msgstr "گۆڕاو (%1 بۆ %2 fps)"
+
+#: shell/src/i18n_words.txt:75
+msgid "Display size: %1"
+msgstr "قەبارەی پیشاندان: %1"
+
+#: shell/src/i18n_words.txt:76
+msgid "Notifications on the lock screen"
+msgstr "ئاگادارکردنەوەکان لەسەر شاشەی قوفڵ"
+
+#: shell/src/i18n_words.txt:77
+msgid "Press power twice to open"
+msgstr "دوو جار دوگمەی هێز دابگرە بۆ کردنەوەی"
+
+#: shell/src/i18n_words.txt:78
+msgid "Night Light turns on"
+msgstr "ڕووناکیی شەو دادەگیرسێت"
+
+#: shell/src/i18n_words.txt:79
+msgid "Choose"
+msgstr "هەڵبژێرە"
+
+#: shell/src/i18n_words.txt:80
+msgid "No Android apps installed"
+msgstr "هیچ ئەپێکی ئەندرۆید دانەمەزراوە"
+
+#: shell/src/i18n_words.txt:81
+msgid "No Linux apps installed"
+msgstr "هیچ ئەپێکی لینوکس دانەمەزراوە"
+
+#: shell/src/i18n_words.txt:82
+msgid "A change counts the next time the app starts"
+msgstr "گۆڕانکارییەکە جاری داهاتوو کە ئەپەکە دەکرێتەوە کاری پێدەکرێت"
+
+#: shell/src/i18n_words.txt:83
+msgid "Drafts"
+msgstr "ڕەشنووسەکان"
+
+#: shell/src/i18n_words.txt:84
+msgid "Spam"
+msgstr "سپام"
+
+#: shell/src/i18n_words.txt:85
+msgid "Trash"
+msgstr "زبڵدان"
+
+#: shell/src/i18n_words.txt:86
+msgid "Archive"
+msgstr "ئەرشیڤ"
+
+#: shell/src/i18n_words.txt:87
+msgid "Outlook and Hotmail: Microsoft turned off sign-in with a password. Not supported yet"
+msgstr "‏Outlook و Hotmail: مایکرۆسۆفت چوونەژوورەوە بە وشەی نهێنیی ڕاگرتووە. هێشتا پشتگیری ناکرێت"
+
+#: shell/src/i18n_words.txt:88
+msgid "Gmail: use an app password, not your Google password. Make one at myaccount.google.com/apppasswords (2-Step Verification must be on)"
+msgstr "‏Gmail: وشەی نهێنیی ئەپ بەکاربهێنە، نەک وشەی نهێنیی گووگڵ. لە ‎myaccount.google.com/apppasswords‎ دروستی بکە (دەبێت پشتڕاستکردنەوەی دوو هەنگاوی چالاک بێت)"
+
+#: shell/src/i18n_words.txt:89
+msgid "iCloud: use an app-specific password from account.apple.com"
+msgstr "‏iCloud: وشەی نهێنیی تایبەت بە ئەپ لە ‎account.apple.com‎ بەکاربهێنە"
+
+#: shell/src/i18n_words.txt:90
+msgid "Yahoo: use an app password from Account security"
+msgstr "‏Yahoo: وشەی نهێنیی ئەپ لە بەشی Account security بەکاربهێنە"
+
+#: shell/src/i18n_words.txt:91
+msgid "Proton Mail works only through Proton Bridge, not supported"
+msgstr "‏Proton Mail تەنها لە ڕێگەی Proton Bridgeەوە کار دەکات، پشتگیری ناکرێت"
+
+#: shell/src/i18n_words.txt:92
+msgid "%1 access"
+msgstr "دەستگەیشتن بە %1"
+
+#: shell/apps.json (phone)
+msgid "Calls, recents and contacts. Dial pad with country codes, the in-call keypad for menus and voicemail."
+msgstr "پەیوەندیکردن، دواییەکان و پەیوەندییەکان. تەختەی ژمارە لەگەڵ کۆدی وڵاتان، و ژمارەکان لە کاتی پەیوەندیدا بۆ پێڕست و نامەی دەنگی."
+
+#: shell/apps.json (messages)
+msgid "SMS conversations with your contacts, new messages from any number."
+msgstr "گفتوگۆی SMS لەگەڵ پەیوەندییەکانت، نامەی نوێ لە هەر ژمارەیەکەوە."
+
+#: shell/apps.json (browser)
+msgid "Cheip Web: a light web engine with native tabs, Lite mode that blocks ads and trackers, and a fast start."
+msgstr "‏Cheip Web: بزوێنەرێکی سووکی وێب بە بازدەری ڕەسەن، دۆخی سووک کە ڕیکلام و چاودێرەکان ڕادەگرێت، و دەستپێکی خێرا."
+
+#: shell/apps.json (camera)
+msgid "Photos and video, saved in Pictures and Movies."
+msgstr "وێنە و ڤیدیۆ، لە وێنەکان و فیلمەکان پاشەکەوت دەکرێن."
+
+#: shell/apps.json (files)
+msgid "Every file on the phone: photos, videos, music, documents and APKs, with viewers for each."
+msgstr "هەموو پەڕگەکانی مۆبایلەکە: وێنە، ڤیدیۆ، مۆسیقا، بەڵگەنامە و APK، لەگەڵ پیشاندەر بۆ هەریەکەیان."
+
+#: shell/apps.json (calendar)
+msgid "Your month at a glance, the events of each day and what is coming up, with reminders before each event."
+msgstr "مانگەکەت بە یەک نیگا، بۆنەکانی هەر ڕۆژێک و ئەوانەی دێن، لەگەڵ بیرخستنەوە پێش هەر بۆنەیەک."
+
+#: shell/apps.json (notes)
+msgid "Quick notes, pinned on top when they matter."
+msgstr "تێبینیی خێرا، کاتێک گرنگن لە سەرەوە هەڵدەواسرێن."
+
+#: shell/apps.json (clock)
+msgid "Alarms, world clock, timer and stopwatch."
+msgstr "زەنگ، کاتی جیهان، کاتپێو و وەستێنەر."
+
+#: shell/apps.json (calculator)
+msgid "Big keys, the full expression always in view."
+msgstr "دوگمەی گەورە، هەموو ژمێرکارییەکە هەمیشە دیارە."
+
+#: shell/apps.json (settings)
+msgid "Every setting of Cheip OS: network, sound, display, battery, Android, updates."
+msgstr "هەموو ڕێکخستنەکانی Cheip OS: تۆڕ، دەنگ، پیشاندان، پاتری، ئەندرۆید، نوێکردنەوە."
+
+#: shell/apps.json (store)
+msgid "Android apps from F-Droid, Linux apps for touch, and the Cheip apps, with their updates."
+msgstr "ئەپەکانی ئەندرۆید لە F-Droidەوە، ئەپەکانی لینوکس بۆ دەستلێدان، و ئەپەکانی Cheip، لەگەڵ نوێکردنەوەکانیان."
+
+#: shell/apps.json (detox)
+msgid "A quiet phone: a big clock and two or three apps, nothing else until you leave."
+msgstr "مۆبایلێکی هێمن: کاتژمێرێکی گەورە و دوو یان سێ ئەپ، هیچی تر تا دێیتە دەرەوە."
+
+#: shell/apps.json (2048)
+msgid "Swipe the tiles, two equal tiles become one. Reach 2048."
+msgstr "خشتەکان ڕابکێشە، دوو خشتەی یەکسان دەبنە یەک. بگە بە 2048."
+
+#: shell/apps.json (tower)
+msgid "Drop the blocks one on the other, as high as you can. Perfect drops in a row make the block grow back."
+msgstr "بلۆکەکان بخە سەر یەک، تا دەتوانیت بەرز. دانانی تەواو لە دوای یەک بلۆکەکە گەورە دەکاتەوە."
+
+#: shell/apps.json (weather)
+msgid "Forecast by the hour and for the week, in any city."
+msgstr "پێشبینی بە کاتژمێر و بۆ هەفتەکە، لە هەر شارێکدا."
+
+#: shell/apps.json (music)
+msgid "Every song on the phone, shuffle and a full player."
+msgstr "هەموو گۆرانییەکانی مۆبایلەکە، تێکەڵکردن و لێدەرێکی تەواو."
+
+#: shell/apps.json (radio)
+msgid "Live radio from all over the world and podcasts, played in the background."
+msgstr "ڕادیۆی ڕاستەوخۆ لە هەموو جیهانەوە و پۆدکاست، لە پشتەوە لێدەدرێن."
+
+#: shell/apps.json (mail)
+msgid "Your mailbox: Gmail, iCloud, Yahoo, Libero, Aruba and any IMAP mailbox. Read, write, search, star and move mail between folders. It talks only to your mail server."
+msgstr "سندووقی ئیمەیڵەکەت: Gmail، iCloud، Yahoo، Libero، Aruba و هەر سندووقێکی IMAP. بخوێنەوە، بنووسە، بگەڕێ، ئەستێرە دابنێ و ئیمەیڵ لە نێوان بوخچەکاندا بگوازەوە. تەنها لەگەڵ سێرڤەری ئیمەیڵەکەت قسە دەکات."
+
+#: shell/apps.json (novagram)
+msgid "Telegram, the Novagram way: calm, dark, amber. Your chats, groups and channels, messages and photos, written in Rust for small phones. It talks only to Telegram."
+msgstr "‏Telegram بە شێوازی Novagram: هێمن، تاریک، کەهرەبایی. گفتوگۆ، گرووپ و کەناڵەکانت، نامە و وێنە، بە Rust نووسراوە بۆ مۆبایلی بچووک. تەنها لەگەڵ Telegram قسە دەکات."
+
+#: shell/apps.json (maps)
+msgid "The map of the world from OpenStreetMap, drawn on the phone. Places and addresses, the way by car, on foot or by bike, and a voice that guides you turn by turn."
+msgstr "نەخشەی جیهان لە OpenStreetMapەوە، لەسەر مۆبایلەکە دەکێشرێت. شوێن و ناونیشان، ڕێگا بە ئۆتۆمبێل، بە پێ یان بە پاسکیل، و دەنگێک کە پێچ بە پێچ ڕێنماییت دەکات."
+
+#: shell/apps.json (code)
+msgid "A code editor made for the phone: the colours of more than fifteen languages, problems marked on their line as you type, find and replace, the keys a coder needs over the keyboard, an assistant that explains and fixes your code with your own AI key, and a real Linux terminal."
+msgstr "دەستکاریکەری کۆد بۆ مۆبایل: ڕەنگەکانی زیاتر لە پازدە زمان، کێشەکان لە کاتی نووسیندا لەسەر هێڵەکەیان نیشان دەدرێن، دۆزینەوە و گۆڕین، ئەو دوگمانەی کۆدنووس پێویستی پێیانە لەسەر تەختەکلیلەکە، یاریدەدەرێک کە بە کلیلی AIی خۆت کۆدەکەت ڕوون دەکاتەوە و چاکی دەکات، و تێرمیناڵێکی ڕاستەقینەی لینوکس."
+
+#: shell/apps.json (remote)
+msgid "The phone as a TV remote, over infrared: about a hundred TV brands, your own TVs, and a screen to test and mark each code."
+msgstr "مۆبایلەکە وەک کۆنترۆڵی تەلەفزیۆن بە ژێرسوور: نزیکەی سەد براندی تەلەفزیۆن، تەلەفزیۆنەکانی خۆت، و شاشەیەک بۆ تاقیکردنەوە و نیشانکردنی هەر کۆدێک."
+
+#: apps/code/src/ui.rs:257
+msgid "This file is too big to edit here"
+msgstr "ئەم پەڕگەیە زۆر گەورەیە بۆ دەستکاریکردن لێرە"
+
+#: apps/code/src/ui.rs:262
+msgid "This is not a text file"
+msgstr "ئەمە پەڕگەی دەق نییە"
+
+#: apps/code/src/ui.rs:297
+msgid "Could not save"
+msgstr "پاشەکەوت نەکرا"
+
+#: apps/code/src/ui.rs:608
+msgid "The terminal could not start"
+msgstr "تێرمیناڵەکە دەستی پێ نەکرد"
+
+#: apps/code/src/ui.rs:657
+msgid "Add your API key first"
+msgstr "سەرەتا کلیلی APIـەکەت زیاد بکە"
+
+#: apps/code/src/ui.rs:660
+msgid "Code is not allowed to use the network (Settings, Apps)"
+msgstr "«کۆد» ڕێگەی پێ نەدراوە تۆڕ بەکار بهێنێت (ڕێکخستنەکان، ئەپەکان)"
+
+#: apps/code/src/ui.rs:668
+msgid "Open a file first"
+msgstr "سەرەتا پەڕگەیەک بکەرەوە"
+
+#: apps/code/src/ui.rs:711
+msgid "The assistant did not answer."
+msgstr "یاریدەدەرەکە وەڵامی نەدایەوە."
+
+#: apps/code/src/ui.rs:864
+msgid "A file with this name is already there"
+msgstr "پەڕگەیەک بەم ناوە پێشتر لەوێیە"
+
+#: apps/code/src/ui.rs:887
+msgid "Could not rename it"
+msgstr "ناوەکەی نەگۆڕدرا"
+
+#: apps/code/src/ui.rs:904 apps/code/src/ui.rs:910
+msgid "Saved"
+msgstr "پاشەکەوت کرا"
+
+#: apps/code/src/ui.rs:929
+msgid "A copy is in Downloads"
+msgstr "کۆپییەک لە داگیراوەکاندایە"
+
+#: apps/maps/src/ui.rs:583
+msgid "Waiting for your position: turn on the location and step outside"
+msgstr "چاوەڕێی شوێنەکەتە: «شوێن» چالاک بکە و بچۆ دەرەوە"
+
+#: apps/maps/src/ui.rs:631
+msgid "No way found between these two points"
+msgstr "هیچ ڕێگایەک لە نێوان ئەم دوو شوێنەدا نەدۆزرایەوە"
+
+#: apps/maps/src/ui.rs:631
+msgid "Directions are not available now. Check the connection"
+msgstr "ڕێگا ئێستا بەردەست نییە. پەیوەستبوونەکە بپشکنە"
+
+#: apps/maps/src/ui.rs:692
+msgid "Finding a new way…"
+msgstr "ڕێگایەکی نوێ دەدۆزرێتەوە…"
+
+#: apps/maps/src/ui.rs:695
+msgid "Recalculating"
+msgstr "دووبارە دەژمێردرێتەوە"
+
+#: apps/maps/src/ui.rs:721 apps/maps/src/ui.rs:726 apps/maps/src/ui.rs:730
+msgid "You have arrived"
+msgstr "گەیشتیت"
+
+#: apps/maps/src/ui.rs:876
+msgid "Network is turned off for Maps in Settings > Apps"
+msgstr "تۆڕ بۆ نەخشەکان ناچالاک کراوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: apps/maps/src/ui.rs:944
+msgid "Finding your position. Outdoors it takes less"
+msgstr "شوێنەکەت دەدۆزرێتەوە. لە دەرەوە کەمتر دەخایەنێت"
+
+#: apps/maps/src/ui.rs:992 apps/maps/src/ui.rs:1076
+msgid "Search is not available now. Check the connection"
+msgstr "گەڕان ئێستا بەردەست نییە. پەیوەستبوونەکە بپشکنە"
+
+#: apps/maps/src/ui.rs:1072
+msgid "Nothing of this kind nearby"
+msgstr "هیچ شتێک لەم جۆرە لە نزیک نییە"
+
+#: apps/maps/src/ui.rs:1126
+msgid "Dropped pin"
+msgstr "شوێنی دانراو"
+
+#: apps/novagram/src/tg.rs:328 shell/src/controller.rs:139 shell/src/ctl_comm.rs:90
+msgid "Yesterday"
+msgstr "دوێنێ"
+
+#: apps/novagram/src/tg.rs:340
+msgid "Photo"
+msgstr "وێنە"
+
+#: apps/novagram/src/tg.rs:341
+msgid "Sticker"
+msgstr "ستیکەر"
+
+#: apps/novagram/src/tg.rs:345
+msgid "Voice message"
+msgstr "نامەی دەنگی"
+
+#: apps/novagram/src/tg.rs:353
+msgid "GIF"
+msgstr "GIF"
+
+#: apps/novagram/src/tg.rs:355
+msgid "Video"
+msgstr "ڤیدیۆ"
+
+#: apps/novagram/src/tg.rs:357
+msgid "File"
+msgstr "پەڕگە"
+
+#: apps/novagram/src/tg.rs:361
+msgid "Poll"
+msgstr "ڕاپرسی"
+
+#: apps/novagram/src/tg.rs:363
+msgid "Place"
+msgstr "شوێن"
+
+#: apps/novagram/src/tg.rs:364
+msgid "Dice"
+msgstr "زار"
+
+#: apps/novagram/src/tg.rs:366
+msgid "Attachment"
+msgstr "هاوپێچ"
+
+#: apps/novagram/src/tg.rs:372 apps/novagram/src/tg.rs:1192
+msgid "Someone"
+msgstr "کەسێک"
+
+#: apps/novagram/src/tg.rs:374
+msgid "%1 created the group “%2”"
+msgstr "‏%1 گرووپی «%2»ی دروست کرد"
+
+#: apps/novagram/src/tg.rs:375
+msgid "Channel created"
+msgstr "کەناڵەکە دروست کرا"
+
+#: apps/novagram/src/tg.rs:376
+msgid "%1 changed the name to “%2”"
+msgstr "‏%1 ناوەکەی گۆڕی بۆ «%2»"
+
+#: apps/novagram/src/tg.rs:377
+msgid "%1 changed the picture"
+msgstr "‏%1 وێنەکەی گۆڕی"
+
+#: apps/novagram/src/tg.rs:378
+msgid "%1 removed the picture"
+msgstr "‏%1 وێنەکەی لابرد"
+
+#: apps/novagram/src/tg.rs:379
+msgid "%1 added someone"
+msgstr "‏%1 کەسێکی زیاد کرد"
+
+#: apps/novagram/src/tg.rs:380
+msgid "%1 left"
+msgstr "‏%1 بەجێی هێشت"
+
+#: apps/novagram/src/tg.rs:381
+msgid "%1 joined"
+msgstr "‏%1 هاتە ناوەوە"
+
+#: apps/novagram/src/tg.rs:382
+msgid "%1 pinned a message"
+msgstr "‏%1 نامەیەکی هەڵواسی"
+
+#: apps/novagram/src/tg.rs:383
+msgid "Video call"
+msgstr "پەیوەندیی ڤیدیۆیی"
+
+#: apps/novagram/src/tg.rs:383
+msgid "Voice call"
+msgstr "پەیوەندیی دەنگی"
+
+#: apps/novagram/src/tg.rs:384
+msgid "%1 joined Telegram"
+msgstr "‏%1 هاتە ناو تێلێگرام"
+
+#: apps/novagram/src/tg.rs:385 shell/src/ctl_appopts.rs:326
+msgid "History cleared"
+msgstr "مێژووەکە پاک کرایەوە"
+
+#: apps/novagram/src/tg.rs:386
+msgid "Service message"
+msgstr "نامەی خزمەتگوزاری"
+
+#: apps/novagram/src/tg.rs:645
+msgid "Forwarded from %1"
+msgstr "نێردراوەتەوە لە %1"
+
+#: apps/novagram/src/tg.rs:646
+msgid "Forwarded"
+msgstr "نێردراوەتەوە"
+
+#: apps/novagram/src/tg.rs:728
+msgid "Saved Messages"
+msgstr "نامە پاشەکەوتکراوەکان"
+
+#: apps/novagram/src/tg.rs:728 apps/novagram/src/tg.rs:1591
+msgid "Deleted account"
+msgstr "هەژماری سڕاوە"
+
+#: apps/novagram/src/tg.rs:746
+msgid "That phone number is not valid. Write it with the country code, like +39 333 1234567"
+msgstr "ئەو ژمارەیە دروست نییە. لەگەڵ کۆدی وڵات بینووسە، وەک ‎+39 333 1234567"
+
+#: apps/novagram/src/tg.rs:748
+msgid "Telegram has blocked this number"
+msgstr "تێلێگرام ئەم ژمارەیەی بلۆک کردووە"
+
+#: apps/novagram/src/tg.rs:750 apps/novagram/src/tg.rs:1709
+msgid "The code is not right"
+msgstr "کۆدەکە دروست نییە"
+
+#: apps/novagram/src/tg.rs:752
+msgid "The code expired. Go back and ask for a new one"
+msgstr "کۆدەکە بەسەرچووە. بگەڕێوە و داوای یەکێکی نوێ بکە"
+
+#: apps/novagram/src/tg.rs:754 apps/novagram/src/tg.rs:1711 apps/novagram/src/tg.rs:1725
+msgid "The password is not right"
+msgstr "وشەی نهێنییەکە دروست نییە"
+
+#: apps/novagram/src/tg.rs:757
+msgid "Too many tries. Telegram asks to wait %1 minutes"
+msgstr "هەوڵی زۆر درا. تێلێگرام داوا دەکات %1 خولەک چاوەڕێ بکەیت"
+
+#: apps/novagram/src/tg.rs:757
+msgid "Too many tries. Wait %1 seconds"
+msgstr "هەوڵی زۆر درا. %1 چرکە چاوەڕێ بکە"
+
+#: apps/novagram/src/tg.rs:759
+msgid "Telegram refused this app's key (api_id and api_hash)"
+msgstr "تێلێگرام کلیلی ئەم ئەپەی ڕەت کردەوە (api_id و api_hash)"
+
+#: apps/novagram/src/tg.rs:761
+msgid "This device was signed out of the account. Sign in again"
+msgstr "ئەم ئامێرە لە هەژمارەکە دەرکرا. دووبارە بچۆ ژوورەوە"
+
+#: apps/novagram/src/tg.rs:763
+msgid "You cannot write in this chat"
+msgstr "ناتوانیت لەم گفتوگۆیەدا بنووسیت"
+
+#: apps/novagram/src/tg.rs:765
+msgid "This message cannot be deleted"
+msgstr "ئەم نامەیە ناسڕدرێتەوە"
+
+#: apps/novagram/src/tg.rs:767
+msgid "No connection to Telegram. Check Wi-Fi or data"
+msgstr "پەیوەستبوون بە تێلێگرام نییە. Wi-Fi یان داتا بپشکنە"
+
+#: apps/novagram/src/tg.rs:1071
+msgid "You are already in a call"
+msgstr "تۆ پێشتر لە پەیوەندییەکدایت"
+
+#: apps/novagram/src/tg.rs:1075 apps/novagram/src/tg.rs:1083
+msgid "Could not start the call"
+msgstr "پەیوەندییەکە دەستی پێ نەکرد"
+
+#: apps/novagram/src/tg.rs:1079 apps/novagram/src/tg.rs:1133 apps/novagram/src/tg.rs:1170
+msgid "Calls need the call engine: it comes with the next update"
+msgstr "پەیوەندی پێویستی بە بزوێنەری پەیوەندی هەیە: لەگەڵ نوێکردنەوەی داهاتوودا دێت"
+
+#: apps/novagram/src/tg.rs:1116
+msgid "This person does not take calls"
+msgstr "ئەم کەسە پەیوەندی وەرناگرێت"
+
+#: apps/novagram/src/tg.rs:1118
+msgid "Their Telegram app is too old for calls"
+msgstr "ئەپی تێلێگرامەکەی بۆ پەیوەندی زۆر کۆنە"
+
+#: apps/novagram/src/tg.rs:1208 apps/novagram/src/tg.rs:1243
+msgid "The call could not be secured"
+msgstr "پەیوەندییەکە نەپارێزرا"
+
+#: apps/novagram/src/tg.rs:1258
+msgid "Busy"
+msgstr "سەرقاڵە"
+
+#: apps/novagram/src/tg.rs:1259 apps/novagram/src/tg.rs:2090
+msgid "No answer"
+msgstr "وەڵام نییە"
+
+#: apps/novagram/src/tg.rs:1260 apps/novagram/src/tg.rs:1304 apps/novagram/src/tg.rs:1812
+msgid "Call ended"
+msgstr "پەیوەندییەکە کۆتایی هات"
+
+#: apps/novagram/src/tg.rs:1264
+msgid "Missed Telegram call"
+msgstr "پەیوەندیی لەدەستچووی تێلێگرام"
+
+#: apps/novagram/src/tg.rs:1295
+msgid "The connection was lost"
+msgstr "پەیوەستبوونەکە پچڕا"
+
+#: apps/novagram/src/tg.rs:1304
+msgid "The call engine stopped"
+msgstr "بزوێنەری پەیوەندی وەستا"
+
+#: apps/novagram/src/tg.rs:1390
+msgid "%1 subscribers"
+msgstr "‏%1 بەشداربوو"
+
+#: apps/novagram/src/tg.rs:1390 apps/novagram/src/tg.rs:1400
+msgid "%1 members"
+msgstr "‏%1 ئەندام"
+
+#: apps/novagram/src/tg.rs:1436
+msgid "Changing the profile photo"
+msgstr "وێنەی پرۆفایل دەگۆڕدرێت"
+
+#: apps/novagram/src/tg.rs:1441 apps/novagram/src/tg.rs:1760
+msgid "Could not read %1: %2"
+msgstr "‏%1 نەخوێندرایەوە: %2"
+
+#: apps/novagram/src/tg.rs:1452
+msgid "Profile photo changed"
+msgstr "وێنەی پرۆفایل گۆڕدرا"
+
+#: apps/novagram/src/tg.rs:1485
+msgid "This button needs the account password: use the official app"
+msgstr "ئەم دوگمەیە پێویستی بە وشەی نهێنیی هەژمارەکە هەیە: ئەپی فەرمی بەکار بهێنە"
+
+#: apps/novagram/src/tg.rs:1511 apps/novagram/src/ui.rs:1141 shell/src/ctl_browser.rs:407
+msgid "Copied"
+msgstr "لەبەر گیرایەوە"
+
+#: apps/novagram/src/tg.rs:1513 apps/novagram/src/tg.rs:1525
+msgid "This button works only in the official app for now"
+msgstr "ئەم دوگمەیە ئێستا تەنها لە ئەپی فەرمیدا کار دەکات"
+
+#: apps/novagram/src/tg.rs:1547
+msgid "Saving %1"
+msgstr "‏%1 پاشەکەوت دەکرێت"
+
+#: apps/novagram/src/tg.rs:1554
+msgid "Nothing to save in this message"
+msgstr "هیچ لەم نامەیەدا نییە بۆ پاشەکەوتکردن"
+
+#: apps/novagram/src/tg.rs:1557
+msgid "Could not save it: %1"
+msgstr "پاشەکەوت نەکرا: %1"
+
+#: apps/novagram/src/tg.rs:1574 apps/novagram/src/tg.rs:1950
+msgid "Could not load the voice message"
+msgstr "نامە دەنگییەکە بار نەکرا"
+
+#: apps/novagram/src/tg.rs:1627
+msgid "Write at least 4 letters of the @name"
+msgstr "لانیکەم ٤ پیتی ‎@ناوەکە بنووسە"
+
+#: apps/novagram/src/tg.rs:1630
+msgid "Looking for @%1"
+msgstr "بەدوای ‎@%1 دا دەگەڕێت"
+
+#: apps/novagram/src/tg.rs:1631
+msgid "Nobody is called @%1 on Telegram"
+msgstr "کەس لە تێلێگرام ناوی ‎@%1 نییە"
+
+#: apps/novagram/src/tg.rs:1647
+msgid "@%1 cannot be opened"
+msgstr "‏@%1 ناکرێتەوە"
+
+#: apps/novagram/src/tg.rs:1682
+msgid "Write your phone number with the country code, like +39 333 1234567"
+msgstr "ژمارەی مۆبایلەکەت لەگەڵ کۆدی وڵات بنووسە، وەک ‎+39 333 1234567"
+
+#: apps/novagram/src/tg.rs:1710
+msgid "This number has no Telegram account yet. Make one with the official app first"
+msgstr "ئەم ژمارەیە هێشتا هەژماری تێلێگرامی نییە. سەرەتا بە ئەپی فەرمی یەکێک دروست بکە"
+
+#: apps/novagram/src/tg.rs:1756
+msgid "Sending %1 of %2"
+msgstr "دەنێردرێت، %1 لە %2"
+
+#: apps/novagram/src/tg.rs:1756 apps/novagram/src/tg.rs:1774
+msgid "Sending"
+msgstr "دەنێردرێت"
+
+#: apps/novagram/src/tg.rs:1780
+msgid "Could not read the recording: %1"
+msgstr "تۆمارە دەنگییەکە نەخوێندرایەوە: %1"
+
+#: apps/novagram/src/tg.rs:1798
+msgid "Forwarded to %1"
+msgstr "نێردرایەوە بۆ %1"
+
+#: apps/novagram/src/tg.rs:1846
+msgid "Loading the music"
+msgstr "مۆسیقاکە بار دەبێت"
+
+#: apps/novagram/src/tg.rs:1846
+msgid "Loading the video"
+msgstr "ڤیدیۆکە بار دەبێت"
+
+#: apps/novagram/src/tg.rs:1852
+msgid "Could not load it"
+msgstr "بار نەکرا"
+
+#: apps/novagram/src/tg.rs:1874
+msgid "Notifications off for this chat"
+msgstr "ئاگادارکردنەوەکانی ئەم گفتوگۆیە ناچالاکن"
+
+#: apps/novagram/src/tg.rs:1874
+msgid "Notifications on for this chat"
+msgstr "ئاگادارکردنەوەکانی ئەم گفتوگۆیە چالاکن"
+
+#: apps/novagram/src/tg.rs:1888
+msgid "Unblocked"
+msgstr "بلۆکی لابرا"
+
+#: apps/novagram/src/tg.rs:1902
+msgid "Chat cleared"
+msgstr "گفتوگۆکە پاک کرایەوە"
+
+#: apps/novagram/src/tg.rs:1931 shell/src/ctl_mail.rs:646
+msgid "Sent"
+msgstr "نێردرا"
+
+#: apps/novagram/src/tg.rs:1998
+msgid "Group"
+msgstr "گرووپ"
+
+#: apps/novagram/src/tg.rs:2000
+msgid "Bot"
+msgstr "بۆت"
+
+#: apps/novagram/src/tg.rs:2001
+msgid "your own notes and files"
+msgstr "تێبینی و پەڕگەکانی خۆت"
+
+#: apps/novagram/src/tg.rs:2019
+msgid "Both come from my.telegram.org: a number and a long code"
+msgstr "هەردووکیان لە my.telegram.org وەردەگیرێن: ژمارەیەک و کۆدێکی درێژ"
+
+#: apps/novagram/src/tg.rs:2114
+msgid "Could not start: %1"
+msgstr "دەستی پێ نەکرد: %1"
+
+#: apps/novagram/src/ui.rs:203
+msgid "You"
+msgstr "تۆ"
+
+#: apps/novagram/src/ui.rs:207
+msgid "An earlier message"
+msgstr "نامەیەکی پێشتر"
+
+#: apps/novagram/src/ui.rs:376
+msgid "Playing is not available here"
+msgstr "لێدان لێرە بەردەست نییە"
+
+#: apps/novagram/src/ui.rs:395
+msgid "This video cannot be played"
+msgstr "ئەم ڤیدیۆیە لێنادرێت"
+
+#: apps/novagram/src/ui.rs:417
+msgid "This file cannot be played"
+msgstr "ئەم پەڕگەیە لێنادرێت"
+
+#: apps/novagram/src/ui.rs:505 shell/src/ctl_share.rs:47
+msgid "%1 files"
+msgstr "‏%1 پەڕگە"
+
+#: apps/novagram/src/ui.rs:744 shell/src/ctl_mail.rs:678
+msgid "Saved in Downloads: %1"
+msgstr "لە داگیراوەکاندا پاشەکەوت کرا: %1"
+
+#: apps/novagram/src/ui.rs:813
+msgid "Could not play it"
+msgstr "لێنەدرا"
+
+#: apps/novagram/src/ui.rs:978
+msgid "Network is turned off for Novagram in Settings > Apps"
+msgstr "تۆڕ بۆ Novagram ناچالاک کراوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: apps/novagram/src/ui.rs:1200
+msgid "Looking for the message"
+msgstr "بەدوای نامەکەدا دەگەڕێت"
+
+#: apps/novagram/src/ui.rs:1203
+msgid "That message is no longer here"
+msgstr "ئەو نامەیە چیتر لێرە نییە"
+
+#: apps/novagram/src/ui.rs:1244
+msgid "Choosing a photo is not available here"
+msgstr "هەڵبژاردنی وێنە لێرە بەردەست نییە"
+
+#: apps/novagram/src/ui.rs:1260
+msgid "Pick a JPG or PNG picture"
+msgstr "وێنەیەکی JPG یان PNG هەڵبژێرە"
+
+#: apps/novagram/src/ui.rs:1385
+msgid "Voice messages play in Novagram on Cheip OS"
+msgstr "نامە دەنگییەکان لە Novagram لەسەر Cheip OS لێدەدرێن"
+
+#: apps/novagram/src/ui.rs:1451
+msgid "The microphone recorded nothing"
+msgstr "مایکرۆفۆنەکە هیچی تۆمار نەکرد"
+
+#: apps/novagram/src/ui.rs:1461
+msgid "Hold the microphone to record, let go to send"
+msgstr "بۆ تۆمارکردن دەستت لەسەر مایکرۆفۆنەکە ڕابگرە، بۆ ناردن بەری بدە"
+
+#: shell/src/apk.rs:133
+msgid "File not found"
+msgstr "پەڕگەکە نەدۆزرایەوە"
+
+#: shell/src/apk.rs:137
+msgid "Not a valid APK file"
+msgstr "پەڕگەیەکی APKـی دروست نییە"
+
+#: shell/src/apk.rs:154
+msgid "Missing AndroidManifest.xml"
+msgstr "‏AndroidManifest.xml تێدا نییە"
+
+#: shell/src/apk.rs:155
+msgid "Unreadable manifest"
+msgstr "مانیفێستەکە ناخوێندرێتەوە"
+
+#: shell/src/bridge.rs:59
+msgid "What Android apps need could not be downloaded. Check the Wi-Fi and try again"
+msgstr "ئەوەی ئەپەکانی ئەندرۆید پێویستیانە دانەگیرا. Wi-Fi بپشکنە و دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/bridge.rs:138
+msgid "This app has a name Cheip OS cannot use."
+msgstr "ناوی ئەم ئەپە وایە کە Cheip OS ناتوانێت بەکاری بهێنێت."
+
+#: shell/src/bridge.rs:141 shell/src/ctl_files.rs:909
+msgid "This app has no code for this phone's processor."
+msgstr "ئەم ئەپە کۆدی بۆ پرۆسێسەری ئەم مۆبایلە تێدا نییە."
+
+#: shell/src/bridge.rs:353
+msgid "Installed by %1. Find it on the home screen"
+msgstr "لەلایەن %1ەوە دامەزرا. لەسەر شاشەی سەرەکی دەیدۆزیتەوە"
+
+#: shell/src/calsync.rs:71
+msgid "Wrong username or password"
+msgstr "ناوی بەکارهێنەر یان وشەی نهێنی هەڵەیە"
+
+#: shell/src/calsync.rs:72 shell/src/ctl_accounts.rs:90
+msgid "This server needs https://"
+msgstr "ئەم سێرڤەرە پێویستی بە ‎https://‎ هەیە"
+
+#: shell/src/calsync.rs:73 shell/src/ctl_accounts.rs:351
+msgid "No calendars found at this address"
+msgstr "هیچ ڕۆژژمێرێک لەم ناونیشانەدا نەدۆزرایەوە"
+
+#: shell/src/calsync.rs:74
+msgid "The server is full"
+msgstr "سێرڤەرەکە پڕە"
+
+#: shell/src/calsync.rs:76
+msgid "No network"
+msgstr "تۆڕ نییە"
+
+#: shell/src/calsync.rs:77 shell/src/calsync.rs:646
+msgid "The server did not answer"
+msgstr "سێرڤەرەکە وەڵامی نەدایەوە"
+
+#: shell/src/calsync.rs:298 shell/src/calsync.rs:408
+msgid "“%1” could not be changed on the server."
+msgstr "‏«%1» لەسەر سێرڤەرەکە نەگۆڕدرا."
+
+#: shell/src/calsync.rs:302
+msgid "“%1” could not be saved to %2. It is kept on this phone."
+msgstr "‏«%1» لە %2 پاشەکەوت نەکرا. لەسەر ئەم مۆبایلە هێڵراوەتەوە."
+
+#: shell/src/calsync.rs:311
+msgid "“%1” could not be moved to %2. It is back in %3."
+msgstr "‏«%1» نەگوازرایەوە بۆ %2. گەڕایەوە بۆ %3."
+
+#: shell/src/calsync.rs:395 shell/src/calsync.rs:420
+msgid "The server does not take “%1” yet. It is kept on this phone and tried again."
+msgstr "سێرڤەرەکە هێشتا «%1» وەرناگرێت. لەسەر ئەم مۆبایلە هێڵراوەتەوە و دووبارە هەوڵ دەدرێتەوە."
+
+#: shell/src/calsync.rs:403 shell/src/ctl_caldav.rs:824
+msgid "“%1” was deleted on the server."
+msgstr "‏«%1» لەسەر سێرڤەرەکە سڕایەوە."
+
+#: shell/src/calsync.rs:420
+msgid "The server does not delete “%1” yet. It is tried again."
+msgstr "سێرڤەرەکە هێشتا «%1» ناسڕێتەوە. دووبارە هەوڵ دەدرێتەوە."
+
+#: shell/src/calsync.rs:611
+msgid "Something in this account could not be read"
+msgstr "شتێک لەم هەژمارەدا نەخوێندرایەوە"
+
+#: shell/src/calsync.rs:685
+msgid "The calendar could not be saved on the phone"
+msgstr "ڕۆژژمێرەکە لەسەر مۆبایلەکە پاشەکەوت نەکرا"
+
+#: shell/src/calsync.rs:915
+msgid "The server lists no calendars for this account"
+msgstr "سێرڤەرەکە هیچ ڕۆژژمێرێکی بۆ ئەم هەژمارە نییە"
+
+#: shell/src/calsync.rs:1110
+msgid "“%1” could not be removed from %2: that calendar is no longer on the server."
+msgstr "‏«%1» لە %2 لانەبرا: ئەو ڕۆژژمێرە چیتر لەسەر سێرڤەرەکە نییە."
+
+#: shell/src/calsync.rs:1126
+msgid "The calendar of “%1” is no longer on the server. The event is kept on this phone."
+msgstr "ڕۆژژمێری «%1» چیتر لەسەر سێرڤەرەکە نییە. بۆنەکە لەسەر ئەم مۆبایلە هێڵراوەتەوە."
+
+#: shell/src/calview.rs:35
+msgid "On this phone"
+msgstr "لەسەر ئەم مۆبایلە"
+
+#: shell/src/controller.rs:904
+msgid "Screenshot saved"
+msgstr "وێنەی شاشە پاشەکەوت کرا"
+
+#: shell/src/controller.rs:904
+msgid "In Pictures, Screenshots"
+msgstr "لە وێنەکان، Screenshots"
+
+#: shell/src/controller.rs:1529
+msgid "File transfer on: open Cheip OS on the computer"
+msgstr "گواستنەوەی پەڕگە چالاکە: Cheip OS لەسەر کۆمپیوتەرەکە بکەرەوە"
+
+#: shell/src/controller.rs:1529
+msgid "Charging. Tap to turn on File transfer"
+msgstr "بارگاوی دەبێت. دەستی لێ بدە بۆ چالاککردنی گواستنەوەی پەڕگە"
+
+#: shell/src/controller.rs:1530
+msgid "Connected to a computer"
+msgstr "بە کۆمپیوتەرەوە پەیوەستە"
+
+#: shell/src/controller.rs:1542
+msgid "Turning on file transfer…"
+msgstr "گواستنەوەی پەڕگە چالاک دەکرێت…"
+
+#: shell/src/controller.rs:1542
+msgid "File transfer off"
+msgstr "گواستنەوەی پەڕگە کوژایەوە"
+
+#: shell/src/controller.rs:1549
+msgid "File transfer on: the computer sees the phone"
+msgstr "گواستنەوەی پەڕگە چالاکە: کۆمپیوتەرەکە مۆبایلەکە دەبینێت"
+
+#: shell/src/controller.rs:1549
+msgid "File transfer could not start. Try the cable again"
+msgstr "گواستنەوەی پەڕگە دەستی پێنەکرد. کێبڵەکە دووبارە تاقی بکەوە"
+
+#: shell/src/controller.rs:1619 shell/src/ctl_battery.rs:129 shell/src/ctl_detox.rs:150
+msgid "%1 h %2 min"
+msgstr "‏%1 کاتژمێر و %2 خولەک"
+
+#: shell/src/controller.rs:1717
+msgid "Charging at %1 mA"
+msgstr "بارگاویکردن بە %1 mA"
+
+#: shell/src/controller.rs:1718
+msgid "Using %1 mA"
+msgstr "بەکارهێنانی %1 mA"
+
+#: shell/src/controller.rs:1723
+msgid "Not reported by this battery"
+msgstr "ئەم پاترییە ڕاینەگەیاندووە"
+
+#: shell/src/controller.rs:1726
+msgid "%1 since Cheip OS was installed"
+msgstr "‏%1 لەو کاتەوەی Cheip OS دامەزراوە"
+
+#: shell/src/controller.rs:1747
+msgid "Battery Saver on: battery at %1%"
+msgstr "پاشەکەوتی پاتری چالاکە: پاتری لە %1٪ـدایە"
+
+#: shell/src/controller.rs:1785 shell/src/controller.rs:1795
+msgid "Battery low"
+msgstr "پاتری کەمە"
+
+#: shell/src/controller.rs:1795
+msgid "%1% left. Connect the charger."
+msgstr "‏%1٪ ماوە. بارگاویکەرەکە پەیوەست بکە."
+
+#: shell/src/controller.rs:2114
+msgid "Games"
+msgstr "یارییەکان"
+
+#: shell/src/controller.rs:2116
+msgid "Media"
+msgstr "میدیا"
+
+#: shell/src/controller.rs:2118
+msgid "Tools"
+msgstr "ئامرازەکان"
+
+#: shell/src/controller.rs:2126 shell/src/controller.rs:3844 shell/src/ctl_files.rs:79
+msgid "Folder"
+msgstr "بوخچە"
+
+#: shell/src/controller.rs:2300
+msgid "last opened"
+msgstr "دواجار کراوەتەوە"
+
+#: shell/src/controller.rs:2300
+msgid "Android, paused"
+msgstr "ئەندرۆید، ڕاگیراو"
+
+#: shell/src/controller.rs:2388
+msgid "All day"
+msgstr "هەموو ڕۆژەکە"
+
+#: shell/src/controller.rs:2403
+msgid "Tomorrow"
+msgstr "سبەی"
+
+#: shell/src/controller.rs:2427
+msgid "No reminder"
+msgstr "بێ بیرخستنەوە"
+
+#: shell/src/controller.rs:2428
+msgid "%1 min before"
+msgstr "‏%1 خولەک پێشتر"
+
+#: shell/src/controller.rs:2429
+msgid "1 hour before"
+msgstr "١ کاتژمێر پێشتر"
+
+#: shell/src/controller.rs:2430
+msgid "%1 hours before"
+msgstr "‏%1 کاتژمێر پێشتر"
+
+#: shell/src/controller.rs:2473 shell/src/ctl_weather.rs:131
+msgid "Now"
+msgstr "ئێستا"
+
+#: shell/src/controller.rs:2473
+msgid "In %1 min"
+msgstr "دوای %1 خولەک"
+
+#: shell/src/controller.rs:2473
+msgid "In %1 h"
+msgstr "دوای %1 کاتژمێر"
+
+#: shell/src/controller.rs:2473
+msgid "In %1 h %2 min"
+msgstr "دوای %1 کاتژمێر و %2 خولەک"
+
+#: shell/src/controller.rs:2474
+msgid "%1, at %2"
+msgstr "‏%1، کاتژمێر %2"
+
+#: shell/src/controller.rs:2647 shell/src/controller.rs:2666 shell/src/controller.rs:2705
+msgid "You're up to date"
+msgstr "هەموو شتێکت نوێیە"
+
+#: shell/src/controller.rs:2676
+msgid "Update ready. Open the Store to install it"
+msgstr "نوێکردنەوە ئامادەیە. ئەپستۆر بکەرەوە بۆ دامەزراندنی"
+
+#: shell/src/controller.rs:2679
+msgid "%1 app updates"
+msgstr "‏%1 نوێکردنەوەی ئەپ"
+
+#: shell/src/controller.rs:2693
+msgid "Cheip OS %1 is ready to install"
+msgstr "‏Cheip OS %1 ئامادەیە بۆ دامەزراندن"
+
+#: shell/src/controller.rs:2699
+msgid "Ready to install"
+msgstr "ئامادەیە بۆ دامەزراندن"
+
+#: shell/src/controller.rs:2707
+msgid "Server unreachable"
+msgstr "دەست بە سێرڤەرەکە ناگات"
+
+#: shell/src/controller.rs:2731 shell/src/controller.rs:2798
+msgid "Installed, restart to finish"
+msgstr "دامەزرا، بۆ تەواوکردن دەستپێبکەرەوە"
+
+#: shell/src/controller.rs:2734 shell/src/ctl_browser.rs:220 shell/src/ctl_store.rs:496
+msgid "Downloading…"
+msgstr "دادەگیرێت…"
+
+#: shell/src/controller.rs:2800
+msgid "Install failed, try again"
+msgstr "دامەزراندن سەرکەوتوو نەبوو، دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/controller.rs:3091
+msgid "Date and time set"
+msgstr "ڕێکەوت و کات ڕێکخران"
+
+#: shell/src/controller.rs:3091
+msgid "Could not set the time"
+msgstr "نەتوانرا کاتەکە دابنرێت"
+
+#: shell/src/controller.rs:3235
+msgid "Tap Check to look for updates"
+msgstr "بۆ گەڕان بەدوای نوێکردنەوەدا دەست لە «پشکنین» بدە"
+
+#: shell/src/controller.rs:3429
+msgid "Cheip Bridge could not be installed: check the connection"
+msgstr "‏Cheip Bridge دانەمەزرا: پەیوەستبوونەکە بپشکنە"
+
+#: shell/src/controller.rs:3429
+msgid "Could not remove Cheip Bridge"
+msgstr "نەتوانرا Cheip Bridge لاببرێت"
+
+#: shell/src/controller.rs:4106
+msgid "An account's calendar shows only the last 90 days. The event is kept on this phone"
+msgstr "ڕۆژژمێری هەژمار تەنها ٩٠ ڕۆژی کۆتایی پیشان دەدات. بۆنەکە لەسەر ئەم مۆبایلە هێڵراوەتەوە"
+
+#: shell/src/controller.rs:4106
+msgid "This calendar cannot be changed any more. The event is kept on this phone"
+msgstr "ئەم ڕۆژژمێرە چیتر ناگۆڕدرێت. بۆنەکە لەسەر ئەم مۆبایلە هێڵراوەتەوە"
+
+#: shell/src/controller.rs:4166
+msgid "Untitled"
+msgstr "بێ ناونیشان"
+
+#: shell/src/controller.rs:872
+msgid "Couldn't take a screenshot"
+msgstr "وێنەی شاشە نەگیرا"
+
+#: shell/src/controller.rs:900
+msgid "Couldn't save the screenshot"
+msgstr "وێنەی شاشە پاشەکەوت نەکرا"
+
+#: shell/src/controller.rs:1750
+msgid "Charging: Battery Saver off"
+msgstr "بارگاوی دەبێت: پاشەکەوتی پاتری ناچالاکە"
+
+#: shell/src/controller.rs:2785
+msgid "Apps updated. The screen comes back in a moment"
+msgstr "ئەپەکان نوێ کرانەوە. شاشەکە لە چەند ساتێکدا دەگەڕێتەوە"
+
+#: shell/src/controller.rs:2917
+msgid "The screen comes back in a moment with the new size"
+msgstr "شاشەکە لە چەند ساتێکدا بە قەبارەی نوێوە دەگەڕێتەوە"
+
+#: shell/src/controller.rs:3450
+msgid "Removing the old Android"
+msgstr "ئەندرۆیدە کۆنەکە لادەبرێت"
+
+#: shell/src/controller.rs:3453
+msgid "The old Android is gone"
+msgstr "ئەندرۆیدە کۆنەکە نەما"
+
+#: shell/src/controller.rs:3713
+msgid "Three at most: take one off first"
+msgstr "زۆرترین سێیە: سەرەتا یەکێک لابە"
+
+#: shell/src/controller.rs:3768
+msgid "Add the app from the Store first"
+msgstr "سەرەتا ئەپەکە لە ئەپستۆرەوە زیاد بکە"
+
+#: shell/src/controller.rs:4086
+msgid "Give the event a title"
+msgstr "ناونیشانێک بۆ بۆنەکە دابنێ"
+
+#: shell/src/controller.rs:334 shell/src/ctl_settings.rs:759
+msgid "Bluetooth"
+msgstr "بلوتووس"
+
+#: shell/src/controller.rs:336
+msgid "Dark theme"
+msgstr "ڕووکاری تاریک"
+
+#: shell/src/controller.rs:337
+msgid "Flashlight"
+msgstr "چرا"
+
+#: shell/src/controller.rs:338 shell/src/ctl_settings.rs:748 shell/src/ctl_settings.rs:748
+msgid "Mobile data"
+msgstr "داتای مۆبایل"
+
+#: shell/src/controller.rs:341
+msgid "Auto-rotate"
+msgstr "سوڕانەوەی خۆکار"
+
+#: shell/src/controller.rs:344 shell/src/ctl_settings.rs:749
+msgid "Airplane mode"
+msgstr "دۆخی فڕین"
+
+#: shell/src/controller.rs:148
+msgid "Browser"
+msgstr "وێبگەڕ"
+
+#: shell/src/controller.rs:154
+msgid "Calculator"
+msgstr "ژمێرەر"
+
+#: shell/src/controller.rs:165
+msgid "Maps"
+msgstr "نەخشەکان"
+
+#: shell/src/controller.rs:167
+msgid "Remote"
+msgstr "کۆنترۆڵ"
+
+#: shell/src/ctl_accounts.rs:81
+msgid "Write the server's address, like cloud.example.org"
+msgstr "ناونیشانی سێرڤەرەکە بنووسە، وەک cloud.example.org"
+
+#: shell/src/ctl_accounts.rs:111
+msgid "Write your email or username"
+msgstr "ئیمەیڵ یان ناوی بەکارهێنەرەکەت بنووسە"
+
+#: shell/src/ctl_accounts.rs:118 shell/src/ctl_accounts.rs:390
+msgid "Write the password"
+msgstr "وشەی نهێنی بنووسە"
+
+#: shell/src/ctl_accounts.rs:127
+msgid "This account is already here"
+msgstr "ئەم هەژمارە پێشتر لێرەیە"
+
+#: shell/src/ctl_accounts.rs:184
+msgid "Calendar is not installed"
+msgstr "ڕۆژژمێر دانەمەزراوە"
+
+#: shell/src/ctl_accounts.rs:196
+msgid "Not synced yet"
+msgstr "هێشتا هاوکات نەکراوە"
+
+#: shell/src/ctl_accounts.rs:198
+msgid "Last sync: %1"
+msgstr "دوایین هاوکاتکردن: %1"
+
+#: shell/src/ctl_accounts.rs:212
+msgid "Its events leave this phone. Nothing is deleted on the server."
+msgstr "بۆنەکانی لەم مۆبایلە لادەبرێن. هیچ لەسەر سێرڤەرەکە ناسڕدرێتەوە."
+
+#: shell/src/ctl_accounts.rs:215
+msgid "1 change made on this phone was not sent yet. It will be lost."
+msgstr "١ گۆڕانکاری کە لەم مۆبایلەدا کراوە هێشتا نەنێردراوە. لەدەست دەچێت."
+
+#: shell/src/ctl_accounts.rs:216
+msgid "%1 changes made on this phone were not sent yet. They will be lost."
+msgstr "‏%1 گۆڕانکاری کە لەم مۆبایلەدا کراون هێشتا نەنێردراون. لەدەست دەچن."
+
+#: shell/src/ctl_accounts.rs:221
+msgid "Remove %1?"
+msgstr "‏%1 لاببرێت؟"
+
+#: shell/src/ctl_accounts.rs:227
+msgid "%1 events were not on the server yet. They are back where they were."
+msgstr "‏%1 بۆنە هێشتا لەسەر سێرڤەرەکە نەبوون. گەڕانەوە شوێنی خۆیان."
+
+#: shell/src/ctl_accounts.rs:232
+msgid "“%1” was not moved yet. It is back in %2."
+msgstr "‏«%1» هێشتا نەگوازرابووەوە. گەڕایەوە بۆ %2."
+
+#: shell/src/ctl_accounts.rs:233
+msgid "“%1” was not on the server yet. It is kept on this phone."
+msgstr "‏«%1» هێشتا لەسەر سێرڤەرەکە نەبوو. لەسەر ئەم مۆبایلە هێڵراوەتەوە."
+
+#: shell/src/ctl_accounts.rs:355
+msgid "The account could not be added. Try again"
+msgstr "هەژمارەکە زیاد نەکرا. دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/ctl_accounts.rs:414
+msgid "The password could not be saved. The old one is still in use"
+msgstr "وشەی نهێنییەکە پاشەکەوت نەکرا. کۆنەکە هێشتا بەکار دێت"
+
+#: shell/src/ctl_accounts.rs:426
+msgid "Password changed"
+msgstr "وشەی نهێنی گۆڕدرا"
+
+#: shell/src/ctl_accounts.rs:437
+msgid "The password could not be saved, so the account was not added"
+msgstr "وشەی نهێنییەکە پاشەکەوت نەکرا، بۆیە هەژمارەکە زیاد نەکرا"
+
+#: shell/src/ctl_accounts.rs:444
+msgid "Saved passwords are locked. Lock the phone, unlock it and try again"
+msgstr "وشە نهێنییە پاشەکەوتکراوەکان قوفڵ کراون. مۆبایلەکە قوفڵ بکە، قوفڵەکە بکەرەوە و دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/ctl_accounts.rs:464
+msgid "Account removed"
+msgstr "هەژمارەکە لابرا"
+
+#: shell/src/ctl_accounts.rs:466
+msgid "Its password could not be erased from this phone"
+msgstr "وشەی نهێنییەکەی لەم مۆبایلە نەسڕایەوە"
+
+#: shell/src/ctl_accounts.rs:476
+msgid "Use an app password"
+msgstr "وشەی نهێنیی ئەپ بەکار بهێنە"
+
+#: shell/src/ctl_appopts.rs:60
+msgid "Blocked numbers"
+msgstr "ژمارە بلۆککراوەکان"
+
+#: shell/src/ctl_appopts.rs:60
+msgid "No blocked numbers"
+msgstr "هیچ ژمارەیەکی بلۆککراو نییە"
+
+#: shell/src/ctl_appopts.rs:64
+msgid "Blocked. Tap to unblock"
+msgstr "بلۆککراوە. بۆ لابردنی بلۆک دەستی لێ بدە"
+
+#: shell/src/ctl_appopts.rs:128
+msgid "of map kept on the phone for when there is no network"
+msgstr "لە نەخشە لەسەر مۆبایلەکە هێڵراوەتەوە بۆ کاتێک تۆڕ نییە"
+
+#: shell/src/ctl_appopts.rs:166
+msgid "Part of Cheip OS %1. Updates arrive with Cheip OS updates"
+msgstr "بەشێکە لە Cheip OS %1. نوێکردنەوەکان لەگەڵ نوێکردنەوەکانی Cheip OS دێن"
+
+#: shell/src/ctl_appopts.rs:168
+msgid "Version %1 is ready: %2"
+msgstr "وەشانی %1 ئامادەیە: %2"
+
+#: shell/src/ctl_appopts.rs:168 shell/src/ctl_appopts.rs:168 shell/src/ctl_store.rs:760
+msgid "fixes and improvements"
+msgstr "چاککردن و باشترکردن"
+
+#: shell/src/ctl_appopts.rs:171
+msgid "Built in: it stays on the phone"
+msgstr "لەگەڵ سیستەمدایە: لەسەر مۆبایلەکە دەمێنێتەوە"
+
+#: shell/src/ctl_appopts.rs:171
+msgid "Can be removed, and put back from the Store"
+msgstr "دەکرێت لاببرێت و لە ئەپستۆرەوە بگەڕێنرێتەوە"
+
+#: shell/src/ctl_appopts.rs:210 shell/src/ctl_appopts.rs:221
+msgid "Applied the next time the browser opens"
+msgstr "جاری داهاتوو کە وێبگەڕ دەکرێتەوە جێبەجێ دەبێت"
+
+#: shell/src/ctl_appopts.rs:246
+msgid "Applied when the phone starts again"
+msgstr "کاتێک مۆبایلەکە دووبارە دەست پێ دەکاتەوە جێبەجێ دەبێت"
+
+#: shell/src/ctl_appopts.rs:316
+msgid "Saved map deleted"
+msgstr "نەخشەی پاشەکەوتکراو سڕایەوە"
+
+#: shell/src/ctl_appopts.rs:330
+msgid "Best score reset"
+msgstr "باشترین خاڵ سفر کرایەوە"
+
+#: shell/src/ctl_appopts.rs:334
+msgid "Best height reset"
+msgstr "باشترین بەرزی سفر کرایەوە"
+
+#: shell/src/ctl_appopts.rs:338
+msgid "Looking for songs"
+msgstr "بەدوای گۆرانیدا دەگەڕێت"
+
+#: shell/src/ctl_appopts.rs:343
+msgid "Checking for updates"
+msgstr "بۆ نوێکردنەوە دەپشکنێت"
+
+#: shell/src/ctl_appopts.rs:386 shell/src/ctl_store.rs:974
+msgid "Updating with Cheip OS"
+msgstr "لەگەڵ Cheip OS نوێ دەبێتەوە"
+
+#: shell/src/ctl_audio.rs:336
+msgid "Playback stopped: %1"
+msgstr "لێدان وەستا: %1"
+
+#: shell/src/ctl_audio.rs:392
+msgid "1 song"
+msgstr "١ گۆرانی"
+
+#: shell/src/ctl_audio.rs:392
+msgid "%1 songs"
+msgstr "‏%1 گۆرانی"
+
+#: shell/src/ctl_audio.rs:519
+msgid "No stations found. Check the connection"
+msgstr "هیچ وێستگەیەک نەدۆزرایەوە. پەیوەستبوونەکە بپشکنە"
+
+#: shell/src/ctl_audio.rs:597
+msgid "No podcasts found. Check the connection"
+msgstr "هیچ پۆدکاستێک نەدۆزرایەوە. پەیوەستبوونەکە بپشکنە"
+
+#: shell/src/ctl_audio.rs:642
+msgid "This podcast has no episodes to play"
+msgstr "ئەم پۆدکاستە هیچ ئەڵقەیەکی نییە بۆ لێدان"
+
+#: shell/src/ctl_audio.rs:181
+msgid "Can't play this. The sound system is not ready"
+msgstr "ئەمە لێنادرێت. سیستەمی دەنگ ئامادە نییە"
+
+#: shell/src/ctl_battery.rs:131 shell/src/ctl_comm.rs:100 shell/src/i18n.rs:163
+msgid "%1 min"
+msgstr "‏%1 خولەک"
+
+#: shell/src/ctl_battery.rs:145
+msgid "Home and system"
+msgstr "شاشەی سەرەکی و سیستەم"
+
+#: shell/src/ctl_battery.rs:157
+msgid "Charging now"
+msgstr "ئێستا بارگاوی دەبێت"
+
+#: shell/src/ctl_battery.rs:157
+msgid "Screen on %1 in the %2 since unplugged"
+msgstr "شاشە %1 کار کردووە لە %2 لەوەتەی لە بارگاویکەر کراوەتەوە"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose files to send"
+msgstr "پەڕگەکان بۆ ناردن هەڵبژێرە"
+
+#: shell/src/ctl_browser.rs:177
+msgid "Choose a file to send"
+msgstr "پەڕگەیەک بۆ ناردن هەڵبژێرە"
+
+#: shell/src/ctl_browser.rs:196
+msgid "Save %1"
+msgstr "پاشەکەوتکردنی %1"
+
+#: shell/src/ctl_browser.rs:210
+msgid "Download failed"
+msgstr "داگرتن سەرکەوتوو نەبوو"
+
+#: shell/src/ctl_browser.rs:211
+msgid "Download failed: %1"
+msgstr "داگرتن سەرکەوتوو نەبوو: %1"
+
+#: shell/src/ctl_browser.rs:214
+msgid "Download complete"
+msgstr "داگرتن تەواو بوو"
+
+#: shell/src/ctl_browser.rs:214 shell/src/ctl_browser.rs:215 shell/src/i18n.rs:189
+msgid "%1 is in %2"
+msgstr "‏%1 لە %2 دایە"
+
+#: shell/src/ctl_browser.rs:218
+msgid "Downloading, %1"
+msgstr "دادەگیرێت، %1"
+
+#: shell/src/ctl_browser.rs:221 shell/src/ctl_store.rs:642
+msgid "Downloading %1"
+msgstr "داگرتنی %1"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite on: no ads, no trackers"
+msgstr "دۆخی سووک چالاکە: بێ ڕیکلام، بێ چاودێر"
+
+#: shell/src/ctl_browser.rs:357
+msgid "Lite off: full pages, slower"
+msgstr "دۆخی سووک کوژاوەیە: پەڕەی تەواو، خاوتر"
+
+#: shell/src/ctl_browser.rs:451
+msgid "%1 is on the home screen"
+msgstr "‏%1 لەسەر شاشەی سەرەکییە"
+
+#: shell/src/ctl_browser.rs:378
+msgid "Removed from bookmarks"
+msgstr "لە نیشانەکراوەکان لابرا"
+
+#: shell/src/ctl_browser.rs:381
+msgid "Added to bookmarks"
+msgstr "بۆ نیشانەکراوەکان زیاد کرا"
+
+#: shell/src/ctl_cal.rs:59
+msgid "Not updated yet"
+msgstr "هێشتا نوێ نەکراوەتەوە"
+
+#: shell/src/ctl_cal.rs:63
+msgid "Updated %1"
+msgstr "نوێکرایەوە %1"
+
+#: shell/src/ctl_cal.rs:158
+msgid "all day"
+msgstr "هەموو ڕۆژەکە"
+
+#: shell/src/ctl_cal.rs:159
+msgid "No title"
+msgstr "بێ ناونیشان"
+
+#: shell/src/ctl_cal.rs:164
+msgid "and %1 more"
+msgstr "و %1ی تر"
+
+#: shell/src/ctl_cal.rs:222
+msgid "These events are already in your calendar"
+msgstr "ئەم بۆنانە پێشتر لە ڕۆژژمێرەکەتدان"
+
+#: shell/src/ctl_cal.rs:223
+msgid "1 event added to your calendar"
+msgstr "١ بۆنە بۆ ڕۆژژمێرەکەت زیاد کرا"
+
+#: shell/src/ctl_cal.rs:224
+msgid "%1 events added to your calendar"
+msgstr "‏%1 بۆنە بۆ ڕۆژژمێرەکەت زیاد کران"
+
+#: shell/src/ctl_cal.rs:234
+msgid "Network is turned off for Calendar in Settings > Apps"
+msgstr "تۆڕ بۆ ڕۆژژمێر ناچالاک کراوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: shell/src/ctl_cal.rs:237
+msgid "The site refused this link"
+msgstr "ماڵپەڕەکە ئەم بەستەرەی ڕەت کردەوە"
+
+#: shell/src/ctl_cal.rs:238
+msgid "This calendar is no longer there"
+msgstr "ئەم ڕۆژژمێرە چیتر لەوێ نییە"
+
+#: shell/src/ctl_cal.rs:239
+msgid "The site returned %1"
+msgstr "ماڵپەڕەکە %1ی گەڕاندەوە"
+
+#: shell/src/ctl_cal.rs:240 shell/src/ctl_cal.rs:243 shell/src/ctl_cal.rs:253
+msgid "Could not reach the site"
+msgstr "دەست بە ماڵپەڕەکە نەگەیشت"
+
+#: shell/src/ctl_cal.rs:246
+msgid "This link is not a calendar (.ics)"
+msgstr "ئەم بەستەرە ڕۆژژمێر نییە (‎.ics‎)"
+
+#: shell/src/ctl_cal.rs:180
+msgid "This file could not be read"
+msgstr "ئەم پەڕگەیە نەخوێندرایەوە"
+
+#: shell/src/ctl_cal.rs:184
+msgid "No events in this file"
+msgstr "هیچ بۆنەیەک لەم پەڕگەیەدا نییە"
+
+#: shell/src/ctl_cal.rs:301 shell/src/ctl_caldav.rs:560
+msgid "Unlock the phone to update your calendars"
+msgstr "بۆ نوێکردنەوەی ڕۆژژمێرەکانت قوفڵی مۆبایلەکە بکەرەوە"
+
+#: shell/src/ctl_cal.rs:395
+msgid "Paste the calendar's link (https:// or webcal://)"
+msgstr "بەستەری ڕۆژژمێرەکە بلکێنە (‎https://‎ یان ‎webcal://‎)"
+
+#: shell/src/ctl_cal.rs:404
+msgid "Unlock the phone to add a calendar"
+msgstr "بۆ زیادکردنی ڕۆژژمێر قوفڵی مۆبایلەکە بکەرەوە"
+
+#: shell/src/ctl_cal.rs:422
+msgid "Calendar removed"
+msgstr "ڕۆژژمێرەکە لابرا"
+
+#: shell/src/ctl_cal.rs:439
+msgid "Pick an .ics file"
+msgstr "پەڕگەیەکی ‎.ics هەڵبژێرە"
+
+#: shell/src/ctl_caldav.rs:200
+msgid "Enter the password again: Settings > Accounts > Change password"
+msgstr "دووبارە وشەی نهێنی بنووسەرەوە: ڕێکخستنەکان > هەژمارەکان > گۆڕینی وشەی نهێنی"
+
+#: shell/src/ctl_caldav.rs:504
+msgid "Calendar is not installed. Get it again from the Store"
+msgstr "ڕۆژژمێر دانەمەزراوە. لە ئەپستۆرەوە دووبارە وەریبگرەوە"
+
+#: shell/src/ctl_caldav.rs:678
+msgid "“%1” is too old for an account's calendar: only the last %2 days are shown. Nothing was changed."
+msgstr "‏«%1» بۆ ڕۆژژمێری هەژمار زۆر کۆنە: تەنها %2 ڕۆژی کۆتایی پیشان دەدرێت. هیچ نەگۆڕدرا."
+
+#: shell/src/ctl_caldav.rs:679
+msgid "“%1” goes to the server. This phone shows it from %2 days before."
+msgstr "‏«%1» دەچێتە سێرڤەرەکە. ئەم مۆبایلە لە %2 ڕۆژ پێشتردا پیشانی دەدات."
+
+#: shell/src/ctl_caldav.rs:794
+msgid "This event is no longer there"
+msgstr "ئەم بۆنەیە چیتر لەوێ نییە"
+
+#: shell/src/ctl_caldav.rs:817
+msgid "“%1” can no longer be changed on this phone."
+msgstr "‏«%1» چیتر لەسەر ئەم مۆبایلە ناگۆڕدرێت."
+
+#: shell/src/ctl_caldav.rs:822
+msgid "“%1” was changed on the server. The server copy is kept."
+msgstr "‏«%1» لەسەر سێرڤەرەکە گۆڕدراوە. کۆپیی سێرڤەرەکە هێڵراوەتەوە."
+
+#: shell/src/ctl_caldav.rs:836
+msgid "This event could not be changed. Update your calendars and try again"
+msgstr "ئەم بۆنەیە نەگۆڕدرا. ڕۆژژمێرەکانت نوێ بکەرەوە و دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/ctl_caldav.rs:910
+msgid "Event deleted"
+msgstr "بۆنەکە سڕایەوە"
+
+#: shell/src/ctl_camera.rs:232
+msgid "The camera is turned off for this app in Settings > Apps"
+msgstr "کامێرا بۆ ئەم ئەپە ناچالاک کراوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: shell/src/ctl_camera.rs:251
+msgid "Camera not ready: %1"
+msgstr "کامێراکە ئامادە نییە: %1"
+
+#: shell/src/ctl_camera.rs:284
+msgid "Video recording is not available"
+msgstr "تۆمارکردنی ڤیدیۆ بەردەست نییە"
+
+#: shell/src/ctl_camera.rs:349
+msgid "The photo could not be taken"
+msgstr "وێنەکە نەگیرا"
+
+#: shell/src/ctl_camera.rs:449
+msgid "Camera stopped"
+msgstr "کامێراکە وەستا"
+
+#: shell/src/ctl_clock.rs:202 shell/src/ctl_clock.rs:202
+msgid "In %1"
+msgstr "دوای %1"
+
+#: shell/src/ctl_clock.rs:310
+msgid "%1, same time"
+msgstr "‏%1، هەمان کات"
+
+#: shell/src/ctl_clock.rs:313
+msgid "%1, %2 h ahead"
+msgstr "‏%1، %2 کاتژمێر لە پێشە"
+
+#: shell/src/ctl_clock.rs:313
+msgid "%1, %2 h behind"
+msgstr "‏%1، %2 کاتژمێر لە دوایە"
+
+#: shell/src/ctl_clock.rs:322
+msgid "Your time zone"
+msgstr "ناوچەی کاتی خۆت"
+
+#: shell/src/ctl_clock.rs:399
+msgid "Time's up"
+msgstr "کاتەکە تەواو بوو"
+
+#: shell/src/ctl_clock.rs:513
+msgid "Alarm set for %1"
+msgstr "زەنگ دانرا: %1"
+
+#: shell/src/ctl_clock.rs:556
+msgid "Time zone: %1"
+msgstr "ناوچەی کاتی: %1"
+
+#: shell/src/ctl_clock.rs:710
+msgid "Snoozed for %1 minutes"
+msgstr "بۆ %1 خولەک دواخرا"
+
+#: shell/src/ctl_code.rs:23
+msgid "Open a folder"
+msgstr "بوخچەیەک بکەرەوە"
+
+#: shell/src/ctl_comm.rs:102
+msgid "Missed"
+msgstr "لەدەستچوو"
+
+#: shell/src/ctl_comm.rs:104
+msgid "Incoming"
+msgstr "هاتوو"
+
+#: shell/src/ctl_comm.rs:105
+msgid "Outgoing"
+msgstr "ڕۆیشتوو"
+
+#: shell/src/ctl_comm.rs:218
+msgid "Not sent: %1"
+msgstr "نەنێردرا: %1"
+
+#: shell/src/ctl_comm.rs:218
+msgid "You: %1"
+msgstr "تۆ: %1"
+
+#: shell/src/ctl_comm.rs:336 shell/src/ctl_comm.rs:980
+msgid "Modem not available"
+msgstr "مۆدێم بەردەست نییە"
+
+#: shell/src/ctl_comm.rs:338
+msgid "Calling…"
+msgstr "پەیوەندی دەکرێت…"
+
+#: shell/src/ctl_comm.rs:420
+msgid "Missed call"
+msgstr "پەیوەندیی لەدەستچوو"
+
+#: shell/src/ctl_comm.rs:603
+msgid "Number moved from %1"
+msgstr "ژمارەکە گوازرایەوە لە %1"
+
+#: shell/src/ctl_comm.rs:614
+msgid "Import contacts"
+msgstr "هێنانی پەیوەندییەکان"
+
+#: shell/src/ctl_comm.rs:628
+msgid "Saved in Documents: %1"
+msgstr "لە بەڵگەنامەکاندا پاشەکەوت کرا: %1"
+
+#: shell/src/ctl_comm.rs:629 shell/src/ctl_mail.rs:679
+msgid "Could not save the file"
+msgstr "پەڕگەکە پاشەکەوت نەکرا"
+
+#: shell/src/ctl_comm.rs:790
+msgid "Modem not available, message not sent"
+msgstr "مۆدێم بەردەست نییە، نامەکە نەنێردرا"
+
+#: shell/src/ctl_comm.rs:812
+msgid "Sending failed"
+msgstr "ناردن سەرکەوتوو نەبوو"
+
+#: shell/src/ctl_comm.rs:912
+msgid "Message copied"
+msgstr "نامەکە لەبەر گیرایەوە"
+
+#: shell/src/ctl_comm.rs:912
+msgid "Messages copied"
+msgstr "نامەکان لەبەر گیرانەوە"
+
+#: shell/src/ctl_comm.rs:1101 shell/src/ctl_comm.rs:1124
+msgid "No contacts in this file"
+msgstr "هیچ ناوێک لەم پەڕگەیەدا نییە"
+
+#: shell/src/ctl_comm.rs:1103
+msgid "Contacts in this file: %1"
+msgstr "پەیوەندییەکانی ئەم پەڕگەیە: %1"
+
+#: shell/src/ctl_comm.rs:1133
+msgid "Contacts added: %1"
+msgstr "پەیوەندییە زیادکراوەکان: %1"
+
+#: shell/src/ctl_comm.rs:1135
+msgid "Contacts added: %1, already there: %2"
+msgstr "پەیوەندییە زیادکراوەکان: %1، پێشتر هەبوون: %2"
+
+#: shell/src/ctl_comm.rs:612
+msgid "Not in the demo"
+msgstr "لە وەشانی نمایشیدا نییە"
+
+#: shell/src/ctl_comm.rs:623
+msgid "No contacts to export"
+msgstr "هیچ ناوێک نییە بۆ ناردن"
+
+#: shell/src/ctl_comm.rs:656
+msgid "Number blocked"
+msgstr "ژمارەکە بلۆک کرا"
+
+#: shell/src/ctl_comm.rs:658
+msgid "Number unblocked"
+msgstr "بلۆکی ژمارەکە لابرا"
+
+#: shell/src/ctl_comm.rs:932
+msgid "SIM unlocked"
+msgstr "قوفڵی سیمکارت کرایەوە"
+
+#: shell/src/ctl_detox.rs:146
+msgid "Detox just started"
+msgstr "دیتۆکس هەر ئێستا دەستی پێکرد"
+
+#: shell/src/ctl_detox.rs:148 shell/src/ctl_detox.rs:150
+msgid "Detox for %1"
+msgstr "دیتۆکس بۆ ماوەی %1"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off"
+msgstr "دیتۆکس کوژایەوە"
+
+#: shell/src/ctl_detox.rs:264
+msgid "Detox off after %1"
+msgstr "دیتۆکس دوای %1 کوژایەوە"
+
+#: shell/src/ctl_detox.rs:233
+msgid "Up to 3 apps: remove one first"
+msgstr "تا ٣ ئەپ: سەرەتا یەکێک لابە"
+
+#: shell/src/ctl_detox.rs:252
+msgid "Detox on. To leave, hold the button at the bottom"
+msgstr "دیتۆکس چالاکە. بۆ چوونەدەرەوە دەستت لەسەر دوگمەکەی خوارەوە ڕابگرە"
+
+#: shell/src/ctl_files.rs:167
+msgid "%1 (and %2 more problems)"
+msgstr "‏%1 (و %2 کێشەی تر)"
+
+#: shell/src/ctl_files.rs:194 shell/src/ctl_files.rs:215
+msgid "1 item"
+msgstr "١ دانە"
+
+#: shell/src/ctl_files.rs:194 shell/src/ctl_files.rs:215
+msgid "%1 items"
+msgstr "‏%1 دانە"
+
+#: shell/src/ctl_files.rs:200
+msgid "%1 free of %2"
+msgstr "‏%1 بەتاڵە لە %2"
+
+#: shell/src/ctl_files.rs:281 shell/src/ctl_files.rs:477
+msgid "Unknown artist"
+msgstr "هونەرمەندی نەناسراو"
+
+#: shell/src/ctl_files.rs:403
+msgid "Page %1 / %2"
+msgstr "پەڕەی %1 / %2"
+
+#: shell/src/ctl_files.rs:732 shell/src/files.rs:243
+msgid "That name can't be used"
+msgstr "ئەو ناوە بەکار ناهێنرێت"
+
+#: shell/src/ctl_files.rs:736 shell/src/files.rs:256
+msgid "%1 already exists"
+msgstr "‏%1 پێشتر هەیە"
+
+#: shell/src/ctl_files.rs:739
+msgid "Creating folder"
+msgstr "دروستکردنی بوخچە"
+
+#: shell/src/ctl_files.rs:740
+msgid "Folder %1 created"
+msgstr "بوخچەی %1 دروستکرا"
+
+#: shell/src/ctl_files.rs:740
+msgid "Can't create %1"
+msgstr "ناتوانرێت %1 دروست بکرێت"
+
+#: shell/src/ctl_files.rs:799
+msgid "Moving 1 item"
+msgstr "گواستنەوەی ١ دانە"
+
+#: shell/src/ctl_files.rs:799
+msgid "Moving %1 items"
+msgstr "گواستنەوەی %1 دانە"
+
+#: shell/src/ctl_files.rs:799
+msgid "Copying 1 item"
+msgstr "لەبەرگرتنەوەی ١ دانە"
+
+#: shell/src/ctl_files.rs:799
+msgid "Copying %1 items"
+msgstr "لەبەرگرتنەوەی %1 دانە"
+
+#: shell/src/ctl_files.rs:809
+msgid "1 item moved"
+msgstr "١ دانە گوازرایەوە"
+
+#: shell/src/ctl_files.rs:809
+msgid "%1 items moved"
+msgstr "‏%1 دانە گوازرانەوە"
+
+#: shell/src/ctl_files.rs:809
+msgid "1 item copied"
+msgstr "١ دانە لەبەرگیرایەوە"
+
+#: shell/src/ctl_files.rs:809
+msgid "%1 items copied"
+msgstr "‏%1 دانە لەبەرگیرانەوە"
+
+#: shell/src/ctl_files.rs:816
+msgid "Renaming"
+msgstr "گۆڕینی ناو"
+
+#: shell/src/ctl_files.rs:817
+msgid "Renamed to %1"
+msgstr "ناوەکە بوو بە %1"
+
+#: shell/src/ctl_files.rs:832
+msgid "Deleting 1 item"
+msgstr "سڕینەوەی ١ دانە"
+
+#: shell/src/ctl_files.rs:832
+msgid "Deleting %1 items"
+msgstr "سڕینەوەی %1 دانە"
+
+#: shell/src/ctl_files.rs:844
+msgid "Can't delete %1"
+msgstr "ناتوانرێت %1 بسڕدرێتەوە"
+
+#: shell/src/ctl_files.rs:847
+msgid "1 item deleted"
+msgstr "١ دانە سڕایەوە"
+
+#: shell/src/ctl_files.rs:847
+msgid "%1 items deleted"
+msgstr "‏%1 دانە سڕانەوە"
+
+#: shell/src/ctl_files.rs:903
+msgid "Version %1"
+msgstr "وەشانی %1"
+
+#: shell/src/ctl_files.rs:904
+msgid "No native code"
+msgstr "بێ کۆدی ڕەسەن"
+
+#: shell/src/ctl_files.rs:905
+msgid "%1 · Needs %2 · %3"
+msgstr "‏%1 · پێویستی بە %2ـە · %3"
+
+#: shell/src/ctl_files.rs:909
+msgid "What Android apps need is downloaded with the first one: keep Wi-Fi on. An app made for Google's services may not start."
+msgstr "ئەوەی ئەپەکانی ئەندرۆید پێویستیانە لەگەڵ یەکەم ئەپ دادەگیرێت: Wi-Fi بە چالاکی بهێڵەرەوە. ئەپێک کە بۆ خزمەتگوزارییەکانی Google دروستکرابێت لەوانەیە نەکرێتەوە."
+
+#: shell/src/ctl_files.rs:909
+msgid "An app made for Google's services may not start."
+msgstr "ئەپێک کە بۆ خزمەتگوزارییەکانی Google دروستکرابێت لەوانەیە نەکرێتەوە."
+
+#: shell/src/ctl_files.rs:922
+msgid "Already installed: this updates it and keeps its data"
+msgstr "پێشتر دامەزراوە: ئەمە نوێی دەکاتەوە و داتاکانی دەپارێزێت"
+
+#: shell/src/ctl_files.rs:933
+msgid "Can't read this APK: %1"
+msgstr "ئەم APKـیە ناخوێندرێتەوە: %1"
+
+#: shell/src/ctl_files.rs:966 shell/src/ctl_files.rs:977
+msgid "%1 is installed. You'll find it on the home screen."
+msgstr "‏%1 دامەزرا. لەسەر شاشەی سەرەکی دەیدۆزیتەوە."
+
+#: shell/src/ctl_files.rs:976
+msgid "%1 is updated."
+msgstr "‏%1 نوێکرایەوە."
+
+#: shell/src/ctl_mail.rs:142
+msgid "Inbox"
+msgstr "هاتووەکان"
+
+#: shell/src/ctl_mail.rs:427
+msgid "Moved to Trash"
+msgstr "گوازرایەوە بۆ زبڵدان"
+
+#: shell/src/ctl_mail.rs:427
+msgid "Deleted"
+msgstr "سڕایەوە"
+
+#: shell/src/ctl_mail.rs:495
+msgid "Moved to %1"
+msgstr "گوازرایەوە بۆ %1"
+
+#: shell/src/ctl_mail.rs:740
+msgid "Write your full email address"
+msgstr "ناونیشانی تەواوی ئیمەیڵەکەت بنووسە"
+
+#: shell/src/ctl_mail.rs:744
+msgid "Outlook and Hotmail are not supported yet"
+msgstr "هێشتا پشتگیریی Outlook و Hotmail ناکرێت"
+
+#: shell/src/ctl_mail.rs:1027
+msgid "%1 new mails"
+msgstr "‏%1 ئیمەیڵی نوێ"
+
+#: shell/src/ctl_mail.rs:599
+msgid "Write at least one address in To"
+msgstr "لانیکەم یەک ناونیشان لە «بۆ» بنووسە"
+
+#: shell/src/ctl_mail.rs:603
+msgid "Write a subject or some text first"
+msgstr "سەرەتا بابەتێک یان هەندێک دەق بنووسە"
+
+#: shell/src/ctl_mail.rs:911
+msgid "Draft kept: tap Write to go on"
+msgstr "ڕەشنووسەکە هێڵرایەوە: بۆ بەردەوامبوون دەست لە «نووسین» بدە"
+
+#: shell/src/ctl_novagram.rs:90
+msgid "Send photos and files"
+msgstr "ناردنی وێنە و پەڕگە"
+
+#: shell/src/ctl_novagram.rs:167
+msgid "The microphone is off for Novagram in Settings > Apps"
+msgstr "مایکرۆفۆن بۆ Novagram ناچالاک کراوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: shell/src/ctl_novagram.rs:170
+msgid "Sound is not available"
+msgstr "دەنگ بەردەست نییە"
+
+#: shell/src/ctl_novagram.rs:211
+msgid "The microphone could not start"
+msgstr "مایکرۆفۆنەکە دەستی پێ نەکرد"
+
+#: shell/src/ctl_settings.rs:34
+msgid "No networks found"
+msgstr "هیچ تۆڕێک نەدۆزرایەوە"
+
+#: shell/src/ctl_settings.rs:34 shell/src/ctl_settings.rs:44
+msgid "%1 networks"
+msgstr "‏%1 تۆڕ"
+
+#: shell/src/ctl_settings.rs:135
+msgid "%1 disconnected"
+msgstr "پەیوەستبوونی %1 پچڕا"
+
+#: shell/src/ctl_settings.rs:139 shell/src/ctl_settings.rs:2012
+msgid "Connected to %1"
+msgstr "بە %1ەوە پەیوەستە"
+
+#: shell/src/ctl_settings.rs:332
+msgid "%1 now, top %2"
+msgstr "‏%1 ئێستا، بەرزترین %2"
+
+#: shell/src/ctl_settings.rs:335
+msgid "%1 now"
+msgstr "‏%1 ئێستا"
+
+#: shell/src/ctl_settings.rs:342
+msgid "%1 of %2 on"
+msgstr "‏%1 لە %2 چالاکن"
+
+#: shell/src/ctl_settings.rs:400
+msgid "Cheip OS is made with people who port it to their phones, build apps, translate and test. Thank you!"
+msgstr "‏Cheip OS لەگەڵ ئەو کەسانە دروست دەکرێت کە بۆ مۆبایلەکانیان دەیگونجێنن، ئەپ دروست دەکەن، وەردەگێڕن و تاقی دەکەنەوە. سوپاس!"
+
+#: shell/src/ctl_settings.rs:409
+msgid "The Network permission is off for Calendar in Settings > Apps"
+msgstr "ڕێپێدانی تۆڕ بۆ ڕۆژژمێر ناچالاکە لە ڕێکخستنەکان > ئەپەکان"
+
+#: shell/src/ctl_settings.rs:578
+msgid "Off, on %1"
+msgstr "ناچالاک، لەسەر %1"
+
+#: shell/src/ctl_settings.rs:661
+msgid "SIM"
+msgstr "سیمکارت"
+
+#: shell/src/ctl_settings.rs:706
+msgid "Switch the active SIM to this card"
+msgstr "ئەم سیمکارتە بکە بە سیمکارتی چالاک"
+
+#: shell/src/ctl_settings.rs:715
+msgid "Carrier"
+msgstr "کۆمپانیای هێڵ"
+
+#: shell/src/ctl_settings.rs:715
+msgid "No SIM card found"
+msgstr "هیچ سیمکارتێک نەدۆزرایەوە"
+
+#: shell/src/ctl_settings.rs:716
+msgid "Signal"
+msgstr "هێڵ"
+
+#: shell/src/ctl_settings.rs:716
+msgid "No signal"
+msgstr "هێڵ نییە"
+
+#: shell/src/ctl_settings.rs:739
+msgid "Wi-Fi on"
+msgstr "‏Wi-Fi چالاکە"
+
+#: shell/src/ctl_settings.rs:741
+msgid "Restart the Wi-Fi chip"
+msgstr "چیپی Wi-Fi دەستپێبکەرەوە"
+
+#: shell/src/ctl_settings.rs:741
+msgid "It is not answering: no networks can be found"
+msgstr "وەڵام ناداتەوە: هیچ تۆڕێک نادۆزرێتەوە"
+
+#: shell/src/ctl_settings.rs:748
+msgid "Use data over the mobile network"
+msgstr "بەکارهێنانی داتا لەسەر تۆڕی مۆبایل"
+
+#: shell/src/ctl_settings.rs:748
+msgid "Needs a modem driver"
+msgstr "پێویستی بە درایڤەری مۆدێم هەیە"
+
+#: shell/src/ctl_settings.rs:749
+msgid "Turns off all radios"
+msgstr "هەموو بێتەلەکان دەکوژێنێتەوە"
+
+#: shell/src/ctl_settings.rs:750
+msgid "Hotspot"
+msgstr "هۆتسپۆت"
+
+#: shell/src/ctl_settings.rs:750
+msgid "Needs mobile data and tethering support"
+msgstr "پێویستی بە داتای مۆبایل و پشتگیریی هاوبەشکردنی ئینتەرنێت هەیە"
+
+#: shell/src/ctl_settings.rs:754
+msgid "SIM, calls and mobile data (testing)"
+msgstr "سیمکارت، پەیوەندی و داتای مۆبایل (تاقیکردنەوە)"
+
+#: shell/src/ctl_settings.rs:754
+msgid "Starts the phone's modem. From the next restart; the first time it may need two. With the modem on the phone does not go into deep sleep yet"
+msgstr "مۆدێمی مۆبایلەکە دەخاتە کار. لە دەستپێکردنەوەی داهاتووەوە؛ یەکەم جار لەوانەیە دوو جاری پێویست بێت. کاتێک مۆدێم کار دەکات، مۆبایلەکە هێشتا ناچێتە خەوی قووڵەوە"
+
+#: shell/src/ctl_settings.rs:759
+msgid "Headphones, speakers and cars"
+msgstr "هێدفۆن، بڵندگۆ و ئۆتۆمبێل"
+
+#: shell/src/ctl_settings.rs:764
+msgid "Paired devices"
+msgstr "ئامێرە جووتکراوەکان"
+
+#: shell/src/ctl_settings.rs:766
+msgid "No paired devices"
+msgstr "هیچ ئامێرێکی جووتکراو نییە"
+
+#: shell/src/ctl_settings.rs:769
+msgid "Tap to forget"
+msgstr "دەستی لێ بدە بۆ لەبیرکردن"
+
+#: shell/src/ctl_settings.rs:769
+msgid "Connected · tap to disconnect"
+msgstr "پەیوەستە · دەستی لێ بدە بۆ پچڕاندن"
+
+#: shell/src/ctl_settings.rs:769
+msgid "Tap to connect"
+msgstr "دەستی لێ بدە بۆ پەیوەستبوون"
+
+#: shell/src/ctl_settings.rs:781
+msgid "Forget a device"
+msgstr "لەبیرکردنی ئامێرێک"
+
+#: shell/src/ctl_settings.rs:783
+msgid "Available devices"
+msgstr "ئامێرە بەردەستەکان"
+
+#: shell/src/ctl_settings.rs:786
+msgid "Pairing…"
+msgstr "جووت دەکرێت…"
+
+#: shell/src/ctl_settings.rs:786
+msgid "Tap to pair"
+msgstr "دەستی لێ بدە بۆ جووتکردن"
+
+#: shell/src/ctl_settings.rs:789
+msgid "Searching…"
+msgstr "دەگەڕێت…"
+
+#: shell/src/ctl_settings.rs:789
+msgid "Pair new device"
+msgstr "جووتکردنی ئامێری نوێ"
+
+#: shell/src/ctl_settings.rs:789
+msgid "Put the device in pairing mode first"
+msgstr "سەرەتا ئامێرەکە بخەرە دۆخی جووتکردن"
+
+#: shell/src/ctl_settings.rs:791
+msgid "USB"
+msgstr "USB"
+
+#: shell/src/ctl_settings.rs:792
+msgid "File transfer"
+msgstr "گواستنەوەی پەڕگە"
+
+#: shell/src/ctl_settings.rs:792
+msgid "Your folders on the computer, over the cable"
+msgstr "بوخچەکانت لەسەر کۆمپیوتەرەکە، بە کێبڵ"
+
+#: shell/src/ctl_settings.rs:796
+msgid "Recently opened"
+msgstr "ئەوانەی دوایی کراونەتەوە"
+
+#: shell/src/ctl_settings.rs:801
+msgid "No apps opened yet"
+msgstr "هێشتا هیچ ئەپێک نەکراوەتەوە"
+
+#: shell/src/ctl_settings.rs:804 shell/src/ctl_settings.rs:804
+msgid "See all %1 apps"
+msgstr "بینینی هەموو %1 ئەپەکە"
+
+#: shell/src/ctl_settings.rs:812
+msgid "System app  ·  version %1"
+msgstr "ئەپی سیستەم  ·  وەشانی %1"
+
+#: shell/src/ctl_settings.rs:821
+msgid "Silences calls and alerts"
+msgstr "پەیوەندی و ئاگادارییەکان بێدەنگ دەکات"
+
+#: shell/src/ctl_settings.rs:822
+msgid "Wake the screen"
+msgstr "هەڵکردنی شاشە"
+
+#: shell/src/ctl_settings.rs:822
+msgid "A new message or a missed call turns the screen on for a few seconds"
+msgstr "نامەیەکی نوێ یان پەیوەندییەکی لەدەستچوو شاشەکە بۆ چەند چرکەیەک هەڵدەکات"
+
+#: shell/src/ctl_settings.rs:825
+msgid "Notification light"
+msgstr "چرای ئاگادارکردنەوە"
+
+#: shell/src/ctl_settings.rs:825
+msgid "Blinks with the screen off when something new is there"
+msgstr "کاتێک شاشە کوژاوەیە و شتێکی نوێ هەیە دەتروسکێتەوە"
+
+#: shell/src/ctl_settings.rs:848
+msgid "3-button or gesture navigation"
+msgstr "ڕێدۆزی بە ٣ دوگمە یان بە جووڵەی دەست"
+
+#: shell/src/ctl_settings.rs:854
+msgid "Makes everything on the screen smaller or larger"
+msgstr "هەموو شتێکی سەر شاشە بچووکتر یان گەورەتر دەکات"
+
+#: shell/src/ctl_settings.rs:855
+msgid "Turn the screen off after a while"
+msgstr "دوای ماوەیەک شاشەکە بکوژێنەوە"
+
+#: shell/src/ctl_settings.rs:856
+msgid "Dynamic, 30 or 60 fps (more on faster screens)"
+msgstr "گۆڕاو، ٣٠ یان ٦٠ فرەیم (زیاتر لەسەر شاشەی خێراتر)"
+
+#: shell/src/ctl_settings.rs:862
+msgid "Use Night Light"
+msgstr "بەکارهێنانی ڕووناکیی شەو"
+
+#: shell/src/ctl_settings.rs:862
+msgid "Tints the screen amber, easier on the eyes at night"
+msgstr "شاشەکە زەردباو دەکات، بە شەو بۆ چاو ئاسوودەترە"
+
+#: shell/src/ctl_settings.rs:863
+msgid "Intensity"
+msgstr "چڕی"
+
+#: shell/src/ctl_settings.rs:864
+msgid "Schedule"
+msgstr "خشتەی کات"
+
+#: shell/src/ctl_settings.rs:865
+msgid "Turn on by itself"
+msgstr "خۆی چالاک بێت"
+
+#: shell/src/ctl_settings.rs:868
+msgid "Sunset and sunrise where the Weather app shows you"
+msgstr "خۆرئاوابوون و خۆرهەڵاتن لەو شوێنەی ئەپی کەشوهەوا پیشانت دەدات"
+
+#: shell/src/ctl_settings.rs:873
+msgid "Every movement takes half the time"
+msgstr "هەموو جووڵەیەک نیوەی کاتەکەی دەوێت"
+
+#: shell/src/ctl_settings.rs:876
+msgid "Device unlock"
+msgstr "کردنەوەی قوفڵی ئامێر"
+
+#: shell/src/ctl_settings.rs:877 shell/src/ctl_settings.rs:882
+msgid "Lock screen"
+msgstr "شاشەی قوفڵ"
+
+#: shell/src/ctl_settings.rs:878
+msgid "Saved passwords"
+msgstr "وشە نهێنییە پاشەکەوتکراوەکان"
+
+#: shell/src/ctl_settings.rs:878
+msgid "Kept encrypted, but with no PIN or pattern anyone holding the unlocked storage can open them. Set a screen lock to protect them"
+msgstr "بە شفرەکراوی هێڵراونەتەوە، بەڵام بەبێ PIN یان نەخش هەر کەسێک بیرگەی بێ قوفڵی لەدەستدا بێت دەتوانێت بیانکاتەوە. بۆ پاراستنیان قوفڵی شاشە دابنێ"
+
+#: shell/src/ctl_settings.rs:878
+msgid "Encrypted, opened only by your PIN or pattern after a restart"
+msgstr "شفرەکراوە، دوای دەستپێکردنەوە تەنها بە PIN یان نەخشی خۆت دەکرێتەوە"
+
+#: shell/src/ctl_settings.rs:879
+msgid "Privacy"
+msgstr "تایبەتمەندی"
+
+#: shell/src/ctl_settings.rs:880 shell/src/ctl_settings.rs:880
+msgid "No account, no ads, no tracking: nothing about you leaves the phone"
+msgstr "بێ هەژمار، بێ ڕیکلام، بێ چاودێری: هیچ شتێک دەربارەی تۆ لە مۆبایلەکە ناچێتە دەرەوە"
+
+#: shell/src/ctl_settings.rs:883
+msgid "Screen lock"
+msgstr "قوفڵی شاشە"
+
+#: shell/src/ctl_settings.rs:884
+msgid "Swipe"
+msgstr "ڕاکێشان"
+
+#: shell/src/ctl_settings.rs:885
+msgid "PIN"
+msgstr "PIN"
+
+#: shell/src/ctl_settings.rs:886
+msgid "Pattern"
+msgstr "نەخش"
+
+#: shell/src/ctl_settings.rs:888
+msgid "Left shortcut"
+msgstr "قەدبڕی چەپ"
+
+#: shell/src/ctl_settings.rs:889
+msgid "Right shortcut"
+msgstr "قەدبڕی ڕاست"
+
+#: shell/src/ctl_settings.rs:891
+msgid "On the lock screen"
+msgstr "لەسەر شاشەی قوفڵ"
+
+#: shell/src/ctl_settings.rs:900
+msgid "Calendars on Fastmail, iCloud, Nextcloud and other servers with CalDAV. Their events show in the Calendar app"
+msgstr "ڕۆژژمێرەکانی Fastmail، iCloud، Nextcloud و سێرڤەرەکانی تر بە CalDAV. بۆنەکانیان لە ئەپی ڕۆژژمێردا دەردەکەون"
+
+#: shell/src/ctl_settings.rs:907
+msgid "This account is no longer there"
+msgstr "ئەم هەژمارە چیتر لەوێ نییە"
+
+#: shell/src/ctl_settings.rs:911
+msgid "Username"
+msgstr "ناوی بەکارهێنەر"
+
+#: shell/src/ctl_settings.rs:912
+msgid "Server"
+msgstr "سێرڤەر"
+
+#: shell/src/ctl_settings.rs:913 shell/src/ctl_settings.rs:913
+msgid "Status"
+msgstr "دۆخ"
+
+#: shell/src/ctl_settings.rs:915
+msgid "Sync now"
+msgstr "ئێستا هاوکاتی بکە"
+
+#: shell/src/ctl_settings.rs:920
+msgid "Calendars"
+msgstr "ڕۆژژمێرەکان"
+
+#: shell/src/ctl_settings.rs:923
+msgid "Account"
+msgstr "هەژمار"
+
+#: shell/src/ctl_settings.rs:925
+msgid "Remove account"
+msgstr "لابردنی هەژمار"
+
+#: shell/src/ctl_settings.rs:925
+msgid "Its events leave this phone"
+msgstr "بۆنەکانی لەم مۆبایلە لادەبرێن"
+
+#: shell/src/ctl_settings.rs:930
+msgid "Use location"
+msgstr "بەکارهێنانی شوێن"
+
+#: shell/src/ctl_settings.rs:930
+msgid "GPS of the modem"
+msgstr "‏GPSی مۆدێمەکە"
+
+#: shell/src/ctl_settings.rs:930
+msgid "Works once the modem starts"
+msgstr "کاتێک مۆدێمەکە دەست پێ دەکات کار دەکات"
+
+#: shell/src/ctl_settings.rs:931
+msgid "Weather finds places by name, without location"
+msgstr "کەشوهەوا بەبێ شوێن، شوێنەکان بە ناو دەدۆزێتەوە"
+
+#: shell/src/ctl_settings.rs:937
+msgid "Languages"
+msgstr "زمانەکان"
+
+#: shell/src/ctl_settings.rs:938 shell/src/ctl_settings.rs:938 shell/src/ctl_settings.rs:1026
+msgid "Press power twice"
+msgstr "دوو جار دەست بە دوگمەی کارپێکردندا بنێ"
+
+#: shell/src/ctl_settings.rs:939
+msgid "Vibration, key popup"
+msgstr "لەرینەوە، دەرکەوتنی پیت"
+
+#: shell/src/ctl_settings.rs:940
+msgid "Date & time"
+msgstr "بەروار و کات"
+
+#: shell/src/ctl_settings.rs:944 shell/src/ctl_settings.rs:944
+msgid "RAM swap: %1"
+msgstr "سواپی RAM: %1"
+
+#: shell/src/ctl_settings.rs:945
+msgid "More apps stay open: memory they are not using is compressed in RAM. Fast, nothing written to storage"
+msgstr "ئەپی زیاتر بە کراوەیی دەمێننەوە: ئەو میمۆرییەی بەکاری ناهێنن لەناو RAMدا دەپەستێنرێت. خێرایە، هیچ لەسەر بیرگە نانووسرێت"
+
+#: shell/src/ctl_settings.rs:946
+msgid "RAM"
+msgstr "RAM"
+
+#: shell/src/ctl_settings.rs:946 shell/src/ctl_settings.rs:946 shell/src/ctl_settings.rs:948
+msgid "%1 of %2 MB in use"
+msgstr "‏%1 لە %2 مێگابایت بەکارهاتووە"
+
+#: shell/src/ctl_settings.rs:948
+msgid "RAM swap now"
+msgstr "سواپی RAM ئێستا"
+
+#: shell/src/ctl_settings.rs:948 shell/src/ctl_settings.rs:949
+msgid " (%1 MB compressed in RAM + %2 MB on storage)"
+msgstr " ‏(%1 مێگابایت پەستێنراو لە RAM + %2 مێگابایت لەسەر بیرگە)"
+
+#: shell/src/ctl_settings.rs:948 shell/src/ctl_settings.rs:949
+msgid " (compressed in RAM)"
+msgstr " (پەستێنراو لە RAM)"
+
+#: shell/src/ctl_settings.rs:948
+msgid "Not running: move the slider to start it"
+msgstr "کار ناکات: بۆ دەستپێکردنی خلیسکێنەرەکە بجووڵێنە"
+
+#: shell/src/ctl_settings.rs:954
+msgid "Performance"
+msgstr "کارایی"
+
+#: shell/src/ctl_settings.rs:956 shell/src/ctl_settings.rs:956
+msgid "slower graphics, until you turn it off"
+msgstr "گرافیکی خاوتر، تا ناچالاکی دەکەیت"
+
+#: shell/src/ctl_settings.rs:962 shell/src/ctl_settings.rs:962
+msgid "CPU top speed: %1"
+msgstr "بەرزترین خێرایی پرۆسێسەر: %1"
+
+#: shell/src/ctl_settings.rs:962 shell/src/ctl_settings.rs:962
+msgid " (overclock)"
+msgstr " (خێراکراو)"
+
+#: shell/src/ctl_settings.rs:966 shell/src/ctl_settings.rs:968
+msgid "Overclock"
+msgstr "خێراکردن"
+
+#: shell/src/ctl_settings.rs:966 shell/src/ctl_settings.rs:966
+msgid "Turned off: the phone restarted while testing it"
+msgstr "ناچالاک کرا: مۆبایلەکە لە کاتی تاقیکردنەوەیدا دەستی پێ کردەوە"
+
+#: shell/src/ctl_settings.rs:966
+msgid "Faster top speeds for this processor. Warmer, more battery; turns itself off after a crash"
+msgstr "خێرایی بەرزتر بۆ ئەم پرۆسێسەرە. گەرمتر، پاتریی زیاتر؛ دوای تێکچوون خۆی ناچالاک دەبێت"
+
+#: shell/src/ctl_settings.rs:968
+msgid "Not available on this processor"
+msgstr "لەسەر ئەم پرۆسێسەرە بەردەست نییە"
+
+#: shell/src/ctl_settings.rs:973 shell/src/ctl_settings.rs:1063
+msgid "Processor"
+msgstr "پرۆسێسەر"
+
+#: shell/src/ctl_settings.rs:974
+msgid "Cores"
+msgstr "ناوکەکان"
+
+#: shell/src/ctl_settings.rs:975
+msgid "Graphics"
+msgstr "گرافیک"
+
+#: shell/src/ctl_settings.rs:983
+msgid "Graphics overclock"
+msgstr "خێراکردنی گرافیک"
+
+#: shell/src/ctl_settings.rs:983 shell/src/ctl_settings.rs:983 shell/src/ctl_settings.rs:988
+msgid "Not safe on this phone yet: it could stop it from starting"
+msgstr "هێشتا لەسەر ئەم مۆبایلە سەلامەت نییە: لەوانەیە نەهێڵێت دەست پێ بکات"
+
+#: shell/src/ctl_settings.rs:983 shell/src/ctl_settings.rs:983 shell/src/ctl_settings.rs:990
+msgid "Not available on this phone yet"
+msgstr "هێشتا لەسەر ئەم مۆبایلە بەردەست نییە"
+
+#: shell/src/ctl_settings.rs:986
+msgid "Deep sleep (testing)"
+msgstr "خەوی قووڵ (تاقیکردنەوە)"
+
+#: shell/src/ctl_settings.rs:986
+msgid "With the screen off and no cable the phone stops almost completely: it wakes with the power key, the charger and alarms. From the next restart"
+msgstr "کاتێک شاشە کوژاوەیە و کێبڵ نییە، مۆبایلەکە نزیکەی بە تەواوی دەوەستێت: بە دوگمەی پاوەر، بارگاویکەر و زەنگەکان هەڵدەستێتەوە. لە دەستپێکردنەوەی داهاتووەوە"
+
+#: shell/src/ctl_settings.rs:988 shell/src/ctl_settings.rs:990 shell/src/ctl_settings.rs:992
+msgid "Deep sleep"
+msgstr "خەوی قووڵ"
+
+#: shell/src/ctl_settings.rs:992 shell/src/ctl_settings.rs:992
+msgid "On: the processor rests between tasks (%1)"
+msgstr "چالاکە: پرۆسێسەرەکە لە نێوان کارەکاندا پشوو دەدات (%1)"
+
+#: shell/src/ctl_settings.rs:997
+msgid "Sleep with the screen off"
+msgstr "خەوتن کاتێک شاشە کوژاوەیە"
+
+#: shell/src/ctl_settings.rs:997
+msgid "Much longer battery. Messages and notifications arrive when the phone wakes up"
+msgstr "پاتری زۆر زیاتر دەخایەنێت. نامە و ئاگادارکردنەوەکان کاتێک مۆبایلەکە بەئاگا دێت دەگەن"
+
+#: shell/src/ctl_settings.rs:1001 shell/src/ctl_settings.rs:1042
+msgid "Reset options"
+msgstr "هەڵبژاردەکانی ڕێکخستنەوە"
+
+#: shell/src/ctl_settings.rs:1005 shell/src/ctl_settings.rs:1047
+msgid "Developer options"
+msgstr "هەڵبژاردەکانی گەشەپێدەر"
+
+#: shell/src/ctl_settings.rs:1005
+msgid "Frame rate, test updates"
+msgstr "ڕێژەی فرەیم، نوێکردنەوەی تاقیکاری"
+
+#: shell/src/ctl_settings.rs:1009 shell/src/system.rs:1874
+msgid "Restart into Windows Phone"
+msgstr "دەستپێکردنەوە بۆ ناو Windows Phone"
+
+#: shell/src/ctl_settings.rs:1009
+msgid "Tap again to restart now"
+msgstr "بۆ دەستپێکردنەوەی دەستبەجێ دووبارە دەستی لێ بدە"
+
+#: shell/src/ctl_settings.rs:1009
+msgid "Windows starts first after this"
+msgstr "دوای ئەمە یەکەم جار ویندۆز دەست پێ دەکات"
+
+#: shell/src/ctl_settings.rs:1025
+msgid "Quick actions"
+msgstr "کردارە خێراکان"
+
+#: shell/src/ctl_settings.rs:1026 shell/src/ctl_settings.rs:1026
+msgid "Opens: %1"
+msgstr "دەیکاتەوە: %1"
+
+#: shell/src/ctl_settings.rs:1033
+msgid "Set time automatically"
+msgstr "دانانی خۆکاری کات"
+
+#: shell/src/ctl_settings.rs:1033
+msgid "From the internet, when there is a connection"
+msgstr "لە ئینتەرنێتەوە، کاتێک پەیوەست بێت"
+
+#: shell/src/ctl_settings.rs:1036
+msgid "Set date and time"
+msgstr "دانانی بەروار و کات"
+
+#: shell/src/ctl_settings.rs:1039
+msgid "Use 24-hour format"
+msgstr "بەکارهێنانی شێوازی ٢٤ کاتژمێری"
+
+#: shell/src/ctl_settings.rs:1043
+msgid "Reset Wi-Fi, mobile & Bluetooth"
+msgstr "ڕێکخستنەوەی Wi-Fi، مۆبایل و بلوتووس"
+
+#: shell/src/ctl_settings.rs:1043
+msgid "Forget saved networks and paired devices"
+msgstr "لەبیرکردنی تۆڕە پاشەکەوتکراوەکان و ئامێرە جووتکراوەکان"
+
+#: shell/src/ctl_settings.rs:1044
+msgid "Reset app preferences"
+msgstr "ڕێکخستنەوەی هەڵبژاردەکانی ئەپ"
+
+#: shell/src/ctl_settings.rs:1044
+msgid "Settings go back to their defaults, some after a restart. The screen lock stays"
+msgstr "ڕێکخستنەکان دەگەڕێنەوە بۆ بنەڕەت، هەندێکیان دوای دەستپێکردنەوە. قوفڵی شاشە دەمێنێتەوە"
+
+#: shell/src/ctl_settings.rs:1045
+msgid "Tap again to erase notes, messages, calls, contacts, alarms, events and calendar accounts"
+msgstr "بۆ سڕینەوەی تێبینی، نامە، پەیوەندی، ناو، زەنگ، بۆنە و هەژمارەکانی ڕۆژژمێر دووبارە دەستی لێ بدە"
+
+#: shell/src/ctl_settings.rs:1045
+msgid "Notes, messages, contacts, alarms, events, calendar accounts"
+msgstr "تێبینی، نامە، ناو، زەنگ، بۆنە، هەژمارەکانی ڕۆژژمێر"
+
+#: shell/src/ctl_settings.rs:1048
+msgid "Show frame rate"
+msgstr "پیشاندانی ڕێژەی فرەیم"
+
+#: shell/src/ctl_settings.rs:1048
+msgid "Frames per second and renderer, in a corner"
+msgstr "فرەیم لە چرکەیەکدا و وێنەکێش، لە گۆشەیەکدا"
+
+#: shell/src/ctl_settings.rs:1049
+msgid "Test updates"
+msgstr "نوێکردنەوەی تاقیکاری"
+
+#: shell/src/ctl_settings.rs:1049
+msgid "New builds first, may have bugs"
+msgstr "سەرەتا وەشانە نوێیەکان، لەوانەیە هەڵەیان تێدا بێت"
+
+#: shell/src/ctl_settings.rs:1050
+msgid "USB repair access"
+msgstr "دەستگەیشتن بۆ چاککردنەوە بە USB"
+
+#: shell/src/ctl_settings.rs:1050
+msgid "Lets the Cheip OS developer connect over the USB cable with his key, to fix this phone. From the next start"
+msgstr "ڕێگە بە گەشەپێدەری Cheip OS دەدات بە کێبڵی USB و بە کلیلەکەی خۆی پەیوەست ببێت، بۆ چاککردنەوەی ئەم مۆبایلە. لە دەستپێکردنی داهاتووەوە"
+
+#: shell/src/ctl_settings.rs:1060
+msgid "This device"
+msgstr "ئەم ئامێرە"
+
+#: shell/src/ctl_settings.rs:1061 shell/src/ctl_settings.rs:1606
+msgid "Device name"
+msgstr "ناوی ئامێر"
+
+#: shell/src/ctl_settings.rs:1062
+msgid "Model"
+msgstr "مۆدێل"
+
+#: shell/src/ctl_settings.rs:1063 shell/src/ctl_settings.rs:1063
+msgid "%1 cores, up to %2"
+msgstr "‏%1 ناوک، تا %2"
+
+#: shell/src/ctl_settings.rs:1063 shell/src/ctl_settings.rs:1063
+msgid "%1 cores"
+msgstr "‏%1 ناوک"
+
+#: shell/src/ctl_settings.rs:1066
+msgid "Screen"
+msgstr "شاشە"
+
+#: shell/src/ctl_settings.rs:1067
+msgid "Software"
+msgstr "نەرمەکاڵا"
+
+#: shell/src/ctl_settings.rs:1068
+msgid "Cheip OS version"
+msgstr "وەشانی Cheip OS"
+
+#: shell/src/ctl_settings.rs:1070
+msgid "Kernel"
+msgstr "کێرنڵ"
+
+#: shell/src/ctl_settings.rs:1071
+msgid "Build number"
+msgstr "ژمارەی دروستکردن"
+
+#: shell/src/ctl_settings.rs:1091
+msgid "1 app"
+msgstr "١ ئەپ"
+
+#: shell/src/ctl_settings.rs:1091
+msgid "%1 apps"
+msgstr "‏%1 ئەپ"
+
+#: shell/src/ctl_settings.rs:1105
+msgid "%1, the largest is %2 (%3)"
+msgstr "‏%1، گەورەترینیان %2 (%3)"
+
+#: shell/src/ctl_settings.rs:1126 shell/src/ctl_settings.rs:1141
+msgid "Pictures, camera and videos"
+msgstr "وێنە، کامێرا و ڤیدیۆکان"
+
+#: shell/src/ctl_settings.rs:1127 shell/src/ctl_settings.rs:1142
+msgid "Songs and recordings"
+msgstr "گۆرانی و تۆمارەکان"
+
+#: shell/src/ctl_settings.rs:1128 shell/src/ctl_settings.rs:1143
+msgid "Documents and other files"
+msgstr "بەڵگەنامە و پەڕگەکانی تر"
+
+#: shell/src/ctl_settings.rs:1129 shell/src/ctl_settings.rs:1144
+msgid "The Downloads folder"
+msgstr "بوخچەی داگیراوەکان"
+
+#: shell/src/ctl_settings.rs:1132 shell/src/ctl_settings.rs:1145
+msgid "Cheip OS, caches and app settings"
+msgstr "‏Cheip OS، کاش و ڕێکخستنەکانی ئەپ"
+
+#: shell/src/ctl_settings.rs:1139
+msgid "6 apps, the largest is WhatsApp (412.0 MB)"
+msgstr "٦ ئەپ، گەورەترینیان WhatsApp (412.0 مێگابایت)"
+
+#: shell/src/ctl_settings.rs:1140
+msgid "Foot, Mousepad"
+msgstr "‏Foot، Mousepad"
+
+#: shell/src/ctl_settings.rs:1183
+msgid "%1 free"
+msgstr "‏%1 بەتاڵە"
+
+#: shell/src/ctl_settings.rs:1412
+msgid "This device is now %1"
+msgstr "ناوی ئەم ئامێرە ئێستا %1ـە"
+
+#: shell/src/ctl_settings.rs:1502
+msgid "PIN set"
+msgstr "‏PIN دانرا"
+
+#: shell/src/ctl_settings.rs:1502
+msgid "Pattern set"
+msgstr "نەخش دانرا"
+
+#: shell/src/ctl_settings.rs:1520
+msgid "Could not set the battery limit"
+msgstr "سنووری پاتری دانەنرا"
+
+#: shell/src/ctl_settings.rs:1621
+msgid "%1 more taps to enable developer options"
+msgstr "‏%1 جاری تر دەستی لێ بدە بۆ چالاککردنی هەڵبژاردەکانی گەشەپێدەر"
+
+#: shell/src/ctl_settings.rs:1626
+msgid "Wi-Fi restarted"
+msgstr "‏Wi-Fi دەستی پێکردەوە"
+
+#: shell/src/ctl_settings.rs:1626 shell/src/ctl_settings.rs:1626
+msgid "Wi-Fi did not come back: restart the phone"
+msgstr "‏Wi-Fi نەگەڕایەوە: مۆبایلەکە دەستپێبکەرەوە"
+
+#: shell/src/ctl_settings.rs:1666
+msgid "Restarting into Windows Phone"
+msgstr "دەستپێکردنەوە بۆ Windows Phone"
+
+#: shell/src/ctl_settings.rs:1666
+msgid "Boot menu not found: set it up again from the installer page"
+msgstr "پێڕستی دەستپێکردن نەدۆزرایەوە: لە پەڕەی دامەزرێنەرەوە دووبارە ئامادەی بکە"
+
+#: shell/src/ctl_settings.rs:1793
+msgid "Could not change the update channel"
+msgstr "نەتوانرا کەناڵی نوێکردنەوە بگۆڕدرێت"
+
+#: shell/src/ctl_settings.rs:1795
+msgid "Test updates on: check for updates"
+msgstr "نوێکردنەوەی تاقیکاری چالاکە: بۆ نوێکردنەوە بپشکنە"
+
+#: shell/src/ctl_settings.rs:1797
+msgid "Back to stable updates"
+msgstr "گەڕانەوە بۆ نوێکردنەوەی جێگیر"
+
+#: shell/src/ctl_settings.rs:1823
+msgid "Deep sleep on from the next restart"
+msgstr "خەوی قووڵ لە دەستپێکردنەوەی داهاتووەوە چالاک دەبێت"
+
+#: shell/src/ctl_settings.rs:1823
+msgid "Deep sleep off from the next restart"
+msgstr "خەوی قووڵ لە دەستپێکردنەوەی داهاتووەوە دەکوژێتەوە"
+
+#: shell/src/ctl_settings.rs:1853
+msgid "Graphics overclock on from the next restart"
+msgstr "خێراکردنی گرافیک لە دەستپێکردنەوەی داهاتووەوە چالاک دەبێت"
+
+#: shell/src/ctl_settings.rs:1853
+msgid "Graphics overclock off from the next restart"
+msgstr "خێراکردنی گرافیک لە دەستپێکردنەوەی داهاتووەوە دەکوژێتەوە"
+
+#: shell/src/ctl_settings.rs:1884
+msgid "Overclock on: the faster steps are on the CPU slider"
+msgstr "خێراکردن چالاکە: پلە خێراترەکان لەسەر خلیسکێنەری پرۆسێسەرن"
+
+#: shell/src/ctl_settings.rs:1884
+msgid "Overclock off"
+msgstr "خێراکردن کوژایەوە"
+
+#: shell/src/ctl_settings.rs:2005
+msgid "Connecting to %1…"
+msgstr "پەیوەستبوون بە %1ەوە…"
+
+#: shell/src/ctl_settings.rs:640
+msgid "Screen lock: swipe"
+msgstr "قوفڵی شاشە: ڕاکێشان"
+
+#: shell/src/ctl_settings.rs:1395
+msgid "Letters and numbers only"
+msgstr "تەنها پیت و ژمارە"
+
+#: shell/src/ctl_settings.rs:1615
+msgid "Developer options are already on"
+msgstr "هەڵبژاردەکانی گەشەپێدەر پێشتر چالاکن"
+
+#: shell/src/ctl_settings.rs:1619
+msgid "Developer options are on, in Settings > System"
+msgstr "هەڵبژاردەکانی گەشەپێدەر چالاکن، لە ڕێکخستنەکان > سیستەم"
+
+#: shell/src/ctl_settings.rs:1728
+msgid "Saved Wi-Fi networks and paired devices forgotten"
+msgstr "تۆڕە پاشەکەوتکراوەکانی Wi-Fi و ئامێرە جووتکراوەکان لەبیر کران"
+
+#: shell/src/ctl_settings.rs:1742
+msgid "App preferences reset, some apply after a restart"
+msgstr "هەڵبژاردەکانی ئەپ گەڕێنرانەوە بۆ بنەڕەت، هەندێکیان دوای دەستپێکردنەوە جێبەجێ دەبن"
+
+#: shell/src/ctl_settings.rs:1758
+msgid "All data erased"
+msgstr "هەموو داتاکان سڕانەوە"
+
+#: shell/src/ctl_settings.rs:1831
+msgid "Restart the phone to finish"
+msgstr "بۆ تەواوکردن مۆبایلەکە دەستپێبکەرەوە"
+
+#: shell/src/ctl_settings.rs:1362 shell/src/system.rs:975
+msgid "Cheip phone"
+msgstr "مۆبایلی Cheip"
+
+#: shell/src/ctl_settings.rs:875
+msgid "Security & privacy"
+msgstr "ئاسایش و تایبەتمەندی"
+
+#: shell/src/ctl_share.rs:63
+msgid "Send with Bluetooth"
+msgstr "ناردن بە بلوتووس"
+
+#: shell/src/ctl_share.rs:90
+msgid "Not received"
+msgstr "وەرنەگیرا"
+
+#: shell/src/ctl_share.rs:92
+msgid "%1 is in Downloads"
+msgstr "‏%1 لە داگیراوەکاندایە"
+
+#: shell/src/ctl_share.rs:108
+msgid "Take a file from %1?"
+msgstr "پەڕگەیەک لە %1 وەردەگریت؟"
+
+#: shell/src/ctl_share.rs:112
+msgid "Accept"
+msgstr "قبوڵکردن"
+
+#: shell/src/ctl_share.rs:146
+msgid "Sent with Bluetooth"
+msgstr "بە بلوتووس نێردرا"
+
+#: shell/src/ctl_share.rs:147
+msgid "Not sent. Is its Bluetooth on, and did it accept?"
+msgstr "نەنێردرا. ئایا بلوتووسەکەی چالاکە و قبوڵی کرد؟"
+
+#: shell/src/ctl_share.rs:148
+msgid "Only %1 of %2 files sent"
+msgstr "تەنیا %1 لە %2 پەڕگە نێردران"
+
+#: shell/src/ctl_share.rs:48
+msgid "Select files, not folders"
+msgstr "پەڕگە هەڵبژێرە، نەک بوخچە"
+
+#: shell/src/ctl_share.rs:51
+msgid "Turn Bluetooth on first"
+msgstr "سەرەتا بلوتووس چالاک بکە"
+
+#: shell/src/ctl_share.rs:60
+msgid "No paired device yet: Settings, Connected devices"
+msgstr "هێشتا هیچ ئامێرێک جووت نەکراوە: ڕێکخستنەکان، ئامێرە پەیوەستکراوەکان"
+
+#: shell/src/ctl_store.rs:81
+msgid "Messages and calls, from WhatsApp's own site"
+msgstr "نامە و پەیوەندی، لە ماڵپەڕی WhatsApp خۆیەوە"
+
+#: shell/src/ctl_store.rs:82
+msgid "Downloaded from whatsapp.com, not from Cheip OS. It is not free software. It may ask to be linked to the WhatsApp of another phone instead of giving it a number. Calls and notifications with the app closed may not work."
+msgstr "لە whatsapp.comـەوە دادەگیرێت، نەک لە Cheip OSـەوە. نەرمەکاڵای ئازاد نییە. لەوانەیە لە جیاتی پێدانی ژمارە داوا بکات بە WhatsAppـی مۆبایلێکی ترەوە ببەسترێتەوە. پەیوەندی و ئاگادارکردنەوەکان کاتێک ئەپەکە داخراوە لەوانەیە کار نەکەن."
+
+#: shell/src/ctl_store.rs:90
+msgid "From Google Play, through Aurora Store"
+msgstr "لە Google Playـەوە، لە ڕێگەی Aurora Store"
+
+#: shell/src/ctl_store.rs:91
+msgid "Instagram gives this app only on Google Play: Aurora Store, which is free and needs no Google account, gets it from there. Install opens its page in Aurora Store: tap Install there and the app comes on the home."
+msgstr "‏Instagram ئەم ئەپە تەنیا لە Google Play دادەنێت: Aurora Store، کە بەخۆڕاییە و پێویستی بە هەژماری Google نییە، لەوێوە دەیهێنێت. «دامەزراندن» پەڕەکەی لە Aurora Store دەکاتەوە: لەوێ دەست لە Install بدە و ئەپەکە دێتە سەر شاشەی سەرەکی."
+
+#: shell/src/ctl_store.rs:170
+msgid "Waiting…"
+msgstr "چاوەڕوانی…"
+
+#: shell/src/ctl_store.rs:371
+msgid "System app  ·  built in"
+msgstr "ئەپی سیستەم  ·  لەگەڵ سیستەمدا"
+
+#: shell/src/ctl_store.rs:440
+msgid "The Store needs the internet: connect to Wi-Fi"
+msgstr "ئەپستۆر پێویستی بە ئینتەرنێتە: بە Wi-Fiەوە پەیوەست ببە"
+
+#: shell/src/ctl_store.rs:497
+msgid "Installing %1"
+msgstr "دامەزراندنی %1"
+
+#: shell/src/ctl_store.rs:529
+msgid "Installed. Find it on the home screen"
+msgstr "دامەزرا. لەسەر شاشەی سەرەکی دەیدۆزیتەوە"
+
+#: shell/src/ctl_store.rs:530 shell/src/ctl_store.rs:737
+msgid "%1 installed"
+msgstr "‏%1 دامەزرا"
+
+#: shell/src/ctl_store.rs:532
+msgid "Install failed. Check the Wi-Fi and try again"
+msgstr "دامەزراندن سەرکەوتوو نەبوو. Wi-Fi بپشکنە و دووبارە هەوڵ بدەوە"
+
+#: shell/src/ctl_store.rs:533
+msgid "%1: install failed"
+msgstr "‏%1: دامەزراندن سەرکەوتوو نەبوو"
+
+#: shell/src/ctl_store.rs:556 shell/src/ctl_store.rs:591
+msgid "%1 removed"
+msgstr "‏%1 لابرا"
+
+#: shell/src/ctl_store.rs:556 shell/src/ctl_store.rs:591
+msgid "Couldn't remove %1, try again"
+msgstr "نەتوانرا %1 لاببرێت، دووبارە هەوڵ بدەوە"
+
+#: shell/src/ctl_store.rs:578
+msgid "Removing %1"
+msgstr "لابردنی %1"
+
+#: shell/src/ctl_store.rs:615
+msgid "Aurora Store first: then tap Install on %1 again"
+msgstr "سەرەتا Aurora Store: پاشان دووبارە دەست لە دامەزراندنی %1 بدە"
+
+#: shell/src/ctl_store.rs:672
+msgid "Downloading %1 of %2"
+msgstr "داگرتنی %1 لە %2"
+
+#: shell/src/ctl_store.rs:688
+msgid "Download failed. Check the Wi-Fi and try again"
+msgstr "داگرتن سەرکەوتوو نەبوو. Wi-Fi بپشکنە و دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/ctl_store.rs:689
+msgid "%1: download failed"
+msgstr "‏%1: داگرتن سەرکەوتوو نەبوو"
+
+#: shell/src/ctl_store.rs:690
+msgid "Download failed, try again"
+msgstr "داگرتن سەرکەوتوو نەبوو، دووبارە هەوڵ بدەوە"
+
+#: shell/src/ctl_store.rs:699
+msgid "Getting the phone ready for Android apps…"
+msgstr "مۆبایلەکە بۆ ئەپەکانی ئەندرۆید ئامادە دەکرێت…"
+
+#: shell/src/ctl_store.rs:721
+msgid "The download was not the app. Try again later"
+msgstr "ئەوەی داگیرا ئەپەکە نەبوو. دواتر دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/ctl_store.rs:729
+msgid "%1 was not installed"
+msgstr "‏%1 دانەمەزرا"
+
+#: shell/src/ctl_store.rs:733
+msgid "Updated"
+msgstr "نوێکرایەوە"
+
+#: shell/src/ctl_store.rs:734
+msgid "%1 updated"
+msgstr "‏%1 نوێکرایەوە"
+
+#: shell/src/ctl_store.rs:736
+msgid "Installed. Tap Open in the Store or find it on the home screen"
+msgstr "دامەزرا. لە ئەپستۆر دەست لە «کردنەوە» بدە یان لەسەر شاشەی سەرەکی بیدۆزەرەوە"
+
+#: shell/src/ctl_store.rs:760
+msgid "Coming in version %1: %2"
+msgstr "لە وەشانی %1دا دێت: %2"
+
+#: shell/src/ctl_store.rs:785
+msgid "Linux app  ·  %1  ·  from the Alpine repositories, signed"
+msgstr "ئەپی لینوکس  ·  %1  ·  لە کۆگاکانی Alpineەوە، واژۆکراو"
+
+#: shell/src/ctl_store.rs:873
+msgid "Installed"
+msgstr "دامەزرا"
+
+#: shell/src/ctl_store.rs:873
+msgid "Download failed: the app works anyway, try again later"
+msgstr "داگرتن سەرکەوتوو نەبوو: ئەپەکە هەر کار دەکات، دواتر هەوڵ بدەوە"
+
+#: shell/src/ctl_store.rs:902 shell/src/ctl_store.rs:930
+msgid "%1 uninstalled. Get it again from the Store"
+msgstr "‏%1 لابرا. لە ئەپستۆرەوە دووبارە وەریبگرەوە"
+
+#: shell/src/ctl_store.rs:902
+msgid "%1 added to the home screen"
+msgstr "‏%1 خرایە سەر شاشەی سەرەکی"
+
+#: shell/src/ctl_store.rs:930
+msgid "%1 is back on the home screen"
+msgstr "‏%1 گەڕایەوە سەر شاشەی سەرەکی"
+
+#: shell/src/ctl_store.rs:974
+msgid "Downloading the update"
+msgstr "داگرتنی نوێکردنەوەکە"
+
+#: shell/src/ctl_store.rs:1038
+msgid "Updating %1 apps, one at a time"
+msgstr "نوێکردنەوەی %1 ئەپ، یەک بە یەک"
+
+#: shell/src/ctl_store.rs:1062
+msgid "%1 has an update. Tap to update"
+msgstr "‏%1 نوێکردنەوەی هەیە. دەستی لێ بدە بۆ نوێکردنەوە"
+
+#: shell/src/ctl_store.rs:1062
+msgid "%1 apps can be updated: %2"
+msgstr "‏%1 ئەپ دەکرێت نوێ بکرێنەوە: %2"
+
+#: shell/src/ctl_tiles.rs:287
+msgid "Pinned to Start"
+msgstr "لە Start چەسپێنرا"
+
+#: shell/src/ctl_weather.rs:113
+msgid "Feels like %1"
+msgstr "هەستی پێدەکرێت وەک %1"
+
+#: shell/src/ctl_weather.rs:167
+msgid "Updated at %1"
+msgstr "نوێکرایەوە لە %1"
+
+#: shell/src/ctl_weather.rs:173
+msgid "Network is turned off for Weather in Settings > Apps"
+msgstr "تۆڕ بۆ کەشوهەوا کوژاوەتەوە لە ڕێکخستنەکان > ئەپەکان"
+
+#: shell/src/ctl_weather.rs:211
+msgid "No connection to the weather service. Showing the last forecast"
+msgstr "پەیوەستبوون بە خزمەتگوزاریی کەشوهەوا نییە. دوایین پێشبینی پیشان دەدرێت"
+
+#: shell/src/ctl_weather.rs:388
+msgid "No GPS signal yet. Try outside or near a window, then tap again"
+msgstr "هێشتا هێڵی GPS نییە. لە دەرەوە یان لە نزیک پەنجەرە هەوڵ بدە، پاشان دووبارە دەستی لێ بدە"
+
+#: shell/src/ctl_wl.rs:559
+msgid "Getting it ready. Only the first time takes this long"
+msgstr "ئامادە دەکرێت. تەنیا یەکەم جار ئەوەندە درێژە دەکێشێت"
+
+#: shell/src/ctl_wl.rs:1018
+msgid "Opened the built-in copy. %1"
+msgstr "وەشانە ناوخۆییەکە کرایەوە. %1"
+
+#: shell/src/ctl_wl.rs:1071
+msgid "%1 closed by itself. The reason is in Files > Downloads, %2"
+msgstr "‏%1 خۆی داخرا. هۆکارەکەی لە پەڕگەکان > داگیراوەکاندایە، %2"
+
+#: shell/src/files.rs:64
+msgid "System files can't be changed"
+msgstr "پەڕگەکانی سیستەم ناگۆڕدرێن"
+
+#: shell/src/files.rs:211
+msgid "%1: not allowed here"
+msgstr "‏%1: لێرە ڕێگەپێدراو نییە"
+
+#: shell/src/files.rs:218
+msgid "%1: a folder can't go inside itself"
+msgstr "‏%1: بوخچە ناتوانێت بچێتە ناو خۆی"
+
+#: shell/src/files.rs:246
+msgid "Not allowed here"
+msgstr "لێرە ڕێگەپێدراو نییە"
+
+#: shell/src/lib.rs:177
+msgid "Sesto Calende"
+msgstr "Sesto Calende"
+
+#: shell/src/lib.rs:178
+msgid "Mostly sunny"
+msgstr "زۆربەی خۆرەتاو"
+
+#: shell/src/mail.rs:1101
+msgid "Google refused the password. Gmail needs an app password: myaccount.google.com/apppasswords"
+msgstr "‏Google وشەی نهێنییەکەی ڕەت کردەوە. Gmail پێویستی بە وشەی نهێنیی ئەپ هەیە: myaccount.google.com/apppasswords"
+
+#: shell/src/mail.rs:1103
+msgid "The server refused the email or the password"
+msgstr "سێرڤەرکە ئیمەیڵەکە یان وشەی نهێنییەکەی ڕەت کردەوە"
+
+#: shell/src/mail.rs:1106
+msgid "No connection to the mail server. Check Wi-Fi or data"
+msgstr "پەیوەستبوون بە سێرڤەری ئیمەیڵ نییە. Wi-Fi یان داتا بپشکنە"
+
+#: shell/src/mail.rs:1109
+msgid "The mail server did not answer in time"
+msgstr "سێرڤەری ئیمەیڵ لە کاتی خۆیدا وەڵامی نەدایەوە"
+
+#: shell/src/mail.rs:1113
+msgid "The date of this device looks wrong, so the mail server cannot be trusted. Set date and time in Settings and try again"
+msgstr "ڕێکەوتی ئەم ئامێرە هەڵە دیارە، بۆیە ناتوانرێت متمانە بە سێرڤەری ئیمەیڵ بکرێت. لە ڕێکخستنەکاندا ڕێکەوت و کات ڕێکبخە و دووبارە هەوڵ بدەرەوە"
+
+#: shell/src/mail.rs:1116
+msgid "That server name is not the one on its certificate. Check the server settings"
+msgstr "ناوی ئەو سێرڤەرە ئەوە نییە کە لەسەر بڕوانامەکەیەتی. ڕێکخستنەکانی سێرڤەر بپشکنە"
+
+#: shell/src/mail.rs:1118
+msgid "The server's security certificate is not valid"
+msgstr "بڕوانامەی ئاسایشی سێرڤەرکە دروست نییە"
+
+#: shell/src/mail.rs:1121
+msgid "The mail server did not take the connection. Check the server settings"
+msgstr "سێرڤەری ئیمەیڵ پەیوەستبوونەکەی وەرنەگرت. ڕێکخستنەکانی سێرڤەر بپشکنە"
+
+#: shell/src/mail.rs:1124
+msgid "Mail error: %1"
+msgstr "هەڵەی ئیمەیڵ: %1"
+
+#: shell/src/system.rs:1321
+msgid "%1 of %2 cores, up to %3"
+msgstr "‏%1 لە %2 ناوک، تا %3"
+
+#: shell/src/system.rs:1327 shell/src/system.rs:1334 shell/src/system.rs:1350
+msgid "Connection failed"
+msgstr "پەیوەستبوون سەرکەوتوو نەبوو"
+
+#: shell/src/system.rs:1360 shell/src/system.rs:1413
+msgid "Wrong password"
+msgstr "وشەی نهێنی هەڵەیە"
+
+#: shell/src/system.rs:1726
+msgid "Pairing failed: put the device in pairing mode"
+msgstr "جووتکردن سەرکەوتوو نەبوو: ئامێرەکە بخە دۆخی جووتکردن"
+
+#: shell/src/system.rs:1740
+msgid "Could not connect"
+msgstr "پەیوەست نەبوو"
+
+#: shell/src/system.rs:1873
+msgid "restart the phone"
+msgstr "مۆبایلەکە دەستپێبکەرەوە"
+
+#: shell/src/system.rs:1875
+msgid "headphones and a phone number"
+msgstr "هێدفۆن و ژمارەیەکی مۆبایل"
+
+#: shell/src/system.rs:1876
+msgid "This phone has a 32-bit processor"
+msgstr "ئەم مۆبایلە پرۆسێسەری ٣٢ بیتی هەیە"
+

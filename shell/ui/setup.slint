@@ -5,6 +5,8 @@ import { TimePicker } from "clock.slint";
 
 // Quadrante circolare: 12 posizioni con selettore che scivola (come l'Orologio)
 component Dial inherits Rectangle {
+    // a clock face keeps its order on a mirrored page
+    transform-scale-x: Theme.mx;
     in property <[string]> labels;
     in property <int> selected;
     in property <string> center-text;

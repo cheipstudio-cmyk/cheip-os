@@ -46,11 +46,13 @@ device = [
 # Telefono con Skia (Ganesh GLES) sul pipe MDP: meno CPU per frame di FemtoVG
 device-skia = ["device", "slint/renderer-skia-opengl"]
 # Tutto ciò che parla col sistema: GStreamer, rete, tag audio
-native = ["dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte", "dep:roxmltree"]
+native = ["dep:i-slint-core", "dep:smithay", "dep:sha2", "dep:ring", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:lofty", "dep:ureq", "dep:libc", "dep:rustls", "dep:webpki-roots", "dep:mailparse", "dep:grammers-client", "dep:grammers-session", "dep:grammers-mtsender", "dep:tokio", "dep:tiny-skia", "dep:flate2", "dep:num-bigint", "dep:sha1", "dep:getrandom", "dep:vte", "dep:roxmltree"]
 # Demo interattiva nel browser (WebAssembly), con file e media finti incorporati
 web = ["slint/backend-winit", "slint/renderer-femtovg", "dep:wasm-bindgen", "dep:web-sys", "chrono/wasmbind"]
 # Screenshot headless delle schermate
 screens = ["native", "dep:i-slint-core", "slint/renderer-software", "slint/software-renderer-path", "slint/software-renderer-systemfonts"]
+# the same pictures drawn by the phone's renderer (mirrored pages: the CPU one turns nothing)
+screens-skia = ["screens", "slint/renderer-skia-opengl", "dep:i-slint-renderer-skia"]
 
 [dependencies]
 sha2 = { version = "0.10", optional = true }
@@ -59,7 +61,7 @@ ring = { version = "0.17", optional = true }
 # Wayland compositor for outside apps (browser, Android via Waydroid): protocol side only, the shell draws
 smithay = { version = "0.7", default-features = false, features = ["wayland_frontend"], optional = true }
 web-time = "1"
-slint = { version = "1.19", default-features = false, features = ["std", "compat-1-18", "image-default-formats"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-18", "image-default-formats", "unstable-fontique-012"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -74,6 +76,7 @@ percent-encoding = "2"
 i-slint-core = { version = "=1.19.1", features = ["image-decoders"], optional = true }
 # Cheip OS patch (vendor/): turn the screen at runtime for auto-rotate
 i-slint-backend-linuxkms = { version = "=1.19.1", default-features = false, optional = true }
+i-slint-renderer-skia = { version = "=1.19.1", default-features = false, optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 gstreamer = { version = "0.25", optional = true }
 gstreamer-app = { version = "0.25", optional = true }

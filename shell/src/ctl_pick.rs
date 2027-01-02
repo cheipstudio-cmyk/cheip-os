@@ -59,11 +59,11 @@ fn show(ui: &AppWindow, dir: &Path) {
         .map(|(is_dir, name, path, size, modified)| {
             let path_s = path.to_string_lossy().to_string();
             let when = chrono::DateTime::from_timestamp(modified, 0)
-                .map(|d| d.with_timezone(&chrono::Local).format("%d %b %Y").to_string())
+                .map(|d| crate::calendar::year_label(d.with_timezone(&chrono::Local).date_naive()))
                 .unwrap_or_default();
             PickEntry {
                 glyph: glyph(ui, files::kind_of(&name, is_dir)),
-                detail: if is_dir { "Folder".into() } else { format!("{}, {when}", files::human_size(size)).into() },
+                detail: if is_dir { crate::i18n::tr("Folder").into() } else { format!("{}, {when}", files::human_size(size)).into() },
                 on: chosen.iter().any(|c| *c == path_s),
                 name: name.into(),
                 path: path_s.into(),

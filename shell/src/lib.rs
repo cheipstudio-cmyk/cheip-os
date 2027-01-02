@@ -70,6 +70,7 @@ pub mod ctl_store;
 pub mod evdev_lite;
 pub mod feedback;
 pub mod files;
+pub mod fonts;
 pub mod keys;
 pub mod media;
 pub mod modem;

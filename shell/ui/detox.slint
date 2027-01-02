@@ -180,7 +180,7 @@ export component DetoxApp inherits Rectangle {
         border-radius: 32px; background: #000000;
         border-width: 1px; border-color: Theme.outline-variant;
         property <length> cw: min(self.width * 0.62, (self.height - 32px) / 1.1);
-        DetoxClock { x: (parent.width - parent.cw) / 2; y: (parent.height - self.height) / 2; width: parent.cw; }
+        DetoxClock { transform-scale-x: Theme.mx; x: (parent.width - parent.cw) / 2; y: (parent.height - self.height) / 2; width: parent.cw; }
     }
     Flickable {
         x: root.lw; width: root.width - root.lw;
@@ -204,7 +204,7 @@ export component DetoxApp inherits Rectangle {
                 height: self.cw * 1.1 + 56px;
                 border-radius: 36px; background: #000000;
                 border-width: 1px; border-color: Theme.outline-variant;
-                DetoxClock { x: (parent.width - parent.cw) / 2; y: 28px; width: parent.cw; }
+                DetoxClock { transform-scale-x: Theme.mx; x: (parent.width - parent.cw) / 2; y: 28px; width: parent.cw; }
             }
             Rectangle { height: root.land ? 4px : 22px; }
             Text { text: @tr("Clock"); color: Theme.primary; font-family: Theme.body; font-size: 14px; font-weight: 600; }
@@ -221,7 +221,7 @@ export component DetoxApp inherits Rectangle {
                         border-width: DetoxG.style == i ? 3px : 1px;
                         border-color: DetoxG.style == i ? Theme.primary : Theme.outline-variant;
                         animate border-radius { duration: 360ms * Theme.pace; easing: spring(0.3); }
-                        DetoxClock { x: 9px; y: (parent.height - self.height) / 2; width: 84px; style: i; }
+                        DetoxClock { transform-scale-x: Theme.mx; x: 9px; y: (parent.height - self.height) / 2; width: 84px; style: i; }
                     }
                     Text { y: 124px; width: 102px; text: name; color: DetoxG.style == i ? Theme.primary : Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: DetoxG.style == i ? 600 : 400; horizontal-alignment: center; }
                     TouchArea { clicked => { DetoxG.set-style(i); } }

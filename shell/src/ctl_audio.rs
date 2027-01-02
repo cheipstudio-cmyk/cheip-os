@@ -389,7 +389,7 @@ fn push_lists(ui: &AppWindow) {
             })
             .collect();
         let m = ui.global::<Music>();
-        m.set_summary(if rows.is_empty() { "".into() } else if rows.len() == 1 { "1 song".into() } else { format!("{} songs", rows.len()).into() });
+        m.set_summary(if rows.is_empty() { "".into() } else if rows.len() == 1 { crate::i18n::tr("1 song").into() } else { crate::i18n::trf("%1 songs", &[&rows.len().to_string()]).into() });
         m.set_tracks(ModelRc::new(VecModel::from(rows)));
     });
     let r = ui.global::<Radio>();

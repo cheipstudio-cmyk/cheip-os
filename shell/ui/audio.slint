@@ -78,7 +78,7 @@ export component NowFull inherits Rectangle {
         Icon { d: Icons.expand-more; size: 26px; tint: Theme.on-surface; }
         dn := TouchArea { clicked => { Audio.full = false; } }
     }
-    Text { y: 48px; width: parent.width; text: Audio.source; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
+    Text { y: 48px; width: parent.width; text: Audio.source == "Music" ? @tr("Music") : Audio.source; color: Theme.on-surface-variant; font-family: Theme.body; font-size: 13px; font-weight: 600; horizontal-alignment: center; }
     // landscape: the cover on the left, title and controls beside it
     property <bool> land: root.width > root.height;
     property <length> cs: root.land ? min(root.height - 112px, root.width * 0.42) : max(120px, min(root.width - 64px, root.height - 400px));

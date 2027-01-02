@@ -107,7 +107,7 @@ component FindScreen inherits Rectangle {
             text: @tr("These keys work: {}.\nGive your TV a name to keep it.", Remote.find-worked);
             color: Theme.on-surface; font-family: Theme.body; font-size: 16px; wrap: word-wrap;
         }
-        nm := Field { x: 20px; y: 150px; width: parent.width - 40px; placeholder: @tr("Name of the TV (Living room)"); }
+        nm := Field { mirrored: false; x: 20px; y: 150px; width: parent.width - 40px; placeholder: @tr("Name of the TV (Living room)"); }
         Text {
             x: 20px; y: 214px; width: parent.width - 40px; height: 40px;
             text: Remote.status; color: Theme.error;

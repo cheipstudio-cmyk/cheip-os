@@ -307,6 +307,7 @@ component Input inherits Rectangle {
     property <bool> secret: root.kind == InputType.password;
     Text { x: 16px; text: root.placeholder; visible: i.text == ""; color: Ink.faint; font-family: Ink.body; font-size: 16px; vertical-alignment: center; }
     i := TextInput {
+        transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
         x: 16px; width: parent.width - 32px; height: parent.height;
         // a hidden password is drawn as dots made of shapes: the font has
         // no password dot, a password box showed nothing
@@ -860,6 +861,7 @@ component Chat inherits Rectangle {
                 background: Ink.surface; border-width: 1px; border-color: ti.has-focus ? Ink.amber.with-alpha(0.6) : Ink.line;
                 Text { x: 18px; text: @tr("Message"); visible: ti.text == ""; color: Ink.faint; font-family: Ink.body; font-size: 16px; vertical-alignment: center; }
                 ti := TextInput {
+                    transform-scale-x: Theme.mx; horizontal-alignment: Theme.mirror ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
                     x: 18px; y: 10px; width: parent.width - 36px; height: parent.height - 20px;
                     text <=> Nova.draft;
                     color: Ink.cream; font-family: Ink.body; font-size: 16px; wrap: word-wrap; single-line: false;

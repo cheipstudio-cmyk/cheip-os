@@ -17,7 +17,10 @@ export component Icon inherits Path {
     viewbox-x: 0;
     viewbox-y: -960;
     viewbox-width: 960;
-    viewbox-height: 960;
+    // arrows point the way the page goes: a box a hair off the usual one
+    // tells the renderer not to turn this icon back
+    property <bool> follows: Theme.mirror && (self.d == Icons.back || self.d == Icons.fwd || self.d == Icons.forward || self.d == Icons.chevron || self.d == Icons.send || self.d == Icons.send-f || self.d == Icons.reply || self.d == Icons.reply-all || self.d == Icons.backspace || self.d == Icons.next || self.d == Icons.next-f || self.d == Icons.prev || self.d == Icons.prev-f);
+    viewbox-height: self.follows ? 960.01 : 960;
     fill: self.tint;
     animate fill { duration: Theme.fast; }
     // femtovg re-parses the SVG string, flattens the curves and fills with a
@@ -420,6 +423,8 @@ export component Field inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <bool> multi: false;
     in property <InputType> kind: InputType.text;
+    // false on a page that is not mirrored for right-to-left languages
+    in property <bool> mirrored: Theme.mirror;
     callback accepted(string);
     callback edited(string);
     out property <bool> has-focus: input.has-focus;
@@ -434,7 +439,8 @@ export component Field inherits Rectangle {
     Text {
         x: 16px; y: root.multi ? 14px : 0px;
         height: root.multi ? self.preferred-height : parent.height;
-        text: root.placeholder;
+        width: parent.width - (root.secret ? 72px : 32px);
+        text: root.placeholder; overflow: elide;
         visible: input.text == "";
         color: Theme.on-surface-variant; font-family: Theme.body; font-size: 16px;
         vertical-alignment: center;
@@ -447,7 +453,9 @@ export component Field inherits Rectangle {
       width: parent.width - (root.secret ? 72px : 32px);
       height: root.multi ? parent.height - 28px : parent.height;
       clip: !root.multi;
+      transform-scale-x: root.mirrored ? -1 : 1;
       input := TextInput {
+        horizontal-alignment: root.mirrored ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
         x: root.multi ? 0px : min(0px, max(parent.width - self.width - self.text-cursor-width, root.slide));
         y: 0;
         width: root.multi ? parent.width : max(parent.width - self.text-cursor-width, self.preferred-width);
