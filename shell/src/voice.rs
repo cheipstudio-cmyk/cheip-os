@@ -1,7 +1,10 @@
-//! Call audio. The modem hands the call to the ADSP (CS voice); q6voice
-//! routes it to the codec on SLIMBUS_0 and takes the mic back from it. The
-//! voice front end only runs while its PCM is open, so cheip-voice holds the
-//! playback and capture streams open for the length of the call.
+//! Call audio. On the Qualcomm phones the modem hands the call to the ADSP
+//! (CS voice); q6voice routes it to the codec on SLIMBUS_0 and takes the mic
+//! back from it, so cheip-voice holds the voice PCM open for the call. On the
+//! MediaTek phones the modem's voice PCM (AFE PCM 2) is wired through the AFE
+//! connection matrix to the MT6359 codec (mic) and the I2S3 TFA9874 speaker
+//! amps: the routes are plain mixer switches and the holder keeps Playback_1
+//! and Capture_1 running at 8 kHz to clock I2S3 and start the ADDA mic link.
 
 use std::process::{Child, Command};
 use std::sync::Mutex;
@@ -50,6 +53,104 @@ const MARTINI_COMMON: &[(&str, &str)] = &[
     ("Earpiece Volume", "6"),
     ("Capture Digital Volume", "124"),
 ];
+
+/// MediaTek MT6893/MT6359 (OnePlus Nord 2): the microphone goes through the
+/// MT6359 codec (ADDA UL) to modem PCM2 playback, and modem PCM2 capture
+/// (downlink) goes to the I2S3 TFA9874 fan-out: I2S3_CH1 feeds the top
+/// speaker (earpiece), I2S3_CH2 the bottom loudspeaker. Playback_1 carries
+/// silence on both channels to clock I2S3 (and switch the TFA9874s to 8 kHz)
+/// and keep the unselected speaker silent.
+const MTK_COMMON: &[(&str, &str)] = &[
+    // Codec capture path: main mic AIN0 -> ADC_L -> MTKAIF -> AFE ADDA UL.
+    // (The boot-time defaults left ADC_L_Mux/PGA_L_Mux at Idle/None.)
+    ("ADC_L_Mux", "2"),      // Left Preamplifier
+    ("PGA_L_Mux", "1"),      // AIN0
+    ("MISO0_MUX", "0"),      // UL1_CH1
+    ("MISO1_MUX", "0"),      // UL1_CH1
+    ("UL_SRC_MUX", "0"),     // AMIC
+    ("ADDA_UL_Mux", "0"),    // MTKAIF
+    ("AIF Out Mux", "0"),    // Normal Path
+    ("UL1_CH1 ADDA_UL_CH1", "1"),
+    ("UL1_CH2 ADDA_UL_CH2", "1"),
+    ("PGA1 Volume", "3"),
+    // AFE connection matrix: ADDA UL -> modem PCM2 playback (uplink).
+    ("PCM_2_PB_CH1 ADDA_UL_CH1", "1"),
+    ("PCM_2_PB_CH2 ADDA_UL_CH2", "1"),
+    // Playback_1 (silence) clocks I2S3 and the TFA9874 speaker amps.
+    ("I2S3_HD_Mux", "Low_Jitter"),
+    ("I2S3_CH1 DL1_CH1", "1"),
+    ("I2S3_CH2 DL1_CH2", "1"),
+    // The MT6359 receiver is not wired to a speaker on this phone.
+    ("RCV Mux", "0"),
+];
+
+const MTK_MIC_ON: &[(&str, &str)] = &[("ADC_L_Mux", "2"), ("PGA1 Volume", "3")];
+const MTK_MIC_OFF: &[(&str, &str)] = &[("ADC_L_Mux", "0"), ("PGA1 Volume", "0")];
+
+const MTK_STOP: &[(&str, &str)] = &[
+    ("RCV Mux", "0"),        // Open
+    ("I2S3_CH1 PCM_2_CAP_CH1", "0"),
+    ("I2S3_CH2 PCM_2_CAP_CH1", "0"),
+    ("I2S3_CH2 PCM_2_CAP_CH2", "0"),
+    ("ADDA_DL_CH1 PCM_2_CAP_CH1", "0"),
+    ("ADDA_DL_CH2 PCM_2_CAP_CH1", "0"),
+    ("ADDA_DL_CH2 PCM_2_CAP_CH2", "0"),
+    ("PCM_2_PB_CH1 ADDA_UL_CH1", "0"),
+    ("PCM_2_PB_CH2 ADDA_UL_CH2", "0"),
+    ("ADC_L_Mux", "2"),
+    ("PGA_L_Mux", "1"),
+    ("PGA1 Volume", "3"),
+    // Restore the normal Playback_1 -> I2S3 route for the loudspeaker.
+    ("I2S3_CH1 DL1_CH1", "1"),
+    ("I2S3_CH2 DL1_CH2", "1"),
+];
+
+fn mtk_scontrols(card: u32) -> String {
+    Command::new("amixer")
+        .args(["-c", &card.to_string(), "scontrols"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default()
+}
+
+fn is_mtk_voice(card: u32) -> bool {
+    let s = mtk_scontrols(card);
+    s.contains("PCM_2_PB_CH1 ADDA_UL_CH1")
+        && s.contains("I2S3_CH1 PCM_2_CAP_CH1")
+        && s.contains("RCV Mux")
+}
+
+/// The MT6359 card has no CS-Voice PCM in /proc/asound/pcm, so find its
+/// card index from /proc/asound/cards by name.
+fn mtk_card() -> Option<u32> {
+    let cards = std::fs::read_to_string("/proc/asound/cards").ok()?;
+    for line in cards.lines() {
+        if line.contains("mt6893_mt6359") {
+            return line.split_whitespace().next()?.parse().ok();
+        }
+    }
+    None
+}
+
+fn mtk_route(card: u32, speaker: bool) {
+    if speaker {
+        cset(card, &[
+            // Both I2S3 channels carry the modem voice: top and bottom
+            // speakers together (speakerphone).
+            ("I2S3_CH1 PCM_2_CAP_CH1", "1"),
+            ("I2S3_CH2 PCM_2_CAP_CH1", "1"),
+            ("I2S3_CH2 PCM_2_CAP_CH2", "0"),
+        ]);
+    } else {
+        cset(card, &[
+            // Only the top speaker channel gets voice; the bottom speaker
+            // keeps the silence Playback_1 sends on I2S3_CH2.
+            ("I2S3_CH1 PCM_2_CAP_CH1", "1"),
+            ("I2S3_CH2 PCM_2_CAP_CH1", "0"),
+            ("I2S3_CH2 PCM_2_CAP_CH2", "0"),
+        ]);
+    }
+}
 
 fn has_control(card: u32, name: &str) -> bool {
     Command::new("amixer")
@@ -237,6 +338,17 @@ fn pcm() -> Option<(u32, u32)> {
     voice_pcm(&std::fs::read_to_string("/proc/asound/pcm").ok()?)
 }
 
+/// MediaTek modem speech-mode control, only present on the Nord 2 helper.
+fn denniz_voice(on: bool) {
+    if !std::path::Path::new("/usr/libexec/cheip/denniz-voice").exists() {
+        return;
+    }
+    let arg = if on { "on" } else { "off" };
+    let _ = Command::new("doas")
+        .args(["-n", "/usr/libexec/cheip/cheip-helper", "denniz-voice", arg])
+        .status();
+}
+
 /// The value of a control as amixer prints it: "  : values=6"
 fn value(text: &str) -> Option<&str> {
     text.lines().find_map(|l| l.trim().strip_prefix(": values="))
@@ -254,6 +366,27 @@ fn sound_is_back(card: u32) -> bool {
 
 /// Call audio on, through the earpiece or the loudspeaker. Safe to call again.
 pub fn start(speaker: bool) {
+    if let Some(card) = mtk_card() {
+        if is_mtk_voice(card) {
+            cset(card, MTK_COMMON);
+            mtk_route(card, speaker);
+            denniz_voice(true);
+            let mut h = HOLDER.lock().unwrap();
+            if let Some(c) = h.as_mut() {
+                if matches!(c.try_wait(), Ok(None)) {
+                    drop(h);
+                    return;
+                }
+            }
+            let bin = if std::path::Path::new("/usr/libexec/cheip/voice-hold").exists() {
+                "/usr/libexec/cheip/voice-hold"
+            } else {
+                "/usr/libexec/cheip-voice"
+            };
+            *h = Command::new(bin).args(["mtk", &card.to_string()]).spawn().ok();
+            return;
+        }
+    }
     let Some((card, dev)) = pcm() else { return };
     let mut h = HOLDER.lock().unwrap();
     if let Some(c) = h.as_mut() {
@@ -302,6 +435,16 @@ pub fn talking(on: bool) {
 
 /// Earpiece or loudspeaker during the call
 pub fn route(speaker: bool) {
+    if let Some(card) = mtk_card() {
+        if is_mtk_voice(card) {
+            let h = HOLDER.lock().unwrap();
+            if h.is_none() {
+                return;
+            }
+            mtk_route(card, speaker);
+            return;
+        }
+    }
     let Some((card, _)) = pcm() else { return };
     // the call may have ended meanwhile: then the settings are not the call's
     // any more
@@ -323,6 +466,16 @@ pub fn route(speaker: bool) {
 }
 
 pub fn mute(on: bool) {
+    if let Some(card) = mtk_card() {
+        if is_mtk_voice(card) {
+            let h = HOLDER.lock().unwrap();
+            if h.is_none() {
+                return;
+            }
+            cset(card, if on { MTK_MIC_OFF } else { MTK_MIC_ON });
+            return;
+        }
+    }
     let Some((card, _)) = pcm() else { return };
     let h = HOLDER.lock().unwrap();
     if h.is_none() {
@@ -343,6 +496,13 @@ pub fn stop() {
     if let Some(mut c) = h.take() {
         let _ = c.kill();
         let _ = c.wait();
+    }
+    if let Some(card) = mtk_card() {
+        if is_mtk_voice(card) {
+            cset(card, MTK_STOP);
+            denniz_voice(false);
+            return;
+        }
     }
     let Some((card, _)) = pcm() else { return };
     if is_sdm_voice(card) {

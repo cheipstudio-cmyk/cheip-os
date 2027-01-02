@@ -966,6 +966,17 @@ PY
 		[ -x /usr/libexec/cheip/cheip-sleep ] || exit 1
 		exec /usr/libexec/cheip/cheip-sleep "$2"
 		;;
+	denniz-data)
+		# OnePlus Nord 2 5G mobile data helper (DPMAIF path, not a ModemManager
+		# bearer); only devices that ship the helper can use it
+		[ -x /usr/libexec/cheip/denniz-data ] || exit 1
+		exec /usr/libexec/cheip/denniz-data "${2:-}"
+		;;
+	denniz-voice)
+		# OnePlus Nord 2 5G call audio hardware helper (modem speech mode)
+		[ -x /usr/libexec/cheip/denniz-voice ] || exit 1
+		exec /usr/libexec/cheip/denniz-voice "${2:-}"
+		;;
 	blink)
 		# blink LED on|off: the notification light, blinked by the kernel's
 		# timer trigger (or by the LED's own chip), then back as it was

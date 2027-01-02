@@ -1069,7 +1069,7 @@ pub fn bt_links() -> usize {
 pub fn has_cell() -> bool {
     class_dirs("net").iter().any(|d| {
         let n = d.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        n.starts_with("rmnet") || n.starts_with("wwan")
+        n.starts_with("rmnet") || n.starts_with("wwan") || n.starts_with("ccmni")
     })
 }
 
